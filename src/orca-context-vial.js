@@ -214,6 +214,8 @@
     var getTelemetry = typeof opts.getTelemetry === 'function' ? opts.getTelemetry : function () { return {}; };
     var clearTelemetryHistory = typeof opts.clearTelemetryHistory === 'function' ? opts.clearTelemetryHistory : null;
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return {}; };
+    var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
+    var cachedTheme = null;
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
     var isMotionReduced = typeof opts.isMotionReduced === 'function' ? opts.isMotionReduced : function () { return false; };
     var runGuardedMut = typeof opts.runGuardedMut === 'function' ? opts.runGuardedMut : function (fn) { return fn(); };
@@ -221,10 +223,45 @@
     if (!doc || !telemetryApi) {
       return {
         sync: function () {},
+        refreshTheme: function () {},
         onTokenBurst: function () {},
         getDebugState: function () { return { mounted: false }; },
         dispose: function () {},
       };
+    }
+
+    function readActiveTheme() {
+      return cachedTheme || safe(getTheme) || null;
+    }
+
+    function parseHexToRgbTuple(hex, fallback) {
+      var s = String(hex || '').trim();
+      if (s[0] === '#') {
+        var h = s.slice(1);
+        if (h.length === 3) {
+          return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+        }
+        if (h.length >= 6) {
+          return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+        }
+      }
+      var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+      if (m) return [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+      return fallback;
+    }
+
+    function rgbaOf(hex, alpha, fallbackRgb) {
+      var rgb = parseHexToRgbTuple(hex, fallbackRgb);
+      return 'rgba(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ', ' + alpha + ')';
+    }
+
+    function getThemeVialStops() {
+      var th = readActiveTheme();
+      if (!th || !th.vial || !Array.isArray(th.vial.stops) || th.vial.stops.length !== 4) return null;
+      if (th.id === 'obsidian' && (!getConfig()?.themeOverrides || Object.keys(getConfig().themeOverrides || {}).length === 0)) {
+        return null;
+      }
+      return th.vial.stops;
     }
 
     var destroyed = false;
@@ -735,8 +772,9 @@
         clearStyledNativeCtxBtn();
         pulseCtxBtnEl.hidden = false;
         if (pulseSep2El) pulseSep2El.hidden = false;
+        var thRing = readActiveTheme()?.colors?.tok0 || '#5cc6fc';
         if (roundedPct !== null) {
-          var ringColor = warnLevel === '2' ? '#f87171' : warnLevel === '1' ? '#f59e0b' : '#5cc6fc';
+          var ringColor = warnLevel === '2' ? '#f87171' : warnLevel === '1' ? '#f59e0b' : thRing;
           pulsePctEl.textContent = roundedPct + '%';
           pulseRingEl.style.setProperty('--orca-ring-deg', (roundedPct * 3.6).toFixed(1) + 'deg');
           pulseRingEl.style.setProperty('--orca-ring-color', ringColor);
@@ -744,7 +782,7 @@
         } else {
           pulsePctEl.textContent = telemetryApi.EM_DASH;
           pulseRingEl.style.setProperty('--orca-ring-deg', '0deg');
-          pulseRingEl.style.setProperty('--orca-ring-color', '#5cc6fc');
+          pulseRingEl.style.setProperty('--orca-ring-color', thRing);
           pulseCtxBtnEl.setAttribute('data-warn', '0');
         }
       }
@@ -831,6 +869,7 @@
             lightPreset: 'crystal',
             accentTone: liveCfg.accentTone || 'follow',
             palette: liveCfg.palette || 'obsidian',
+            customStops: getThemeVialStops(),
             camp: state.camp === 'claude' ? 'claude' : 'gemini',
             critical: state.critical,
             fill: clamp(state.usedFraction || 0.06, 0.06, 0.95),
@@ -1374,7 +1413,12 @@
       }
 
       // Segment bar colors & widths
-      var colors = state.critical ? ['#c75714', '#f59e0b', '#ffdb47'] : ['#1b49b2', '#3186ff', '#5cc6fc'];
+      var thStops = getThemeVialStops();
+      var colors = state.critical
+        ? ['#c75714', '#f59e0b', '#ffdb47']
+        : thStops
+          ? [thStops[1], thStops[2], thStops[3]]
+          : ['#1b49b2', '#3186ff', '#5cc6fc'];
       for (var i = 0; i < 3; i += 1) {
         var frac = state.ratios[i] || 0;
         var seg = ui.segs[i];
@@ -1509,6 +1553,7 @@
             lightPreset: 'crystal',
             accentTone: rec.vialState.accentTone,
             palette: liveCfg.palette || 'obsidian',
+            customStops: rec.vialState.accentTone === 'cobalt' ? getThemeVialStops() : null,
             camp: rec.vialState.camp === 'claude' ? 'claude' : 'gemini',
             critical: false,
             empty: rec.vialState.empty,
@@ -1963,13 +2008,19 @@
         return s && typeof s.tps === 'number' && Number.isFinite(s.tps) && s.tps > 0;
       });
 
+      var thCols = readActiveTheme()?.colors || {};
+      var tok0 = thCols.tok0 || '#38bdf8';
+      var tok1 = thCols.tok1 || '#818cf8';
+      var tok2 = thCols.tok2 || '#c084fc';
+      var tokTextStrong = thCols.textStrong || '#f8fafc';
+
       if (validSamples.length === 0) {
         // Honest calm cosmic baseline
         var midY = Math.round(padT + plotH * 0.52) + 0.5;
         var baseGrad = ctx.createLinearGradient(padL, 0, cssW - padR, 0);
-        baseGrad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
-        baseGrad.addColorStop(0.5, 'rgba(129, 140, 248, 0.24)');
-        baseGrad.addColorStop(1, 'rgba(192, 132, 252, 0.04)');
+        baseGrad.addColorStop(0, rgbaOf(tok0, 0.04, [56, 189, 248]));
+        baseGrad.addColorStop(0.5, rgbaOf(tok1, 0.24, [129, 140, 248]));
+        baseGrad.addColorStop(1, rgbaOf(tok2, 0.04, [192, 132, 252]));
         ctx.strokeStyle = baseGrad;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -2004,7 +2055,7 @@
       var peakY = Math.round(toY(peakVal)) + 0.5;
       ctx.save();
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.36)';
+      ctx.strokeStyle = rgbaOf(tok2, 0.36, [192, 132, 252]);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padL, peakY);
@@ -2013,7 +2064,7 @@
       ctx.restore();
 
       ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = 'rgba(216, 180, 254, 0.84)';
+      ctx.fillStyle = rgbaOf(tok2, 0.88, [216, 180, 254]);
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       var peakLabelY = Math.max(11, peakY - 2);
@@ -2053,9 +2104,9 @@
 
       // Translucent area fill beneath curve
       var areaGrad = ctx.createLinearGradient(0, padT, 0, cssH - padB);
-      areaGrad.addColorStop(0, 'rgba(56, 189, 248, 0.30)');
-      areaGrad.addColorStop(0.55, 'rgba(129, 140, 248, 0.14)');
-      areaGrad.addColorStop(1, 'rgba(192, 132, 252, 0.01)');
+      areaGrad.addColorStop(0, rgbaOf(tok0, 0.30, [56, 189, 248]));
+      areaGrad.addColorStop(0.55, rgbaOf(tok1, 0.14, [129, 140, 248]));
+      areaGrad.addColorStop(1, rgbaOf(tok2, 0.01, [192, 132, 252]));
       ctx.beginPath();
       traceSmoothCurve();
       ctx.lineTo(pts[pts.length - 1].x, cssH - padB);
@@ -2064,11 +2115,11 @@
       ctx.fillStyle = areaGrad;
       ctx.fill();
 
-      // Bioluminescent horizontal gradient stroke (cyan -> indigo -> violet)
+      // Bioluminescent horizontal gradient stroke (theme spectrum)
       var lineGrad = ctx.createLinearGradient(padL, 0, cssW - padR, 0);
-      lineGrad.addColorStop(0, '#38bdf8');
-      lineGrad.addColorStop(0.54, '#818cf8');
-      lineGrad.addColorStop(1, '#c084fc');
+      lineGrad.addColorStop(0, tok0);
+      lineGrad.addColorStop(0.54, tok1);
+      lineGrad.addColorStop(1, tok2);
 
       ctx.save();
       ctx.globalAlpha = 0.28;
@@ -2095,19 +2146,19 @@
         var pulse = 0.5 + 0.5 * Math.sin(tokWavePhase);
         ctx.beginPath();
         ctx.arc(headPt.x, headPt.y, 5.2 + pulse * 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56, 189, 248, ' + (0.34 - pulse * 0.18).toFixed(3) + ')';
+        ctx.fillStyle = rgbaOf(tok0, (0.34 - pulse * 0.18).toFixed(3), [56, 189, 248]);
         ctx.fill();
       }
       ctx.beginPath();
       ctx.arc(headPt.x, headPt.y, 4.8, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(129, 140, 248, 0.28)';
+      ctx.fillStyle = rgbaOf(tok1, 0.28, [129, 140, 248]);
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(headPt.x, headPt.y, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = tokTextStrong;
       ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = tok0;
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
@@ -2611,6 +2662,22 @@
 
     return {
       sync: sync,
+      refreshTheme: function (nextTheme) {
+        if (destroyed) return;
+        if (nextTheme !== undefined) cachedTheme = nextTheme;
+        renderFooter();
+        if (activePopoverEl && popoverShellEl) {
+          renderPopoverContent();
+          wakeVial(true);
+        }
+        if (quotaPopoverEl && quotaPopoverEl.isConnected) {
+          renderQuotaPopoverContent(false);
+          wakeQuotaVials(true);
+        }
+        if (tokPopoverEl && tokPopoverEl.isConnected) {
+          renderTokPopoverContent();
+        }
+      },
       onTokenBurst: onTokenBurst,
       setMode: setMode,
       refreshRateLimits: refreshRateLimits,

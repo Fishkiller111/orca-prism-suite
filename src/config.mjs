@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const DEFAULT_CONFIG = Object.freeze({
+  theme: 'obsidian',
+  themeOverrides: Object.freeze({}),
   palette: 'obsidian',
   motionLevel: 'ultra',
   performanceMode: 'balanced',
@@ -29,6 +31,12 @@ export function getAppSupportDir(homeDir = os.homedir()) {
     : path.join(homeDir, 'Library', 'Application Support', 'orca-prism');
 }
 
+export function getThemesDir(homeDir = os.homedir()) {
+  return process.env.ORCA_PRISM_THEMES_DIR
+    ? path.resolve(process.env.ORCA_PRISM_THEMES_DIR)
+    : path.join(getAppSupportDir(homeDir), 'themes');
+}
+
 export function getConfigPath(homeDir = os.homedir()) {
   return process.env.ORCA_PRISM_CONFIG
     ? path.resolve(process.env.ORCA_PRISM_CONFIG)
@@ -51,9 +59,14 @@ export function getOrcaDevToolsPortPath(homeDir = os.homedir()) {
 
 export function mergeConfig(userConfig = {}) {
   const src = userConfig && typeof userConfig === 'object' ? userConfig : {};
+  const themeOverrides =
+    src.themeOverrides && typeof src.themeOverrides === 'object' && !Array.isArray(src.themeOverrides)
+      ? { ...src.themeOverrides }
+      : {};
   return {
     ...DEFAULT_CONFIG,
     ...src,
+    themeOverrides,
   };
 }
 

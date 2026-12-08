@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig } from './config.mjs';
+import { buildThemeCssVars, resolveActiveTheme } from './theme-resolver.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '..');
@@ -27,6 +28,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-context-vial.js',
   'src/orca-effort-slider.js',
   'src/orca-usage-panel.js',
+  'src/orca-mascot-adapter.js',
   'src/orca-prism-runtime.js',
 ]);
 
@@ -47,11 +49,22 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   const rootDir = opts.rootDir || REPO_ROOT;
   const config = mergeConfig(userConfig);
   const { vendorSources, runtimeSources, css } = readSourceFiles(rootDir);
+  const resolved = resolveActiveTheme(config, {
+    rootDir,
+    themesDir: opts.themesDir,
+  });
+  const themeCss = buildThemeCssVars(resolved.theme);
+  const themeCssById = {};
+  for (const [id, t] of Object.entries(resolved.resolvedThemesMap)) {
+    themeCssById[id] = buildThemeCssVars(t);
+  }
 
   const hash = crypto
     .createHash('sha256')
     .update(JSON.stringify(config))
+    .update(resolved.themeHash)
     .update(css)
+    .update(themeCss)
     .update(runtimeSources.map((r) => r.code).join('\n'))
     .update(vendorSources.map((v) => v.code).join('\n'))
     .digest('hex')
@@ -66,6 +79,11 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     `  const __ORCA_PRISM_BUILD_HASH__ = ${JSON.stringify(hash)};`,
     `  const __ORCA_PRISM_CONFIG__ = ${JSON.stringify(config)};`,
     `  const __ORCA_PRISM_CSS__ = ${JSON.stringify(css)};`,
+    `  const __ORCA_PRISM_THEME__ = ${JSON.stringify(resolved.theme)};`,
+    `  const __ORCA_PRISM_THEME_CSS__ = ${JSON.stringify(themeCss)};`,
+    `  const __ORCA_PRISM_THEMES__ = ${JSON.stringify(resolved.resolvedThemesMap)};`,
+    `  const __ORCA_PRISM_THEME_CATALOG__ = ${JSON.stringify(resolved.catalogSummaries)};`,
+    `  const __ORCA_PRISM_THEME_CSS_MAP__ = ${JSON.stringify(themeCssById)};`,
     '  function __orcaPrismRun() {',
     '    if (window.__orcaPrism && window.__orcaPrism.__buildHash === __ORCA_PRISM_BUILD_HASH__ && document.documentElement?.getAttribute("data-orca-prism") === "on") {',
     '      window.__orcaPrism.refresh?.();',
@@ -88,8 +106,14 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('    if (typeof window.__orcaPrismMount !== "function") {');
   parts.push('      throw new Error("Orca Prism mount function missing after bundle evaluation");');
   parts.push('    }');
-  parts.push('    const api = window.__orcaPrismMount(__ORCA_PRISM_CONFIG__, __ORCA_PRISM_CSS__);');
-  parts.push('    if (api) api.__buildHash = __ORCA_PRISM_BUILD_HASH__;')
+  parts.push('    const api = window.__orcaPrismMount(__ORCA_PRISM_CONFIG__, __ORCA_PRISM_CSS__, {');
+  parts.push('      activeTheme: __ORCA_PRISM_THEME__,');
+  parts.push('      themeCss: __ORCA_PRISM_THEME_CSS__,');
+  parts.push('      themesMap: __ORCA_PRISM_THEMES__,');
+  parts.push('      catalog: __ORCA_PRISM_THEME_CATALOG__,');
+  parts.push('      themeCssById: __ORCA_PRISM_THEME_CSS_MAP__,');
+  parts.push('    });');
+  parts.push('    if (api) api.__buildHash = __ORCA_PRISM_BUILD_HASH__;');
   parts.push('    return { status: "injected", buildHash: __ORCA_PRISM_BUILD_HASH__, state: api?.state || null };');
   parts.push('  }');
   parts.push('  if (document.readyState === "loading") {');
@@ -102,6 +126,10 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   return {
     hash,
     config,
+    theme: resolved.theme,
+    catalog: resolved.catalogSummaries,
+    themeHash: resolved.themeHash,
+    warnings: resolved.warnings,
     script: parts.join('\n'),
   };
 }
@@ -117,6 +145,8 @@ export function buildRemoveScript() {
   }
   const style = document.getElementById("orca-prism-style");
   if (style) style.remove();
+  const themeVars = document.getElementById("orca-prism-theme-vars");
+  if (themeVars) themeVars.remove();
   const backdrop = document.getElementById("orca-prism-backdrop");
   if (backdrop) backdrop.remove();
   const clickRipples = document.getElementById("orca-prism-click-ripples");
@@ -181,6 +211,7 @@ export function buildRemoveScript() {
     document.querySelectorAll("[" + attr + "]").forEach((n) => n.removeAttribute(attr));
   }
   document.documentElement?.removeAttribute("data-orca-prism");
+  document.documentElement?.removeAttribute("data-orca-theme");
   return { removed: true, hadInstance };
 })();`;
 }

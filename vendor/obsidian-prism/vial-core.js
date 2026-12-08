@@ -3,6 +3,7 @@
  * Copyright (C) 2026 RMvdesi — Licensed under GNU General Public License v3.0 (GPL-3.0-only).
  * Modification (2026-12-08): Exported `formatTickTokens` on the UMD module object for unit verification.
  * Modification (2026-12-09): Added optional `crimson` accent tone and `empty` (0% glass-only) state for dual quota vials.
+ * Modification (2026-12-09): Added optional `customStops` (4 RGB/hex stops) via `u_useCustom`/`u_c0..u_c3` uniforms and 2D fallback while preserving warning states.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -246,6 +247,11 @@
     uniform vec4 u_bubbles[8];
     uniform vec2 u_bubShape[8];
     uniform vec3 u_ratios;
+    uniform float u_useCustom;
+    uniform vec3 u_c0;
+    uniform vec3 u_c1;
+    uniform vec3 u_c2;
+    uniform vec3 u_c3;
 
     const highp float CX = 34.0;
     const highp float R_OUT = 21.6;
@@ -394,6 +400,12 @@
           irisSea = mix(irisSea, vec3(0.768, 0.620, 0.992), smoothstep(0.70, 1.00, h));
           return mix(irisSea, crit, u_critical);
         }
+        if (u_useCustom > 0.5) {
+          vec3 custSea = mix(u_c0, u_c1, smoothstep(0.0, 0.38, h));
+          custSea = mix(custSea, u_c2, smoothstep(0.30, 0.78, h));
+          custSea = mix(custSea, u_c3, smoothstep(0.68, 1.00, h));
+          return mix(custSea, crit, u_critical);
+        }
         vec3 sea = mix(ION_DEEP, ION_SYS, smoothstep(0.0, 0.38, h));
         sea = mix(sea, ION_CONV, smoothstep(0.30, 0.78, h));
         sea = mix(sea, ION_TOOL, smoothstep(0.68, 1.00, h));
@@ -529,7 +541,9 @@
 
         vec3 ionBody;
         if (u_dark > 0.5) {
-          vec3 darkEdgeTint = mix(ION_DEEP * 0.84, CRIT_DEEP, u_critical);
+          vec3 baseDeep = (u_useCustom > 0.5 && u_accent < 0.5) ? u_c0 : ION_DEEP;
+          vec3 baseConv = (u_useCustom > 0.5 && u_accent < 0.5) ? u_c2 : ION_CONV;
+          vec3 darkEdgeTint = mix(baseDeep * 0.84, CRIT_DEEP, u_critical);
           vec3 deepBody = mix(darkEdgeTint, ionBase, 0.28 + 0.66 * nz);
           ionBody = deepBody * (0.72 + 0.26 * nz) * (0.88 + 0.18 * field);
           float horizonCrown = exp(-depthPx / 7.5) * (0.35 + 0.65 * nz);
@@ -537,7 +551,7 @@
           float subRim = smoothstep(2.4, 0.35, distIn) * smoothstep(-0.2, 0.5, distIn);
           ionBody = mix(ionBody, mix(surfTint, ION_HAZE, 0.30), subRim * 0.38);
           float bx = dx / 11.0, by = (px.y - (FLOOR_IN - 3.0)) / 3.6;
-          ionBody += mix(ION_CONV, CRIT_CONV, u_critical) * exp(-bx * bx - by * by) * 0.16;
+          ionBody += mix(baseConv, CRIT_CONV, u_critical) * exp(-bx * bx - by * by) * 0.16;
         } else {
           vec3 lightEdge = mix(DAY_ROYAL * 0.72, DAY_VIOLET * 0.68, u_critical);
           vec3 richBody = mix(lightEdge, ionBase, 0.32 + 0.68 * nz);
@@ -636,8 +650,10 @@
         float laserBlade = (1.0 - smoothstep(0.32, 0.95, dFront)) * boreMask;
         if (u_dark > 0.5) {
           float prismShift = smoothstep(0.05, 0.32, wSlopeAbs + abs(u_tilt) * 0.7);
-          vec3 baseBladeCol = mix(mix(ION_TOOL, ION_HAZE, 0.68), vec3(0.74, 0.82, 1.0), u_camp * 0.24);
-          vec3 prismBladeCol = mix(ION_CONV, mix(CAMP_ASTRAL, ION_TOOL, 0.5 + 0.5 * uIn), clamp((uIn + 1.0) * 0.5, 0.0, 1.0));
+          vec3 bladeHi = (u_useCustom > 0.5 && u_accent < 0.5) ? u_c3 : ION_TOOL;
+          vec3 bladeMid = (u_useCustom > 0.5 && u_accent < 0.5) ? u_c2 : ION_CONV;
+          vec3 baseBladeCol = mix(mix(bladeHi, ION_HAZE, 0.68), vec3(0.74, 0.82, 1.0), u_camp * 0.24);
+          vec3 prismBladeCol = mix(bladeMid, mix(CAMP_ASTRAL, bladeHi, 0.5 + 0.5 * uIn), clamp((uIn + 1.0) * 0.5, 0.0, 1.0));
           vec3 laserCol = mix(baseBladeCol, prismBladeCol, prismShift * (1.0 - u_critical) * 0.58);
           if (u_critical > 0.5) laserCol = mix(CRIT_TOOL, vec3(1.0, 0.97, 0.86), 0.48);
           layerOver(col, alpha, laserCol, laserHalo * 0.36);
@@ -797,6 +813,36 @@
     return String(Math.round(v));
   }
 
+  function parseColorRgb255(c) {
+    if (Array.isArray(c) && c.length >= 3) {
+      const r = Number(c[0]), g = Number(c[1]), b = Number(c[2]);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return [Math.max(0, Math.min(255, Math.round(r))), Math.max(0, Math.min(255, Math.round(g))), Math.max(0, Math.min(255, Math.round(b)))];
+      }
+      return null;
+    }
+    const s = String(c || '').trim();
+    if (s[0] === '#') {
+      const hex = s.slice(1);
+      if (hex.length === 3) return [parseInt(hex[0] + hex[0], 16), parseInt(hex[1] + hex[1], 16), parseInt(hex[2] + hex[2], 16)];
+      if (hex.length >= 6) return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+    const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) return [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+    return null;
+  }
+
+  function normalizeVialCustomStops(raw) {
+    if (!Array.isArray(raw) || raw.length !== 4) return null;
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      const rgb = parseColorRgb255(raw[i]);
+      if (!rgb) return null;
+      out.push(rgb);
+    }
+    return out;
+  }
+
   /**
    * 挂载 1:1 物理反重力 512K 光学水试管渲染器到指定 <canvas>
    */
@@ -809,6 +855,7 @@
     let useManualFill = false;
     let manualDark = options.isDark !== undefined ? Boolean(options.isDark) : true;
     let manualStreaming = options.streaming !== undefined ? Boolean(options.streaming) : false;
+    let manualCustomStops = normalizeVialCustomStops(options.customStops);
 
     const phys = createWaterVialPhysics({
       fill: manualFill,
@@ -847,10 +894,12 @@
           : rawPal === 'warm'
             ? 'amber'
             : 'cobalt';
+      const effCustomStops = raw.customStops !== undefined ? normalizeVialCustomStops(raw.customStops) : manualCustomStops;
       return {
         isDark: raw.isDark !== undefined ? Boolean(raw.isDark) : manualDark,
         lightPreset: raw.lightPreset || 'crystal',
         accentTone: effTone,
+        customStops: effCustomStops,
         camp: raw.camp === 'claude' ? 'claude' : 'gemini',
         critical: raw.critical !== undefined ? Boolean(raw.critical) : effFill >= 0.85,
         empty: Boolean(raw.empty),
@@ -922,6 +971,7 @@
           critical: ul('u_critical'), pendant: ul('u_pendant'), wetL: ul('u_wetL'), wetR: ul('u_wetR'),
           hoverSlice: ul('u_hoverSlice'), drops: ul('u_drops[0]'), bubbles: ul('u_bubbles[0]'),
           bubShape: ul('u_bubShape[0]'), ratios: ul('u_ratios'),
+          useCustom: ul('u_useCustom'), c0: ul('u_c0'), c1: ul('u_c1'), c2: ul('u_c2'), c3: ul('u_c3'),
         },
       };
     };
@@ -1010,8 +1060,9 @@
     const waveTexBuf = new Uint8Array(WAVE_NODES * 4);
     const snapBuf = {};
 
+    const stopsKey = (cs) => (cs ? cs.map((c) => `${c[0]},${c[1]},${c[2]}`).join(';') : '');
     const buildVisualSig = (st) =>
-      `${st.isDark ? 1 : 0}|${st.lightPreset}|${st.camp}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.hoveredSlice}|${st.maxTokens}|${st.fill.toFixed(4)}|${st.accentTone}`;
+      `${st.isDark ? 1 : 0}|${st.lightPreset}|${st.camp}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.hoveredSlice}|${st.maxTokens}|${st.fill.toFixed(4)}|${st.accentTone}|${stopsKey(st.customStops)}`;
 
     const notifyWake = () => {
       dirtyRender = true;
@@ -1095,6 +1146,8 @@
       }
 
       const tone = st.accentTone || 'cobalt';
+      const cs = st.customStops && tone === 'cobalt' && isDark ? st.customStops : null;
+      const rgbStr = (c, a) => (a === undefined ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`);
       const activeCols =
         tone === 'crimson'
           ? isDark ? ['#BE123C', '#E11D48', '#FB7185'] : ['#9F1239', '#BE123C', '#E11D48']
@@ -1104,7 +1157,9 @@
               ? isDark ? ['#B45309', '#D97706', '#FBBF24'] : ['#92400E', '#B45309', '#D97706']
               : tone === 'iris'
                 ? isDark ? ['#6D28D9', '#8B5CF6', '#C4B5FD'] : ['#5B21B6', '#7C3AED', '#9333EA']
-                : [isDark ? '#2A6EE8' : '#1D4ED8', isDark ? '#3186FF' : '#2563EB', isDark ? '#5CC6FC' : '#0284C7'];
+                : cs
+                  ? [rgbStr(cs[1]), rgbStr(cs[2]), rgbStr(cs[3])]
+                  : [isDark ? '#2A6EE8' : '#1D4ED8', isDark ? '#3186FF' : '#2563EB', isDark ? '#5CC6FC' : '#0284C7'];
       const majorSpecs = [
         { frac: 0.25, label: formatTickTokens(maxTok * 0.25), activeCol: activeCols[0] },
         { frac: 0.5, label: formatTickTokens(maxTok * 0.5), activeCol: activeCols[1] },
@@ -1209,8 +1264,10 @@
       const slope = Math.tan(tilt) * TUBE_IN_R;
       const isClaude = st.camp === 'claude';
       const isCrit = Boolean(st.critical);
+      const cs = st.customStops && !isCrit && tone === 'cobalt' && isDark ? st.customStops : null;
+      const rgbaC = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
       const tCol = (m, a, i, c) => (tone === 'mono' ? m : tone === 'amber' ? a : tone === 'iris' ? i : c);
-      const bladeCol = isCrit ? (isDark ? 'rgba(255, 236, 168, 0.94)' : 'rgba(234, 88, 12, 0.96)') : tCol(isDark ? 'rgba(244, 244, 245, 0.94)' : 'rgba(39, 39, 42, 0.96)', isDark ? 'rgba(253, 224, 71, 0.94)' : 'rgba(180, 83, 9, 0.96)', isDark ? 'rgba(221, 214, 254, 0.94)' : 'rgba(109, 40, 217, 0.96)', isDark ? 'rgba(176, 224, 255, 0.94)' : 'rgba(3, 105, 161, 0.96)');
+      const bladeCol = isCrit ? (isDark ? 'rgba(255, 236, 168, 0.94)' : 'rgba(234, 88, 12, 0.96)') : cs ? rgbaC(cs[3], 0.94) : tCol(isDark ? 'rgba(244, 244, 245, 0.94)' : 'rgba(39, 39, 42, 0.96)', isDark ? 'rgba(253, 224, 71, 0.94)' : 'rgba(180, 83, 9, 0.96)', isDark ? 'rgba(221, 214, 254, 0.94)' : 'rgba(109, 40, 217, 0.96)', isDark ? 'rgba(176, 224, 255, 0.94)' : 'rgba(3, 105, 161, 0.96)');
 
       ctx.save();
 
@@ -1244,7 +1301,9 @@
               ? (isDark ? [[0, 'rgba(69, 26, 3, 0.92)'], [0.45, 'rgba(180, 83, 9, 0.90)'], [1, 'rgba(251, 191, 36, 0.90)']] : [[0, 'rgba(146, 64, 14, 0.94)'], [0.52, 'rgba(217, 119, 6, 0.93)'], [1, 'rgba(245, 158, 11, 0.94)']])
               : tone === 'iris'
                 ? (isDark ? [[0, 'rgba(46, 16, 101, 0.92)'], [0.45, 'rgba(109, 40, 217, 0.90)'], [1, 'rgba(196, 181, 253, 0.90)']] : [[0, 'rgba(91, 33, 182, 0.94)'], [0.52, 'rgba(124, 58, 237, 0.93)'], [1, 'rgba(168, 85, 247, 0.94)']])
-                : isDark
+                : cs
+                  ? [[0, rgbaC(cs[0], 0.92)], [0.36, rgbaC(cs[1], 0.90)], [0.74, rgbaC(cs[2], 0.90)], [1, rgbaC(cs[3], 0.90)]]
+                  : isDark
                   ? [[0, 'rgba(15, 23, 58, 0.92)'], [0.36, isClaude ? 'rgba(32, 72, 180, 0.90)' : 'rgba(27, 73, 178, 0.90)'], [0.74, isClaude ? 'rgba(64, 132, 252, 0.90)' : 'rgba(49, 134, 255, 0.90)'], [1, 'rgba(92, 198, 252, 0.90)']]
                   : snap.fill >= 0.72
                     ? [[0, '#1D4ED8'], [0.55, '#4F46E5'], [1, '#7C3AED']]
@@ -1442,7 +1501,7 @@
           }
         }
         const effectiveFill = st.empty ? 0.0 : snap.fill;
-        const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.maxTokens}|${effectiveFill >= 0.238 ? 1 : 0}${effectiveFill >= 0.488 ? 1 : 0}${effectiveFill >= 0.738 ? 1 : 0}|${targetW}x${targetH}`;
+        const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${stopsKey(st.customStops)}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.maxTokens}|${effectiveFill >= 0.238 ? 1 : 0}${effectiveFill >= 0.488 ? 1 : 0}${effectiveFill >= 0.738 ? 1 : 0}|${targetW}x${targetH}`;
         if (sSig !== lastScaleSig && scaleTex && scaleCanvas && scaleCtx) {
           if (scaleCanvas.width !== targetW || scaleCanvas.height !== targetH) {
             scaleCanvas.width = targetW;
@@ -1469,6 +1528,14 @@
         gl.uniform1f(u.camp, st.camp === 'claude' ? 1.0 : 0.0);
         const accentNum = st.accentTone === 'crimson' ? 4.0 : st.accentTone === 'mono' ? 3.0 : st.accentTone === 'amber' ? 2.0 : st.accentTone === 'iris' ? 1.0 : 0.0;
         if (u.accent !== null && u.accent !== undefined) gl.uniform1f(u.accent, accentNum);
+        const csGl = st.customStops && accentNum < 0.5 ? st.customStops : null;
+        if (u.useCustom != null) gl.uniform1f(u.useCustom, csGl ? 1.0 : 0.0);
+        if (csGl) {
+          if (u.c0 != null) gl.uniform3f(u.c0, csGl[0][0] / 255, csGl[0][1] / 255, csGl[0][2] / 255);
+          if (u.c1 != null) gl.uniform3f(u.c1, csGl[1][0] / 255, csGl[1][1] / 255, csGl[1][2] / 255);
+          if (u.c2 != null) gl.uniform3f(u.c2, csGl[2][0] / 255, csGl[2][1] / 255, csGl[2][2] / 255);
+          if (u.c3 != null) gl.uniform3f(u.c3, csGl[3][0] / 255, csGl[3][1] / 255, csGl[3][2] / 255);
+        }
         gl.uniform1f(u.critical, st.critical ? 1.0 : 0.0);
         gl.uniform1f(u.pendant, snap.streaming ? snap.pendantSize : 0.0);
         const rt = st.ratios;
@@ -1531,6 +1598,24 @@
       },
       setTheme(isDark) {
         manualDark = Boolean(isDark);
+        notifyWake();
+      },
+      setState(next = {}) {
+        if (!next || typeof next !== 'object') return;
+        if (next.isDark !== undefined) manualDark = Boolean(next.isDark);
+        if (next.streaming !== undefined) {
+          manualStreaming = Boolean(next.streaming);
+          phys.setStreaming(manualStreaming);
+        }
+        if (next.fill !== undefined) {
+          manualFill = clampFillVal(next.fill);
+          useManualFill = true;
+          phys.setTargetFill(manualFill);
+        }
+        if (next.customStops !== undefined) {
+          manualCustomStops = normalizeVialCustomStops(next.customStops);
+          lastScaleSig = '';
+        }
         notifyWake();
       },
       wake() {

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "cyber-jade",
+  "name": "翡翠深海",
+  "nameEn": "Cyber Jade",
+  "description": "Deep teal-obsidian smoked glass with emerald-aqua spectrum and an animated SVG Jade Koi sprite pack.",
+  "mode": "dark",
+  "previewSwatches": ["#2DD4BF", "#38BDF8", "#34D399", "#A7F3D0"],
+  "colors": {
+    "bg0": "#060B0C",
+    "bg1": "#080F11",
+    "bg2": "#0B1417",
+    "bg3": "#101C20",
+    "bg4": "#16262B",
+    "glass": "rgba(14, 24, 27, 0.79)",
+    "glassHover": "rgba(20, 35, 39, 0.78)",
+    "sidebar": "rgba(7, 13, 15, 0.78)",
+    "panel": "rgba(15, 25, 29, 0.74)",
+    "popover": "rgba(12, 22, 26, 0.94)",
+    "popoverDeep": "rgba(7, 14, 17, 0.96)",
+    "well": "rgba(5, 11, 13, 0.92)",
+    "statusBg0": "rgba(9, 17, 20, 0.88)",
+    "statusBg1": "rgba(6, 11, 13, 0.94)",
+    "hairline": "rgba(167, 243, 208, 0.10)",
+    "hairlineStrong": "rgba(167, 243, 208, 0.16)",
+    "text": "#ECFDF9",
+    "textStrong": "#F4FFFD",
+    "textMuted": "#83A5A2",
+    "accent": "#2DD4BF",
+    "accent2": "#38BDF8",
+    "accentGlow": "rgba(45, 212, 191, 0.44)",
+    "accentBorder": "rgba(45, 212, 191, 0.34)",
+    "accentSoft": "rgba(45, 212, 191, 0.14)",
+    "backdropRadial": "rgba(13, 108, 102, 0.22)",
+    "rippleInk": "#7E9C9C",
+    "rippleWave": "#99F6E4",
+    "clickPrimary": "#2DD4BF",
+    "clickSecondary": "#38BDF8",
+    "tok0": "#2DD4BF",
+    "tok1": "#38BDF8",
+    "tok2": "#34D399",
+    "vial0": "#052422",
+    "vial1": "#0F766E",
+    "vial2": "#14B8A6",
+    "vial3": "#5EEAD4",
+    "effort0": "#14B8A6",
+    "effort1": "#38BDF8",
+    "effort2": "#0F766E",
+    "effort3": "#5EEAD4",
+    "hudBg0": "rgba(8, 17, 20, 0.96)",
+    "hudBg1": "rgba(11, 22, 26, 0.94)",
+    "hudBg2": "rgba(6, 12, 15, 0.97)",
+    "hudCloud0": "rgba(45, 212, 191, 0.24)",
+    "hudCloud1": "rgba(56, 189, 248, 0.20)",
+    "hudCloud2": "rgba(52, 211, 153, 0.18)",
+    "hudStar": "rgba(218, 255, 248, 1)",
+    "hudStarHalo": "rgba(45, 212, 191, 1)"
+  },
+  "spectrum": {
+    "stops": ["#2DD4BF", "#38BDF8", "#34D399", "#A7F3D0"],
+    "horizon": ["#052629", "#0D9488", "#2DD4BF", "#A7F3D0"],
+    "rimStops": [
+      [0, "rgba(236,253,249,.96)"],
+      [0.24, "#2DD4BF"],
+      [0.52, "#38BDF8"],
+      [0.76, "#34D399"],
+      [0.92, "#A7F3D0"],
+      [1, "rgba(167,243,208,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#052422", "#0F766E", "#14B8A6", "#5EEAD4"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#14B8A6", "#38BDF8", "#0F766E", "#5EEAD4"],
+    "starColor": "#CCFBF1"
+  },
+  "mascot": {
+    "mode": "sprite-pack",
+    "name": "翡翠锦鲤",
+    "width": 56,
+    "height": 44,
+    "pixelated": false,
+    "states": {
+      "idle": {
+        "frames": [
+          "assets/cyber-jade/idle-0.svg",
+          "assets/cyber-jade/idle-1.svg",
+          "assets/cyber-jade/idle-2.svg"
+        ],
+        "fps": 4,
+        "width": 56,
+        "height": 44
+      },
+      "typing": {
+        "frames": [
+          "assets/cyber-jade/typing-0.svg",
+          "assets/cyber-jade/typing-1.svg"
+        ],
+        "fps": 6,
+        "width": 56,
+        "height": 44
+      },
+      "working": {
+        "frames": [
+          "assets/cyber-jade/working-0.svg",
+          "assets/cyber-jade/working-1.svg",
+          "assets/cyber-jade/working-2.svg"
+        ],
+        "fps": 7,
+        "width": 56,
+        "height": 44
+      },
+      "sleep": {
+        "frames": [
+          "assets/cyber-jade/sleep-0.svg",
+          "assets/cyber-jade/sleep-1.svg"
+        ],
+        "fps": 2,
+        "width": 56,
+        "height": 44
+      }
+    }
+  }
+}

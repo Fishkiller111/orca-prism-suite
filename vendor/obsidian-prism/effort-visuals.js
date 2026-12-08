@@ -11,6 +11,8 @@
  * Modification (2026-12-08): Extracted the pure starfield particle math, color/gradient
  * resolvers, continuous braking motion physics, and Claude pixel-matrix dither renderer
  * into a zero-side-effect UMD module (`__agEffortVisuals`) for Orca Prism Suite.
+ * Modification (2026-12-09): Added optional `customStops` theme color override parameter to
+ * `fillColorFor`, `fillBackgroundFor`, and `valueColorFor` while preserving default behavior.
  */
 (function (root, factory) {
   'use strict';
@@ -227,23 +229,35 @@
     cobalt: ['#1d4ed8', '#2563eb', '#0284c7', '#38bdf8'],
   };
 
-  function fillColorFor(pct, startOverride, endOverride, isClaude, accentOverride) {
+  function normalizeEffortStops(raw) {
+    if (!Array.isArray(raw) || raw.length < 3) return null;
+    for (var i = 0; i < 3; i += 1) {
+      if (typeof raw[i] !== 'string' || !/^#[0-9a-f]{6}$/i.test(raw[i].trim())) return null;
+    }
+    var hi = typeof raw[3] === 'string' && /^#[0-9a-f]{6}$/i.test(raw[3].trim()) ? raw[3].trim() : raw[1].trim();
+    return [raw[0].trim(), raw[1].trim(), raw[2].trim(), hi];
+  }
+
+  function fillColorFor(pct, startOverride, endOverride, isClaude, accentOverride, customStops) {
     var p = clamp01(pct);
     var start = typeof startOverride === 'number' && Number.isFinite(startOverride) ? startOverride : ENERGY_START;
     var end = typeof endOverride === 'number' && Number.isFinite(endOverride) ? endOverride : ENERGY_END;
     var tone = accentOverride || resolvePrismAccentTone(null, null);
+    var cs = !isClaude && (tone === 'follow' || tone === 'default') ? normalizeEffortStops(customStops) : null;
     var tp =
       tone === 'mono' || (!isClaude && TONE_PAL[tone])
         ? TONE_PAL[tone]
-        : isClaude
-          ? ['#71717a', '#a78bfa', '#704ea2']
-          : ['#4d93f8', '#9333ea', '#4c1d95'];
+        : cs
+          ? cs
+          : isClaude
+            ? ['#71717a', '#a78bfa', '#704ea2']
+            : ['#4d93f8', '#9333ea', '#4c1d95'];
     if (p <= start + 1e-6) return tp[0];
     if (p <= end + 1e-6) return mixHex(tp[0], tp[1], (p - start) / Math.max(1e-6, end - start));
     return mixHex(tp[1], tp[2], (p - end) / Math.max(1e-6, 1 - end));
   }
 
-  function fillBackgroundFor(pct, startOverride, endOverride, isClaude, accentOverride) {
+  function fillBackgroundFor(pct, startOverride, endOverride, isClaude, accentOverride, customStops) {
     var p = clamp01(pct);
     var start = typeof startOverride === 'number' && Number.isFinite(startOverride) ? startOverride : ENERGY_START;
     var end = typeof endOverride === 'number' && Number.isFinite(endOverride) ? endOverride : ENERGY_END;
@@ -262,24 +276,28 @@
     if (TONE_PAL[tone]) {
       return lg + ' ' + TONE_PAL[tone][0] + ' 0%, ' + fillColorFor(p, start, end, false, tone) + ' 100%)';
     }
-    if (p <= start + 1e-6) return '#4d93f8';
-    var ec = fillColorFor(p, start, end, false, 'follow');
+    var cs = normalizeEffortStops(customStops);
+    var c0 = cs ? cs[0] : '#4d93f8';
+    var c1 = cs ? cs[1] : '#9333ea';
+    if (p <= start + 1e-6) return c0;
+    var ec = fillColorFor(p, start, end, false, 'follow', cs);
     var sb = start > 0 ? Math.round((start / p) * 100) : 0;
-    var pre = lg + ' #4d93f8 0%,' + (sb > 0 ? ' #4d93f8 ' + sb + '%,' : '');
+    var pre = lg + ' ' + c0 + ' 0%,' + (sb > 0 ? ' ' + c0 + ' ' + sb + '%,' : '');
     return p <= end + 1e-6
       ? pre + ' ' + ec + ' 100%)'
-      : pre + ' #9333ea ' + Math.round((end / p) * 100) + '%, ' + ec + ' 100%)';
+      : pre + ' ' + c1 + ' ' + Math.round((end / p) * 100) + '%, ' + ec + ' 100%)';
   }
 
-  function valueColorFor(label, index, count, isMax, hasOffFirst, isClaude, accentOverride) {
+  function valueColorFor(label, index, count, isMax, hasOffFirst, isClaude, accentOverride, customStops) {
     if (isOffLevel(label)) return '';
     var n = Number(count) || 0;
     if (n <= 1) return '';
     var tone = accentOverride || resolvePrismAccentTone(null, null);
     if (tone === 'mono') return '';
     var tp = !isClaude && TONE_PAL[tone];
-    var lo = isClaude ? '#94a3b8' : tp ? tp[1] : '#4d93f8';
-    var hi = isClaude ? '#c4b5fd' : tp ? tp[3] : '#8b5cf6';
+    var cs = !isClaude && !tp ? normalizeEffortStops(customStops) : null;
+    var lo = isClaude ? '#94a3b8' : tp ? tp[1] : cs ? cs[0] : '#4d93f8';
+    var hi = isClaude ? '#c4b5fd' : tp ? tp[3] : cs ? cs[3] : '#8b5cf6';
     if (isMax || index === n - 1) return hi;
     var idx = typeof index === 'number' && index >= 0 ? index : 0;
     var first = hasOffFirst ? 1 : 0;

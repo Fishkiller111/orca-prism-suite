@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="44" viewBox="0 0 56 44" fill="none">
+  <defs>
+    <linearGradient id="koiBody" x1="10" y1="13" x2="46" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="48%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="koiFin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.48"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="28" cy="39" rx="15" ry="2.3" fill="#0D9488" fill-opacity="0.20"/>
+  <path d="M40 21 C47 12, 54 15, 51 21 C48 22, 46 22, 46 23 C48 24, 51 27, 51 31 C47 34, 43 29, 40 23 Z" fill="url(#koiFin)"/>
+  <path d="M22 13 C28 6, 36 8, 37 14 C32 13, 26 13, 22 13 Z" fill="url(#koiFin)"/>
+  <path d="M10 21 C13 12, 28 10, 41 19 C42 20, 42 22, 41 23 C29 32, 14 30, 10 21 Z" fill="url(#koiBody)"/>
+  <path d="M20 14 C24 13, 28 15, 26 19 C23 21, 18 19, 20 14 Z" fill="#ECFDF5" fill-opacity="0.74"/>
+  <path d="M30 17 C34 16, 37 19, 35 22 C32 23, 28 21, 30 17 Z" fill="#38BDF8" fill-opacity="0.58"/>
+  <path d="M19 24 C24 27, 28 31, 24 33 C20 33, 17 28, 17 25 Z" fill="url(#koiFin)"/>
+  <path d="M11 22 C7 22, 5 24, 4 27" stroke="#5EEAD4" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M12 24 C8 26, 6 28, 6 31" stroke="#38BDF8" stroke-width="1.1" stroke-linecap="round"/>
+  <circle cx="15.5" cy="19" r="2.2" fill="#061417"/>
+  <circle cx="14.9" cy="18.3" r="0.75" fill="#ECFEFF"/>
+  <circle cx="8" cy="11" r="1.6" fill="#99F6E4" fill-opacity="0.82"/>
+</svg>

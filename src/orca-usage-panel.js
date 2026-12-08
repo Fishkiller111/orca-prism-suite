@@ -274,6 +274,8 @@
     var forecastApi = opts.forecastApi || G.__ORCA_PRISM_USAGE_FORECAST__ || null;
     var config = opts.config && typeof opts.config === 'object' ? { ...opts.config } : {};
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return config; };
+    var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
+    var cachedTheme = null;
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
     var isMotionReduced = typeof opts.isMotionReduced === 'function' ? opts.isMotionReduced : function () { return false; };
     var runGuardedMut = typeof opts.runGuardedMut === 'function' ? opts.runGuardedMut : function (fn) { return fn(); };
@@ -283,9 +285,24 @@
         destroy: function () {},
         updateConfig: function () {},
         refresh: function () {},
+        refreshTheme: function () {},
         sync: function () {},
         getState: function () { return { mounted: false }; },
       };
+    }
+
+    function colorWithAlpha(raw, alpha, fallbackRgb) {
+      var s = String(raw || '').trim();
+      var rgb = fallbackRgb;
+      if (s[0] === '#') {
+        var h = s.slice(1);
+        if (h.length === 3) rgb = [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+        else if (h.length >= 6) rgb = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      } else {
+        var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+        if (m) rgb = [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+      }
+      return 'rgba(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ', ' + alpha + ')';
     }
 
     var destroyed = false;
@@ -890,13 +907,14 @@
 
       var dark = isDarkTheme();
       var t = isMotionReduced() ? 0 : (nowTs || 0) * 0.001;
+      var thCols = (cachedTheme || safe(getTheme) || {}).colors || {};
 
       // Deep smoked-obsidian cosmic backdrop gradient
       var baseGrad = ctx.createLinearGradient(0, 0, w, h);
       if (dark) {
-        baseGrad.addColorStop(0, 'rgba(10, 12, 20, 0.96)');
-        baseGrad.addColorStop(0.55, 'rgba(13, 16, 26, 0.94)');
-        baseGrad.addColorStop(1, 'rgba(9, 11, 18, 0.97)');
+        baseGrad.addColorStop(0, thCols.hudBg0 || 'rgba(10, 12, 20, 0.96)');
+        baseGrad.addColorStop(0.55, thCols.hudBg1 || 'rgba(13, 16, 26, 0.94)');
+        baseGrad.addColorStop(1, thCols.hudBg2 || 'rgba(9, 11, 18, 0.97)');
       } else {
         baseGrad.addColorStop(0, 'rgba(241, 245, 252, 0.96)');
         baseGrad.addColorStop(1, 'rgba(229, 236, 248, 0.96)');
@@ -915,9 +933,9 @@
         c2 = 'rgba(234, 88, 12, 0.16)';
         c3 = 'rgba(99, 102, 241, 0.14)';
       } else {
-        c1 = 'rgba(56, 189, 248, 0.22)';
-        c2 = 'rgba(99, 102, 241, 0.20)';
-        c3 = 'rgba(168, 85, 247, 0.16)';
+        c1 = thCols.hudCloud0 || 'rgba(56, 189, 248, 0.22)';
+        c2 = thCols.hudCloud1 || 'rgba(99, 102, 241, 0.20)';
+        c3 = thCols.hudCloud2 || 'rgba(168, 85, 247, 0.16)';
       }
 
       var drift1 = Math.sin(t * 0.55) * w * 0.08;
@@ -937,11 +955,11 @@
 
       // Subtle horizon aurora ribbon across the top edge
       var ribbon = ctx.createLinearGradient(0, 0, w, 0);
-      ribbon.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      ribbon.addColorStop(0, colorWithAlpha(c1, 0, [56, 189, 248]));
       ribbon.addColorStop(0.25, c1);
       ribbon.addColorStop(0.6, c2);
       ribbon.addColorStop(0.85, c3);
-      ribbon.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ribbon.addColorStop(1, colorWithAlpha(c3, 0, [168, 85, 247]));
       ctx.fillStyle = ribbon;
       ctx.fillRect(0, 0, w, 2.5);
 
@@ -956,7 +974,7 @@
         ctx.beginPath();
         ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
         ctx.fillStyle = dark
-          ? 'rgba(232, 242, 255, ' + alpha.toFixed(3) + ')'
+          ? colorWithAlpha(thCols.hudStar, alpha.toFixed(3), [232, 242, 255])
           : 'rgba(79, 70, 229, ' + alpha.toFixed(3) + ')';
         ctx.fill();
 
@@ -967,7 +985,7 @@
             ? 'rgba(251, 113, 133, ' + (alpha * 0.28).toFixed(3) + ')'
             : hudStatus === 'tight'
               ? 'rgba(251, 191, 36, ' + (alpha * 0.28).toFixed(3) + ')'
-              : 'rgba(125, 211, 252, ' + (alpha * 0.28).toFixed(3) + ')';
+              : colorWithAlpha(thCols.hudStarHalo, (alpha * 0.28).toFixed(3), [125, 211, 252]);
           ctx.fill();
         }
       }
@@ -1414,6 +1432,13 @@
         if (destroyed) return;
         fetchRateLimits();
         sync();
+      },
+      refreshTheme: function (nextTheme) {
+        if (destroyed) return;
+        if (nextTheme !== undefined) cachedTheme = nextTheme;
+        if (hudVisible && hudCanvasEl && hudCtx) {
+          drawHudCanvas(typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+        }
       },
       sync: sync,
       getState: function () {

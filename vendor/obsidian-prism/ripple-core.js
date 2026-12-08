@@ -1,3 +1,9 @@
+/*
+ * Vendored from RMvdesi/obsidian-prism (native-plugin/ripple-core.js)
+ * Copyright (C) 2026 RMvdesi — Licensed under GNU General Public License v3.0 (GPL-3.0-only).
+ * Modification (2026-12-09): Added optional `customSpectrum` (4 RGB stops) and `customHorizon` (4 RGB stops)
+ * overrides for multi-theme WebGL2 and Canvas 2D rendering while preserving full backward compatibility.
+ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.__agCsRippleCore = factory();
@@ -141,9 +147,30 @@
     4: [[120, 53, 15], [180, 83, 9], [217, 119, 6], [234, 88, 12]],
     5: [[30, 41, 59], [51, 65, 85], [71, 85, 105], [100, 116, 139]],
   };
-  function spectrumRgb(t, out, dark = true, spectrumCode = 0) {
+  function normalizeCustomStops4(raw) {
+    if (!Array.isArray(raw) || raw.length !== 4) return null;
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      const c = raw[i];
+      if (Array.isArray(c) && c.length >= 3) {
+        const r = Number(c[0]), g = Number(c[1]), b = Number(c[2]);
+        if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null;
+        out.push([M.max(0, M.min(255, M.round(r))), M.max(0, M.min(255, M.round(g))), M.max(0, M.min(255, M.round(b)))]);
+      } else {
+        const parsed = parseCssColorToRgb(c);
+        if (!parsed) return null;
+        out.push(parsed);
+      }
+    }
+    return out;
+  }
+  function customStopsKey(stops) {
+    if (!stops) return '';
+    return stops.map((c) => `${c[0]},${c[1]},${c[2]}`).join('|');
+  }
+  function spectrumRgb(t, out, dark = true, spectrumCode = 0, customStops = null) {
     const bank = dark === false ? GLYPH_SPECTRA_LIGHT : GLYPH_SPECTRA_DARK;
-    const stops = bank[spectrumCode] || (dark === false ? SPECTRUM_LIGHT : SPECTRUM);
+    const stops = customStops || bank[spectrumCode] || (dark === false ? SPECTRUM_LIGHT : SPECTRUM);
     let f = (t - M.floor(t)) * 4;
     const i = M.min(3, M.floor(f));
     f -= i;
@@ -671,7 +698,8 @@ color = vec4(rgb * a, a);
   }
   function packFieldDrawParams(pal, rd) {
     const amb = clampFinite(pal.ambientIntensity, 1, 0, 1), sc = Number(pal.spectrumCode ?? 0);
-    const st = getGlyphSpectrumStops(pal.dark, sc), au = pal.aura?.active ? pal.aura : null;
+    const customStops = normalizeCustomStops4(pal.customSpectrum);
+    const st = customStops || getGlyphSpectrumStops(pal.dark, sc), au = pal.aura?.active ? pal.aura : null;
     const neb = pal.nebula, nL = pal.nebulaLiftScale ?? 1;
     const mkN = (b) => (b ? [b.x * rd, b.y * rd, b.radius * rd, b.strength * amb] : [0, 0, 1, 0]);
     const n255 = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
@@ -846,6 +874,7 @@ color = vec4(rgb * a, a);
         const isLight = palette.dark === false;
         const amb = Number.isFinite(Number(palette.ambientIntensity)) ? M.max(0, M.min(1, Number(palette.ambientIntensity))) : 1;
         const specCode = Number(palette.spectrumCode ?? 0);
+        const customSpec = normalizeCustomStops4(palette.customSpectrum);
         const aura = readAura(palette);
         const auraStrength = aura.strength * amb;
         const auraOn = auraStrength > 0.001;
@@ -936,7 +965,7 @@ color = vec4(rgb * a, a);
                   const s = u * u * (3 - 2 * u);
                   const wi = s * (0.30 + 0.70 * s) * lb.s;
                   const nang = M.atan2(ndy, ndx + 1e-5) / TAU;
-                  spectrumRgb(lb.hue + nang * 0.22 - rn * 0.26, nebSampleRgb, !isLight, specCode);
+                  spectrumRgb(lb.hue + nang * 0.22 - rn * 0.26, nebSampleRgb, !isLight, specCode, customSpec);
                   wNeb += wi;
                   nebR += nebSampleRgb[0] * wi;
                   nebG += nebSampleRgb[1] * wi;
@@ -956,8 +985,8 @@ color = vec4(rgb * a, a);
             if (total > 0.0001) {
               const capped = M.min(RIPPLE.prismCap, total);
               const mixAmt = isLight ? M.min(0.96, capped * 1.36) : capped;
-              if (auraT > 0) spectrumRgb(auraHue, auraTintRgb, !isLight, specCode);
-              if (prismT > 0) spectrumRgb((packed & 31) / HUE_LEVELS, prismTintRgb, !isLight, specCode);
+              if (auraT > 0) spectrumRgb(auraHue, auraTintRgb, !isLight, specCode, customSpec);
+              if (prismT > 0) spectrumRgb((packed & 31) / HUE_LEVELS, prismTintRgb, !isLight, specCode, customSpec);
               const nr = wNeb > 0.0001 ? nebR / wNeb : 0;
               const ng = wNeb > 0.0001 ? nebG / wNeb : 0;
               const nb = wNeb > 0.0001 ? nebB / wNeb : 0;
@@ -1056,7 +1085,7 @@ color = vec4(rgb * a, a);
       { x: 0, y: 0, radius: 1, strength: 0, hue: 0 },
       { x: 0, y: 0, radius: 1, strength: 0, hue: 0 },
     ];
-    const effective = { dark: true, ink: [0, 0, 0], wave: [0, 0, 0], fontFamily: 'monospace', aura: null, nebula: nebulaState, prismStrength: 1, auraPhase: 0, ambientIntensity: 1, spectrumCode: 0, alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1, cloudDriftPx: 0, breathSinW: 0, breathCosW: 1 };
+    const effective = { dark: true, ink: [0, 0, 0], wave: [0, 0, 0], fontFamily: 'monospace', aura: null, nebula: nebulaState, prismStrength: 1, auraPhase: 0, ambientIntensity: 1, spectrumCode: 0, customSpectrum: null, alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1, cloudDriftPx: 0, breathSinW: 0, breathCosW: 1 };
     let lastNebulaEnabled = true, instanceZones = normalizeZones(options && options.calmZones);
     let appliedKey = null, lastZonesRef = null, lastZonesNormalized = [];
     let lastTick = -1, lastDrift = -1, lastDraw = -Infinity, glowing = false, prismBurst = 0, stale = true;
@@ -1162,6 +1191,7 @@ color = vec4(rgb * a, a);
       effective.aura = ambient <= 0.001 ? null : (palette.aura || null);
       effective.ambientIntensity = ambient;
       effective.spectrumCode = specCode;
+      effective.customSpectrum = normalizeCustomStops4(palette.customSpectrum);
       effective.alphaScale = cl01(palette.alphaScale, c ? (ambient <= 0.001 ? 0 : 0.85) : 1);
       effective.nebulaLiftScale = cl01(palette.nebulaLiftScale, c ? 0.75 : 1);
       effective.auraLiftScale = cl01(palette.auraLiftScale, c ? 0.75 : 1);
@@ -1786,12 +1816,26 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
   const _HHA = { 0: [.19956, .36224, .92312], 1: [.635, .247, .141], 5: [.267, .318, .4] };
   const _HG3 = 'baseA,baseB,prismA,prismB,lightA,lightB,surgeLead,chimeLead,hotAnchor,semA,semB'.split(',');
   const _uCap = (k) => 'u' + k[0].toUpperCase() + k.slice(1);
-  function computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode) {
+  function computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode, customHorizon = null) {
     const sp = surge > 1e-4 ? M.min(1, M.max(0, surge)) : 0, cp = surge < -1e-4 ? M.min(1, M.max(0, -surge)) : 0;
     const p1m = sp > 0 ? M.pow(1 - sp, 1.45) : cp > 0 ? M.pow(1 - cp, 1.35) : 1;
     const sc = M.max(0, M.min(6, M.round(Number(spectrumCode) || 0))), semId = M.floor((Number(semanticCode) || 0) + .001);
     const bd = _H_BASE_D[sc] || _H_BASE_D[0], pd = _H_PRISM_D[sc] || _H_PRISM_D[0], ld = _H_LIGHT[sc] || _H_LIGHT[0];
     const semPair = (dark ? _H_SEM_D : _H_SEM_L)[semId < 1.5 ? 1 : semId < 2.5 ? 2 : 3];
+    const ch = normalizeCustomStops4(customHorizon);
+    if (ch && dark) {
+      const n255 = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
+      const c1 = n255(ch[1]), c2 = n255(ch[2]), c3 = n255(ch[3]);
+      const chimeC = [M.min(1, c3[0] * 0.65 + 0.35), M.min(1, c3[1] * 0.65 + 0.35), M.min(1, c3[2] * 0.65 + 0.35)];
+      return {
+        pre0: [sp > 0 ? M.sin(sp * M.PI) * (1 - .32 * sp) : cp > 0 ? M.sin(cp * M.PI) * (1 - .28 * cp) : 0, sp > 0 ? 1.15 * (1 - p1m) : cp > 0 ? .04 + .43 * (1 - p1m) : 0, cp > 0 ? .7 * p1m + .04 : 0, M.pow(M.max(0, M.min(1, presence)), .68)],
+        pre1: [semId, semId > .5 ? M.max(0, M.min(1, 1 - (semanticCode - semId) / .98)) : 0, prism, .6 * (1 + .08 * (speed - 1))],
+        modes: [1, 1, ld[0], 0],
+        baseA: c1, baseB: c2, prismA: c2, prismB: c3, lightA: ld[1], lightB: ld[2],
+        surgeLead: c3, chimeLead: chimeC, hotAnchor: c1,
+        semA: semPair[0], semB: semPair[1],
+      };
+    }
     return {
       pre0: [sp > 0 ? M.sin(sp * M.PI) * (1 - .32 * sp) : cp > 0 ? M.sin(cp * M.PI) * (1 - .28 * cp) : 0, sp > 0 ? 1.15 * (1 - p1m) : cp > 0 ? .04 + .43 * (1 - p1m) : 0, cp > 0 ? .7 * p1m + .04 : 0, M.pow(M.max(0, M.min(1, presence)), .68)],
       pre1: [semId, semId > .5 ? M.max(0, M.min(1, 1 - (semanticCode - semId) / .98)) : 0, sc === 5 ? prism * .28 : prism, .6 * (1 + .08 * (speed - 1))],
@@ -1818,9 +1862,9 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
     return {
       mode: 'webgl2', build, isContextLost: () => Boolean(gl.isContextLost?.()),
       clear() { if (!prog || gl.isContextLost?.()) return; gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); },
-      draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0) {
+      draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0, extraOpts = null) {
         if (!prog || gl.isContextLost?.()) return;
-        const hu = computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode);
+        const hu = computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode, extraOpts?.customHorizon || null);
         gl.viewport(0, 0, w, h); gl.useProgram(prog);
         gl.uniform2f(u.uRes, w, h); u1(u.uDpr, dpr); u1(u.uTime, timeSec);
         u1(u.uDark, dark ? 1 : 0); u1(u.uReach, reach); u1(u.uIntensity, intensity);
@@ -1833,12 +1877,15 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
       dispose(keep) { free(); if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {} },
     };
   }
-  function sampleHorizonTone2D(spectrumCode, semanticCode, dark, phase, out) {
+  function sampleHorizonTone2D(spectrumCode, semanticCode, dark, phase, out, customHorizon = null) {
     const w = 0.5 + 0.5 * M.sin(phase * TAU);
     const s = (r, g, b) => { out[0] = r; out[1] = g; out[2] = b; return out; };
     if (semanticCode === 1) return dark ? s(242 + 8 * w, 184 + 28 * w, 75 + 47 * w) : s(217 - 37 * w, 119 - 36 * w, 6 + 3 * w);
     if (semanticCode === 2) return dark ? s(217 - 41 * w, 88 - 28 * w, 93 - 25 * w) : s(220 - 62 * w, 38 - 10 * w, 38 - 8 * w);
     if (semanticCode >= 3) return dark ? s(80 + 12 * w, 190 + 8 * w, 147 + 105 * w) : s(5 - 3 * w, 150 - 18 * w, 105 + 94 * w);
+    if (customHorizon && dark) {
+      return spectrumRgb(phase, out, true, 0, customHorizon);
+    }
     if (spectrumCode === 6) return horizonPrismRgb(phase, out, 2);
     if (spectrumCode === 5) return dark ? s(158 + 58 * w, 168 + 56 * w, 185 + 52 * w) : s(68 + 38 * w, 81 + 40 * w, 102 + 43 * w);
     if (spectrumCode === 4) return dark ? s(209 + 33 * w, 139 + 45 * w, 51 + 24 * w) : s(217 - 37 * w, 119 - 36 * w, 6 + 3 * w);
@@ -1859,14 +1906,15 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
         if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
         else if (canvas.width > 0 && canvas.height > 0) { ensureImage(canvas.width, canvas.height); pixels.fill(0); ctx.putImageData(image, 0, 0); }
       },
-      draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0) {
+      draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0, extraOpts = null) {
         if (!w || !h) return;
         ensureImage(w, h); pixels.fill(0);
         const { max, min, sin, exp, pow, round, abs, floor, sqrt, log } = M;
         const cl01 = (v) => max(0, min(1, v)), cl255 = (v) => round(min(255, max(0, v))) & 255;
-        const sTone = (dk, ph, out) => sampleHorizonTone2D(spectrumCode, semanticCode, dk, ph, out);
+        const custH = normalizeCustomStops4(extraOpts?.customHorizon);
+        const sTone = (dk, ph, out) => sampleHorizonTone2D(spectrumCode, semanticCode, dk, ph, out, custH);
         const rEff = max(0.01, reach), stretchScale = 1 + 0.08 * (speed - 1), surgeUp = max(0, surge);
-        const effPrism = spectrumCode === 5 ? prism * 0.28 : prism, hasPrism = effPrism > 0.0001, hasSurge = abs(surge) > 0.0001, customMode = spectrumCode > 0 || semanticCode > 0;
+        const effPrism = spectrumCode === 5 ? prism * 0.28 : prism, hasPrism = effPrism > 0.0001, hasSurge = abs(surge) > 0.0001, customMode = Boolean(custH) || spectrumCode > 0 || semanticCode > 0;
         const dprS = max(0.5, dpr), cssW = w / dprS, cssH = h / dprS, step = max(1, round(dpr));
         const effPresL = dark ? presence : pow(cl01(presence), 0.68), washGainL = dark ? 1 : (1.02 + 0.6 * cl01(intensity)), darkBreathMod = dark ? (0.68 + 0.56 * cl01(intensity)) : 1;
         const sp0 = surge > 0.0001 ? min(1, surge) : 0, cp0 = surge < -0.0001 ? min(1, -surge) : 0;
@@ -1986,12 +2034,13 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
     };
     const aAura = { ...bAura };
     let bSpec = opts.spectrum !== undefined ? String(opts.spectrum) : (opts.accent !== undefined ? String(opts.accent) : null);
+    let bCustomHorizon = normalizeCustomStops4(opts.customHorizon);
     let bSem = opts.semantic !== undefined ? String(opts.semantic) : 'none', bAmb = clampFinite(opts.ambientIntensity, 1, 0, 1);
     let aSpec = bSpec || 'default', aSem = bSem, aAmb = bAmb;
-    let hasCust = Boolean(extRen) || opts.reach !== undefined || opts.prism !== undefined || opts.surge !== undefined || opts.speed !== undefined;
+    let hasCust = Boolean(extRen) || Boolean(bCustomHorizon) || opts.reach !== undefined || opts.prism !== undefined || opts.surge !== undefined || opts.speed !== undefined;
     let startMs = null, lastClk = null, lastRaw = null, flowSec = 0, lastDraw = -Infinity;
     let lDark = null, lStr = -1, lReach = -1, lPrism = -1, lSurge = -9, lSpeed = -1;
-    let lSpec = -1, lSem = -1, semMix = 0, holdSem = 0, clrZ = false, stale = true, slp = false;
+    let lSpec = -1, lSem = -1, lCustH = '', semMix = 0, holdSem = 0, clrZ = false, stale = true, slp = false;
     const onCL = (e) => { e?.preventDefault?.(); try { opts?.onContextLost?.(e); } catch {} };
     const onCR = () => { try { ren?.build?.(); } catch {} stale = true; };
     if (!extRen && canvas.addEventListener) { canvas.addEventListener('webglcontextlost', onCL); canvas.addEventListener('webglcontextrestored', onCR); }
@@ -2013,13 +2062,14 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
     function setAuraParams(ex) {
       if (!ex || typeof ex !== 'object') {
         Object.assign(bAura, DEFAULT_HORIZON_AURA);
-        bSpec = null; bSem = aSem = 'none'; bAmb = aAmb = 1; aSpec = 'default'; hasCust = Boolean(extRen);
+        bSpec = null; bCustomHorizon = null; bSem = aSem = 'none'; bAmb = aAmb = 1; aSpec = 'default'; hasCust = Boolean(extRen);
       } else {
         if (ex.reach !== undefined) bAura.reach = clampFinite(ex.reach, bAura.reach, 0.05, 1);
         if (ex.prism !== undefined) bAura.prism = clampFinite(ex.prism, bAura.prism, 0, 1);
         if (ex.surge !== undefined) bAura.surge = clampFinite(ex.surge, bAura.surge, -1, 1);
         if (ex.speed !== undefined) bAura.speed = clampFinite(ex.speed, bAura.speed, 0, 3);
         if (ex.spectrum !== undefined || ex.accent !== undefined) bSpec = aSpec = String(ex.spectrum ?? ex.accent);
+        if (ex.customHorizon !== undefined) bCustomHorizon = normalizeCustomStops4(ex.customHorizon);
         if (ex.semantic !== undefined) bSem = aSem = String(ex.semantic);
         if (ex.ambientIntensity !== undefined) bAmb = aAmb = clampFinite(ex.ambientIntensity, bAmb, 0, 1);
         hasCust = true;
@@ -2039,7 +2089,7 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
         still = fStatic || Boolean(arg1.still || arg1.staticSnapshot);
         dark = arg1.dark !== false; rawS = arg1.strength ?? arg1.prismStrength ?? 1;
         const nest = sArg && typeof sArg === 'object' ? sArg : (arg1.extra && typeof arg1.extra === 'object' ? arg1.extra : null);
-        if (nest || arg1.reach !== undefined || arg1.prism !== undefined || arg1.surge !== undefined || arg1.speed !== undefined || arg1.spectrum !== undefined || arg1.accent !== undefined || arg1.semantic !== undefined || arg1.ambientIntensity !== undefined || arg1.continuous !== undefined) {
+        if (nest || arg1.reach !== undefined || arg1.prism !== undefined || arg1.surge !== undefined || arg1.speed !== undefined || arg1.spectrum !== undefined || arg1.accent !== undefined || arg1.customHorizon !== undefined || arg1.semantic !== undefined || arg1.ambientIntensity !== undefined || arg1.continuous !== undefined) {
           ex = nest ? { ...arg1, ...nest } : arg1;
         }
       } else {
@@ -2055,6 +2105,8 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
       const surge = ex?.surge !== undefined ? clampFinite(ex.surge, bAura.surge, -1, 1) : bAura.surge;
       const speed = ex?.speed !== undefined ? clampFinite(ex.speed, bAura.speed, 0, 3) : bAura.speed;
       const rawSp = ex && (ex.spectrum !== undefined || ex.accent !== undefined) ? (ex.spectrum ?? ex.accent) : bSpec;
+      const customH = ex && ex.customHorizon !== undefined ? normalizeCustomStops4(ex.customHorizon) : bCustomHorizon;
+      const custHKey = customStopsKey(customH);
       const specC = rawSp != null ? resolveHorizonSpectrumCode(rawSp) : detectHostSpectrumCode(canvas, dark);
       const rawSem = ex?.semantic !== undefined ? ex.semantic : bSem, semC = resolveHorizonSemanticCode(rawSem);
       aAura.reach = reach; aAura.prism = prism; aAura.surge = surge; aAura.speed = speed;
@@ -2068,7 +2120,7 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
       const ext = Boolean(ex) || hasCust, realSec = still ? 0 : M.max(0, (nowMs - startMs) / 1000);
       const ramp = still || fStatic || ext ? 1 : -(M.cos(M.PI * M.min(1, M.max(0, realSec / 1.4))) - 1) * 0.5;
       const baseP = M.max(0.22, ramp);
-      const dirty = fStatic || dark !== lDark || specC !== lSpec || semC !== lSem || M.abs((semC > 0 ? 1 : 0) - semMix) > 0.005 || M.abs(str - lStr) >= 0.005 || M.abs(reach - lReach) >= 0.002 || M.abs(prism - lPrism) >= 0.002 || M.abs(surge - lSurge) >= 0.001 || M.abs(speed - lSpeed) >= 0.005;
+      const dirty = fStatic || dark !== lDark || specC !== lSpec || custHKey !== lCustH || semC !== lSem || M.abs((semC > 0 ? 1 : 0) - semMix) > 0.005 || M.abs(str - lStr) >= 0.005 || M.abs(reach - lReach) >= 0.002 || M.abs(prism - lPrism) >= 0.002 || M.abs(surge - lSurge) >= 0.001 || M.abs(speed - lSpeed) >= 0.005;
       const gap = ren.mode === 'webgl2' || extRen ? 0 : ext ? 14 : baseP < 1 ? 33 : 42;
       if (!extRen && !stale && !dirty && (still || (gap > 0 && M.abs(nowMs - lastDraw) < gap))) { if (fStatic) slp = true; return false; }
       let dt = 0;
@@ -2086,9 +2138,9 @@ outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
       const breath = fStatic ? 0.64 : still ? 0.58 : 0.46 + 0.24 * M.sin(flowSec * 1.15) + 0.06 * M.sin(flowSec * 2.05 + 0.9);
       const inten = !ext && str >= 0.999 ? breath * (0.2 + 0.8 * str) : breath * (0.55 + 0.45 * str);
       const pres = baseP * (str <= 0 ? 0 : str >= 0.999 ? 1 : M.pow(str, 0.78));
-      ren.draw(canvas.width || 0, canvas.height || 0, dpr, 12 + flowSec, dark, inten, pres, reach, prism, surge, speed, specC, effSem, { still: Boolean(still), continuous: Boolean(ex?.continuous) });
+      ren.draw(canvas.width || 0, canvas.height || 0, dpr, 12 + flowSec, dark, inten, pres, reach, prism, surge, speed, specC, effSem, { still: Boolean(still), continuous: Boolean(ex?.continuous), customHorizon: customH });
       clrZ = stale = false;
-      lastDraw = nowMs; lDark = dark; lStr = str; lReach = reach; lPrism = prism; lSurge = surge; lSpeed = speed; lSpec = specC; lSem = semC;
+      lastDraw = nowMs; lDark = dark; lStr = str; lReach = reach; lPrism = prism; lSurge = surge; lSpeed = speed; lSpec = specC; lCustH = custHKey; lSem = semC;
       return true;
     }
     return {

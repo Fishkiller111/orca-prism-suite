@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="44" viewBox="0 0 56 44" fill="none">
+  <defs>
+    <linearGradient id="koiBody" x1="10" y1="19" x2="46" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99F6E4"/>
+      <stop offset="50%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="koiFin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="28" cy="39" rx="17.5" ry="2.6" fill="#0D9488" fill-opacity="0.26"/>
+  <path d="M40 28 C46 22, 52 22, 50 26 C48 28, 46 28, 45 29 C47 30, 50 32, 50 34 C46 37, 43 34, 40 30 Z" fill="url(#koiFin)"/>
+  <path d="M22 21 C27 16, 34 17, 36 22 C31 21, 26 21, 22 21 Z" fill="url(#koiFin)"/>
+  <path d="M11 28 C14 20, 28 18, 41 26 C42 27, 42 29, 41 30 C29 38, 15 36, 11 28 Z" fill="url(#koiBody)"/>
+  <path d="M20 22 C24 21, 28 23, 26 26 C23 28, 18 26, 20 22 Z" fill="#CCFBF1" fill-opacity="0.58"/>
+  <path d="M14 26.5 Q16 28.2 18 26.5" stroke="#061417" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="8" cy="19" r="3" fill="#5EEAD4" fill-opacity="0.32" stroke="#99F6E4" stroke-width="1"/>
+  <path d="M39 7 H45 L39 13 H45" stroke="#38BDF8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.8"/>
+</svg>

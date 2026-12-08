@@ -83,6 +83,8 @@
     var win = opts.win || (typeof window !== 'undefined' ? window : G);
     var visuals = opts.effortVisuals || G.__agEffortVisuals || null;
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return {}; };
+    var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
+    var cachedTheme = null;
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
     var isMotionReduced = typeof opts.isMotionReduced === 'function' ? opts.isMotionReduced : function () { return false; };
     var runGuardedMut = typeof opts.runGuardedMut === 'function' ? opts.runGuardedMut : function (fn) { return fn(); };
@@ -90,6 +92,7 @@
     if (!doc || !visuals) {
       return {
         sync: function () {},
+        refreshTheme: function () {},
         getDebugState: function () { return { mounted: false }; },
         dispose: function () {},
       };
@@ -166,6 +169,15 @@
       return cfg.accentTone || 'follow';
     }
 
+    function getThemeEffortOverrides() {
+      var th = cachedTheme || safe(getTheme) || null;
+      if (!th || !th.effort || th.effort.useThemeColors !== true) return null;
+      return {
+        barStops: Array.isArray(th.effort.barStops) ? th.effort.barStops : null,
+        starColor: typeof th.effort.starColor === 'string' ? th.effort.starColor : null,
+      };
+    }
+
     function readActiveModelName(popoverEl) {
       // 1. Check active/checked model item inside open popover first (must match a real model keyword)
       if (popoverEl) {
@@ -194,7 +206,8 @@
       var rank = EFFORT_RANK[key] !== undefined ? EFFORT_RANK[key] : 2;
       var isMax = key === 'xhigh' || key === 'extra' || key === 'max';
       var isClaude = visuals.isClaudeModel(contextModelName || '');
-      return visuals.valueColorFor(trimmed, rank, 4, isMax, false, isClaude, getActiveAccentTone());
+      var thEff = getThemeEffortOverrides();
+      return visuals.valueColorFor(trimmed, rank, 4, isMax, false, isClaude, getActiveAccentTone(), thEff?.barStops || null);
     }
 
     function syncEffortTinting() {
@@ -334,8 +347,9 @@
       var pct = visuals.clamp01(displayPct);
       var energy = visuals.energyForPct(pct, 0);
       var accent = getActiveAccentTone();
+      var thEff = getThemeEffortOverrides();
       var fillOffset = visuals.knobOffsetOf(pct, visuals.KNOB_RADIUS);
-      var fillBg = visuals.fillBackgroundFor(pct, 0, 0.5, isClaude, accent);
+      var fillBg = visuals.fillBackgroundFor(pct, 0, 0.5, isClaude, accent, thEff?.barStops || null);
       var starOp = visuals.starLayerOpacityFor(energy);
 
       cesRootEl.setAttribute('data-theme', isClaude ? 'claude' : 'codex');
@@ -346,6 +360,11 @@
       cesRootEl.style.setProperty('--ces-fill-bg', fillBg);
       cesRootEl.style.setProperty('--ces-energy', energy.toFixed(3));
       cesRootEl.style.setProperty('--ces-star-opacity', starOp.toFixed(3));
+      if (thEff && thEff.starColor) {
+        cesRootEl.style.setProperty('--ces-star-color', thEff.starColor);
+      } else {
+        cesRootEl.style.removeProperty?.('--ces-star-color');
+      }
 
       activeEffortRowEl.setAttribute('data-ces-max', metrics.isMax && !visuals.isOffLevel(metrics.valueText) ? 'true' : 'false');
 
@@ -397,6 +416,7 @@
 
     function updateValueLabel(metrics, isClaude, changed) {
       if (!valueEl) return;
+      var thEff = getThemeEffortOverrides();
       var color = visuals.valueColorFor(
         metrics.valueText,
         metrics.index,
@@ -404,7 +424,8 @@
         metrics.isMax,
         false,
         isClaude,
-        getActiveAccentTone()
+        getActiveAccentTone(),
+        thEff?.barStops || null
       );
       valueEl.textContent = metrics.valueText;
       valueEl.style.color = color || '';
@@ -838,6 +859,12 @@
 
     return {
       sync: sync,
+      refreshTheme: function (nextTheme) {
+        if (destroyed) return;
+        if (nextTheme !== undefined) cachedTheme = nextTheme;
+        if (activeSliderEl && cesRootEl) syncActiveSlider(false);
+        syncEffortTinting();
+      },
       getDebugState: function () {
         return {
           popoverEnhanced: Boolean(activePopoverEl && activePopoverEl.isConnected),

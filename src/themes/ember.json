@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "id": "ember",
+  "name": "余烬暖珀",
+  "nameEn": "Ember Amber",
+  "description": "Warm charcoal-obsidian smoked glass with molten ember spectrum and forge-lit crab & dragon.",
+  "mode": "dark",
+  "previewSwatches": ["#D97757", "#F59E0B", "#FDE68A", "#EA580C"],
+  "colors": {
+    "bg0": "#0E0B0A",
+    "bg1": "#120E0C",
+    "bg2": "#161210",
+    "bg3": "#1C1714",
+    "bg4": "#251E1A",
+    "glass": "rgba(26, 20, 17, 0.80)",
+    "glassHover": "rgba(38, 28, 22, 0.78)",
+    "sidebar": "rgba(14, 11, 10, 0.78)",
+    "panel": "rgba(26, 20, 17, 0.74)",
+    "popover": "rgba(24, 18, 15, 0.94)",
+    "popoverDeep": "rgba(15, 11, 9, 0.96)",
+    "well": "rgba(12, 8, 6, 0.92)",
+    "statusBg0": "rgba(20, 15, 13, 0.88)",
+    "statusBg1": "rgba(13, 10, 8, 0.94)",
+    "hairline": "rgba(253, 224, 188, 0.10)",
+    "hairlineStrong": "rgba(253, 224, 188, 0.16)",
+    "text": "#F5EFE9",
+    "textStrong": "#FFF8F0",
+    "textMuted": "#A59588",
+    "accent": "#F59E0B",
+    "accent2": "#D97757",
+    "accentGlow": "rgba(245, 158, 11, 0.44)",
+    "accentBorder": "rgba(245, 158, 11, 0.34)",
+    "accentSoft": "rgba(217, 119, 87, 0.16)",
+    "backdropRadial": "rgba(146, 54, 18, 0.22)",
+    "rippleInk": "#A99B90",
+    "rippleWave": "#F5B971",
+    "clickPrimary": "#F59E0B",
+    "clickSecondary": "#EA580C",
+    "tok0": "#FDE68A",
+    "tok1": "#F59E0B",
+    "tok2": "#EA580C",
+    "vial0": "#2C0E05",
+    "vial1": "#9A3412",
+    "vial2": "#EA580C",
+    "vial3": "#FBBF24",
+    "effort0": "#EA580C",
+    "effort1": "#F59E0B",
+    "effort2": "#9A3412",
+    "effort3": "#FDE68A",
+    "hudBg0": "rgba(20, 14, 11, 0.96)",
+    "hudBg1": "rgba(26, 18, 14, 0.94)",
+    "hudBg2": "rgba(14, 10, 8, 0.97)",
+    "hudCloud0": "rgba(245, 158, 11, 0.22)",
+    "hudCloud1": "rgba(234, 88, 12, 0.20)",
+    "hudCloud2": "rgba(217, 119, 87, 0.18)",
+    "hudStar": "rgba(255, 243, 214, 1)",
+    "hudStarHalo": "rgba(251, 191, 36, 1)"
+  },
+  "spectrum": {
+    "stops": ["#D97757", "#F59E0B", "#FDE68A", "#EA580C"],
+    "horizon": ["#2E1008", "#C2410C", "#F59E0B", "#FDE68A"],
+    "rimStops": [
+      [0, "rgba(255,248,235,.96)"],
+      [0.24, "#FDE68A"],
+      [0.5, "#F59E0B"],
+      [0.76, "#D97757"],
+      [0.92, "#EA580C"],
+      [1, "rgba(234,88,12,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#2C0E05", "#9A3412", "#EA580C", "#FBBF24"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#EA580C", "#F59E0B", "#9A3412", "#FDE68A"],
+    "starColor": "#FDE68A"
+  },
+  "mascot": {
+    "mode": "pixel-rig",
+    "spec": "r:c1,d1",
+    "habitat": "campfire",
+    "paletteOverrides": {
+      "clawd": {
+        "#": "#ea6b3c",
+        "s": "#a8441f",
+        "O": "#f59e0b",
+        "q": "#fbbf24",
+        "Q": "#fef08a"
+      },
+      "dragon": {
+        "#": "#e06224",
+        "s": "#8c2f10",
+        "o": "#1a0c08",
+        "O": "#f59e0b",
+        "q": "#fbbf24",
+        "Q": "#fef3c7",
+        "U": "#fde68a",
+        "T": "#f97316",
+        "X": "#b45309"
+      }
+    }
+  }
+}

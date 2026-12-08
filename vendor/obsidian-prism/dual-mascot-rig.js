@@ -1,3 +1,9 @@
+/*
+ * Vendored from RMvdesi/obsidian-prism (native-plugin/dual-mascot-rig.js)
+ * Copyright (C) 2026 RMvdesi — Licensed under GNU General Public License v3.0 (GPL-3.0-only).
+ * Modification (2026-12-09): Added instance-scoped `paletteOverrides` and `habitat` ('auto'|'off'|mode)
+ * options and setState() support for multi-theme L1 mascot customization without mutating module PALETTES.
+ */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) {
@@ -1636,11 +1642,46 @@
     habitatEl.setAttribute('aria-hidden', 'true');
     if (habitatEl.style) Object.assign(habitatEl.style, { position: 'absolute', right: '28px', bottom: '2px', width: '24px', height: '30px', pointerEvents: 'none', overflow: 'visible', zIndex: '14', imageRendering: 'pixelated', backgroundRepeat: 'no-repeat', backgroundSize: '24px 30px' });
     hostEl.appendChild(habitatEl);
-    let habitatPreview = 'auto', scheduleWatchUntil = 0, lastHabitatKey = '', habModeC = '', habModeAt = -1, habCheckTick = -10;
+    const normalizeHabitatOpt = (val) => {
+      if (val === 'off' || val === 'auto') return val;
+      return typeof val === 'string' && HABITAT_MODES.includes(val) ? val : 'auto';
+    };
+    const buildInstancePalettes = (overrides) => {
+      const palettes = Object.create(null);
+      const hasOv = overrides && typeof overrides === 'object' && !Array.isArray(overrides);
+      let active = false;
+      const sigParts = [];
+      for (const k of Object.keys(PALETTES)) {
+        const base = PALETTES[k];
+        const ov = hasOv && overrides[k] && typeof overrides[k] === 'object' && !Array.isArray(overrides[k]) ? overrides[k] : null;
+        if (ov) {
+          const merged = { ...base };
+          const entries = [];
+          for (const pk of Object.keys(ov).sort()) {
+            const val = ov[pk];
+            if (typeof val === 'string' && val.trim()) {
+              merged[pk] = val.trim();
+              entries.push(`${pk}=${merged[pk]}`);
+            }
+          }
+          if (entries.length) {
+            active = true;
+            sigParts.push(`${k}:${entries.join(',')}`);
+          }
+          palettes[k] = merged;
+        } else {
+          palettes[k] = base;
+        }
+      }
+      return { palettes, active, key: sigParts.join('|') };
+    };
+    let paletteState = buildInstancePalettes(options.paletteOverrides);
+    let habitatPreview = normalizeHabitatOpt(options.habitat), scheduleWatchUntil = 0, lastHabitatKey = '', habModeC = '', habModeAt = -1, habCheckTick = -10;
     const habitatSeed = isFin(options.habitatSeed) ? floor(Number(options.habitatSeed)) : floor(random() * 60);
     const getWallNow = isFn(options.getNow) ? options.getNow : () => Date.now();
     const habSvgCache = {};
     const resolveHabitatMode = (force = false) => {
+      if (habitatPreview === 'off') return 'off';
       if (habitatPreview !== 'auto') return habitatPreview;
       const wNow = getWallNow();
       if (!force && habModeC && abs(wNow - habModeAt) < 1000) return habModeC;
@@ -1671,7 +1712,7 @@
       if (habSvgCache[mode]) return habSvgCache[mode];
       const spr = PROPS[HABITAT_MODES.includes(mode) ? 'hab' + mode[0].toUpperCase() + mode.slice(1) : 'habCactus'];
       if (!spr || !spr.rows) return '';
-      const cell = 3, oy = max(0, floor(30 / cell) - spr.rows.length), pal = PALETTES.clawd, rects = [];
+      const cell = 3, oy = max(0, floor(30 / cell) - spr.rows.length), pal = paletteState.palettes.clawd || PALETTES.clawd, rects = [];
       for (let ry = 0; ry < spr.rows.length; ry++) {
         const row = spr.rows[ry], py = (oy + spr.oy + ry) * cell;
         for (let rx = 0; rx < row.length; rx++) {
@@ -1692,6 +1733,13 @@
       const mode = resolveHabitatMode(force);
       if (!force && mode === lastHabitatKey) return;
       lastHabitatKey = mode;
+      if (mode === 'off') {
+        if (habitatEl.style) { habitatEl.style.display = 'none'; habitatEl.style.backgroundImage = ''; }
+        habitatEl.setAttribute('data-habitat-mode', 'off');
+        habitatEl.removeAttribute?.('data-habitat-light');
+        return;
+      }
+      if (habitatEl.style) habitatEl.style.display = '';
       const uri = buildHabitatSvgUri(mode);
       if (uri && habitatEl.style) habitatEl.style.backgroundImage = uri;
       habitatEl.setAttribute('data-habitat-mode', mode);
@@ -2780,7 +2828,7 @@
                 c2.restore();
               }
             : null;
-          renderPixelLayers(a.canvas, dpr, OX, OY, PX, PALETTES[a.kind], layers, {
+          renderPixelLayers(a.canvas, dpr, OX, OY, PX, paletteState.palettes[a.kind] || PALETTES[a.kind], layers, {
             ctx: a._ctx, mirror: flip, tyPx: snappedTy, sqW, sqH, rotDeg: 0, colorResolver, overlayPainter, rimPainter,
           });
           perfStats.canvasDraws += 1;
@@ -2866,7 +2914,7 @@
           const mKey = `${computeLayersFrameIdx([targetSprite])}|${targetMirror ? 1 : 0}|${targetTy}|${mc.canvas.width}`;
           if (mc.lastFrameKey !== mKey) {
             mc.lastFrameKey = mKey;
-            renderPixelLayers(mc.canvas, dpr, 2, 5, 2, PALETTES[mc.id], [targetSprite], { ctx: mc._ctx, mirror: targetMirror, tyPx: targetTy });
+            renderPixelLayers(mc.canvas, dpr, 2, 5, 2, paletteState.palettes[mc.id] || PALETTES[mc.id], [targetSprite], { ctx: mc._ctx, mirror: targetMirror, tyPx: targetTy });
           }
           applyMiniTransform(mc, targetX, targetY, mz, mc.dragging || mc.ballisticActive ? mc.rot : 0);
         });
@@ -4184,7 +4232,30 @@
     return {
       setState(next = {}) {
         const prev = stVec();
-        const { camp: c, streaming: st, streamTier: tr, hasError: er, yieldMode: ym, leapOffsetY: ly, popoverRightWidth: pw, leftReserveWidth: lw, rightReserveWidth: rw, orchestrator: or, reducedMotion: rm, mascot: ms, quadEnabled: qe, miniPileEnabled: mp } = next;
+        const { camp: c, streaming: st, streamTier: tr, hasError: er, yieldMode: ym, leapOffsetY: ly, popoverRightWidth: pw, leftReserveWidth: lw, rightReserveWidth: rw, orchestrator: or, reducedMotion: rm, mascot: ms, quadEnabled: qe, miniPileEnabled: mp, paletteOverrides: po, habitat: hb } = next;
+        let paletteChanged = false;
+        let habChanged = false;
+        if (po !== undefined) {
+          const nextPal = buildInstancePalettes(po);
+          if (nextPal.key !== paletteState.key) {
+            paletteState = nextPal;
+            paletteChanged = true;
+            for (const k of Object.keys(actors)) {
+              if (actors[k]?.lastRender) actors[k].lastRender.poseKey = null;
+            }
+            for (const mc of miniCrabs) mc.lastFrameKey = null;
+            for (const k of Object.keys(habSvgCache)) delete habSvgCache[k];
+            lastHabitatKey = '';
+          }
+        }
+        if (hb !== undefined) {
+          const nextHab = normalizeHabitatOpt(hb);
+          if (nextHab !== habitatPreview) {
+            habitatPreview = nextHab;
+            habChanged = true;
+            lastHabitatKey = '';
+          }
+        }
         if (c !== undefined) camp = normalizeCamp(c);
         if (st !== undefined) streaming = !!st;
         if (tr !== undefined) streamTier = Number(tr || 2);
@@ -4220,7 +4291,8 @@
         roster = nextRoster; mascotSpec = encodeMascotSpec(nextRoster);
         quadEnabled = nextRoster.d > 0 || nextRoster.w > 0; miniPileEnabled = !!nextRoster.minis;
         const cur = stVec();
-        if (cur.every((v, i) => v === prev[i])) return;
+        if (cur.every((v, i) => v === prev[i]) && !paletteChanged && !habChanged) return;
+        if (paletteChanged || habChanged) renderHabitatProp(true);
         if (mascotSpec !== prev[11] || quadEnabled !== prev[8]) {
           if (syncRosterActors()) { resetHomePositions(false); syncPeekInteractivity(); }
         } else if (miniPileEnabled !== prev[7]) {
@@ -4372,7 +4444,8 @@
         return target ? feedActor(target, item) : false;
       },
       setHabitatPreview(mode = 'auto') {
-        habitatPreview = mode === 'auto' || HABITAT_MODES.includes(mode) ? mode : 'auto';
+        habitatPreview = normalizeHabitatOpt(mode);
+        lastHabitatKey = '';
         renderHabitatProp(true);
         if (canDrawNow()) renderAllFrames();
         return resolveHabitatMode();
@@ -4447,7 +4520,7 @@
           }),
         };
       },
-      getDebugState() { const snap = this.getLayoutSnapshot(); return { ...snap, habitat: { ...snap.habitat, preview: habitatPreview } }; },
+      getDebugState() { const snap = this.getLayoutSnapshot(); return { ...snap, paletteOverridesActive: paletteState.active, habitat: { ...snap.habitat, preview: habitatPreview } }; },
       park(on = true) { if (!disposed) { parked = !!on; syncVis(); } },
       resume() { if (!disposed) { parked = false; syncHeartbeat(); if (canDrawNow()) renderAllFrames(); } },
       syncPowerState: syncPwr, getHopBridge: getHopApi, destroy() { this.dispose(); },

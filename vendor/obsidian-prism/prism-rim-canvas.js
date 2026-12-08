@@ -1,3 +1,8 @@
+/*
+ * Vendored from RMvdesi/obsidian-prism (native-plugin/prism-rim-canvas.js)
+ * Copyright (C) 2026 RMvdesi — Licensed under GNU General Public License v3.0 (GPL-3.0-only).
+ * Modification (2026-12-09): Added optional `getCustomRimStops()` callback and `refreshTheme()` for multi-theme rim spectra.
+ */
 // Obsidian Prism — Zero-StyleRecalc 300Hz GPU Canvas Prism Rim & Orchestrator Rim Module (prism-rim-canvas.js)
 (function (root) {
   'use strict';
@@ -26,7 +31,11 @@
   const ra = (e, k) => e?.removeAttribute?.(k);
   const dis = (e) => !e || e.isConnected === false;
   const addS = (g, a) => { for (let i = 0; i < a.length; i += 2) g.addColorStop(a[i], a[i + 1]); return g; };
-  const palS = (g, tk, dk) => { for (const [o, c] of (RIM_PALETTES[tk] || RIM_PALETTES.default)[dk ? 'dark' : 'light']) g.addColorStop(o, c); return g; };
+  const palS = (g, tk, dk, customStops) => {
+    const stops = Array.isArray(customStops) && customStops.length >= 2 ? customStops : (RIM_PALETTES[tk] || RIM_PALETTES.default)[dk ? 'dark' : 'light'];
+    for (const [o, c] of stops) g.addColorStop(Number(o), c);
+    return g;
+  };
   const rg = (rgb, a) => `rgba(${rgb},${a.toFixed(4)})`;
   const fillRad = (ctx, cx, cy, r, w, h, st) => {
     const x0 = cx > r ? (cx - r) | 0 : 0, y0 = cy > r ? (cy - r) | 0 : 0;
@@ -47,7 +56,7 @@
 
   function createPrismRimCanvasController({
     isDestroyed, isDarkTheme, motionReduced, getMinFrameGapMs, getAmbientIntensity, getAccentTone,
-    canMountRealCanvas, setAttrIfChanged, runGuardedMut, getActiveCrystalTrack, setCrystalPointerClient,
+    getCustomRimStops, canMountRealCanvas, setAttrIfChanged, runGuardedMut, getActiveCrystalTrack, setCrystalPointerClient,
     onPointerActivity, onComposerRimUpdate,
   }) {
     const ptr = { x: -9999, y: -9999 };
@@ -275,18 +284,27 @@
       ctx.restore();
     };
 
+    const resolveCustomStops = (tk) => {
+      if (!isFn(getCustomRimStops) || tk === 'mono' || tk === 'cobalt' || tk === 'iris' || tk === 'amber') return null;
+      const raw = T(() => getCustomRimStops());
+      return Array.isArray(raw) && raw.length >= 2 ? raw : null;
+    };
+    const customStopsSig = (st) => (st ? st.map((p) => `${p[0]}:${p[1]}`).join(',') : '');
+
     const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1) => {
       if (dragOff()) return true;
       if (!e || !e.ctx || !e.cv || !e.rect) return false;
       if (!active || amb <= 0.001) { clrEnt(e); return true; }
       const isM = !!e.mm, isRB = !isM && !!e.rb, isRT = !isM && !!e.rt, ip = e.ip || 0;
+      const cStops = !isM ? resolveCustomStops(toneKey) : null;
+      const cSigStr = customStopsSig(cStops);
       const dprCap = busOf()?.getAdaptiveDprCap?.(1.5) || 1.5;
       const dpr = mn(winOf()?.devicePixelRatio || G.devicePixelRatio || 1, dprCap);
       const w = mx(4, Math.round((e.rect.width + ip) * dpr));
       const h = mx(4, Math.round((e.rect.height + ip) * dpr));
       const cssR = e.br >= 0 ? e.br : 10;
       const effA = mx(0, mn(1, amb * (!isM && toneKey === 'mono' ? 0.58 : 1)));
-      const sig = `${w}|${h}|${radius}|${dark ? 1 : 0}|${isM ? 'm' : toneKey}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${ip}`;
+      const sig = `${w}|${h}|${radius}|${dark ? 1 : 0}|${isM ? 'm' : toneKey}|${cSigStr}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${ip}`;
       const stC = e.cv.style, hCv = stC && stC.display === 'none';
       if (!e.cl && !hCv && e.cv.width === w && e.cv.height === h && e._s === sig && Math.abs(lx - e._x) < 0.5 && Math.abs(ly - e._y) < 0.5) return true;
       if (hCv) stC.display = '';
@@ -331,7 +349,7 @@
           : (ob > 150 ? mx(0, 1 - (ob - 150) / 190) : ly < 0 ? mx(0, 1 + ly / 80) : 1);
         const aR = effA * 0.46 * att;
         if (aR > 0.004) {
-          strokeRad(isRT ? 'rt' : 'rb', `${grR}|${dark ? 1 : 0}|${toneKey}`, gx, gyR, grR, 1.15 * dpr, aR, (x, y, rad) => palS(ctx.createRadialGradient(x, y, 0, x, y, rad), toneKey, dark));
+          strokeRad(isRT ? 'rt' : 'rb', `${grR}|${dark ? 1 : 0}|${toneKey}|${cSigStr}`, gx, gyR, grR, 1.15 * dpr, aR, (x, y, rad) => palS(ctx.createRadialGradient(x, y, 0, x, y, rad), toneKey, dark, cStops));
           if (canClip) {
             ctx.save(); strokeRR(ctx, inset, inset, rw, rh, rr); ctx.clip();
             const wh = mn(rh, (isRT ? 16 : 14) * dpr), wc = dark ? '255,255,255' : '59,130,246', wr = mx(grR * 0.72, 160 * dpr);
@@ -364,7 +382,7 @@
         return resA();
       }
 
-      strokeRad('nm', `${gr}|${dark ? 1 : 0}|${toneKey}`, gx, gy, gr, 1.45 * dpr, effA, (x, y, rad) => palS(ctx.createRadialGradient(x, y, 0, x, y, rad), toneKey, dark));
+      strokeRad('nm', `${gr}|${dark ? 1 : 0}|${toneKey}|${cSigStr}`, gx, gy, gr, 1.45 * dpr, effA, (x, y, rad) => palS(ctx.createRadialGradient(x, y, 0, x, y, rad), toneKey, dark, cStops));
       return resA();
     };
 
@@ -715,10 +733,17 @@
       pBoxes = []; orchE = null;
     };
 
+    const refreshTheme = () => {
+      for (const e of pBoxes) { e._s = ''; e._gc = null; }
+      if (orchE) { orchE._s = ''; orchE._gc = null; }
+      pDirty = true;
+      if (!isDestroyed() && canDraw()) wake();
+    };
+
     return {
       onPointerMove, cancelPendingRaf: clrRaf,
       pauseForOverlay: () => { if (!isDestroyed() && isWB()) { clrRaf(); clrAll(isH()); } },
-      teardown, markDirty, invalidateMetrics, mountNewBoxes, rescanNow, getLastPointerPos: () => ptr,
+      teardown, markDirty, invalidateMetrics, mountNewBoxes, rescanNow, refreshTheme, getLastPointerPos: () => ptr,
     };
   }
 

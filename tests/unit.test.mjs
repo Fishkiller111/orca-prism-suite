@@ -48,6 +48,16 @@ import {
 } from '../src/bundle-builder.mjs';
 import { isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
 import {
+  buildThemeCssVars,
+  listBuiltInThemes,
+  loadThemesCatalog,
+  MAX_ASSET_BYTES,
+  resolveActiveTheme,
+  resolveThemeAssets,
+  THEME_ID_RE,
+  validateThemeObject,
+} from '../src/theme-resolver.mjs';
+import {
   DEFAULT_CONFIG,
   ensureDefaultConfigFile,
   loadConfig,
@@ -777,6 +787,57 @@ function createFakeDom() {
       return false;
     }
     getBoundingClientRect() { return { ...this._rect }; }
+    getContext(kind) {
+      if (this.tagName !== 'CANVAS' || kind !== '2d') return null;
+      if (!this._mockCtx) {
+        const drawnColors = [];
+        this._mockCtx = {
+          drawnColors,
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+          lineCap: 'butt',
+          lineJoin: 'miter',
+          shadowColor: '',
+          shadowBlur: 0,
+          font: '',
+          textAlign: 'left',
+          textBaseline: 'alphabetic',
+          globalAlpha: 1,
+          globalCompositeOperation: 'source-over',
+          save() {},
+          restore() {},
+          setTransform() {},
+          clearRect() {},
+          scale() {},
+          translate() {},
+          rotate() {},
+          beginPath() {},
+          closePath() {},
+          moveTo() {},
+          lineTo() {},
+          quadraticCurveTo() {},
+          bezierCurveTo() {},
+          arc() {},
+          rect() {},
+          stroke() {},
+          fill() {},
+          setLineDash() {},
+          fillText() {},
+          measureText(t) { return { width: String(t || '').length * 6 }; },
+          fillRect() {
+            if (typeof this.fillStyle === 'string') drawnColors.push(this.fillStyle);
+          },
+          createLinearGradient() {
+            return { addColorStop() {} };
+          },
+          createRadialGradient() {
+            return { addColorStop() {} };
+          },
+        };
+      }
+      return this._mockCtx;
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, []);
       this._listeners.get(type).push(fn);
@@ -1566,4 +1627,361 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
   ctl.dispose();
   assert.equal(doc.getElementById('orca-prism-tok-popover'), null);
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
+});
+
+test('theme-resolver validates all 4 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
+  assert.equal(THEME_ID_RE.test('obsidian'), true);
+  assert.equal(THEME_ID_RE.test('sakura-noir'), true);
+  assert.equal(THEME_ID_RE.test('Bad_Upper'), false);
+  assert.equal(THEME_ID_RE.test('../escape'), false);
+
+  const builtins = listBuiltInThemes(REPO_ROOT);
+  const ids = builtins.map((t) => t.id);
+  assert.deepEqual(ids, ['obsidian', 'ember', 'sakura-noir', 'cyber-jade']);
+
+  for (const t of builtins) {
+    const v = validateThemeObject(t);
+    assert.equal(v.ok, true, `built-in theme ${t.id} should validate cleanly: ${v.errors.join(', ')}`);
+    assert.equal(t.mode, 'dark');
+  }
+
+  const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'cyber-jade');
+  assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
+  assert.equal(resolved.catalogSummaries.length, 4);
+
+  const idleFrames = resolved.theme.mascot.states.idle.frames;
+  assert.equal(idleFrames.length, 3);
+  for (const uri of idleFrames) {
+    assert.ok(uri.startsWith('data:image/svg+xml;base64,'), `expected sanitized base64 SVG data URI, got ${uri.slice(0, 40)}`);
+  }
+
+  // Verify ember L1 overrides & sakura-noir L2 species
+  assert.equal(resolved.resolvedThemesMap.ember.mascot.mode, 'pixel-rig');
+  assert.equal(resolved.resolvedThemesMap.ember.mascot.habitat, 'campfire');
+  assert.ok(resolved.resolvedThemesMap.ember.mascot.paletteOverrides?.dragon);
+  assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.mode, 'pixel-custom');
+  assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.species[0].id, 'sakura-fox');
+  assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.spec, undefined, 'L2 mascot must not leak L1 spec');
+
+  // Verify buildThemeCssVars emits valid dark smoked-glass CSS vars
+  const cssVars = buildThemeCssVars(resolved.theme);
+  assert.ok(cssVars.includes('html[data-orca-prism="on"]'));
+  assert.ok(cssVars.includes('--op-accent: #2DD4BF;'));
+  assert.ok(cssVars.includes('--op-vial-0:'));
+  assert.ok(cssVars.includes('--op-effort-0:'));
+
+  // Legacy palette fallback: palette='warm' with default theme='obsidian' -> ember
+  const legacyWarm = resolveActiveTheme({ palette: 'warm' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(legacyWarm.theme.id, 'ember');
+});
+
+test('theme-resolver custom themesDir discovery, override, partial fallback, and strict security validation', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-theme-test-'));
+  const outsideFile = path.join(os.tmpdir(), `orca-outside-${Date.now()}.png`);
+  try {
+    // 1x1 valid PNG bytes
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    fs.writeFileSync(outsideFile, tinyPng);
+
+    // Flat <id>.json partial theme (should merge missing fields from obsidian)
+    fs.writeFileSync(
+      path.join(tmpDir, 'midnight-mint.json'),
+      JSON.stringify({
+        id: 'midnight-mint',
+        name: '午夜薄荷',
+        mode: 'dark',
+        colors: { accent: '#34D399' },
+      })
+    );
+
+    // Directory <id>/theme.json with local PNG asset + built-in override test
+    const packDir = path.join(tmpDir, 'custom-koi');
+    fs.mkdirSync(path.join(packDir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(packDir, 'assets', 'idle.png'), tinyPng);
+    fs.writeFileSync(
+      path.join(packDir, 'theme.json'),
+      JSON.stringify({
+        id: 'custom-koi',
+        name: '自制锦鲤',
+        mode: 'dark',
+        mascot: {
+          mode: 'sprite-pack',
+          states: {
+            idle: { frames: ['assets/idle.png'], fps: 3, width: 48, height: 48 },
+          },
+        },
+      })
+    );
+
+    // Override built-in ember
+    fs.writeFileSync(
+      path.join(tmpDir, 'ember.json'),
+      JSON.stringify({
+        id: 'ember',
+        name: '自定义余烬',
+        mode: 'dark',
+        colors: { accent: '#FB923C' },
+      })
+    );
+
+    // Invalid JSON file (must be skipped with warning, never crash)
+    fs.writeFileSync(path.join(tmpDir, 'broken.json'), '{not-valid-json');
+
+    // Light mode theme (must be rejected!)
+    const lightCheck = validateThemeObject({ id: 'too-bright', mode: 'light', colors: { bg0: '#ffffff' } });
+    assert.equal(lightCheck.ok, false);
+    assert.ok(lightCheck.errors.some((e) => e.includes('dark')));
+
+    const cat = loadThemesCatalog({ rootDir: REPO_ROOT, themesDir: tmpDir });
+    assert.ok(cat.warnings.some((w) => w.file.endsWith('broken.json')), 'broken JSON should produce a warning');
+    assert.ok(cat.byId.has('midnight-mint'));
+    assert.ok(cat.byId.has('custom-koi'));
+    assert.equal(cat.byId.get('ember').name, '自定义余烬', 'user theme should override built-in');
+
+    // Partial theme fallback to obsidian tokens
+    const resMint = resolveActiveTheme({ theme: 'midnight-mint' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
+    assert.equal(resMint.theme.colors.accent, '#34D399');
+    assert.equal(resMint.theme.colors.bg0, '#09090B', 'missing color tokens must inherit from obsidian base');
+
+    // Local PNG converted to data:image/png;base64,...
+    const resKoi = resolveActiveTheme({ theme: 'custom-koi' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
+    assert.ok(resKoi.theme.mascot.states.idle.frames[0].startsWith('data:image/png;base64,'));
+
+    // Security checks on resolveThemeAssets:
+    // (a) Path traversal blocked
+    assert.throws(
+      () =>
+        resolveThemeAssets(
+          { id: 't1', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: ['../outside.png'] } } } },
+          packDir
+        ),
+      /traversal|outside|escapes/i
+    );
+
+    // (b) Symlink escaping baseDir blocked
+    const symlinkPath = path.join(packDir, 'assets', 'escape-link.png');
+    fs.symlinkSync(outsideFile, symlinkPath);
+    assert.throws(
+      () =>
+        resolveThemeAssets(
+          { id: 't2', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: ['assets/escape-link.png'] } } } },
+          packDir
+        ),
+      /escape|outside/i
+    );
+
+    // (c) Oversized asset (>512KB) blocked
+    const bigPng = path.join(packDir, 'assets', 'huge.png');
+    fs.writeFileSync(bigPng, Buffer.alloc(MAX_ASSET_BYTES + 16, 0x41));
+    assert.throws(
+      () =>
+        resolveThemeAssets(
+          { id: 't3', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: ['assets/huge.png'] } } } },
+          packDir
+        ),
+      /exceeds/i
+    );
+
+    // (d) Unsafe SVG file (<script>, onload=, <foreignObject>) blocked
+    for (const [name, badSvg] of [
+      ['xss-script.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
+      ['xss-onload.svg', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="10" height="10"/></svg>'],
+      ['xss-fo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div>x</div></foreignObject></svg>'],
+    ]) {
+      fs.writeFileSync(path.join(packDir, 'assets', name), badSvg);
+      assert.throws(
+        () =>
+          resolveThemeAssets(
+            { id: 't4', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: [`assets/${name}`] } } } },
+            packDir
+          ),
+        /unsafe/i,
+        `expected ${name} to be rejected`
+      );
+    }
+
+    // (e) Inline unsafe data:image/svg+xml URI blocked
+    const badInline = `data:image/svg+xml;base64,${Buffer.from('<svg onload="evil()"></svg>').toString('base64')}`;
+    assert.throws(
+      () =>
+        resolveThemeAssets(
+          { id: 't5', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: [badInline] } } } },
+          packDir
+        ),
+      /unsafe/i
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(outsideFile, { force: true });
+  }
+});
+
+test('orca-mascot-adapter supports L1 pixel-rig (non-mutating paletteOverrides/habitat), L2 pixel-custom, and L3 sprite-pack (frames + sheet)', () => {
+  const dualRig = loadUmdModule('vendor/obsidian-prism/dual-mascot-rig.js');
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+
+  // Snapshot module-level PALETTES before mounting L1 with overrides
+  const origDragonBody = dualRig.PALETTES.dragon['#'];
+  const origClawdBody = dualRig.PALETTES.clawd['#'];
+
+  const doc = createFakeDom();
+  const win = { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) };
+  let l1 = null;
+  let l2 = null;
+  let l3a = null;
+  let l3b = null;
+  try {
+    const stageL1 = doc.createElement('div');
+    stageL1._rect = { left: 0, top: 0, width: 520, height: 84 };
+    doc.body.appendChild(stageL1);
+
+    // L1: pixel-rig with paletteOverrides and habitat
+    l1 = adapter.mountMascotStage(
+      stageL1,
+      {
+        mode: 'pixel-rig',
+        spec: 'r:c1,d1',
+        habitat: 'campfire',
+        paletteOverrides: {
+          dragon: { '#': '#F59E0B', s: '#9A3412' },
+          clawd: { '#': '#EA580C' },
+        },
+      },
+      { dualRig, doc, win, reducedMotion: true }
+    );
+    assert.ok(l1, 'L1 controller should mount');
+    assert.equal(l1.mode, 'pixel-rig');
+    const l1Dbg = l1.getDebugState();
+    assert.equal(l1Dbg.mode, 'pixel-rig');
+    assert.equal(l1Dbg.paletteOverridesActive, true);
+    assert.equal(l1Dbg.habitat.mode, 'campfire');
+    assert.equal(dualRig.PALETTES.dragon['#'], origDragonBody, 'module PALETTES.dragon must NEVER be mutated');
+    assert.equal(dualRig.PALETTES.clawd['#'], origClawdBody, 'module PALETTES.clawd must NEVER be mutated');
+    // Verify L1 canvas actually painted with overridden palette colors
+    const l1Canvases = stageL1.querySelectorAll('canvas.ag-v2-mascot-canvas');
+    const l1Drawn = l1Canvases.flatMap((c) => c._mockCtx?.drawnColors || []);
+    assert.ok(l1Drawn.includes('#F59E0B'), 'dragon canvas should paint overridden amber scale color #F59E0B');
+    assert.ok(l1Drawn.includes('#EA580C'), 'clawd canvas should paint overridden forge color #EA580C');
+
+    l1.setState({ habitat: 'off' });
+    assert.equal(l1.getDebugState().habitat.mode, 'off');
+    l1.dispose();
+    l1 = null;
+
+    // L2: pixel-custom (Sakura Fox from sakura-noir.json)
+    const resolvedSakura = resolveActiveTheme({ theme: 'sakura-noir' }, { rootDir: REPO_ROOT, themesDir: null });
+    const stageL2 = doc.createElement('div');
+    stageL2._rect = { left: 0, top: 0, width: 520, height: 84 };
+    doc.body.appendChild(stageL2);
+
+    l2 = adapter.mountMascotStage(stageL2, resolvedSakura.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(l2, 'L2 pixel-custom controller should mount');
+    assert.equal(l2.mode, 'pixel-custom');
+    assert.ok(stageL2.classList.contains('orca-prism-custom-mascot-stage'));
+    const l2ActorEl = stageL2.querySelector('.orca-custom-mascot-actor');
+    assert.ok(l2ActorEl);
+    assert.equal(l2ActorEl.getAttribute('data-mascot-mode'), 'pixel-custom');
+    const l2Canvas = stageL2.querySelector('canvas.orca-custom-mascot-canvas');
+    assert.ok(l2Canvas?._mockCtx?.drawnColors?.includes('#fff1f5'), 'L2 Sakura Fox canvas must paint custom palette pixels');
+
+    l2.onUserType('hello');
+    assert.equal(l2.getDebugState().actors[0].state, 'typing');
+    l2.setState({ streaming: true });
+    assert.equal(l2.getDebugState().actors[0].state, 'working');
+    l2.setRimLight({ active: true, strength: 0.75, localX: 200 });
+    assert.equal(l2.getDebugState().rimLight.active, true);
+    l2.poke();
+    assert.equal(l2.getDebugState().actors[0].pokeCount, 1);
+    assert.equal(l2.getDebugState().actors[0].state, 'poke');
+    l2.dispose();
+    l2 = null;
+    assert.equal(stageL2.querySelector('.orca-custom-mascot-actor'), null);
+    assert.equal(stageL2.classList.contains('orca-prism-custom-mascot-stage'), false);
+
+    // L3a: sprite-pack frame-array (Jade Koi from cyber-jade.json)
+    const resolvedJade = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null });
+    const stageL3a = doc.createElement('div');
+    stageL3a._rect = { left: 0, top: 0, width: 520, height: 84 };
+    doc.body.appendChild(stageL3a);
+
+    l3a = adapter.mountMascotStage(stageL3a, resolvedJade.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(l3a, 'L3 frame-array sprite-pack controller should mount');
+    assert.equal(l3a.mode, 'sprite-pack');
+    assert.equal(l3a.getDebugState().format, 'frames');
+    const img = stageL3a.querySelector('img.orca-custom-mascot-sprite');
+    assert.ok(img && img.getAttribute('src').startsWith('data:image/svg+xml;base64,'));
+    l3a.onUserType('test');
+    assert.equal(l3a.getDebugState().actors[0].state, 'typing');
+    l3a.poke();
+    // cyber-jade has no explicit poke state -> must safely fall back to idle frames without crashing
+    assert.equal(l3a.getDebugState().actors[0].state, 'poke');
+    assert.equal(l3a.getDebugState().actors[0].pokeCount, 1);
+    l3a.dispose();
+    l3a = null;
+    assert.equal(stageL3a.querySelector('.orca-custom-mascot-actor'), null);
+
+    // L3b: sprite-pack horizontal sprite-sheet
+    const stageL3b = doc.createElement('div');
+    stageL3b._rect = { left: 0, top: 0, width: 520, height: 84 };
+    doc.body.appendChild(stageL3b);
+    const dummySheet = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    l3b = adapter.mountMascotStage(
+      stageL3b,
+      {
+        mode: 'sprite-pack',
+        id: 'sheet-bot',
+        states: {
+          idle: { sheet: dummySheet, frameCount: 4, frameWidth: 32, frameHeight: 32, displayWidth: 48, displayHeight: 48, fps: 4, pixelated: true },
+        },
+      },
+      { doc, win, reducedMotion: true }
+    );
+    assert.ok(l3b, 'L3 sprite-sheet controller should mount');
+    assert.equal(l3b.getDebugState().format, 'sheet');
+    const sheetEl = stageL3b.querySelector('.orca-custom-mascot-sheet');
+    assert.ok(sheetEl && sheetEl.style.backgroundSize === '192px 48px');
+    l3b.dispose();
+    l3b = null;
+    assert.equal(stageL3b.querySelector('.orca-custom-mascot-actor'), null);
+
+    // mode: 'off' returns null cleanly
+    assert.equal(adapter.mountMascotStage(stageL3b, { mode: 'off' }, { doc, win }), null);
+  } finally {
+    l1?.dispose?.();
+    l2?.dispose?.();
+    l3a?.dispose?.();
+    l3b?.dispose?.();
+  }
+});
+
+test('buildInjectBundle compiles valid bundles for all 4 built-in themes and remove script cleans theme vars', () => {
+  const hashes = new Set();
+  for (const themeId of ['obsidian', 'ember', 'sakura-noir', 'cyber-jade']) {
+    const bundle = buildInjectBundle({ theme: themeId }, { themesDir: null });
+    assert.equal(bundle.theme.id, themeId);
+    assert.ok(bundle.script.includes('__ORCA_PRISM_THEME__'));
+    assert.ok(bundle.script.includes('__ORCA_PRISM_THEME_CSS__'));
+    assert.ok(bundle.script.includes('__ORCA_PRISM_THEMES__'));
+    assert.ok(bundle.script.includes('__ORCA_PRISM_THEME_CATALOG__'));
+    assert.doesNotThrow(() => new vm.Script(bundle.script), `bundle for ${themeId} must be valid JS`);
+    hashes.add(bundle.hash);
+  }
+  assert.equal(hashes.size, 4, 'each built-in theme must yield a distinct build hash');
+
+  const removeScript = buildRemoveScript();
+  assert.ok(removeScript.includes('orca-prism-theme-vars'), 'remove script must remove #orca-prism-theme-vars');
+  assert.ok(removeScript.includes('data-orca-theme'), 'remove script must remove data-orca-theme attribute');
+
+  // Verify effort-visuals customStops override without breaking default
+  const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
+  const customStops = ['#EC4899', '#C084FC', '#7E22CE', '#F9A8D4'];
+  assert.equal(effortVisuals.fillColorFor(0, undefined, undefined, false, 'follow', customStops), '#EC4899');
+  assert.equal(effortVisuals.fillColorFor(1, undefined, undefined, false, 'follow', customStops), '#7e22ce');
+  assert.equal(effortVisuals.valueColorFor('Low', 0, 4, false, false, false, 'follow', customStops), '#EC4899');
+  assert.equal(effortVisuals.valueColorFor('Max', 3, 4, true, false, false, 'follow', customStops), '#F9A8D4');
+  assert.ok(effortVisuals.fillBackgroundFor(0.8, undefined, undefined, false, 'follow', customStops).includes('#EC4899'));
 });

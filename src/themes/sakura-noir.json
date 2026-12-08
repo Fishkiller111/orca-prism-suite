@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "id": "sakura-noir",
+  "name": "樱夜灵狐",
+  "nameEn": "Sakura Noir",
+  "description": "Plum-tinted smoked obsidian glass with sakura-orchid spectrum and a handcrafted pixel Sakura Fox.",
+  "mode": "dark",
+  "previewSwatches": ["#F472B6", "#C084FC", "#FB7185", "#FDE047"],
+  "colors": {
+    "bg0": "#0B080E",
+    "bg1": "#0F0B13",
+    "bg2": "#130E18",
+    "bg3": "#1A1321",
+    "bg4": "#241A2D",
+    "glass": "rgba(25, 17, 32, 0.79)",
+    "glassHover": "rgba(36, 24, 46, 0.78)",
+    "sidebar": "rgba(12, 8, 16, 0.78)",
+    "panel": "rgba(25, 17, 32, 0.74)",
+    "popover": "rgba(24, 16, 31, 0.94)",
+    "popoverDeep": "rgba(14, 9, 19, 0.96)",
+    "well": "rgba(11, 7, 15, 0.92)",
+    "statusBg0": "rgba(18, 12, 24, 0.88)",
+    "statusBg1": "rgba(11, 7, 15, 0.94)",
+    "hairline": "rgba(249, 206, 234, 0.10)",
+    "hairlineStrong": "rgba(249, 206, 234, 0.16)",
+    "text": "#F6EDF5",
+    "textStrong": "#FFF5FA",
+    "textMuted": "#A38DA6",
+    "accent": "#F472B6",
+    "accent2": "#C084FC",
+    "accentGlow": "rgba(244, 114, 182, 0.44)",
+    "accentBorder": "rgba(244, 114, 182, 0.34)",
+    "accentSoft": "rgba(244, 114, 182, 0.15)",
+    "backdropRadial": "rgba(131, 24, 88, 0.22)",
+    "rippleInk": "#9F8CA6",
+    "rippleWave": "#F9A8D4",
+    "clickPrimary": "#F472B6",
+    "clickSecondary": "#C084FC",
+    "tok0": "#F472B6",
+    "tok1": "#C084FC",
+    "tok2": "#FDE047",
+    "vial0": "#2A0C26",
+    "vial1": "#9D174D",
+    "vial2": "#EC4899",
+    "vial3": "#F9A8D4",
+    "effort0": "#EC4899",
+    "effort1": "#C084FC",
+    "effort2": "#7E22CE",
+    "effort3": "#F9A8D4",
+    "hudBg0": "rgba(18, 11, 24, 0.96)",
+    "hudBg1": "rgba(24, 15, 32, 0.94)",
+    "hudBg2": "rgba(13, 8, 18, 0.97)",
+    "hudCloud0": "rgba(244, 114, 182, 0.24)",
+    "hudCloud1": "rgba(192, 132, 252, 0.22)",
+    "hudCloud2": "rgba(251, 113, 133, 0.16)",
+    "hudStar": "rgba(255, 232, 246, 1)",
+    "hudStarHalo": "rgba(244, 114, 182, 1)"
+  },
+  "spectrum": {
+    "stops": ["#F472B6", "#C084FC", "#FB7185", "#FDE047"],
+    "horizon": ["#2B0F30", "#C026D3", "#F472B6", "#FBCFE8"],
+    "rimStops": [
+      [0, "rgba(255,244,250,.96)"],
+      [0.24, "#F472B6"],
+      [0.52, "#C084FC"],
+      [0.76, "#FB7185"],
+      [0.92, "#FDE047"],
+      [1, "rgba(253,224,71,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#2A0C26", "#9D174D", "#EC4899", "#F9A8D4"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#EC4899", "#C084FC", "#7E22CE", "#F9A8D4"],
+    "starColor": "#FCE7F3"
+  },
+  "mascot": {
+    "mode": "pixel-custom",
+    "species": [
+      {
+        "id": "sakura-fox",
+        "name": "樱狐",
+        "px": 3,
+        "fps": 4,
+        "palette": {
+          "w": "#fff1f5",
+          "p": "#f9a8d4",
+          "P": "#f472b6",
+          "r": "#fb7185",
+          "s": "#9d6b8e",
+          "o": "#1b1020",
+          "g": "#fde047",
+          "v": "#c084fc",
+          "b": "#fbcfe8"
+        },
+        "frames": {
+          "idle": [
+            [
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp.....",
+              ".wwwwwwwwwww..P.",
+              ".wwoowwwooww.Ppb",
+              ".wwpwwwwpwww.pwb",
+              "..wwwwrwwww.pww.",
+              "...wwwwwww.pww..",
+              "...wwwwwswww....",
+              "...swwwwwss.....",
+              "...p.....p......",
+              "................"
+            ],
+            [
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp.....",
+              ".wwwwwwwwwww.P..",
+              ".wwoowwwoowwPpb.",
+              ".wwpwwwwpwwwpwb.",
+              "..wwwwrwwww.pww.",
+              "...wwwwwww.pww..",
+              "...wwwwwswww....",
+              "...swwwwwss.....",
+              "...p.....p......",
+              "................"
+            ]
+          ],
+          "blink": [
+            [
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp.....",
+              ".wwwwwwwwwww..P.",
+              ".wwsswwwssww.Ppb",
+              ".wwpwwwwpwww.pwb",
+              "..wwwwrwwww.pww.",
+              "...wwwwwww.pww..",
+              "...wwwwwswww....",
+              "...swwwwwss.....",
+              "...p.....p......",
+              "................"
+            ]
+          ],
+          "walk": [
+            [
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp.....",
+              ".wwwwwwwwwww..P.",
+              ".wwoowwwooww.Ppb",
+              ".wwpwwwwpwww.pwb",
+              "..wwwwrwwww.pww.",
+              "...wwwwwww.pww..",
+              "...wwwwwswww....",
+              "..p.swww.p......",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp..P..",
+              ".wwwwwwwwwwwPpb.",
+              ".wwoowwwoowwpwb.",
+              ".wwpwwwwpwwwpww.",
+              "..wwwwrwwwwpww..",
+              "...wwwwwwwsww...",
+              "....p...p.......",
+              "................",
+              "................"
+            ]
+          ],
+          "typing": [
+            [
+              "..P.......P...b.",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp.....",
+              ".wwwwwwwwwww..P.",
+              ".wwoowwwooww.Ppb",
+              ".wwpwwwwpwww.pwb",
+              "..wwwwrwwww.pww.",
+              "...wwwwwww.pww..",
+              "..pwwwwwswww....",
+              "....swwwwp......",
+              "................",
+              "................"
+            ],
+            [
+              "......b.........",
+              "..P.......P.....",
+              "..pP.....Pp.....",
+              "..pwwgwgwwp..P..",
+              ".wwwwwwwwwwwPpb.",
+              ".wwoowwwoowwpwb.",
+              ".wwpwwwwpwwwpww.",
+              "..wwwwrwwwwpww..",
+              "...wwwwwswwwp...",
+              "..p.swwww.......",
+              "................",
+              "................"
+            ]
+          ],
+          "working": [
+            [
+              ".g..P.......P.v.",
+              "....pP.....Pp...",
+              "..v.pwwgwgwwp.g.",
+              "...wwwwwwwwwwwP.",
+              "...wwoowwwoowwPb",
+              "...wwpwwwwpwwwpw",
+              "....wwwwrwwwwpw.",
+              ".....wwwwwwwpw..",
+              ".....wwwwwsww...",
+              "....p....p......",
+              "................",
+              "................"
+            ],
+            [
+              "..v.P.......P.g.",
+              "....pP.....Pp...",
+              ".g..pwwgwgwwp.v.",
+              "...wwwwwwwwwww.P",
+              "...wwoowwwoowwPp",
+              "...wwpwwwwpwwwpw",
+              "....wwwwrwwwwpw.",
+              ".....wwwwwwwpw..",
+              ".....wwwwwsww...",
+              ".....p..p.......",
+              "................",
+              "................"
+            ]
+          ],
+          "sleep": [
+            [
+              "...........v....",
+              "................",
+              "................",
+              "................",
+              "...P......P.....",
+              "...pP....Pp.....",
+              "..pwwwwwwwwp.P..",
+              ".wwwsswwsswwPpb.",
+              ".wwwwprpwwwwpwb.",
+              "..wwwwwwwwwwpww.",
+              "...sssssssss....",
+              "................"
+            ],
+            [
+              "............v...",
+              "..........v.....",
+              "................",
+              "................",
+              "...P......P.....",
+              "...pP....Pp.....",
+              "..pwwwwwwwwp..P.",
+              ".wwwsswwssww.Ppb",
+              ".wwwwprpwwww.pwb",
+              "..wwwwwwwwwwpww.",
+              "...sssssssss....",
+              "................"
+            ]
+          ],
+          "poke": [
+            [
+              ".....r.r........",
+              ".....rrr........",
+              "..P...r...P.....",
+              "..pP.....Pp..P..",
+              "..pwwgwgwwp.Ppb.",
+              ".wwwwwwwwwwwpwb.",
+              ".wwpwwwwpwwwpww.",
+              "..wwwwrwwwwpww..",
+              "...wwwwwwwsww...",
+              "..p......p......",
+              "................",
+              "................"
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

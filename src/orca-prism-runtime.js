@@ -9,11 +9,14 @@
   if (!G || typeof document === 'undefined' || typeof window === 'undefined') return;
 
   const STYLE_ID = 'orca-prism-style';
+  const THEME_STYLE_ID = 'orca-prism-theme-vars';
   const BACKDROP_ID = 'orca-prism-backdrop';
   const CLICK_RIPPLE_ID = 'orca-prism-click-ripples';
   const RUNTIME_VERSION = '2.0.0';
 
   const DEFAULT_CONFIG = Object.freeze({
+    theme: 'obsidian',
+    themeOverrides: Object.freeze({}),
     palette: 'obsidian',
     motionLevel: 'ultra',
     performanceMode: 'balanced',
@@ -79,6 +82,10 @@
 
   function normalizeConfig(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    const theme = typeof src.theme === 'string' && src.theme.trim() ? src.theme.trim() : DEFAULT_CONFIG.theme;
+    const themeOverrides = src.themeOverrides && typeof src.themeOverrides === 'object' && !Array.isArray(src.themeOverrides)
+      ? src.themeOverrides
+      : {};
     const palette = src.palette === 'warm' || src.palette === 'claude' ? 'warm' : 'obsidian';
     const motionLevel = ['off', 'subtle', 'standard', 'ultra'].includes(src.motionLevel)
       ? src.motionLevel
@@ -95,6 +102,8 @@
       : DEFAULT_CONFIG.accentTone;
 
     return {
+      theme,
+      themeOverrides,
       palette,
       motionLevel,
       performanceMode,
@@ -153,12 +162,17 @@
     return 'gemini';
   }
 
-  function mountOrcaPrism(initialConfig, cssText) {
+  function mountOrcaPrism(initialConfig, cssText, themePayload = null) {
     if (G.__orcaPrism && isFn(G.__orcaPrism.destroy)) {
       safe(() => G.__orcaPrism.destroy());
     }
 
     let config = normalizeConfig(initialConfig);
+    let activeTheme = themePayload?.activeTheme && typeof themePayload.activeTheme === 'object' ? themePayload.activeTheme : null;
+    let activeThemeCss = typeof themePayload?.themeCss === 'string' ? themePayload.themeCss : '';
+    const themesMap = themePayload?.themesMap && typeof themePayload.themesMap === 'object' ? themePayload.themesMap : null;
+    const themeCatalog = Array.isArray(themePayload?.catalog) ? themePayload.catalog : [];
+    const themeCssById = themePayload?.themeCssById && typeof themePayload.themeCssById === 'object' ? themePayload.themeCssById : null;
     let destroyed = false;
     let guardedDepth = 0;
     let windowBlurred = false;
@@ -178,6 +192,7 @@
     const smoothCaretApi = G.__agPrismSmoothCaret || null;
     const motionEngine = G.__agMotionEngine || null;
     const dualRig = G.__agDualMascotRig || null;
+    const mascotAdapter = G.__orcaPrismMascotAdapter || null;
     const vialCoreApi = G.__agVialCore || null;
     const effortVisualsApi = G.__agEffortVisuals || null;
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
@@ -216,10 +231,58 @@
 
     const isDarkTheme = () => detectDarkTheme();
 
+    const isCustomThemeActive = () =>
+      Boolean(
+        activeTheme &&
+          (activeTheme.id !== 'obsidian' ||
+            (config.themeOverrides && typeof config.themeOverrides === 'object' && Object.keys(config.themeOverrides).length > 0))
+      );
+
+    function resolveEffectiveMascotConfig() {
+      if (config.mascot === 'off') return { mode: 'off' };
+      if (activeTheme?.mascot && typeof activeTheme.mascot === 'object') {
+        return activeTheme.mascot;
+      }
+      return { mode: 'pixel-rig', spec: config.mascot || 'crab', habitat: 'auto' };
+    }
+
+    function parseStops4Rgb(stops) {
+      if (!rippleCore || !isFn(rippleCore.parseCssColorToRgb)) return null;
+      if (!Array.isArray(stops) || stops.length < 4) return null;
+      const out = [];
+      for (let i = 0; i < 4; i++) {
+        const rgb = rippleCore.parseCssColorToRgb(stops[i]);
+        if (!rgb) return null;
+        out.push(rgb);
+      }
+      return out;
+    }
+
+    function getCustomSpectrumRgb() {
+      if (!isCustomThemeActive()) return null;
+      if (config.accentTone && config.accentTone !== 'follow') return null;
+      return parseStops4Rgb(activeTheme?.spectrum?.stops);
+    }
+
+    function getCustomHorizonRgb() {
+      if (!isCustomThemeActive()) return null;
+      if (config.accentTone && config.accentTone !== 'follow') return null;
+      return parseStops4Rgb(activeTheme?.spectrum?.horizon);
+    }
+
+    function getCustomRimStops() {
+      if (!isCustomThemeActive()) return null;
+      if (config.accentTone && config.accentTone !== 'follow') return null;
+      const stops = activeTheme?.spectrum?.rimStops;
+      return Array.isArray(stops) && stops.length >= 2 ? stops : null;
+    }
+
     function applyRootAttributes() {
       if (!html) return;
+      const effMascot = resolveEffectiveMascotConfig();
       runGuardedMut(() => {
         setAttrIfChanged(html, 'data-orca-prism', 'on');
+        setAttrIfChanged(html, 'data-orca-theme', activeTheme?.id || config.theme || 'obsidian');
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -234,14 +297,14 @@
         setAttrIfChanged(html, 'data-ag-cs-ambient', String(config.ambientIntensity));
         setAttrIfChanged(html, 'data-ag-cs-accent', config.accentTone);
         setAttrIfChanged(html, 'data-ag-cs-win-blur', windowBlurred ? '1' : '0');
-        setAttrIfChanged(html, 'data-ag-cs-has-crab', config.mascot !== 'off' ? '1' : '0');
+        setAttrIfChanged(html, 'data-ag-cs-has-crab', effMascot.mode !== 'off' ? '1' : '0');
         if (domBus?.applyPerformanceMode) {
           safe(() => domBus.applyPerformanceMode(config.performanceMode, doc, win));
         }
       });
     }
 
-    // 1. Inject Stylesheet
+    // 1. Inject Stylesheet + Active Theme Variables Layer
     let styleEl = doc.getElementById(STYLE_ID);
     if (!styleEl) {
       styleEl = doc.createElement('style');
@@ -250,12 +313,27 @@
       (doc.head || html).appendChild(styleEl);
     }
     styleEl.textContent = String(cssText || '');
+
+    let themeStyleEl = doc.getElementById(THEME_STYLE_ID);
+    if (!themeStyleEl) {
+      themeStyleEl = doc.createElement('style');
+      themeStyleEl.id = THEME_STYLE_ID;
+      themeStyleEl.setAttribute('data-orca-prism-owned', '1');
+      if (styleEl.parentNode) {
+        styleEl.parentNode.insertBefore(themeStyleEl, styleEl.nextSibling);
+      } else {
+        (doc.head || html).appendChild(themeStyleEl);
+      }
+    }
+    themeStyleEl.textContent = String(activeThemeCss || '');
     applyRootAttributes();
 
     // Runtime telemetry state
     const runtimeState = {
       version: RUNTIME_VERSION,
       mountedAt: Date.now(),
+      activeThemeId: activeTheme?.id || config.theme || 'obsidian',
+      mascotMode: 'off',
       webgl2Ripple: false,
       rippleMode: 'none',
       horizonMode: 'none',
@@ -587,6 +665,7 @@
             semantic,
             ambientIntensity: amb,
             spectrum: spec,
+            customHorizon: getCustomHorizonRgb(),
           });
         }
 
@@ -602,6 +681,7 @@
               ambientIntensity: amb,
               prismStrength: amb * (spec === 'mono' ? 0.48 : 1),
               spectrum: spec,
+              customSpectrum: getCustomSpectrumRgb(),
               alphaScale: 0.92,
               nebulaLiftScale: phase === 'running' || phase === 'start' ? 1.15 : 0.88,
               auraLiftScale: 0.95,
@@ -787,10 +867,11 @@
       };
     }
 
-    // 4. Dual Pixel Mascots on Active Visible Composer Card
+    // 4. Unified 3-Tier Mascots on Active Visible Composer Card
     let mascotStageEl = null;
     let mascotHostEl = null;
     let mascotCtl = null;
+    let mountedMascotSig = '';
 
     function findPrimaryComposerCard() {
       const cards = Array.from(doc.querySelectorAll('.native-chat-composer-card'));
@@ -823,11 +904,14 @@
       // Clean any stray stages
       doc.querySelectorAll('.ag-cs-crab.ag-cs-dual-stage[data-orca-prism-owned="1"]').forEach((n) => n.remove());
       mascotHostEl = null;
+      mountedMascotSig = '';
       runtimeState.mascotMounted = false;
+      runtimeState.mascotMode = 'off';
     }
 
     function syncMascot() {
-      if (destroyed || !dualRig || config.mascot === 'off') {
+      const effMascot = resolveEffectiveMascotConfig();
+      if (destroyed || effMascot.mode === 'off' || (!mascotAdapter && !dualRig)) {
         unmountMascot();
         return;
       }
@@ -840,16 +924,22 @@
 
       const { running } = readOrcaStatus();
       const camp = detectOrcaCamp();
+      const nextSig = effMascot.mode === 'pixel-rig'
+        ? `pixel-rig`
+        : `${effMascot.mode}:${activeTheme?.id || 'custom'}`;
 
-      if (mascotCtl && mascotHostEl === targetCard && mascotStageEl?.isConnected) {
-        safe(() =>
-          mascotCtl.setState({
-            camp,
-            streaming: running,
-            mascot: config.mascot,
-            reducedMotion: isMotionReduced(),
-          })
-        );
+      if (mascotCtl && mascotHostEl === targetCard && mascotStageEl?.isConnected && mountedMascotSig === nextSig) {
+        const stateUpdate = {
+          camp,
+          streaming: running,
+          reducedMotion: isMotionReduced(),
+        };
+        if (effMascot.mode === 'pixel-rig') {
+          stateUpdate.mascot = effMascot.spec || config.mascot || 'crab';
+          stateUpdate.paletteOverrides = effMascot.paletteOverrides || null;
+          stateUpdate.habitat = effMascot.habitat || 'auto';
+        }
+        safe(() => mascotCtl.setState(stateUpdate));
         return;
       }
 
@@ -865,13 +955,30 @@
 
         mascotStageEl = stage;
         mascotHostEl = targetCard;
-        mascotCtl = dualRig.mountDualMascotStage(stage, {
-          mascot: config.mascot,
-          camp,
-          streaming: running,
-          reducedMotion: isMotionReduced(),
-        });
+        mountedMascotSig = nextSig;
+
+        if (mascotAdapter && isFn(mascotAdapter.mountMascotStage)) {
+          mascotCtl = mascotAdapter.mountMascotStage(stage, effMascot, {
+            dualRig,
+            doc,
+            win,
+            camp,
+            streaming: running,
+            reducedMotion: isMotionReduced(),
+          });
+        } else if (dualRig && effMascot.mode === 'pixel-rig') {
+          mascotCtl = dualRig.mountDualMascotStage(stage, {
+            mascot: effMascot.spec || config.mascot || 'crab',
+            camp,
+            streaming: running,
+            reducedMotion: isMotionReduced(),
+            paletteOverrides: effMascot.paletteOverrides || null,
+            habitat: effMascot.habitat || 'auto',
+          });
+        }
+
         runtimeState.mascotMounted = Boolean(mascotCtl);
+        runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
       });
     }
 
@@ -914,6 +1021,7 @@
         getMinFrameGapMs: () => (config.performanceMode === 'performance' ? 16 : 0),
         getAmbientIntensity: () => config.ambientIntensity,
         getAccentTone: () => config.accentTone,
+        getCustomRimStops,
         canMountRealCanvas: (el) => Boolean(el && el.isConnected),
         setAttrIfChanged,
         runGuardedMut,
@@ -1196,6 +1304,7 @@
         getTelemetry: () => streamTelemetryCtl?.getSnapshot?.() || {},
         clearTelemetryHistory: () => streamTelemetryCtl?.clearHistory?.(),
         getConfig: () => config,
+        getTheme: () => (isCustomThemeActive() ? activeTheme : null),
         isDarkTheme,
         isMotionReduced,
         runGuardedMut,
@@ -1208,6 +1317,7 @@
         win,
         effortVisuals: effortVisualsApi,
         getConfig: () => config,
+        getTheme: () => (isCustomThemeActive() ? activeTheme : null),
         isDarkTheme,
         isMotionReduced,
         runGuardedMut,
@@ -1221,6 +1331,7 @@
         doc,
         win,
         getConfig: () => config,
+        getTheme: () => (isCustomThemeActive() ? activeTheme : null),
         isDarkTheme,
         isMotionReduced,
         runGuardedMut,
@@ -1414,11 +1525,13 @@
       safe(() => rmGuard?.dispose?.(doc, win));
 
       doc.getElementById(STYLE_ID)?.remove();
+      doc.getElementById(THEME_STYLE_ID)?.remove();
       doc.querySelectorAll('[data-orca-prism-owned="1"]').forEach((el) => el.remove());
 
       if (html) {
         for (const attr of [
           'data-orca-prism',
+          'data-orca-theme',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',
@@ -1471,9 +1584,21 @@
         caretCtl?.queue(false, true, true, false);
         syncPhase2State();
       },
+      getActiveTheme() {
+        return activeTheme;
+      },
+      getThemeCatalog() {
+        return themeCatalog.slice();
+      },
+      getThemesMap() {
+        return themesMap;
+      },
+      getThemeCssById() {
+        return themeCssById;
+      },
       updateConfig(nextConfig) {
         if (destroyed) return;
-        return mountOrcaPrism({ ...config, ...(nextConfig || {}) }, cssText);
+        return mountOrcaPrism({ ...config, ...(nextConfig || {}) }, cssText, themePayload);
       },
       destroy,
     };
