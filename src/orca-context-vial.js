@@ -20,7 +20,6 @@
   var PULSE_BAR_ID = 'orca-prism-pulse-bar';
   var QUOTA_POPOVER_ID = 'orca-prism-quota-vial-popover';
   var TOK_POPOVER_ID = 'orca-prism-tok-popover';
-  var THEME_POPOVER_ID = 'orca-prism-theme-popover';
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -93,11 +92,6 @@
         tokClear: '清空',
         tokHistoryEmpty: '完成一轮对话后将展示历史速率对比',
         tokTurnFallback: '轮次 #',
-        themeBtnTitle: '切换主题',
-        themeDialogLabel: '主题切换',
-        themeTitle: '主题配色',
-        themeCountUnit: '套',
-        themeUserBadge: '自定义',
         slices: ['系统与规则', '对话消息', '工具输出'],
         deferred: '延迟',
         inserted: '✓ 已填入',
@@ -152,11 +146,6 @@
       tokClear: 'Clear',
       tokHistoryEmpty: 'History appears after a completed turn',
       tokTurnFallback: 'Turn #',
-      themeBtnTitle: 'Switch Theme',
-      themeDialogLabel: 'Theme Switcher',
-      themeTitle: 'Themes',
-      themeCountUnit: 'themes',
-      themeUserBadge: 'Custom',
       slices: ['System & Rules', 'Messages', 'Tool Output'],
       deferred: 'deferred',
       inserted: '✓ Inserted',
@@ -226,8 +215,6 @@
     var clearTelemetryHistory = typeof opts.clearTelemetryHistory === 'function' ? opts.clearTelemetryHistory : null;
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return {}; };
     var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
-    var getThemeCatalog = typeof opts.getThemeCatalog === 'function' ? opts.getThemeCatalog : function () { return { activeThemeId: 'obsidian', catalog: [] }; };
-    var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
     var cachedTheme = null;
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
     var isMotionReduced = typeof opts.isMotionReduced === 'function' ? opts.isMotionReduced : function () { return false; };
@@ -296,9 +283,6 @@
     var pulseSep1El = null;
     var pulseTpsEl = null;
     var pulseTpsNumEl = null;
-    var pulseSepThemeEl = null;
-    var pulseThemeEl = null;
-    var pulseThemeOrbEl = null;
     var pulseSep2El = null;
     var pulseRingEl = null;
     var pulsePctEl = null;
@@ -321,6 +305,7 @@
 
     // DOM elements inside context popover
     var ui = {};
+    var quotaTabsSig = '';
 
     // Dedicated standalone Dual Quota Water Vial Portal refs (#orca-prism-quota-vial-popover)
     var quotaPopoverEl = null;
@@ -379,20 +364,6 @@
     var tokDragLastY = 0;
     var tokPosLeft = 0;
     var tokPosTop = 0;
-
-    // Dedicated standalone Theme Switcher Popover refs (#orca-prism-theme-popover)
-    var themePopoverEl = null;
-    var themePopoverCleanups = [];
-    var themeUi = {};
-    var themeDragging = false;
-    var themePointerDown = false;
-    var themeDraggedCustom = false;
-    var themeDragStartX = 0;
-    var themeDragStartY = 0;
-    var themeDragLastX = 0;
-    var themeDragLastY = 0;
-    var themePosLeft = 0;
-    var themePosTop = 0;
 
     function notifyStateChange() {
       if (onStateChange && !destroyed) {
@@ -546,7 +517,6 @@
     function toggleNativeContextPopover() {
       closeQuotaVialPopover();
       closeTokPopover();
-      closeThemePopover();
       var composer = findPrimaryComposer();
       var btn = findContextButton(composer);
       if (btn && typeof btn.click === 'function') {
@@ -581,9 +551,6 @@
       pulseSep1El = null;
       pulseTpsEl = null;
       pulseTpsNumEl = null;
-      pulseSepThemeEl = null;
-      pulseThemeEl = null;
-      pulseThemeOrbEl = null;
       pulseSep2El = null;
       pulseRingEl = null;
       pulsePctEl = null;
@@ -672,35 +639,6 @@
           toggleTokPopover();
         });
 
-        var sepTheme = el('span', 'orca-pb-dot', '·', { 'aria-hidden': 'true' });
-        sepTheme.hidden = true;
-
-        var themeBtn = el('button', 'orca-pb-theme', null, {
-          type: 'button',
-          'data-orca-pb-part': 'theme',
-          'aria-haspopup': 'dialog',
-          'aria-expanded': 'false',
-          title: '切换主题',
-        });
-        var themeOrb = el('span', 'orca-pb-theme-orb', null, { 'aria-hidden': 'true' });
-        themeOrb.appendChild(el('i', 'orca-pb-theme-dot orca-pb-theme-dot-0'));
-        themeOrb.appendChild(el('i', 'orca-pb-theme-dot orca-pb-theme-dot-1'));
-        themeOrb.appendChild(el('i', 'orca-pb-theme-dot orca-pb-theme-dot-2'));
-        themeBtn.appendChild(themeOrb);
-        themeBtn.hidden = true;
-        themeBtn.addEventListener('pointerdown', function (ev) {
-          ev.stopPropagation();
-        });
-        themeBtn.addEventListener('mousedown', function (ev) {
-          ev.stopPropagation();
-          ev.preventDefault();
-        });
-        themeBtn.addEventListener('click', function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          toggleThemePopover();
-        });
-
         var sep2 = el('span', 'orca-pb-dot', '·', { 'aria-hidden': 'true' });
 
         // Context ring + percentage trigger
@@ -721,8 +659,6 @@
         bar.appendChild(quotaBtn);
         bar.appendChild(sep1);
         bar.appendChild(tpsPill);
-        bar.appendChild(sepTheme);
-        bar.appendChild(themeBtn);
         bar.appendChild(sep2);
         bar.appendChild(ctxTrigger);
 
@@ -746,9 +682,6 @@
         pulseSep1El = sep1;
         pulseTpsEl = tpsPill;
         pulseTpsNumEl = tpsNum;
-        pulseSepThemeEl = sepTheme;
-        pulseThemeEl = themeBtn;
-        pulseThemeOrbEl = themeOrb;
         pulseSep2El = sep2;
         pulseRingEl = ring;
         pulsePctEl = pctText;
@@ -812,31 +745,6 @@
         pulseTpsNumEl.textContent = telemetryApi.EM_DASH;
         pulseTpsEl.setAttribute('data-live', state.streaming ? '1' : '0');
         pulseTpsEl.setAttribute('data-has-rate', '0');
-      }
-
-      // 2b. Compact theme swatch trigger button (.orca-pb-theme)
-      if (pulseThemeEl && pulseSepThemeEl) {
-        var catInfo = safe(getThemeCatalog) || { activeThemeId: 'obsidian', catalog: [] };
-        var catList = Array.isArray(catInfo.catalog) ? catInfo.catalog : [];
-        if (catList.length > 0) {
-          pulseThemeEl.hidden = false;
-          pulseSepThemeEl.hidden = false;
-          var activeItem = catList.find(function (t) { return t.id === catInfo.activeThemeId; }) || catList[0];
-          pulseThemeEl.title = str.themeBtnTitle + (activeItem ? ' · ' + (zh ? activeItem.name : (activeItem.nameEn || activeItem.name)) : '');
-          pulseThemeEl.setAttribute('data-active-theme', catInfo.activeThemeId || 'obsidian');
-          if (pulseThemeOrbEl && activeItem && Array.isArray(activeItem.previewSwatches)) {
-            var sw = activeItem.previewSwatches;
-            var d0 = pulseThemeOrbEl.querySelector('.orca-pb-theme-dot-0');
-            var d1 = pulseThemeOrbEl.querySelector('.orca-pb-theme-dot-1');
-            var d2 = pulseThemeOrbEl.querySelector('.orca-pb-theme-dot-2');
-            if (d0 && sw[0]) d0.style.background = sw[0];
-            if (d1 && sw[1]) d1.style.background = sw[1];
-            if (d2 && (sw[2] || sw[0])) d2.style.background = sw[2] || sw[0];
-          }
-        } else {
-          pulseThemeEl.hidden = true;
-          pulseSepThemeEl.hidden = true;
-        }
       }
 
       // 3. Context ring + percentage: style native Orca button directly when visible to avoid duplicate rings
@@ -1057,6 +965,7 @@
         activePopoverEl = null;
       }
       ui = {};
+      quotaTabsSig = '';
       hoveredSlice = -1;
       draggingHeading = false;
     }
@@ -1096,7 +1005,6 @@
       unmountPopover();
       closeQuotaVialPopover();
       closeTokPopover();
-      closeThemePopover();
       refreshRateLimits();
 
       runGuardedMut(function () {
@@ -1362,29 +1270,47 @@
       ui.quotaPace.setAttribute('data-pace', paceKey);
       ui.quotaPace.textContent = paceKey === 'low' ? str.paceLow : paceKey === 'tight' ? str.paceTight : str.paceOk;
 
-      // Group switcher tabs when multiple real groups exist
-      ui.quotaTabs.textContent = '';
+      // Group switcher tabs when multiple real groups exist (in-place reconciliation so sync() never breaks clicks)
       if (quotaGroups.length > 1) {
         ui.quotaTabs.hidden = false;
-        for (var j = 0; j < quotaGroups.length; j += 1) {
-          (function (grp) {
-            var tab = el('button', 'orca-pv-qtab', grp.shortLabel, {
-              type: 'button',
-              'data-qgroup': grp.id,
-              'aria-pressed': String(grp.id === activeGroup.id),
-            });
-            tab.addEventListener('click', function (ev) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              selectedQuotaGroupId = grp.id;
-              renderFooter();
-              renderPopoverContent();
-            });
-            ui.quotaTabs.appendChild(tab);
-          })(quotaGroups[j]);
+        var nextTabsSig = quotaGroups.map(function (g) { return g.id + ':' + g.shortLabel; }).join('|');
+        if (nextTabsSig !== quotaTabsSig) {
+          quotaTabsSig = nextTabsSig;
+          ui.quotaTabs.textContent = '';
+          for (var j = 0; j < quotaGroups.length; j += 1) {
+            (function (grp) {
+              var tab = el('button', 'orca-pv-qtab', grp.shortLabel, {
+                type: 'button',
+                'data-qgroup': grp.id,
+                'aria-pressed': String(grp.id === activeGroup.id),
+              });
+              tab.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                selectedQuotaGroupId = grp.id;
+                renderFooter();
+                renderPopoverContent();
+              });
+              ui.quotaTabs.appendChild(tab);
+            })(quotaGroups[j]);
+          }
+        } else {
+          var existingTabs = ui.quotaTabs.querySelectorAll('button.orca-pv-qtab[data-qgroup]');
+          for (var t = 0; t < existingTabs.length; t += 1) {
+            var tEl = existingTabs[t];
+            var isSel = tEl.getAttribute('data-qgroup') === activeGroup.id;
+            var pressedStr = String(isSel);
+            if (tEl.getAttribute('aria-pressed') !== pressedStr) {
+              tEl.setAttribute('aria-pressed', pressedStr);
+            }
+          }
         }
       } else {
         ui.quotaTabs.hidden = true;
+        if (quotaTabsSig) {
+          quotaTabsSig = '';
+          ui.quotaTabs.textContent = '';
+        }
       }
 
       // Quota progress rows
@@ -1813,9 +1739,8 @@
     function openQuotaVialPopover() {
       if (destroyed || !doc.body) return;
 
-      // 4-way mutual exclusion: close Token Speed, Theme Switcher & Context Window Popovers
+      // 3-way mutual exclusion: close Token Speed & Context Window Popovers
       closeTokPopover();
-      closeThemePopover();
       closeNativeContextPopoverIfOpen();
 
       if (quotaPopoverEl && quotaPopoverEl.isConnected) {
@@ -2445,9 +2370,8 @@
     function openTokPopover() {
       if (destroyed || !doc.body) return;
 
-      // 4-way mutual exclusion: close Quota Vial, Theme Switcher & Context Window Popovers
+      // 3-way mutual exclusion: close Quota Vial & Context Window Popovers
       closeQuotaVialPopover();
-      closeThemePopover();
       closeNativeContextPopoverIfOpen();
 
       if (tokPopoverEl && tokPopoverEl.isConnected) {
@@ -2706,275 +2630,6 @@
       }
     }
 
-    /* ── 5. Standalone Theme Switcher Popover (#orca-prism-theme-popover) ──── */
-    function positionThemePopover() {
-      var pos = { dragged: themeDraggedCustom, left: themePosLeft, top: themePosTop };
-      positionAnchoredPortal(themePopoverEl, pulseThemeEl, 284, 300, pos);
-      themePosLeft = pos.left;
-      themePosTop = pos.top;
-    }
-
-    function renderThemePopoverContent() {
-      if (destroyed || !themePopoverEl || !themePopoverEl.isConnected) return;
-      var zh = isZhLocale(doc, win);
-      var str = getStrings(zh);
-      var info = safe(getThemeCatalog) || { activeThemeId: 'obsidian', catalog: [] };
-      var activeId = info.activeThemeId || 'obsidian';
-      var list = Array.isArray(info.catalog) ? info.catalog : [];
-
-      themePopoverEl.setAttribute('aria-label', str.themeDialogLabel);
-      if (themeUi.titleEl) themeUi.titleEl.textContent = str.themeTitle;
-      if (themeUi.countEl) themeUi.countEl.textContent = list.length + (zh ? ' ' + str.themeCountUnit : ' ' + str.themeCountUnit);
-
-      if (!themeUi.listEl) return;
-      themeUi.listEl.textContent = '';
-
-      for (var i = 0; i < list.length; i += 1) {
-        (function (item) {
-          var isActive = item.id === activeId;
-          var btn = el('button', 'orca-theme-item', null, {
-            type: 'button',
-            'data-theme-id': item.id,
-            'data-active': isActive ? '1' : '0',
-            'aria-pressed': String(isActive),
-          });
-
-          var swatches = el('span', 'orca-theme-swatches', null, { 'aria-hidden': 'true' });
-          var swList = Array.isArray(item.previewSwatches) && item.previewSwatches.length
-            ? item.previewSwatches.slice(0, 4)
-            : ['#4285F4', '#9B72CB', '#EA4335', '#FBBC04'];
-          for (var s = 0; s < swList.length; s += 1) {
-            var swDot = el('i', 'orca-theme-swatch');
-            swDot.style.background = swList[s];
-            swatches.appendChild(swDot);
-          }
-
-          var meta = el('span', 'orca-theme-meta');
-          var titleRow = el('span', 'orca-theme-name', zh ? (item.name || item.id) : (item.nameEn || item.name || item.id));
-          var subRow = el('span', 'orca-theme-sub');
-          var mascotTxt = item.mascotLabel || item.mascotMode || 'pixel-rig';
-          subRow.appendChild(el('span', 'orca-theme-mascot-lbl', mascotTxt));
-          if (item.mascotTier) {
-            subRow.appendChild(el('span', 'orca-theme-badge', item.mascotTier, { 'data-tier': item.mascotTier }));
-          }
-          if (item.source === 'user') {
-            subRow.appendChild(el('span', 'orca-theme-badge is-user', str.themeUserBadge));
-          }
-          meta.appendChild(titleRow);
-          meta.appendChild(subRow);
-
-          var check = el('span', 'orca-theme-check', isActive ? '✓' : '', { 'aria-hidden': 'true' });
-
-          btn.appendChild(swatches);
-          btn.appendChild(meta);
-          btn.appendChild(check);
-
-          btn.addEventListener('pointerdown', function (ev) {
-            ev.stopPropagation();
-          });
-          btn.addEventListener('click', function (ev) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (onSelectTheme) {
-              safe(function () { onSelectTheme(item.id); });
-            }
-            renderFooter();
-            renderThemePopoverContent();
-            notifyStateChange();
-          });
-
-          themeUi.listEl.appendChild(btn);
-        })(list[i]);
-      }
-
-      positionThemePopover();
-    }
-
-    function closeThemePopover() {
-      while (themePopoverCleanups.length) {
-        safe(themePopoverCleanups.pop());
-      }
-      if (themePopoverEl) {
-        runGuardedMut(function () {
-          themePopoverEl.remove();
-        });
-        themePopoverEl = null;
-      }
-      themeUi = {};
-      if (pulseThemeEl) {
-        pulseThemeEl.removeAttribute('data-orca-pb-open');
-        pulseThemeEl.setAttribute('aria-expanded', 'false');
-      }
-      themeDragging = false;
-      themePointerDown = false;
-      themeDraggedCustom = false;
-      notifyStateChange();
-    }
-
-    function openThemePopover() {
-      if (destroyed || !doc.body) return;
-
-      // 4-way mutual exclusion: close Quota Vial, Token Speed & Context Window Popovers
-      closeQuotaVialPopover();
-      closeTokPopover();
-      closeNativeContextPopoverIfOpen();
-
-      if (themePopoverEl && themePopoverEl.isConnected) {
-        renderThemePopoverContent();
-        return;
-      }
-
-      closeThemePopover();
-
-      var zh = isZhLocale(doc, win);
-      var str = getStrings(zh);
-
-      runGuardedMut(function () {
-        var portal = el('div', 'orca-theme-popover', null, {
-          id: THEME_POPOVER_ID,
-          'data-orca-prism-owned': '1',
-          role: 'dialog',
-          'aria-label': str.themeDialogLabel,
-        });
-
-        var shell = el('div', 'orca-theme-shell');
-        var head = el('div', 'orca-theme-head');
-        var titleEl = el('span', 'orca-theme-title', str.themeTitle);
-        var countEl = el('span', 'orca-theme-count', '');
-        head.appendChild(titleEl);
-        head.appendChild(countEl);
-
-        var listEl = el('div', 'orca-theme-list', null, { role: 'listbox' });
-
-        shell.appendChild(head);
-        shell.appendChild(listEl);
-        portal.appendChild(shell);
-
-        var onPortalPointerDown = function (ev) {
-          ev.stopPropagation();
-        };
-        portal.addEventListener('pointerdown', onPortalPointerDown);
-
-        var onHeaderDown = function (ev) {
-          if (ev.button !== 0) return;
-          themePointerDown = true;
-          themeDragging = false;
-          themeDragStartX = Number(ev.clientX) || 0;
-          themeDragStartY = Number(ev.clientY) || 0;
-          themeDragLastX = themeDragStartX;
-          themeDragLastY = themeDragStartY;
-          var r = portal.getBoundingClientRect?.();
-          if (r && (r.width > 0 || r.height > 0)) {
-            themePosLeft = r.left;
-            themePosTop = r.top;
-          }
-        };
-        var onWinMove = function (ev) {
-          if (!themePointerDown || !themePopoverEl || !themePopoverEl.isConnected) return;
-          var x = Number(ev.clientX) || 0;
-          var y = Number(ev.clientY) || 0;
-          if (!themeDragging) {
-            if (Math.hypot(x - themeDragStartX, y - themeDragStartY) < 4) return;
-            themeDragging = true;
-            head.setAttribute('data-dragging', '1');
-          }
-          var dx = x - themeDragLastX;
-          var dy = y - themeDragLastY;
-          themeDragLastX = x;
-          themeDragLastY = y;
-          if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
-            themeDraggedCustom = true;
-            var vw = Number(win.innerWidth) || 1280;
-            var vh = Number(win.innerHeight) || 800;
-            var pr = portal.getBoundingClientRect?.() || { width: 284, height: 300 };
-            var popW = pr.width > 40 ? pr.width : 284;
-            var popH = pr.height > 40 ? pr.height : 300;
-            themePosLeft = clamp(themePosLeft + dx, 8, Math.max(8, vw - popW - 8));
-            themePosTop = clamp(themePosTop + dy, 8, Math.max(8, vh - popH - 8));
-            portal.style.left = Math.round(themePosLeft) + 'px';
-            portal.style.top = Math.round(themePosTop) + 'px';
-          }
-        };
-        var onWinUp = function () {
-          if (!themePointerDown && !themeDragging) return;
-          themePointerDown = false;
-          themeDragging = false;
-          head.removeAttribute('data-dragging');
-        };
-        var onOutsidePointerDown = function (ev) {
-          if (!themePopoverEl || !themePopoverEl.isConnected) return;
-          var target = ev && ev.target;
-          if (target && (themePopoverEl.contains(target) || (pulseThemeEl && pulseThemeEl.contains(target)))) {
-            return;
-          }
-          closeThemePopover();
-        };
-        var onEscapeKeyDown = function (ev) {
-          if (!themePopoverEl || !themePopoverEl.isConnected) return;
-          if (ev && ev.key === 'Escape') {
-            ev.preventDefault?.();
-            ev.stopPropagation?.();
-            closeThemePopover();
-          }
-        };
-        var onViewportChange = function () {
-          positionThemePopover();
-        };
-
-        head.addEventListener('pointerdown', onHeaderDown);
-        win.addEventListener?.('pointermove', onWinMove, true);
-        win.addEventListener?.('pointerup', onWinUp, true);
-        win.addEventListener?.('pointercancel', onWinUp, true);
-        win.addEventListener?.('resize', onViewportChange, { passive: true });
-        win.addEventListener?.('scroll', onViewportChange, { passive: true, capture: true });
-        doc.addEventListener?.('pointerdown', onOutsidePointerDown, true);
-        doc.addEventListener?.('keydown', onEscapeKeyDown, true);
-
-        themePopoverCleanups.push(function () {
-          portal.removeEventListener('pointerdown', onPortalPointerDown);
-          head.removeEventListener('pointerdown', onHeaderDown);
-          win.removeEventListener?.('pointermove', onWinMove, true);
-          win.removeEventListener?.('pointerup', onWinUp, true);
-          win.removeEventListener?.('pointercancel', onWinUp, true);
-          win.removeEventListener?.('resize', onViewportChange);
-          win.removeEventListener?.('scroll', onViewportChange, { capture: true });
-          doc.removeEventListener?.('pointerdown', onOutsidePointerDown, true);
-          doc.removeEventListener?.('keydown', onEscapeKeyDown, true);
-        });
-
-        doc.body.appendChild(portal);
-        themePopoverEl = portal;
-        themeUi = {
-          titleEl: titleEl,
-          countEl: countEl,
-          listEl: listEl,
-        };
-
-        if (pulseThemeEl) {
-          pulseThemeEl.setAttribute('data-orca-pb-open', '1');
-          pulseThemeEl.setAttribute('aria-expanded', 'true');
-        }
-
-        var cfg = getConfig() || {};
-        if (cfg.prismRim !== false) {
-          portal.setAttribute('data-ag-cs-prism-box', '1');
-          safe(function () { prismRim?.mountNewBoxes?.(); });
-        }
-      });
-
-      renderThemePopoverContent();
-      notifyStateChange();
-    }
-
-    function toggleThemePopover() {
-      if (destroyed) return;
-      if (themePopoverEl && themePopoverEl.isConnected) {
-        closeThemePopover();
-      } else {
-        openThemePopover();
-      }
-    }
-
     function sync() {
       if (destroyed) return;
       var res = readLiveState();
@@ -2993,9 +2648,6 @@
       }
       if (tokPopoverEl && tokPopoverEl.isConnected) {
         renderTokPopoverContent();
-      }
-      if (themePopoverEl && themePopoverEl.isConnected) {
-        renderThemePopoverContent();
       }
     }
 
@@ -3022,7 +2674,6 @@
       unmountPopover();
       closeQuotaVialPopover();
       closeTokPopover();
-      closeThemePopover();
       unmountFooter();
     }
 
@@ -3046,9 +2697,6 @@
         if (tokPopoverEl && tokPopoverEl.isConnected) {
           renderTokPopoverContent();
         }
-        if (themePopoverEl && themePopoverEl.isConnected) {
-          renderThemePopoverContent();
-        }
       },
       onTokenBurst: onTokenBurst,
       setMode: setMode,
@@ -3059,9 +2707,6 @@
       openTokPopover: openTokPopover,
       closeTokPopover: closeTokPopover,
       toggleTokPopover: toggleTokPopover,
-      openThemePopover: openThemePopover,
-      closeThemePopover: closeThemePopover,
-      toggleThemePopover: toggleThemePopover,
       getDebugState: function () {
         var mode5h = quotaTubes['5h'].inst?.getDebugState?.()?.rendererMode || null;
         var modeWk = quotaTubes.weekly.inst?.getDebugState?.()?.rendererMode || null;
@@ -3079,7 +2724,6 @@
           quotaVialWeeklyMode: modeWk,
           quotaVialTubeCount: qOpen ? quotaPopoverEl.querySelectorAll('[data-quota-tube]').length : 0,
           tokPopoverOpen: Boolean(tokPopoverEl && tokPopoverEl.isConnected),
-          themePopoverOpen: Boolean(themePopoverEl && themePopoverEl.isConnected),
           quotaGroups: quotaGroups.length,
           percentage: state.percentage,
           usedTokens: state.usedTokens,
@@ -3098,7 +2742,6 @@
     PULSE_BAR_ID: PULSE_BAR_ID,
     QUOTA_POPOVER_ID: QUOTA_POPOVER_ID,
     TOK_POPOVER_ID: TOK_POPOVER_ID,
-    THEME_POPOVER_ID: THEME_POPOVER_ID,
     readActiveModelInfo: readActiveModelInfo,
     createContextVialController: createContextVialController,
   });

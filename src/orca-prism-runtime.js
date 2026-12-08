@@ -201,6 +201,7 @@
     const contextVialApi = G.__orcaPrismContextVial || null;
     const effortSliderApi = G.__orcaPrismEffortSlider || null;
     const usagePanelApi = G.__orcaPrismUsagePanel || null;
+    const settingsThemesApi = G.__orcaPrismSettingsThemes || null;
 
     const setAttrIfChanged = (el, key, val) => {
       if (!el || !isFn(el.setAttribute)) return;
@@ -356,6 +357,7 @@
       contextVial: null,
       effortSlider: null,
       usagePanel: null,
+      settingsThemes: null,
     };
 
     // 2. Orca Activity / Streaming Detection
@@ -1275,6 +1277,7 @@
     let contextVialCtl = null;
     let effortSliderCtl = null;
     let usagePanelCtl = null;
+    let settingsThemesCtl = null;
 
     function syncPhase2State() {
       runtimeState.wavesActive = Boolean(backdropCtl?.isWavesActive?.());
@@ -1282,6 +1285,7 @@
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
       runtimeState.usagePanel = usagePanelCtl?.getState?.() || null;
+      runtimeState.settingsThemes = settingsThemesCtl?.getDebugState?.() || null;
     }
 
     // Boot optical controllers
@@ -1422,6 +1426,7 @@
       safe(() => contextVialCtl?.refreshTheme?.(themeArg));
       safe(() => effortSliderCtl?.refreshTheme?.(themeArg));
       safe(() => usagePanelCtl?.refreshTheme?.(themeArg));
+      safe(() => settingsThemesCtl?.refreshTheme?.(themeArg));
 
       // 4. Smoothly update mascot (never touches streamTelemetryCtl!)
       syncMascot(true);
@@ -1471,8 +1476,6 @@
         clearTelemetryHistory: () => streamTelemetryCtl?.clearHistory?.(),
         getConfig: () => config,
         getTheme: () => (isCustomThemeActive() ? activeTheme : null),
-        getThemeCatalog: getThemesCatalogInfo,
-        onSelectTheme: handleUiSelectTheme,
         isDarkTheme,
         isMotionReduced,
         runGuardedMut,
@@ -1502,6 +1505,17 @@
         getTheme: () => (isCustomThemeActive() ? activeTheme : null),
         isDarkTheme,
         isMotionReduced,
+        runGuardedMut,
+      });
+    }
+
+    if (settingsThemesApi) {
+      settingsThemesCtl = settingsThemesApi.createSettingsThemesController({
+        doc,
+        win,
+        getThemeCatalog: getThemesCatalogInfo,
+        onSelectTheme: handleUiSelectTheme,
+        onStateChange: syncPhase2State,
         runGuardedMut,
       });
     }
@@ -1543,6 +1557,7 @@
         contextVialCtl?.sync?.();
         effortSliderCtl?.sync?.();
         usagePanelCtl?.sync?.();
+        settingsThemesCtl?.sync?.();
         syncPhase2State();
       }, 65);
     };
@@ -1647,6 +1662,9 @@
         safe(fn);
       }
 
+      safe(() => settingsThemesCtl?.dispose?.());
+      settingsThemesCtl = null;
+
       safe(() => usagePanelCtl?.destroy?.());
       usagePanelCtl = null;
 
@@ -1750,6 +1768,7 @@
         contextVialCtl?.sync?.();
         effortSliderCtl?.sync?.();
         usagePanelCtl?.refresh?.();
+        settingsThemesCtl?.sync?.();
         caretCtl?.queue(false, true, true, false);
         syncPhase2State();
       },

@@ -31,7 +31,7 @@ const SCREENSHOT_VIAL = process.env.ORCA_PRISM_SMOKE_VIAL || '/tmp/orca-prism-sm
 const SCREENSHOT_EFFORT = process.env.ORCA_PRISM_SMOKE_EFFORT || '/tmp/orca-prism-smoke-effort.png';
 const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-smoke-usage.png';
 const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/orca-prism-smoke-usage-menu.png';
-const SCREENSHOT_THEME_SWITCHER = process.env.ORCA_PRISM_SMOKE_THEME_SWITCHER || '/tmp/orca-prism-smoke-theme-switcher.png';
+const SCREENSHOT_SETTINGS_THEMES = process.env.ORCA_PRISM_SMOKE_SETTINGS_THEMES || '/tmp/orca-prism-smoke-settings-themes.png';
 const SCREENSHOT_VAMPIRE = process.env.ORCA_PRISM_SMOKE_VAMPIRE || '/tmp/orca-prism-smoke-vampire.png';
 const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
 
@@ -297,6 +297,53 @@ function buildOrcaFixtureHtml() {
     .ur-signin-badge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.07); color: #9a9ca9; }
     .ur-footer-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 10px; }
     .ur-footer-item { padding: 7px 10px; font-size: 12px; color: #d0d3df; cursor: pointer; }
+    /* Faithful Orca Settings → Appearance (外观) overlay fixture */
+    #orca-settings-overlay {
+      position: fixed; inset: 0; z-index: 45;
+      display: none; grid-template-columns: 220px 1fr;
+      background: rgba(11, 12, 17, 0.96);
+      color: #f2f2f5;
+    }
+    #orca-settings-overlay[data-open="true"] { display: grid; }
+    .settings-nav {
+      border-right: 1px solid rgba(255,255,255,0.08);
+      background: rgba(16, 17, 23, 0.9);
+      padding: 24px 14px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .settings-nav-title {
+      font-size: 11px; font-weight: 600; color: #8a8a98; text-transform: uppercase;
+      letter-spacing: 0.06em; padding: 0 10px 10px;
+    }
+    .settings-nav-item {
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; color: #a1a1aa;
+    }
+    .settings-nav-item.is-active {
+      background: rgba(255,255,255,0.08); color: #fafafa; font-weight: 600;
+    }
+    .settings-main {
+      padding: 28px 42px; overflow-y: auto; max-width: 920px; width: 100%;
+    }
+    .settings-sec-head { margin-bottom: 18px; }
+    .settings-sec-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; color: #fafafa; }
+    .settings-sec-head p { font-size: 12.5px; color: #9a9ca9; margin-top: 4px; }
+    .flex-col { flex-direction: column; }
+    .gap-8 { gap: 20px; }
+    .settings-group {
+      border-radius: 14px; border: 1px solid rgba(255,255,255,0.09);
+      background: rgba(20, 22, 30, 0.74); padding: 16px 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .settings-group-title { font-size: 13px; font-weight: 600; color: #e4e4e7; }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; color: #c4c4ce; padding: 6px 0;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .settings-pill {
+      padding: 3px 10px; border-radius: 999px; font-size: 11.5px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      color: #e4e4e7;
+    }
   </style>
 </head>
 <body>
@@ -611,6 +658,18 @@ function buildOrcaFixtureHtml() {
     </div>
   </div>
 
+  <!-- Faithful Orca Settings → Appearance (外观) view container (dynamically mounts/unmounts section like React) -->
+  <div id="orca-settings-overlay" data-open="false" aria-label="Orca Settings">
+    <nav class="settings-nav">
+      <div class="settings-nav-title">设置</div>
+      <div class="settings-nav-item">通用</div>
+      <div class="settings-nav-item is-active">外观</div>
+      <div class="settings-nav-item">终端</div>
+      <div class="settings-nav-item">插件</div>
+    </nav>
+    <div id="orca-settings-main" class="settings-main"></div>
+  </div>
+
   <script>
     // Mock real Orca window.api.rateLimits IPC contract (fixed relative resets for clean verification)
     (function () {
@@ -650,6 +709,39 @@ function buildOrcaFixtureHtml() {
           get: function () { return Promise.resolve(payload); },
           onUpdate: function () { return function () {}; },
         },
+      };
+
+      // Toggleable React-like Settings → Appearance mount/unmount helper
+      window.__setSettingsOpen = function (open) {
+        var overlay = document.getElementById('orca-settings-overlay');
+        var main = document.getElementById('orca-settings-main');
+        if (!overlay || !main) return;
+        if (open) {
+          overlay.setAttribute('data-open', 'true');
+          if (!document.getElementById('appearance')) {
+            main.innerHTML =
+              '<section id="appearance" data-settings-section="appearance">' +
+                '<header class="settings-sec-head">' +
+                  '<h2>外观</h2>' +
+                  '<p>自定义深色界面风格、字体密度和终端视觉。</p>' +
+                '</header>' +
+                '<div class="flex flex-col gap-8">' +
+                  '<div class="settings-group" data-settings-group-card="1">' +
+                    '<div class="settings-group-title">界面</div>' +
+                    '<div class="settings-row"><span>配色模式</span><span class="settings-pill">深色 (Dark)</span></div>' +
+                    '<div class="settings-row"><span>窗口材质</span><span class="settings-pill">烟熏玻璃</span></div>' +
+                  '</div>' +
+                  '<div class="settings-group" data-settings-group-card="1">' +
+                    '<div class="settings-group-title">终端</div>' +
+                    '<div class="settings-row"><span>字体</span><span class="settings-pill">JetBrains Mono · 13px</span></div>' +
+                  '</div>' +
+                '</div>' +
+              '</section>';
+          }
+        } else {
+          overlay.setAttribute('data-open', 'false');
+          main.innerHTML = '';
+        }
       };
 
       // Wire native Radix-like toggle behavior for Context & Model popovers
@@ -1527,12 +1619,25 @@ async function main() {
     assert.equal(statusRes.cdpConnected, true);
     assert.equal(statusRes.targets[0]?.status?.active, true);
 
-    // 7b. Live Multi-Theme Hot-Swap (Theme Switcher Popover -> Vampire L2 Dual Mascots -> Cyber-Jade L3 SVG Koi)
+    // 7b. Composer Footer Cleanliness + Settings → Appearance Theme Switcher + REAL HUMAN CDP CLICK TEST
     // Close usage dropdown first so composer & popovers are crystal-clear in screenshots
     await monitorSession.evaluate(`(() => {
-      document.getElementById('usage-menu-trigger')?.click();
+      document.getElementById('usage-trigger-btn')?.click();
     })()`);
     await new Promise((r) => setTimeout(r, 140));
+
+    // Assert #orca-prism-pulse-bar has NO .orca-pb-theme button or #orca-prism-theme-popover
+    const composerCleanCheck = await monitorSession.evaluate(`(() => ({
+      hasThemeBtn: Boolean(document.querySelector('#orca-prism-pulse-bar .orca-pb-theme')),
+      hasThemePopover: Boolean(document.getElementById('orca-prism-theme-popover')),
+      hasQuotaBtn: Boolean(document.querySelector('#orca-prism-pulse-bar button.orca-pb-quota')),
+      hasTokBtn: Boolean(document.querySelector('#orca-prism-pulse-bar button.orca-pb-tok')),
+    }))()`);
+    console.log('[smoke] Composer footer cleanliness:', JSON.stringify(composerCleanCheck));
+    assert.equal(composerCleanCheck.hasThemeBtn, false, '#orca-prism-pulse-bar must NOT contain .orca-pb-theme');
+    assert.equal(composerCleanCheck.hasThemePopover, false, '#orca-prism-theme-popover must NOT exist');
+    assert.equal(composerCleanCheck.hasQuotaBtn, true);
+    assert.equal(composerCleanCheck.hasTokBtn, true);
 
     // Register CDP Runtime.addBinding to verify UI theme clicks fire __orcaPrismBridge
     const bridgeEvents = [];
@@ -1548,46 +1653,146 @@ async function main() {
     const preThemeTurns = await monitorSession.evaluate(`window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0`);
     assert.ok(preThemeTurns >= 2, `expected recorded turnHistory before theme switch, got ${preThemeTurns}`);
 
-    // Open Theme Switcher Popover via button.orca-pb-theme
-    await monitorSession.evaluate(`(() => {
-      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 200));
+    // Open Orca Settings → Appearance (外观) and verify #orca-prism-settings-themes mounts React-safely
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await new Promise((r) => setTimeout(r, 220));
 
-    const switcherReport = await monitorSession.evaluate(`(() => {
-      const pop = document.getElementById('orca-prism-theme-popover');
-      const items = Array.from(pop?.querySelectorAll('.orca-theme-item') || []).map((el) => ({
+    const settingsMountReport = await monitorSession.evaluate(`(() => {
+      const sec = document.querySelector('section[data-settings-section="appearance"]');
+      const card = document.getElementById('orca-prism-settings-themes');
+      const items = Array.from(card?.querySelectorAll('button.orca-st-card') || []).map((el) => ({
         id: el.getAttribute('data-theme-id'),
         active: el.getAttribute('data-active'),
-        name: el.querySelector('.orca-theme-name')?.textContent || '',
+        name: el.querySelector('.orca-st-name')?.textContent || '',
       }));
       return {
-        exists: Boolean(pop),
-        btnOpen: document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.getAttribute('data-orca-pb-open') || null,
+        sectionExists: Boolean(sec),
+        cardMountedInSection: Boolean(sec && card && card.parentNode === sec),
+        cardChildIndex: sec && card ? Array.from(sec.children).indexOf(card) : -1,
+        sectionChildCount: sec ? sec.children.length : 0,
         itemCount: items.length,
         itemIds: items.map((i) => i.id),
         activeId: items.find((i) => i.active === '1')?.id || null,
-        themePopoverOpen: Boolean(window.__orcaPrism?.state?.contextVial?.themePopoverOpen),
+        stateSettingsThemes: window.__orcaPrism?.state?.settingsThemes || null,
       };
     })()`);
-    console.log('[smoke] Theme switcher popover report:', JSON.stringify(switcherReport, null, 2));
-    assert.equal(switcherReport.exists, true, '#orca-prism-theme-popover must open');
-    assert.equal(switcherReport.btnOpen, '1');
-    assert.equal(switcherReport.themePopoverOpen, true);
-    assert.deepEqual(switcherReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
-    assert.equal(switcherReport.activeId, 'obsidian');
+    console.log('[smoke] Settings → Appearance theme switcher report:', JSON.stringify(settingsMountReport, null, 2));
+    assert.equal(settingsMountReport.sectionExists, true);
+    assert.equal(settingsMountReport.cardMountedInSection, true, '#orca-prism-settings-themes must mount inside section[data-settings-section="appearance"]');
+    assert.equal(settingsMountReport.cardChildIndex, 1, 'card must mount right after section header (index 1)');
+    assert.equal(settingsMountReport.sectionChildCount, 3, 'React header + our card + React body div');
+    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
+    assert.equal(settingsMountReport.activeId, 'obsidian');
+    assert.deepEqual(settingsMountReport.stateSettingsThemes, {
+      mounted: true,
+      cardCount: 5,
+      activeThemeId: 'obsidian',
+    });
 
-    const switcherShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
-    fs.writeFileSync(SCREENSHOT_THEME_SWITCHER, Buffer.from(switcherShot.data, 'base64'));
-    console.log(`[smoke] Saved theme switcher screenshot to ${SCREENSHOT_THEME_SWITCHER}`);
+    // Save Settings → Appearance theme selector screenshot
+    const settingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_SETTINGS_THEMES, Buffer.from(settingsShot.data, 'base64'));
+    console.log(`[smoke] Saved Settings → Appearance theme switcher screenshot to ${SCREENSHOT_SETTINGS_THEMES}`);
 
-    // Click 'vampire' inside popover -> instant zero-flash hot-swap!
+    // Helper for REAL HUMAN CDP CLICK with 140ms hold + mid-click DOM mutations & sync()
+    async function performHumanHoldClickOnThemeCard(themeId) {
+      const targetInfo = await monitorSession.evaluate(`(() => {
+        const btn = document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id=${JSON.stringify(themeId)}]');
+        if (!btn) return null;
+        btn.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = btn.getBoundingClientRect();
+        const cx = Math.round(r.left + r.width / 2);
+        const cy = Math.round(r.top + r.height / 2);
+        const hit = document.elementFromPoint(cx, cy);
+        const hitCard = hit?.closest?.('button.orca-st-card[data-theme-id]') || null;
+        window.__heldThemeBtnRef = btn;
+        return {
+          cx,
+          cy,
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+          hitMatchesCard: hitCard === btn,
+          hitTag: hit?.tagName || null,
+          hitClass: hit?.className || null,
+        };
+      })()`);
+      assert.ok(targetInfo && targetInfo.width > 40 && targetInfo.height > 30, `theme card ${themeId} must have visible layout box`);
+      assert.equal(
+        targetInfo.hitMatchesCard,
+        true,
+        `elementFromPoint(${targetInfo.cx}, ${targetInfo.cy}) must hit button.orca-st-card[data-theme-id="${themeId}"], got <${targetInfo.hitTag} class="${targetInfo.hitClass}">`
+      );
+
+      // 1. Real CDP mousePressed
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: targetInfo.cx,
+        y: targetInfo.cy,
+        button: 'none',
+      }, 3000);
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: targetInfo.cx,
+        y: targetInfo.cy,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      }, 3000);
+
+      // 2. Hold for 140ms while triggering DOM mutations + 65ms sync() twice!
+      await new Promise((r) => setTimeout(r, 70));
+      await monitorSession.evaluate(`(() => {
+        const poke = document.createElement('span');
+        poke.setAttribute('data-smoke-mutation', '1');
+        document.body.appendChild(poke);
+        poke.remove();
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      await new Promise((r) => setTimeout(r, 75));
+
+      // 3. Assert the button DOM node reference is STILL connected and strictly identical before mouseReleased!
+      const refCheck = await monitorSession.evaluate(`(() => {
+        const cur = document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id=${JSON.stringify(themeId)}]');
+        return {
+          stillConnected: Boolean(window.__heldThemeBtnRef && window.__heldThemeBtnRef.isConnected),
+          strictSameNode: Boolean(window.__heldThemeBtnRef && cur && window.__heldThemeBtnRef === cur),
+        };
+      })()`);
+      assert.equal(refCheck.stillConnected, true, `card ${themeId} must remain connected during 140ms pointer hold`);
+      assert.equal(refCheck.strictSameNode, true, `card ${themeId} DOM node MUST NOT be recreated during 140ms pointer hold + sync()`);
+
+      // 4. Real CDP mouseReleased -> browser fires real trusted click event!
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: targetInfo.cx,
+        y: targetInfo.cy,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      }, 3000);
+      await new Promise((r) => setTimeout(r, 260));
+    }
+
+    // CRITICAL HUMAN CLICK #1: Switch to 'vampire' via real CDP mousePressed (140ms hold) -> mouseReleased
+    await performHumanHoldClickOnThemeCard('vampire');
+
+    const afterVampClickInSettings = await monitorSession.evaluate(`(() => ({
+      activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+      mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+      vampCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="vampire"]')?.getAttribute('data-active') || null,
+      activePillText: document.querySelector('#orca-prism-settings-themes .orca-st-active-pill')?.textContent || '',
+    }))()`);
+    console.log('[smoke] After real human click on vampire card:', JSON.stringify(afterVampClickInSettings));
+    assert.equal(afterVampClickInSettings.activeThemeId, 'vampire', 'real human click on vampire card must switch activeThemeId to vampire');
+    assert.equal(afterVampClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterVampClickInSettings.vampCardActive, '1');
+    assert.ok(afterVampClickInSettings.activePillText.includes('暗夜吸血鬼'));
+
+    // Close Settings and open Dual Quota Vial Popover under vampire to showcase crimson vials + dual vampire mascots + uncluttered composer footer!
     await monitorSession.evaluate(`(() => {
-      document.querySelector('#orca-prism-theme-popover .orca-theme-item[data-theme-id="vampire"]')?.click();
+      window.__setSettingsOpen(false);
     })()`);
-    await new Promise((r) => setTimeout(r, 260));
-
-    // Close theme popover and open Dual Quota Vial Popover under vampire to showcase crimson blood-moon vials + dual vampire pets!
+    await new Promise((r) => setTimeout(r, 150));
     await monitorSession.evaluate(`(() => {
       document.querySelector('#orca-prism-pulse-bar button.orca-pb-quota')?.click();
     })()`);
@@ -1626,7 +1831,7 @@ async function main() {
         accent,
         webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
         turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
-        themePopClosed: !document.getElementById('orca-prism-theme-popover'),
+        hasThemeBtn: Boolean(document.querySelector('#orca-prism-pulse-bar .orca-pb-theme')),
         actorCount: actorMetrics.length,
         actorMetrics,
         quotaVialOpen: Boolean(qPop),
@@ -1641,7 +1846,7 @@ async function main() {
     assert.equal(vampireReport.accent.toUpperCase(), '#E11D48');
     assert.equal(vampireReport.webgl2Ripple, true, 'WebGL2 ripple must remain active after hot-swap');
     assert.equal(vampireReport.turnHistoryCount, preThemeTurns, 'streamTelemetry turnHistory must survive hot-swap with zero loss');
-    assert.equal(vampireReport.themePopClosed, true, 'opening quota vial must close theme popover (4-way mutual exclusion)');
+    assert.equal(vampireReport.hasThemeBtn, false, 'composer footer must remain clean with no .orca-pb-theme button');
     assert.equal(vampireReport.actorCount, 2, 'vampire theme must render both vampire-count and vampire-bat');
     assert.ok(vampireReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'vampire-count canvas must have painted pixels');
     assert.ok(vampireReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'vampire-bat canvas must have painted pixels');
@@ -1650,27 +1855,25 @@ async function main() {
     assert.equal(vampireReport.vialWkGlError, 0);
     assert.ok(
       bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'vampire'),
-      'clicking vampire in popover must emit set-theme over __orcaPrismBridge'
+      'clicking vampire in Settings must emit set-theme over __orcaPrismBridge'
     );
 
     const vampireShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_VAMPIRE, Buffer.from(vampireShot.data, 'base64'));
     console.log(`[smoke] Saved vampire theme screenshot to ${SCREENSHOT_VAMPIRE}`);
 
-    // Close quota vial and hot-switch to cyber-jade (L3 animated SVG Jade Koi!)
-    await monitorSession.evaluate(`(() => {
-      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 150));
-    await monitorSession.evaluate(`(() => {
-      document.querySelector('#orca-prism-theme-popover .orca-theme-item[data-theme-id="cyber-jade"]')?.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 320));
-    // Close theme popover so the Jade Koi + teal smoked glass shine unobstructed
+    // Close quota vial, re-open Settings (tests clean re-mount!), and REAL HUMAN CLICK #2 -> cyber-jade (L3 animated SVG Jade Koi!)
     await monitorSession.evaluate(`(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      window.__setSettingsOpen(true);
     })()`);
-    await new Promise((r) => setTimeout(r, 160));
+    await new Promise((r) => setTimeout(r, 220));
+
+    await performHumanHoldClickOnThemeCard('cyber-jade');
+
+    // Close Settings so the Jade Koi + teal smoked glass shine unobstructed
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await new Promise((r) => setTimeout(r, 220));
 
     const jadeReport = await monitorSession.evaluate(`(() => {
       const html = document.documentElement;
@@ -1696,18 +1899,20 @@ async function main() {
     assert.equal(jadeReport.imgComplete, true);
     assert.ok(jadeReport.imgNaturalWidth > 0 && jadeReport.imgNaturalHeight > 0, 'Jade Koi SVG sprite must load cleanly');
     assert.equal(jadeReport.imgIsDataSvg, true);
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'cyber-jade'),
+      'clicking cyber-jade in Settings must emit set-theme over __orcaPrismBridge'
+    );
 
     const jadeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_CYBER_JADE, Buffer.from(jadeShot.data, 'base64'));
     console.log(`[smoke] Saved cyber-jade theme screenshot to ${SCREENSHOT_CYBER_JADE}`);
 
-    // Re-open theme popover right before remove() to verify zero-residue teardown even while open
-    await monitorSession.evaluate(`(() => {
-      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
-    })()`);
-    await new Promise((r) => setTimeout(r, 120));
+    // Re-open Settings right before remove() to verify zero-residue teardown even while #orca-prism-settings-themes is mounted
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await new Promise((r) => setTimeout(r, 180));
 
-    // 8. Trigger lossless remove while popovers exist & assert ZERO residue!
+    // 8. Trigger lossless remove while Settings & widgets exist & assert ZERO residue!
     const removeRes = await runRemoveOnce({ portFile });
     assert.equal(removeRes.ok, true);
 
@@ -1724,7 +1929,8 @@ async function main() {
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
-      themePopoverEl: Boolean(document.getElementById('orca-prism-theme-popover')),
+      settingsThemesEl: Boolean(document.getElementById('orca-prism-settings-themes')),
+      settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes]').length,
       pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,
@@ -1755,7 +1961,8 @@ async function main() {
     assert.equal(afterRemove.pulseBarEl, false);
     assert.equal(afterRemove.quotaVialEl, false, '#orca-prism-quota-vial-popover must be removed on destroy');
     assert.equal(afterRemove.tokPopoverEl, false, '#orca-prism-tok-popover must be removed on destroy');
-    assert.equal(afterRemove.themePopoverEl, false, '#orca-prism-theme-popover must be removed on destroy');
+    assert.equal(afterRemove.settingsThemesEl, false, '#orca-prism-settings-themes must be removed on destroy');
+    assert.equal(afterRemove.settingsThemesAttrCount, 0, 'data-orca-prism-settings-themes must be stripped on destroy');
     assert.equal(afterRemove.pbOpenCount, 0, 'data-orca-pb-open must be stripped on destroy');
     assert.equal(afterRemove.ownedCount, 0);
     assert.equal(afterRemove.nativeHiddenCount, 0);

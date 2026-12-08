@@ -894,72 +894,6 @@ html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-ctx[data-warn="2"] .or
   color: #f87171;
 }
 
-/* Compact theme swatch button inside pulse bar */
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--op-hairline, rgba(255, 255, 255, 0.1));
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme[data-orca-pb-open="1"] {
-  background: var(--op-accent-soft, rgba(102, 157, 246, 0.14));
-  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.34));
-  box-shadow: 0 0 10px -2px var(--op-accent-glow, rgba(102, 157, 246, 0.4));
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme-orb {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.16), rgba(9, 10, 16, 0.85) 70%);
-  border: 1px solid var(--op-hairline-strong, rgba(255, 255, 255, 0.18));
-  box-shadow: 0 0 6px -1px var(--op-accent-glow, rgba(102, 157, 246, 0.45));
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme-dot {
-  position: absolute;
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme-dot-0 {
-  top: 2px;
-  left: 4px;
-  background: var(--op-accent, #4285F4);
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme-dot-1 {
-  bottom: 2px;
-  left: 2px;
-  background: var(--op-accent-2, #9B72CB);
-}
-
-html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-theme-dot-2 {
-  bottom: 2px;
-  right: 2px;
-  background: var(--op-tok-2, #FBBC04);
-}
-
 /* Native Orca context trigger button styled inline to eliminate duplicate ring icons */
 html[data-orca-prism="on"] button[data-native-chat-context-usage][data-orca-prism-ctx-styled="1"] {
   width: auto !important;
@@ -1975,181 +1909,293 @@ html[data-orca-prism="on"] .orca-tok-hist-meta {
 }
 
 /* ============================================================================
- * 9c. Standalone Theme Switcher Popover (#orca-prism-theme-popover)
+ * 9c. Settings → Appearance Theme & Mascot Selector (#orca-prism-settings-themes)
  * ============================================================================ */
 
-html[data-orca-prism="on"] #orca-prism-theme-popover {
-  position: fixed;
-  z-index: 2147483644;
-  width: 284px;
-  border-radius: 16px;
-  background-color: var(--op-popover, rgba(13, 15, 22, 0.96));
+html[data-orca-prism="on"] #orca-prism-settings-themes {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 24px 0;
+  padding: 18px 20px 15px;
+  border-radius: 14px;
+  background-color: var(--op-popover, rgba(13, 15, 22, 0.94));
   background-image:
-    radial-gradient(110% 55% at 50% 0%, color-mix(in srgb, var(--op-accent, #669DF6) 15%, transparent), transparent 62%),
-    linear-gradient(180deg, var(--op-popover, rgba(18, 20, 30, 0.94)), var(--op-popover-deep, rgba(11, 13, 20, 0.97)));
+    radial-gradient(95% 58% at 12% 0%, color-mix(in srgb, var(--op-accent, #669DF6) 14%, transparent), transparent 62%),
+    linear-gradient(180deg, var(--op-popover, rgba(18, 20, 30, 0.92)), var(--op-popover-deep, rgba(11, 13, 20, 0.96)));
   border: 1px solid var(--op-hairline-strong, rgba(220, 230, 255, 0.14));
   box-shadow:
-    0 24px 60px -14px rgba(0, 0, 0, 0.88),
-    0 6px 20px -4px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(22px) saturate(1.45);
-  backdrop-filter: blur(22px) saturate(1.45);
+    0 18px 44px -16px rgba(0, 0, 0, 0.72),
+    0 4px 14px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
   color: var(--op-text, #E4E4E7);
-  overflow: hidden;
-  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Segoe UI", sans-serif;
 }
 
-html[data-orca-prism="on"] .orca-theme-shell {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-head-copy {
   display: flex;
   flex-direction: column;
-  padding: 10px 10px 10px;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
 }
 
-html[data-orca-prism="on"] .orca-theme-head {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--op-text-strong, #FAFAFA);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--op-text-muted, #A1A1AA);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-head-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-active-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--op-text-strong, #FAFAFA);
+  background: var(--op-accent-soft, rgba(102, 157, 246, 0.16));
+  border: 1px solid var(--op-accent-border, rgba(102, 157, 246, 0.38));
+  box-shadow: 0 0 12px -3px var(--op-accent-glow, rgba(102, 157, 246, 0.45)), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--op-text-muted, #A1A1AA);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.1));
+  white-space: nowrap;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-grid {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.085));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.016));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.032));
+  border-color: var(--op-hairline-strong, rgba(255, 255, 255, 0.18));
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card:active {
+  transform: scale(0.99);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card:focus-visible {
+  outline: 2px solid var(--op-accent, #669DF6);
+  outline-offset: 2px;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-active="1"] {
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--op-accent-soft, rgba(102, 157, 246, 0.18)), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.48));
+  box-shadow:
+    0 0 18px -5px var(--op-accent-glow, rgba(102, 157, 246, 0.5)),
+    0 8px 22px -10px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 4px;
-  cursor: grab;
-  border-bottom: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.08));
+  gap: 8px;
+  width: 100%;
 }
 
-html[data-orca-prism="on"] .orca-theme-head[data-dragging="1"] {
-  cursor: grabbing;
-}
-
-html[data-orca-prism="on"] .orca-theme-title {
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  color: var(--op-text-strong, #FAFAFA);
-}
-
-html[data-orca-prism="on"] .orca-theme-count {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--op-text-muted, #A1A1AA);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.08));
-}
-
-html[data-orca-prism="on"] .orca-theme-list {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-preview {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 290px;
-  overflow-y: auto;
-  padding-right: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-html[data-orca-prism="on"] .orca-theme-item {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: 10px;
-  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.07));
-  background: rgba(255, 255, 255, 0.025);
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-}
-
-html[data-orca-prism="on"] .orca-theme-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--op-hairline-strong, rgba(255, 255, 255, 0.14));
-}
-
-html[data-orca-prism="on"] .orca-theme-item[data-active="1"] {
-  background: var(--op-accent-soft, rgba(102, 157, 246, 0.14));
-  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.42));
-  box-shadow: 0 0 14px -4px var(--op-accent-glow, rgba(102, 157, 246, 0.45)), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-}
-
-html[data-orca-prism="on"] .orca-theme-swatches {
-  display: grid;
-  grid-template-columns: repeat(2, 14px);
-  grid-template-rows: repeat(2, 10px);
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: rgba(6, 7, 11, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  flex-shrink: 0;
-}
-
-html[data-orca-prism="on"] .orca-theme-swatch {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-strip {
   display: block;
   width: 100%;
-  height: 100%;
-  border-radius: 3px;
+  height: 6px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 6px rgba(0, 0, 0, 0.45);
 }
 
-html[data-orca-prism="on"] .orca-theme-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
-html[data-orca-prism="on"] .orca-theme-name {
-  font-size: 12px;
-  font-weight: 600;
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  min-height: 18px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+  border: 1px solid transparent;
+  transition: opacity 140ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status[data-active="1"] {
+  opacity: 1;
+  color: var(--op-accent, #669DF6);
+  background: var(--op-accent-soft, rgba(102, 157, 246, 0.18));
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.42));
+  text-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.65));
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--op-text-strong, #FAFAFA);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
 }
 
-html[data-orca-prism="on"] .orca-theme-sub {
-  display: inline-flex;
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-meta {
+  display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
   min-width: 0;
-  font-size: 10px;
-  color: var(--op-text-muted, #A1A1AA);
-  line-height: 1.2;
 }
 
-html[data-orca-prism="on"] .orca-theme-mascot-lbl {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-mascot {
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--op-text-muted, #A1A1AA);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
-html[data-orca-prism="on"] .orca-theme-badge {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
-  font-size: 9px;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badge {
+  flex-shrink: 0;
+  font-size: 9.5px;
   font-weight: 650;
   letter-spacing: 0.02em;
-  padding: 0.5px 4px;
-  border-radius: 4px;
+  line-height: 1.2;
+  padding: 1.5px 5px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   color: var(--op-text, #E4E4E7);
 }
 
-html[data-orca-prism="on"] .orca-theme-badge.is-user {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badge.is-user {
   background: var(--op-accent-soft, rgba(102, 157, 246, 0.18));
-  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.35));
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.36));
   color: var(--op-accent, #669DF6);
 }
 
-html[data-orca-prism="on"] .orca-theme-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--op-accent, #669DF6);
-  text-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.6));
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-hint {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.075));
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--op-text-muted, #A1A1AA);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
 }
 
 /* ============================================================================
@@ -3380,7 +3426,9 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   #orca-prism-usage-hud,
   #orca-prism-quota-vial-popover,
   .orca-qv-refresh[data-refreshing="1"],
-  .orca-qv-fill
+  .orca-qv-fill,
+  #orca-prism-settings-themes .orca-st-card,
+  #orca-prism-settings-themes .orca-st-status
 ) {
   animation: none !important;
   transition: none !important;

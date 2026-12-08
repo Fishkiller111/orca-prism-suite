@@ -29,6 +29,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-effort-slider.js',
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
+  'src/orca-settings-themes.js',
   'src/orca-prism-runtime.js',
 ]);
 
@@ -220,8 +221,9 @@ export function buildRemoveScript() {
   if (quotaVialPopover) quotaVialPopover.remove();
   const tokPopover = document.getElementById("orca-prism-tok-popover");
   if (tokPopover) tokPopover.remove();
-  const themePopover = document.getElementById("orca-prism-theme-popover");
-  if (themePopover) themePopover.remove();
+  const settingsThemes = document.getElementById("orca-prism-settings-themes");
+  if (settingsThemes) settingsThemes.remove();
+  document.querySelectorAll('[data-orca-prism-settings-themes]').forEach((n) => n.removeAttribute("data-orca-prism-settings-themes"));
   document.querySelectorAll('[data-orca-pb-open]').forEach((n) => n.removeAttribute("data-orca-pb-open"));
   document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());

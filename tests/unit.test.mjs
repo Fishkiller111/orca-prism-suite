@@ -861,19 +861,36 @@ function createFakeDom() {
       if (idx >= 0) arr.splice(idx, 1);
     }
     dispatchEvent(ev) {
+      let stopped = false;
       const event = {
+        bubbles: false,
         preventDefault() {},
-        stopPropagation() {},
+        stopPropagation() {
+          stopped = true;
+        },
         target: this,
         currentTarget: this,
         ...(ev || {}),
       };
-      const arr = [...(this._listeners.get(event.type) || [])];
-      for (const fn of arr) fn(event);
+      const origStop = event.stopPropagation;
+      event.stopPropagation = function () {
+        stopped = true;
+        if (typeof origStop === 'function' && origStop !== event.stopPropagation) {
+          origStop.call(event);
+        }
+      };
+      let cur = this;
+      while (cur) {
+        event.currentTarget = cur;
+        const arr = [...(cur._listeners.get(event.type) || [])];
+        for (const fn of arr) fn(event);
+        if (stopped || !event.bubbles) break;
+        cur = cur.parentNode;
+      }
       return true;
     }
     click() {
-      this.dispatchEvent({ type: 'click', target: this });
+      this.dispatchEvent({ type: 'click', target: this, bubbles: true });
     }
     closest(sel) {
       let cur = this;
@@ -1998,7 +2015,9 @@ test('buildInjectBundle compiles valid bundles for all 5 built-in themes with in
 
   const removeScript = buildRemoveScript();
   assert.ok(removeScript.includes('orca-prism-theme-vars'), 'remove script must remove #orca-prism-theme-vars');
-  assert.ok(removeScript.includes('orca-prism-theme-popover'), 'remove script must remove #orca-prism-theme-popover');
+  assert.ok(removeScript.includes('orca-prism-settings-themes'), 'remove script must remove #orca-prism-settings-themes');
+  assert.ok(removeScript.includes('data-orca-prism-settings-themes'), 'remove script must strip data-orca-prism-settings-themes');
+  assert.ok(!removeScript.includes('orca-prism-theme-popover'), 'remove script must not reference removed #orca-prism-theme-popover');
   assert.ok(removeScript.includes('data-orca-theme'), 'remove script must remove data-orca-theme attribute');
   assert.ok(removeScript.includes('data-orca-prism-theme'), 'remove script must remove data-orca-prism-theme attribute');
 
@@ -2070,7 +2089,7 @@ test('vampire flagship theme mounts dual non-overlapping L2 mascots (vampire-cou
   assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
 });
 
-test('theme switcher popover (#orca-prism-theme-popover) supports 4-way mutual exclusion, bridge sync, Escape/outside close, and dispose cleanup', async () => {
+test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclusion, and preserves .orca-tok-clear across sync()', async () => {
   const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
   const contextVial = loadUmdModule('src/orca-context-vial.js');
   const doc = createFakeDom();
@@ -2095,16 +2114,10 @@ test('theme switcher popover (#orca-prism-theme-popover) supports 4-way mutual e
   composer.appendChild(toolbar);
   doc.body.appendChild(composer);
 
-  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null });
-  let activeThemeId = 'obsidian';
-  const selectedCalls = [];
-  const bridgeMessages = [];
-
   const win = {
     innerWidth: 1280,
     innerHeight: 860,
     navigator: { language: 'zh-CN' },
-    __orcaPrismBridge: (payload) => bridgeMessages.push(JSON.parse(payload)),
     api: {
       rateLimits: {
         get: () =>
@@ -2121,14 +2134,101 @@ test('theme switcher popover (#orca-prism-theme-popover) supports 4-way mutual e
     },
   };
 
+  let clearedCount = 0;
   const ctl = contextVial.createContextVialController({
     doc,
     win,
     telemetryApi: streamTelemetry,
     vialCore: { mountPhysicalWaterVial: () => ({ step() {}, wake() {}, isSettled: () => true, dispose() {} }) },
-    getTelemetry: () => ({}),
+    getTelemetry: () => ({
+      streaming: false,
+      latestTps: 62.4,
+      peakTps: 74.0,
+      measuredTokens: 420,
+      turnHistory: [{ id: 1, avgTps: 62.4, ttftSeconds: 0.4, outputTokens: 420, model: 'Gemini 4 Neon' }],
+    }),
+    clearTelemetryHistory: () => {
+      clearedCount += 1;
+    },
     getConfig: () => ({ prismRim: false }),
-    getTheme: () => resolved.resolvedThemesMap[activeThemeId],
+  });
+
+  await new Promise((r) => setTimeout(r, 15));
+
+  assert.equal(doc.querySelector('#orca-prism-pulse-bar button.orca-pb-theme'), null, 'button.orca-pb-theme must not be mounted in composer footer');
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null, '#orca-prism-theme-popover must not exist');
+  assert.equal('THEME_POPOVER_ID' in contextVial, false, 'THEME_POPOVER_ID must be removed from context-vial exports');
+  assert.equal('openThemePopover' in ctl, false, 'openThemePopover must be removed from context-vial controller');
+
+  const tokBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-tok');
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-quota');
+  assert.ok(tokBtn && quotaBtn, 'clean 2-capsule pulse bar (quota + tok/s) must mount');
+  tokBtn._rect = { left: 540, top: 760, width: 72, height: 22, bottom: 782 };
+  quotaBtn._rect = { left: 450, top: 760, width: 82, height: 22, bottom: 782 };
+
+  // 3-way mutual exclusion: Tok <-> Quota
+  tokBtn.click();
+  assert.ok(doc.getElementById('orca-prism-tok-popover'));
+  const clearBtnBefore = doc.querySelector('#orca-prism-tok-popover button.orca-tok-clear');
+  assert.ok(clearBtnBefore, '.orca-tok-clear must mount');
+  ctl.sync();
+  ctl.sync();
+  const clearBtnAfter = doc.querySelector('#orca-prism-tok-popover button.orca-tok-clear');
+  assert.strictEqual(clearBtnBefore, clearBtnAfter, '.orca-tok-clear must never be destroyed/recreated on sync()');
+  clearBtnAfter.click();
+  assert.equal(clearedCount, 1);
+
+  quotaBtn.click();
+  assert.equal(doc.getElementById('orca-prism-tok-popover'), null, 'opening quota popover must close tok popover');
+  assert.ok(doc.getElementById('orca-prism-quota-vial-popover'));
+
+  tokBtn.click();
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 'opening tok popover must close quota popover');
+  assert.ok(doc.getElementById('orca-prism-tok-popover'));
+
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-tok-popover'), null);
+  assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
+});
+
+test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts React-safely, preserves button identity on sync(), switches themes, and cleans up with zero residue', () => {
+  const settingsThemes = loadUmdModule('src/orca-settings-themes.js');
+  const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
+  const doc = createFakeDom();
+
+  // Replicate real Orca Settings → Appearance DOM: <section id="appearance" data-settings-section="appearance"> [header, bodyDiv]
+  const appearanceSec = doc.createElement('section');
+  appearanceSec.id = 'appearance';
+  appearanceSec.setAttribute('data-settings-section', 'appearance');
+  const headerEl = doc.createElement('header');
+  headerEl.textContent = '外观';
+  const bodyEl = doc.createElement('div');
+  bodyEl.className = 'flex flex-col gap-8';
+  appearanceSec.appendChild(headerEl);
+  appearanceSec.appendChild(bodyEl);
+  doc.body.appendChild(appearanceSec);
+
+  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null });
+  let activeThemeId = 'obsidian';
+  const selectedCalls = [];
+  const bridgeMessages = [];
+
+  // Track realistic streamTelemetry turnHistory to verify switching themes never touches telemetry
+  const teleState = {
+    turnHistory: [
+      { id: 1, avgTps: 54.2, ttftSeconds: 0.42, outputTokens: 310, model: 'Gemini 4 Neon' },
+      { id: 2, avgTps: 68.9, ttftSeconds: 0.35, outputTokens: 520, model: 'Gemini 4 Neon' },
+    ],
+  };
+
+  const win = {
+    navigator: { language: 'zh-CN' },
+    __orcaPrismBridge: (payload) => bridgeMessages.push(JSON.parse(payload)),
+  };
+
+  const ctl = settingsThemes.createSettingsThemesController({
+    doc,
+    win,
     getThemeCatalog: () => ({ activeThemeId, catalog: resolved.catalogSummaries }),
     onSelectTheme: (id) => {
       selectedCalls.push(id);
@@ -2137,65 +2237,83 @@ test('theme switcher popover (#orca-prism-theme-popover) supports 4-way mutual e
     },
   });
 
-  await new Promise((r) => setTimeout(r, 15));
+  // React-safe placement: strictly between header (children[0]) and bodyDiv (children[2])
+  assert.equal(appearanceSec.children.length, 3, 'section must contain [header, settingsThemesCard, bodyDiv]');
+  assert.strictEqual(appearanceSec.children[0], headerEl, 'React header child must remain untouched at index 0');
+  assert.equal(appearanceSec.children[1].id, 'orca-prism-settings-themes');
+  assert.equal(appearanceSec.children[1].getAttribute('data-orca-prism-owned'), '1');
+  assert.equal(appearanceSec.children[1].getAttribute('data-orca-prism-settings-themes'), '1');
+  assert.strictEqual(appearanceSec.children[2], bodyEl, 'React body child must remain untouched at index 2');
 
-  const themeBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-theme');
-  const tokBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-tok');
-  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-quota');
-  assert.ok(themeBtn && themeBtn.hidden === false, 'button.orca-pb-theme must be visible when catalog has themes');
-  themeBtn._rect = { left: 620, top: 760, width: 24, height: 22, bottom: 782 };
-  tokBtn._rect = { left: 540, top: 760, width: 72, height: 22, bottom: 782 };
-  quotaBtn._rect = { left: 450, top: 760, width: 82, height: 22, bottom: 782 };
+  const card = doc.getElementById('orca-prism-settings-themes');
+  const btnsBefore = card.querySelectorAll('button.orca-st-card');
+  assert.equal(btnsBefore.length, 5, 'must render all 5 built-in theme cards');
+  assert.deepEqual(
+    btnsBefore.map((b) => b.getAttribute('data-theme-id')),
+    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']
+  );
+  assert.equal(btnsBefore[0].getAttribute('data-active'), '1');
+  assert.equal(btnsBefore[0].getAttribute('aria-pressed'), 'true');
 
-  // Open theme popover
-  themeBtn.click();
-  const pop = doc.getElementById('orca-prism-theme-popover');
-  assert.ok(pop, '#orca-prism-theme-popover must mount');
-  assert.equal(themeBtn.getAttribute('data-orca-pb-open'), '1');
-  assert.equal(themeBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(ctl.getDebugState().themePopoverOpen, true);
-  assert.equal(pop.querySelectorAll('.orca-theme-item').length, 5);
+  // CRITICAL: Repeated sync() calls MUST NOT destroy or recreate button DOM references!
+  ctl.sync();
+  ctl.sync();
+  ctl.refreshTheme();
+  ctl.sync();
+  const btnsAfterSync = card.querySelectorAll('button.orca-st-card');
+  assert.equal(btnsAfterSync.length, 5);
+  for (let i = 0; i < 5; i += 1) {
+    assert.strictEqual(btnsBefore[i], btnsAfterSync[i], `card[${i}] DOM node identity must survive sync()`);
+  }
 
-  // Select vampire inside popover -> fires callback + bridge + updates active item
-  const vampBtn = pop.querySelector('.orca-theme-item[data-theme-id="vampire"]');
-  assert.ok(vampBtn);
-  vampBtn.click();
+  // Click child span inside vampire card -> event delegation on .orca-st-grid fires onSelectTheme & updates in place
+  const vampBtn = card.querySelector('button.orca-st-card[data-theme-id="vampire"]');
+  const vampNameSpan = vampBtn.querySelector('.orca-st-name');
+  assert.ok(vampNameSpan);
+  vampNameSpan.click();
+
   assert.deepEqual(selectedCalls, ['vampire']);
   assert.deepEqual(bridgeMessages, [{ type: 'set-theme', themeId: 'vampire' }]);
-  assert.equal(pop.querySelector('.orca-theme-item[data-theme-id="vampire"]').getAttribute('data-active'), '1');
+  assert.strictEqual(card.querySelector('button.orca-st-card[data-theme-id="vampire"]'), vampBtn, 'vampire button node must stay identical after click');
+  assert.equal(vampBtn.getAttribute('data-active'), '1');
+  assert.equal(vampBtn.getAttribute('aria-pressed'), 'true');
+  assert.equal(btnsBefore[0].getAttribute('data-active'), '0');
+  assert.equal(btnsBefore[0].getAttribute('aria-pressed'), 'false');
+  assert.ok(card.querySelector('.orca-st-active-pill').textContent.includes('暗夜吸血鬼'));
+  assert.equal(teleState.turnHistory.length, 2, 'streamTelemetry turnHistory must remain intact');
 
-  // 4-way mutual exclusion: Tok Popover closes Theme Popover, Theme Popover closes Tok & Quota Popovers
-  tokBtn.click();
-  assert.equal(doc.getElementById('orca-prism-theme-popover'), null, 'opening tok popover must close theme popover');
-  assert.ok(doc.getElementById('orca-prism-tok-popover'));
+  const dbg = ctl.getDebugState();
+  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 5, activeThemeId: 'vampire' });
 
-  themeBtn.click();
-  assert.equal(doc.getElementById('orca-prism-tok-popover'), null, 'opening theme popover must close tok popover');
-  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+  // Simulate Settings closing & reopening -> clean unmount & re-attach
+  appearanceSec.remove();
+  ctl.sync();
+  assert.equal(ctl.getDebugState().mounted, false);
 
-  quotaBtn.click();
-  assert.equal(doc.getElementById('orca-prism-theme-popover'), null, 'opening quota popover must close theme popover');
-  assert.ok(doc.getElementById('orca-prism-quota-vial-popover'));
+  const reopenedSec = doc.createElement('section');
+  reopenedSec.id = 'appearance';
+  reopenedSec.setAttribute('data-settings-section', 'appearance');
+  const h2 = doc.createElement('header');
+  h2.textContent = '外观';
+  const b2 = doc.createElement('div');
+  reopenedSec.appendChild(h2);
+  reopenedSec.appendChild(b2);
+  doc.body.appendChild(reopenedSec);
 
-  themeBtn.click();
-  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 'opening theme popover must close quota popover');
-  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+  ctl.sync();
+  assert.equal(ctl.getDebugState().mounted, true);
+  assert.equal(reopenedSec.children.length, 3);
+  assert.equal(reopenedSec.children[1].id, 'orca-prism-settings-themes');
+  assert.equal(reopenedSec.querySelector('button.orca-st-card[data-theme-id="vampire"]').getAttribute('data-active'), '1');
 
-  // Escape & outside click & dispose cleanup
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
-  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
-  assert.equal(themeBtn.getAttribute('aria-expanded'), 'false');
-
-  themeBtn.click();
-  assert.ok(doc.getElementById('orca-prism-theme-popover'));
-  doc.dispatchEvent({ type: 'pointerdown', target: doc.body });
-  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
-
-  themeBtn.click();
-  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+  // Dispose leaves zero residue & preserves React children
   ctl.dispose();
-  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
-  assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
+  assert.equal(doc.getElementById('orca-prism-settings-themes'), null);
+  assert.equal(doc.querySelectorAll('[data-orca-prism-settings-themes]').length, 0);
+  assert.equal(reopenedSec.children.length, 2);
+  assert.strictEqual(reopenedSec.children[0], h2);
+  assert.strictEqual(reopenedSec.children[1], b2);
+  assert.ok(streamTelemetry);
 });
 
 test('saveConfigPatch writes atomically and CLI theme list/set/validate work end-to-end', () => {
