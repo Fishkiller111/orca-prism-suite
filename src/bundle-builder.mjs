@@ -19,12 +19,14 @@ export const VENDOR_MODULES = Object.freeze([
   'vendor/obsidian-prism/dual-mascot-rig.js',
   'vendor/obsidian-prism/vial-core.js',
   'vendor/obsidian-prism/effort-visuals.js',
+  'vendor/obsidian-prism/usage-forecast.js',
 ]);
 
 export const RUNTIME_MODULES = Object.freeze([
   'src/orca-stream-telemetry.js',
   'src/orca-context-vial.js',
   'src/orca-effort-slider.js',
+  'src/orca-usage-panel.js',
   'src/orca-prism-runtime.js',
 ]);
 
@@ -121,6 +123,7 @@ export function buildRemoveScript() {
   if (clickRipples) clickRipples.remove();
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
+  document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-native-hidden]').forEach((n) => n.removeAttribute("data-orca-prism-native-hidden"));
   document.querySelectorAll('[data-orca-prism-context-popover]').forEach((n) => {
@@ -142,6 +145,36 @@ export function buildRemoveScript() {
     n.removeAttribute("data-orca-ctx-empty");
   });
   document.querySelectorAll('[data-orca-prism-effort-tinted]').forEach((n) => n.removeAttribute("data-orca-prism-effort-tinted"));
+  const usageAttrs = [
+    "data-orca-prism-status-bar",
+    "data-orca-prism-usage-area",
+    "data-orca-prism-usage-trigger",
+    "data-orca-prism-usage-unit",
+    "data-orca-prism-usage-chip",
+    "data-orca-prism-usage-more",
+    "data-orca-prism-usage-refresh",
+    "data-orca-prism-provider",
+    "data-orca-prism-usage-warn",
+    "data-orca-prism-usage-bar",
+    "data-orca-prism-usage-fill",
+    "data-orca-prism-usage-menu",
+    "data-orca-prism-usage-sub",
+    "data-orca-prism-usage-tooltip",
+    "data-orca-prism-usage-dialog",
+    "data-orca-prism-usage-card",
+    "data-orca-prism-usage-card-head",
+    "data-orca-prism-usage-card-title",
+    "data-orca-prism-usage-tabs",
+    "data-orca-prism-usage-tab",
+    "data-orca-prism-usage-tab-active",
+    "data-orca-prism-usage-toggle",
+    "data-orca-prism-usage-footer-item",
+    "data-orca-prism-pace",
+    "data-orca-prism-pace-label",
+  ];
+  for (const attr of usageAttrs) {
+    document.querySelectorAll("[" + attr + "]").forEach((n) => n.removeAttribute(attr));
+  }
   document.documentElement?.removeAttribute("data-orca-prism");
   return { removed: true, hadInstance };
 })();`;

@@ -45,6 +45,12 @@ Any derivative work or modified redistribution MUST remain open-source under **G
 - **Original License**: `GPL-3.0-only`
 - **Scope in Orca Prism Suite**: Physical WebGL2/2D shallow-water vial physics & shader vendored in `vendor/obsidian-prism/vial-core.js`; frosted popover layout, 3-segment breakdown bar, and vial/bar toggle adapted for Orca's Radix context popover in `src/orca-context-vial.js` and `src/orca-prism.css`.
 
+### 1.3c Obsidian Prism Usage Forecast & Quota Surface Aesthetics (`usage-core.js`, `style.css`)
+- **Repository**: <https://github.com/RMvdesi/obsidian-prism>
+- **Copyright**: `Copyright (C) 2026 RMvdesi`
+- **Original License**: `GPL-3.0-only`
+- **Scope in Orca Prism Suite**: Linear depletion forecasting (`quotaForecast`), group classification (`quotaGroupKind`), duration formatting, and multi-provider critical window selection ported into `vendor/obsidian-prism/usage-forecast.js`; `.ag-cs-quota-*`, `.ag-cs-qbar-*`, and `.ag-cs-home-tabs` styling adapted for Orca's Usage Component in `src/orca-usage-panel.js` and `src/orca-prism.css`.
+
 ### 1.4 `yiheng8023/antigravity-chinese` (`v3.3.63`)
 - **Repository**: <https://github.com/yiheng8023/antigravity-chinese>
 - **Upstream Baseline**: `v3.3.63` (Author: `yiheng8023`)

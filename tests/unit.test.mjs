@@ -55,6 +55,7 @@ import { acquireDaemonLock } from '../src/daemon.mjs';
 
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
 const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
+const usageForecast = loadUmdModule('vendor/obsidian-prism/usage-forecast.js');
 const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
 
 test('isEligibleOrcaTarget accepts only Orca renderer index/space/popout pages', () => {
@@ -394,4 +395,119 @@ test('parseRateLimitsPayload normalizes real Antigravity, Claude, and Codex payl
 
   const emptyGroups = streamTelemetry.parseRateLimitsPayload({ antigravity: { status: 'error' } }, now);
   assert.equal(emptyGroups.length, 0);
+});
+
+test('usage-forecast computes honest idle, ok, tight, exhaust, and missing/expired reset forecasts', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const HOUR = 3600_000;
+  const DAY = 86400_000;
+
+  // 1. idle (zero consumption)
+  const idleFc = usageForecast.quotaForecast(
+    { usedPercent: 0, windowMinutes: 300, resetsAt: new Date(now + 4 * HOUR).toISOString() },
+    '5h',
+    now
+  );
+  assert.equal(idleFc.status, 'idle');
+  assert.equal(idleFc.remaining, 1);
+  assert.equal(idleFc.willExhaust, false);
+
+  // 2. ok (sustainable pace: 50% of 5h elapsed, 30% used -> pace ~0.6)
+  const okFc = usageForecast.quotaForecast(
+    { usedPercent: 30, windowMinutes: 300, resetsAt: new Date(now + 2.5 * HOUR).toISOString() },
+    '5h',
+    now
+  );
+  assert.equal(okFc.status, 'ok');
+  assert.equal(okFc.willExhaust, false);
+  assert.ok(okFc.endRemaining > 0.3);
+
+  // 3. tight (pace > 1.18 without depleting before reset: 30% of 7d elapsed -> ~2.1d elapsed, 38% used -> pace ~1.27, projected endRem > 0? Wait: 38/30 = 1.26x would deplete! Use 20% elapsed? No, if pace > 1.0 linearly it hits 0 unless elapsed < minElapsedFloor or used < 0.06 -> wait: let's check!)
+  // With 5h window: minElapsedFloor = 15m (0.25h). If elapsed = 10m (0.167h -> ideal = 0.0333), used = 5.5% (0.055):
+  // pace = 0.055 / 0.0333 = 1.65 > 1.18, used >= 0.05, used < 0.06 so willExhaust = false -> 'tight'!
+  const tightFc = usageForecast.quotaForecast(
+    { usedPercent: 5.5, windowMinutes: 300, resetsAt: new Date(now + (300 - 10) * 60_000).toISOString() },
+    '5h',
+    now
+  );
+  assert.equal(tightFc.status, 'tight');
+  assert.equal(tightFc.willExhaust, false);
+  assert.ok(tightFc.paceRatio > 1.18);
+
+  // 4. exhaust (96% weekly used with 3d 19h remaining)
+  const exhFc = usageForecast.quotaForecast(
+    { usedPercent: 96, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY + 19 * HOUR).toISOString() },
+    'weekly',
+    now
+  );
+  assert.equal(exhFc.status, 'exhaust');
+  assert.equal(exhFc.willExhaust, true);
+  assert.ok(exhFc.exhaustInMs !== null && exhFc.exhaustInMs < 3 * DAY);
+
+  // 5. missing reset timestamp edge cases
+  const missingZero = usageForecast.quotaForecast({ usedPercent: 100 }, 'weekly', now);
+  assert.equal(missingZero.status, 'exhaust');
+  assert.equal(missingZero.resetAtMs, null);
+
+  const missingPartial = usageForecast.quotaForecast({ usedPercent: 40 }, '5h', now);
+  assert.equal(missingPartial.status, 'ok');
+  assert.equal(missingPartial.resetInMs, 0);
+
+  // 6. expired reset timestamp edge case
+  const expiredFc = usageForecast.quotaForecast(
+    { usedPercent: 50, resetsAt: new Date(now - 60_000).toISOString() },
+    '5h',
+    now
+  );
+  assert.equal(expiredFc.status, 'ok');
+  assert.equal(expiredFc.resetInMs, 0);
+  assert.equal(expiredFc.willExhaust, false);
+
+  // 7. quotaGroupKind, duration formatting, and pickCriticalWindow
+  assert.equal(usageForecast.quotaGroupKind({ name: 'Codex Weekly' }), 'codex');
+  assert.equal(usageForecast.quotaGroupKind({ label: 'Claude and GPT models' }), 'claude');
+  assert.equal(usageForecast.quotaGroupKind({ label: 'Gemini (Argon)' }), 'gemini-argon');
+  assert.equal(usageForecast.formatDurationCompact(3 * DAY + 19 * HOUR), '3d 19h');
+  assert.equal(usageForecast.formatDuration(3 * DAY + 19 * HOUR, 'zh-CN'), '3天19小时');
+  assert.equal(usageForecast.formatDuration(0, 'en'), 'Refreshing');
+
+  const multiPayload = {
+    codex: {
+      status: 'ok',
+      weekly: { usedPercent: 96, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY + 19 * HOUR).toISOString() },
+    },
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { label: 'Gemini Models · Five Hour', usedPercent: 18, windowMinutes: 300, resetsAt: new Date(now + 2 * HOUR).toISOString() },
+        { label: 'Gemini Models · Weekly', usedPercent: 35, windowMinutes: 10080, resetsAt: new Date(now + 4 * DAY).toISOString() },
+      ],
+    },
+    claude: {
+      status: 'unauthorized',
+      weekly: { usedPercent: 100 },
+    },
+  };
+  const snaps = usageForecast.extractProviderSnapshots(multiPayload, now);
+  assert.equal(snaps.length, 2, 'unauthorized provider must be omitted');
+  const crit = usageForecast.pickCriticalWindow(snaps, now);
+  assert.equal(crit.provider, 'codex');
+  assert.equal(crit.status, 'exhaust');
+  assert.equal(Math.round(crit.remaining * 100), 4);
+});
+
+test('usageComponent config default, bundle wiring, and remove script cleanup', () => {
+  assert.equal(DEFAULT_CONFIG.usageComponent, true);
+
+  const bundle = buildInjectBundle();
+  assert.ok(bundle.script.includes('vendor/obsidian-prism/usage-forecast.js'), 'bundle must include usage-forecast.js');
+  assert.ok(bundle.script.includes('src/orca-usage-panel.js'), 'bundle must include orca-usage-panel.js');
+  assert.ok(bundle.script.includes('__ORCA_PRISM_USAGE_FORECAST__'), 'bundle must expose forecast helper');
+  assert.ok(bundle.script.includes('__orcaPrismUsagePanel'), 'bundle must expose usage panel module');
+
+  const removeScript = buildRemoveScript();
+  assert.ok(removeScript.includes('orca-prism-usage-'), 'remove script must remove #orca-prism-usage-* portals');
+  assert.ok(removeScript.includes('data-orca-prism-usage-chip'), 'remove script must strip usage chip attrs');
+  assert.ok(removeScript.includes('data-orca-prism-usage-menu'), 'remove script must strip usage menu attrs');
+  assert.ok(removeScript.includes('data-orca-prism-pace'), 'remove script must strip pace attrs');
 });

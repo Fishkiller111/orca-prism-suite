@@ -31,6 +31,7 @@
     effortSlider: true,
     streamTelemetry: true,
     clickRipple: true,
+    usageComponent: true,
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -111,6 +112,7 @@
       effortSlider: src.effortSlider !== false,
       streamTelemetry: src.streamTelemetry !== false,
       clickRipple: src.clickRipple !== false,
+      usageComponent: src.usageComponent !== false,
     };
   }
 
@@ -181,6 +183,7 @@
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
     const contextVialApi = G.__orcaPrismContextVial || null;
     const effortSliderApi = G.__orcaPrismEffortSlider || null;
+    const usagePanelApi = G.__orcaPrismUsagePanel || null;
 
     const setAttrIfChanged = (el, key, val) => {
       if (!el || !isFn(el.setAttribute)) return;
@@ -270,6 +273,7 @@
       streamTelemetry: null,
       contextVial: null,
       effortSlider: null,
+      usagePanel: null,
     };
 
     // 2. Orca Activity / Streaming Detection
@@ -1147,16 +1151,18 @@
       };
     }
 
-    // 10. Phase 2 Controllers: Stream Telemetry, Context Window Water Vial, Reasoning Effort Slider
+    // 10. Phase 2 & 3 Controllers: Stream Telemetry, Context Window Water Vial, Reasoning Effort Slider, Usage Panel
     let streamTelemetryCtl = null;
     let contextVialCtl = null;
     let effortSliderCtl = null;
+    let usagePanelCtl = null;
 
     function syncPhase2State() {
       runtimeState.wavesActive = Boolean(backdropCtl?.isWavesActive?.());
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
+      runtimeState.usagePanel = usagePanelCtl?.getState?.() || null;
     }
 
     // Boot optical controllers
@@ -1204,6 +1210,19 @@
       });
     }
 
+    if (usagePanelApi && config.usageComponent) {
+      usagePanelCtl = usagePanelApi.mountUsagePanel({
+        config,
+        prismRim: rimCtl,
+        doc,
+        win,
+        getConfig: () => config,
+        isDarkTheme,
+        isMotionReduced,
+        runGuardedMut,
+      });
+    }
+
     tagPrismBoxes();
     syncMascot();
     caretCtl?.queue(false, true, true, false);
@@ -1240,6 +1259,7 @@
         streamTelemetryCtl?.sync?.();
         contextVialCtl?.sync?.();
         effortSliderCtl?.sync?.();
+        usagePanelCtl?.sync?.();
         syncPhase2State();
       }, 65);
     };
@@ -1308,6 +1328,9 @@
           'data-native-chat-working',
           'data-native-chat-context-usage',
           'data-native-chat-context-usage-estimated',
+          'data-usage-display-toggle',
+          'data-usage-mode',
+          'data-usage-tone',
           'data-state',
           'aria-expanded',
           'aria-label',
@@ -1338,6 +1361,9 @@
         const fn = cleanups.pop();
         safe(fn);
       }
+
+      safe(() => usagePanelCtl?.destroy?.());
+      usagePanelCtl = null;
 
       safe(() => effortSliderCtl?.dispose?.());
       effortSliderCtl = null;
@@ -1417,6 +1443,15 @@
         syncPhase2State();
         return { ...runtimeState };
       },
+      getStatus() {
+        syncPhase2State();
+        return {
+          active: !destroyed,
+          version: RUNTIME_VERSION,
+          config: { ...config },
+          state: { ...runtimeState },
+        };
+      },
       refresh() {
         if (destroyed) return;
         applyRootAttributes();
@@ -1426,6 +1461,7 @@
         streamTelemetryCtl?.sync?.();
         contextVialCtl?.sync?.();
         effortSliderCtl?.sync?.();
+        usagePanelCtl?.refresh?.();
         caretCtl?.queue(false, true, true, false);
         syncPhase2State();
       },

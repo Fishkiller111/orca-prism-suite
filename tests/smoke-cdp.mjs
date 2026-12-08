@@ -27,6 +27,8 @@ const CHROME_CANDIDATES = [
 const SCREENSHOT_PREVIEW = process.env.ORCA_PRISM_SMOKE_SCREENSHOT || '/tmp/orca-prism-smoke-preview.png';
 const SCREENSHOT_VIAL = process.env.ORCA_PRISM_SMOKE_VIAL || '/tmp/orca-prism-smoke-vial.png';
 const SCREENSHOT_EFFORT = process.env.ORCA_PRISM_SMOKE_EFFORT || '/tmp/orca-prism-smoke-effort.png';
+const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-smoke-usage.png';
+const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/orca-prism-smoke-usage-menu.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -49,13 +51,13 @@ function buildOrcaFixtureHtml() {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif;
       font-size: 14px;
     }
-    #root { width: 100%; height: 100%; display: flex; }
+    #root { width: 100%; height: 100%; display: flex; flex-direction: column; }
     .theme-background-video {
       position: fixed; inset: 0; z-index: -1; pointer-events: none;
     }
     .app-layout {
       display: grid; grid-template-columns: 260px 1fr 270px;
-      width: 100%; height: 100%;
+      width: 100%; flex: 1; min-height: 0;
     }
     [data-app-left-column] {
       background: #14151a; border-right: 1px solid rgba(255,255,255,0.08);
@@ -195,6 +197,78 @@ function buildOrcaFixtureHtml() {
       position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
       background: #fff; transform: translate(-50%, -50%);
     }
+    /* Faithful Orca Bottom Status Bar & Usage Component fixture */
+    [data-orca-status-bar] {
+      height: 24px; min-height: 24px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; background: #14151b; border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px; color: #9a9ca9; flex-shrink: 0; overflow: clip;
+    }
+    .status-left { display: flex; align-items: center; gap: 10px; }
+    [data-usage-area] { position: relative; display: flex; align-items: center; min-width: 0; }
+    [data-usage-row] { display: flex; align-items: center; gap: 6px; }
+    button[data-usage-trigger] {
+      display: inline-flex; align-items: center; gap: 6px; background: transparent; border: none;
+      color: #d6d8e4; font-size: 11px; cursor: pointer; padding: 1px 4px;
+    }
+    .inline-flex { display: inline-flex; }
+    .items-center { align-items: center; }
+    .u-chip { display: inline-flex; align-items: center; gap: 4px; }
+    .u-bar {
+      display: inline-block; width: 28px; height: 4px; border-radius: 999px;
+      background: rgba(255,255,255,0.12); overflow: hidden;
+    }
+    .u-bar > span { display: block; height: 100%; border-radius: 999px; }
+    .bg-emerald-500 { background: #10b981; }
+    .bg-yellow-500 { background: #eab308; }
+    .bg-red-500 { background: #ef4444; }
+    button[data-usage-refresh] {
+      width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+      border: none; background: transparent; color: #8a8a98; cursor: pointer; border-radius: 4px;
+    }
+    .usage-measure-hidden {
+      position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    /* Faithful Radix DropdownMenuContent UsageRosterPanel */
+    [data-slot="dropdown-menu-content"] {
+      position: fixed; z-index: 60; width: 348px;
+      right: 16px; bottom: 38px;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      background: #171820; color: #f2f2f5; padding: 8px 4px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.65);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    [data-slot="dropdown-menu-content"][data-state="closed"] {
+      display: none !important;
+    }
+    .ur-top {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 10px 6px; font-size: 12px;
+    }
+    .ur-top-left { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .ur-sub { font-size: 11px; color: #8a8a98; font-weight: 400; }
+    .ur-top-right { display: flex; align-items: center; gap: 6px; }
+    .ur-tabs-wrap { padding: 0 10px 4px; }
+    .ur-tabs { display: flex; gap: 2px; width: 100%; }
+    .ur-tab-btn {
+      flex: 1; padding: 4px 8px; border: none; border-radius: 6px;
+      background: transparent; color: #9a9ca9; font-size: 11px; cursor: pointer;
+    }
+    .ur-tab-btn.bg-background { background: rgba(255,255,255,0.1); color: #f2f2f5; }
+    .ur-card-item { cursor: pointer; }
+    [data-usage-mode] { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .ur-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ur-card-title { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
+    .size-5 { width: 20px; height: 20px; }
+    .rounded-md { border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); }
+    .ur-plan { font-size: 10.5px; color: #8a8a98; font-weight: 400; }
+    [data-usage-reset] { font-size: 11px; color: #9a9ca9; font-family: ui-monospace, Menlo, monospace; }
+    [data-usage-window] { display: flex; flex-direction: column; gap: 4px; }
+    .ur-win-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #b8bcc8; }
+    .ur-win-bar { width: 100%; height: 6px; }
+    .ur-signin-badge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.07); color: #9a9ca9; }
+    .ur-footer-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 10px; }
+    .ur-footer-item { padding: 7px 10px; font-size: 12px; color: #d0d3df; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -292,7 +366,141 @@ function buildOrcaFixtureHtml() {
         </div>
       </aside>
     </div>
+    <footer data-orca-status-bar>
+      <div class="status-left">
+        <span>main • clean</span>
+        <span>orca-prism-suite</span>
+      </div>
+      <div data-usage-area>
+        <div data-usage-row>
+          <button id="usage-trigger-btn" type="button" data-usage-trigger data-slot="dropdown-menu-trigger" data-state="closed" aria-label="使用量" aria-expanded="false">
+            <span id="usage-unit-span">剩余</span>
+            <span class="inline-flex items-center u-chip" data-usage-chip-id="cursor">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="#a78bfa" stroke-width="1.5"/></svg>
+              <span class="u-bar" data-usage-bar="true" data-usage-tone="urgent"><span class="bg-red-500" style="width: 0%"></span></span>
+              <span>0%</span>
+            </span>
+            <span class="inline-flex items-center u-chip" data-usage-chip-id="codex">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="#34d399" stroke-width="1.5"/></svg>
+              <span class="u-bar" data-usage-bar="true" data-usage-tone="urgent"><span class="bg-red-500" style="width: 4%"></span></span>
+              <span>4% 3d 19h</span>
+            </span>
+            <span class="inline-flex items-center u-chip" data-usage-chip-id="antigravity">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 10,6 14.5,8 10,10 8,14.5 6,10 1.5,8 6,6" fill="#60a5fa"/></svg>
+              <span class="u-bar" data-usage-bar="true" data-usage-tone="plain"><span class="bg-emerald-500" style="width: 82%"></span></span>
+              <span>82%</span>
+              <span class="u-bar" data-usage-bar="true" data-usage-tone="plain"><span class="bg-emerald-500" style="width: 65%"></span></span>
+              <span>65%</span>
+            </span>
+            <span class="inline-flex items-center u-chip" data-usage-chip-id="claude">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2V14M2 8H14M3.8 3.8L12.2 12.2M12.2 3.8L3.8 12.2" stroke="#f59e0b" stroke-width="1.4"/></svg>
+              <span class="u-bar" data-usage-bar="true" data-usage-tone="plain"><span class="bg-emerald-500" style="width: 100%"></span></span>
+              <span>100%</span>
+            </span>
+          </button>
+          <button id="usage-refresh-btn" type="button" data-usage-refresh aria-label="刷新使用量">↻</button>
+        </div>
+        <div class="usage-measure-hidden" aria-hidden="true" inert>
+          <span data-measure-unit>剩余</span>
+          <span data-measure-chip="cursor" data-measure-level="0"><span class="inline-flex items-center u-chip"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="#a78bfa" stroke-width="1.5"/></svg><span>0%</span></span></span>
+          <span data-measure-chip="codex" data-measure-level="1"><span class="inline-flex items-center u-chip"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="#34d399" stroke-width="1.5"/></svg><span>4% 3d 19h</span></span></span>
+          <span data-measure-chip="antigravity" data-measure-level="2"><span class="inline-flex items-center u-chip"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 10,6 14.5,8 10,10 8,14.5 6,10 1.5,8 6,6" fill="#60a5fa"/></svg><span>82% 65%</span></span></span>
+          <span data-measure-chip="claude" data-measure-level="2"><span class="inline-flex items-center u-chip"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2V14M2 8H14M3.8 3.8L12.2 12.2M12.2 3.8L3.8 12.2" stroke="#f59e0b" stroke-width="1.4"/></svg><span>100%</span></span></span>
+          <span data-measure-more>+1</span>
+        </div>
+      </div>
+    </footer>
     <div role="dialog" aria-label="Optical Status">Obsidian Prism Bridge Ready</div>
+  </div>
+
+  <!-- Native Radix Usage Roster Dropdown Portal -->
+  <div id="usage-menu" data-slot="dropdown-menu-content" data-state="closed" role="menu">
+    <div class="ur-top">
+      <div class="ur-top-left">
+        <span>使用量</span>
+        <span class="ur-sub">全部代理</span>
+      </div>
+      <div class="ur-top-right">
+        <button id="usage-display-toggle" type="button" data-usage-display-toggle="remaining">剩余</button>
+      </div>
+    </div>
+    <div class="ur-tabs-wrap">
+      <div class="ur-tabs" id="usage-mode-tabs">
+        <button type="button" class="ur-tab-btn bg-background" aria-pressed="true">详细</button>
+        <button type="button" class="ur-tab-btn" aria-pressed="false">精简</button>
+      </div>
+    </div>
+
+    <div class="ur-card-item" role="menuitem" id="usage-row-codex">
+      <div data-usage-mode="verbose">
+        <div class="ur-card-hd">
+          <div class="ur-card-title">
+            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="#34d399" stroke-width="1.5"/></svg></span>
+            <span>Codex</span>
+            <span class="ur-plan">Pro</span>
+          </div>
+          <span data-usage-reset>3d 19h</span>
+        </div>
+        <div data-usage-window="weekly">
+          <div class="ur-win-row"><span>周配额</span><span>剩余 4%</span></div>
+          <div class="u-bar ur-win-bar" data-usage-bar="true" data-usage-tone="urgent"><span class="bg-red-500" style="width: 4%"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ur-card-item" role="menuitem" id="usage-row-antigravity">
+      <div data-usage-mode="verbose">
+        <div class="ur-card-hd">
+          <div class="ur-card-title">
+            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 10,6 14.5,8 10,10 8,14.5 6,10 1.5,8 6,6" fill="#60a5fa"/></svg></span>
+            <span>Antigravity · Gemini</span>
+            <span class="ur-plan">Ultra</span>
+          </div>
+          <span data-usage-reset>1h 10m</span>
+        </div>
+        <div data-usage-window="5h">
+          <div class="ur-win-row"><span>5h 配额</span><span>剩余 85%</span></div>
+          <div class="u-bar ur-win-bar" data-usage-bar="true" data-usage-tone="plain"><span class="bg-emerald-500" style="width: 85%"></span></div>
+        </div>
+        <div data-usage-window="weekly">
+          <div class="ur-win-row"><span>周配额</span><span>剩余 65%</span></div>
+          <div class="u-bar ur-win-bar" data-usage-bar="true" data-usage-tone="plain"><span class="bg-emerald-500" style="width: 65%"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ur-card-item" role="menuitem" id="usage-row-cursor">
+      <div data-usage-mode="verbose">
+        <div class="ur-card-hd">
+          <div class="ur-card-title">
+            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="#a78bfa" stroke-width="1.5"/></svg></span>
+            <span>Cursor</span>
+            <span class="ur-plan">Pro</span>
+          </div>
+          <span data-usage-reset>已耗尽</span>
+        </div>
+        <div data-usage-window="monthly">
+          <div class="ur-win-row"><span>月配额</span><span>剩余 0%</span></div>
+          <div class="u-bar ur-win-bar" data-usage-bar="true" data-usage-tone="urgent"><span class="bg-red-500" style="width: 0%"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ur-card-item" role="menuitem" id="usage-row-claude">
+      <div data-usage-mode="verbose">
+        <div class="ur-card-hd">
+          <div class="ur-card-title">
+            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2V14M2 8H14" stroke="#f59e0b" stroke-width="1.4"/></svg></span>
+            <span>Claude</span>
+          </div>
+          <span class="ur-signin-badge">Sign in</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ur-footer-sep"></div>
+    <div class="ur-footer-item" role="menuitem">查看用量明细与历史</div>
+    <div class="ur-footer-item" role="menuitem">管理账号…</div>
   </div>
 
   <!-- Native Radix Context Popover Portal -->
@@ -350,15 +558,28 @@ function buildOrcaFixtureHtml() {
     // Mock real Orca window.api.rateLimits IPC contract (fixed relative resets for clean verification)
     (function () {
       var now = Date.now();
+      var HOUR = 3600000;
+      var DAY = 86400000;
       var payload = {
+        codex: {
+          status: 'ok',
+          weekly: { usedPercent: 96, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY + 19 * HOUR).toISOString() },
+        },
         antigravity: {
           status: 'ok',
           buckets: [
-            { label: 'Gemini Models · Five Hour', usedPercent: 15, resetsAt: new Date(now + 4200000).toISOString() },
-            { label: 'Gemini Models · Weekly', usedPercent: 35, resetsAt: new Date(now + 367200000).toISOString() },
-            { label: 'Claude and GPT models · Five Hour', usedPercent: 22, resetsAt: new Date(now + 7200000).toISOString() },
-            { label: 'Claude and GPT models · Weekly', usedPercent: 40, resetsAt: new Date(now + 432000000).toISOString() },
+            { label: 'Gemini Models · Five Hour', usedPercent: 15, windowMinutes: 300, resetsAt: new Date(now + 4200000).toISOString() },
+            { label: 'Gemini Models · Weekly', usedPercent: 35, windowMinutes: 10080, resetsAt: new Date(now + 367200000).toISOString() },
+            { label: 'Claude and GPT models · Five Hour', usedPercent: 22, windowMinutes: 300, resetsAt: new Date(now + 7200000).toISOString() },
+            { label: 'Claude and GPT models · Weekly', usedPercent: 40, windowMinutes: 10080, resetsAt: new Date(now + 216000000).toISOString() },
           ],
+        },
+        cursor: {
+          status: 'ok',
+          monthly: { usedPercent: 100, windowMinutes: 43200 },
+        },
+        claude: {
+          status: 'unavailable',
         },
       };
       window.api = {
@@ -431,6 +652,22 @@ function buildOrcaFixtureHtml() {
           opt.setAttribute('aria-selected', 'true');
           document.getElementById('model-name-span').textContent = opt.getAttribute('data-model-name');
         });
+      });
+
+      // Wire Usage Roster Dropdown toggle
+      var usageTrigger = document.getElementById('usage-trigger-btn');
+      var usageMenu = document.getElementById('usage-menu');
+      usageTrigger.addEventListener('click', function () {
+        var open = usageMenu.getAttribute('data-state') === 'open';
+        usageMenu.setAttribute('data-state', open ? 'closed' : 'open');
+        usageTrigger.setAttribute('data-state', open ? 'closed' : 'open');
+        usageTrigger.setAttribute('aria-expanded', open ? 'false' : 'true');
+        if (!open) {
+          ctxPop.setAttribute('data-state', 'closed');
+          ctxBtn.setAttribute('aria-expanded', 'false');
+          modelPop.setAttribute('data-state', 'closed');
+          modelBtn.setAttribute('aria-expanded', 'false');
+        }
       });
     })();
   </script>
@@ -655,7 +892,7 @@ async function main() {
     assert.equal(vialReport.vialCanvas.glError, 0, 'Vial WebGL2 context must have zero GL errors');
     assert.equal(vialReport.segCount, 3, 'Breakdown bar must have 3 segments');
     assert.equal(vialReport.quotaVisible, true, 'Real quota section must render');
-    assert.equal(vialReport.quotaTabs, 2, 'Gemini & Claude quota switcher tabs must render');
+    assert.ok(vialReport.quotaTabs >= 2, `Expected >=2 quota switcher tabs, got ${vialReport.quotaTabs}`);
     assert.equal(vialReport.quotaRows, 2, '5h & weekly quota bars must render');
 
     // Verify real GPU-composited pixels on the vial canvas via clipped CDP capture
@@ -790,6 +1027,137 @@ async function main() {
     assert.equal(claudeCheck.canvasDisplay, 'block', 'Claude dither canvas must become visible for Claude models');
     assert.ok(claudeCheck.canvasW > 0 && claudeCheck.canvasH > 0);
 
+    // Close model popover before inspecting Usage Component
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('model-btn')?.click();
+    })()`);
+    await sleep(160);
+
+    // 6b. Verify Phase 3 Usage Component (Status Bar Pills + Opened Roster Dropdown + Docked Starfield HUD)
+    const usageStripReport = await monitorSession.evaluate(`(() => {
+      const bar = document.querySelector('[data-orca-status-bar]');
+      const trigger = document.querySelector('[data-usage-trigger]');
+      const visibleChips = Array.from(trigger?.querySelectorAll('[data-orca-prism-usage-chip="1"]') || []);
+      const chipMetrics = visibleChips.map((c) => {
+        const r = c.getBoundingClientRect();
+        return {
+          provider: c.getAttribute('data-orca-prism-provider'),
+          warn: c.getAttribute('data-orca-prism-usage-warn'),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        };
+      });
+      const moreChip = trigger?.querySelector('[data-orca-prism-usage-more="1"]');
+      return {
+        statusBarHeight: Math.round(bar?.getBoundingClientRect?.().height || 0),
+        unitStyled: Boolean(trigger?.querySelector('[data-orca-prism-usage-unit="1"]')),
+        refreshStyled: Boolean(document.querySelector('[data-usage-refresh][data-orca-prism-usage-refresh="1"]')),
+        usageStyledChips: visibleChips.length,
+        chipMetrics,
+        collapsedMoreVisible: Boolean(moreChip && moreChip.getBoundingClientRect().width > 0),
+      };
+    })()`);
+    console.log('[smoke] Usage status bar report:', JSON.stringify(usageStripReport, null, 2));
+    assert.ok(usageStripReport.statusBarHeight >= 26, `Status bar should give breathing height >= 26px, got ${usageStripReport.statusBarHeight}`);
+    assert.equal(usageStripReport.unitStyled, true, 'Usage unit pill must be stamped');
+    assert.equal(usageStripReport.refreshStyled, true, 'Usage refresh button must be stamped');
+    assert.ok(usageStripReport.usageStyledChips >= 3, `Expected >= 3 styled status bar chips, got ${usageStripReport.usageStyledChips}`);
+    assert.equal(usageStripReport.collapsedMoreVisible, false, 'Desktop 1440px status bar must not falsely collapse into +N');
+    for (const cm of usageStripReport.chipMetrics) {
+      assert.ok(cm.height >= 16 && cm.height <= 24, `Chip ${cm.provider} height ${cm.height}px must stay between 16px and 24px`);
+    }
+
+    // Save overall screenshot showing bottom status bar frosted usage pills
+    const usageBarShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_USAGE, Buffer.from(usageBarShot.data, 'base64'));
+    console.log(`[smoke] Saved usage status bar screenshot to ${SCREENSHOT_USAGE}`);
+
+    // Open Usage Roster Dropdown via native trigger click
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('usage-trigger-btn')?.click();
+    })()`);
+    await sleep(320);
+
+    const usageMenuReport = await monitorSession.evaluate(`(() => {
+      const menu = document.getElementById('usage-menu');
+      const hud = document.getElementById('orca-prism-usage-hud');
+      const canvas = document.getElementById('orca-prism-usage-hud-canvas');
+      const menuRect = menu?.getBoundingClientRect?.();
+      const hudRect = hud?.getBoundingClientRect?.();
+      const cards = Array.from(menu?.querySelectorAll('[data-orca-prism-usage-card="1"]') || []).map((c) => {
+        const modeEl = c.querySelector('[data-usage-mode]');
+        return {
+          id: c.id,
+          provider: c.getAttribute('data-orca-prism-provider'),
+          pace: modeEl?.getAttribute('data-orca-prism-pace') || null,
+          paceLabel: modeEl?.getAttribute('data-orca-prism-pace-label') || null,
+          textPreserved: Boolean((c.textContent || '').trim().length > 0),
+        };
+      });
+      return {
+        menuStamped: menu?.getAttribute('data-orca-prism-usage-menu'),
+        tabsStamped: Boolean(menu?.querySelector('[data-orca-prism-usage-tabs="1"]')),
+        toggleStamped: Boolean(menu?.querySelector('[data-orca-prism-usage-toggle="1"]')),
+        footerItems: menu?.querySelectorAll('[data-orca-prism-usage-footer-item="1"]').length || 0,
+        barsStamped: menu?.querySelectorAll('[data-orca-prism-usage-bar="1"]').length || 0,
+        cards,
+        hudExists: Boolean(hud),
+        hudVisible: hud?.getAttribute('data-visible'),
+        hudStatus: hud?.getAttribute('data-status'),
+        hudCriticalText: hud?.querySelector('.orca-uh-critical')?.textContent || '',
+        hudPillCount: hud?.querySelectorAll('.orca-uh-pill').length || 0,
+        menuRect: menuRect ? { top: Math.round(menuRect.top), bottom: Math.round(menuRect.bottom), width: Math.round(menuRect.width) } : null,
+        hudRect: hudRect ? { left: Math.round(hudRect.left), top: Math.round(hudRect.top), bottom: Math.round(hudRect.bottom), width: Math.round(hudRect.width), height: Math.round(hudRect.height) } : null,
+        canvasW: canvas?.width || 0,
+        canvasH: canvas?.height || 0,
+        usageState: window.__orcaPrism?.state?.usagePanel || null,
+      };
+    })()`);
+    console.log('[smoke] Usage roster menu & HUD report:', JSON.stringify(usageMenuReport, null, 2));
+    assert.equal(usageMenuReport.menuStamped, '1', 'Usage Roster dropdown must be stamped');
+    assert.equal(usageMenuReport.tabsStamped, true, 'Detailed/Compact tabs must be stamped');
+    assert.equal(usageMenuReport.toggleStamped, true, 'Display toggle must be stamped');
+    assert.ok(usageMenuReport.footerItems >= 2, 'Footer action items must be stamped');
+    assert.ok(usageMenuReport.barsStamped >= 3, 'Usage bars inside menu must be stamped');
+
+    const codexCard = usageMenuReport.cards.find((c) => c.id === 'usage-row-codex');
+    const agCard = usageMenuReport.cards.find((c) => c.id === 'usage-row-antigravity');
+    const claudeCard = usageMenuReport.cards.find((c) => c.id === 'usage-row-claude');
+    assert.equal(codexCard?.pace, 'exhaust', 'Codex 96% weekly used must forecast exhaust');
+    assert.equal(agCard?.pace, 'ok', 'Antigravity Gemini healthy quota must forecast ok');
+    assert.equal(claudeCard?.pace, null, 'Unavailable Sign-in Claude row must NOT get fabricated pace badge');
+    assert.ok(usageMenuReport.cards.every((c) => c.textPreserved), 'Original React text content must remain intact');
+
+    assert.equal(usageMenuReport.hudExists, true, 'Docked Starfield HUD must mount');
+    assert.equal(usageMenuReport.hudVisible, '1', 'Docked Starfield HUD must be visible while menu is open');
+    assert.ok(usageMenuReport.hudPillCount >= 2, 'HUD must render active metered provider mini-pills');
+    assert.ok(usageMenuReport.hudRect && usageMenuReport.menuRect, 'HUD and Menu rects must exist');
+    assert.ok(
+      usageMenuReport.hudRect.bottom <= usageMenuReport.menuRect.top + 2,
+      `HUD bottom (${usageMenuReport.hudRect.bottom}) must dock cleanly above menu top (${usageMenuReport.menuRect.top})`
+    );
+    assert.ok(usageMenuReport.canvasW > 0 && usageMenuReport.canvasH > 0, 'HUD starfield canvas must be sized');
+
+    // Verify non-blank starfield HUD canvas pixels via clipped CDP capture
+    const hudClipShot = await monitorSession.send('Page.captureScreenshot', {
+      format: 'png',
+      clip: {
+        x: usageMenuReport.hudRect.left,
+        y: usageMenuReport.hudRect.top,
+        width: usageMenuReport.hudRect.width,
+        height: usageMenuReport.hudRect.height,
+        scale: 1,
+      },
+    }, 8000);
+    const hudClipBuf = Buffer.from(hudClipShot.data, 'base64');
+    console.log(`[smoke] Clipped starfield HUD PNG size: ${hudClipBuf.length} bytes`);
+    assert.ok(hudClipBuf.length > 1200, `HUD canvas must render rich non-blank graphics (got ${hudClipBuf.length} bytes)`);
+
+    // Save screenshot showing opened Usage Roster Dropdown + Starfield HUD
+    const usageMenuShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_USAGE_MENU, Buffer.from(usageMenuShot.data, 'base64'));
+    console.log(`[smoke] Saved usage menu + HUD screenshot to ${SCREENSHOT_USAGE_MENU}`);
+
     // 7. Verify core Phase 1 invariants remain intact (composer unclipping, mascots, prism rim, video hidden)
     const baseReport = await monitorSession.evaluate(`(() => {
       const composer = document.querySelector('.native-chat-composer-card');
@@ -842,6 +1210,8 @@ async function main() {
       rimCanvasCount: document.querySelectorAll('.ag-cs-prism-rim-cv').length,
       prismBoxAttrCount: document.querySelectorAll('[data-ag-cs-prism-box]').length,
       caretCount: document.querySelectorAll('.ag-cs-smooth-caret').length,
+      usageHudEl: Boolean(document.getElementById('orca-prism-usage-hud')),
+      usageAttrCount: document.querySelectorAll('[data-orca-prism-usage-area], [data-orca-prism-usage-trigger], [data-orca-prism-usage-unit], [data-orca-prism-usage-chip], [data-orca-prism-usage-more], [data-orca-prism-usage-refresh], [data-orca-prism-usage-bar], [data-orca-prism-usage-fill], [data-orca-prism-usage-warn], [data-orca-prism-usage-menu], [data-orca-prism-usage-sub], [data-orca-prism-usage-tooltip], [data-orca-prism-usage-dialog], [data-orca-prism-usage-card], [data-orca-prism-usage-card-head], [data-orca-prism-usage-card-title], [data-orca-prism-usage-tabs], [data-orca-prism-usage-tab], [data-orca-prism-usage-tab-active], [data-orca-prism-usage-toggle], [data-orca-prism-usage-footer-item], [data-orca-prism-pace], [data-orca-prism-pace-label], [data-orca-prism-provider], [data-orca-prism-status-bar]').length,
       modelEffortRestoredColor: document.getElementById('model-effort-span')?.style?.color || '',
     }))()`);
 
@@ -863,6 +1233,8 @@ async function main() {
     assert.equal(afterRemove.rimCanvasCount, 0);
     assert.equal(afterRemove.prismBoxAttrCount, 0);
     assert.equal(afterRemove.caretCount, 0);
+    assert.equal(afterRemove.usageHudEl, false, 'Usage HUD portal must be removed on destroy');
+    assert.equal(afterRemove.usageAttrCount, 0, 'All usage & pace data attributes must be stripped on destroy');
     assert.equal(afterRemove.modelEffortRestoredColor, '');
 
     // Verify idempotent second remove
@@ -872,7 +1244,7 @@ async function main() {
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
 
-    console.log('[smoke] ALL PHASE 2 CDP + WEBGL2 + VIAL + EFFORT + TELEMETRY + RIPPLE + TEARDOWN ASSERTIONS PASSED!');
+    console.log('[smoke] ALL PHASE 2 & 3 CDP + WEBGL2 + VIAL + EFFORT + USAGE + TELEMETRY + RIPPLE + TEARDOWN ASSERTIONS PASSED!');
   } finally {
     try {
       monitorSession?.close();

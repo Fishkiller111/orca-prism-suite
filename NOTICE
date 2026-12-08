@@ -39,6 +39,14 @@ Modifications made to vendored files in `vendor/obsidian-prism/` (2026-12-08):
   - `src/orca-context-vial.js` & `src/orca-prism.css`: Adapted layout and frosted
     popover/vial styling inspired by Obsidian Prism `native-plugin/pulse-vial-bridge.js`
     for Orca's native Radix popover and real `window.api.rateLimits` IPC.
+  - `usage-forecast.js`: Ported `quotaForecast`, `quotaGroupKind`, `quotaRemaining`,
+    duration formatting, and multi-provider `pickCriticalWindow` from Obsidian Prism
+    `native-plugin/usage-core.js` into a standalone UMD helper (`__ORCA_PRISM_USAGE_FORECAST__`)
+    supporting Orca's live `window.api.rateLimits.get()` fields.
+  - `src/orca-usage-panel.js` & `src/orca-prism.css`: Adapted quota bar, pace badge,
+    segmented tab, and docked HUD aesthetics inspired by Obsidian Prism `style.css`
+    (`.ag-cs-quota-*`, `.ag-cs-qbar-*`, `.ag-cs-home-tabs`) for Orca's status bar,
+    Usage Roster dropdown, submenus, tooltips, and dialogs without React DOM mutation.
 
 Non-Affiliation Notice:
 Orca Prism Suite is an independent open-source project and is not affiliated

@@ -66,7 +66,8 @@ if [ ! -f "$CONFIG_FILE" ]; then
   "contextVial": true,
   "effortSlider": true,
   "streamTelemetry": true,
-  "clickRipple": true
+  "clickRipple": true,
+  "usageComponent": true
 }
 JSON
   echo "==> Wrote default config: $CONFIG_FILE"

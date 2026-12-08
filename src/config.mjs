@@ -20,6 +20,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   effortSlider: true,
   streamTelemetry: true,
   clickRipple: true,
+  usageComponent: true,
 });
 
 export function getAppSupportDir(homeDir = os.homedir()) {
