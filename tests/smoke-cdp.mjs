@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 import {
   CdpSession,
@@ -43,9 +44,104 @@ function findChromeBinary() {
   throw new Error('No Chrome/Chromium binary found for CDP smoke test.');
 }
 
+function decodePngRgba(pngBuffer) {
+  let offset = 8; // skip 8-byte PNG signature
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks = [];
+  while (offset + 8 <= pngBuffer.length) {
+    const len = pngBuffer.readUInt32BE(offset);
+    const type = pngBuffer.toString('ascii', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + len;
+    if (type === 'IHDR') {
+      width = pngBuffer.readUInt32BE(dataStart);
+      height = pngBuffer.readUInt32BE(dataStart + 4);
+      bitDepth = pngBuffer[dataStart + 8];
+      colorType = pngBuffer[dataStart + 9];
+    } else if (type === 'IDAT') {
+      idatChunks.push(pngBuffer.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+  assert.equal(bitDepth, 8, `Expected 8-bit PNG, got ${bitDepth}`);
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  assert.ok(bpp > 0, `Unsupported PNG colorType ${colorType}`);
+  const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+  const stride = width * bpp;
+  const rgba = new Uint8Array(width * height * 4);
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  let inPos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[inPos++];
+    const rowStart = y * width * 4;
+    const prevRowStart = (y - 1) * width * 4;
+    for (let x = 0; x < stride; x++) {
+      const val = raw[inPos++];
+      const pxIdx = Math.floor(x / bpp);
+      const ch = x % bpp;
+      const a = x >= bpp ? rgba[rowStart + (pxIdx - 1) * 4 + ch] : 0;
+      const b = y > 0 ? rgba[prevRowStart + pxIdx * 4 + ch] : 0;
+      const c = y > 0 && x >= bpp ? rgba[prevRowStart + (pxIdx - 1) * 4 + ch] : 0;
+      let recon = val;
+      if (filter === 1) recon = (val + a) & 255;
+      else if (filter === 2) recon = (val + b) & 255;
+      else if (filter === 3) recon = (val + ((a + b) >> 1)) & 255;
+      else if (filter === 4) recon = (val + paeth(a, b, c)) & 255;
+      rgba[rowStart + pxIdx * 4 + ch] = recon;
+    }
+    if (bpp === 3) {
+      for (let px = 0; px < width; px++) {
+        rgba[rowStart + px * 4 + 3] = 255;
+      }
+    }
+  }
+  return { width, height, rgba };
+}
+
+function samplePngRegionRgb(pngObj, x0Frac, y0Frac, x1Frac, y1Frac) {
+  const { width, height, rgba } = pngObj;
+  const x0 = Math.max(0, Math.floor(width * x0Frac));
+  const x1 = Math.min(width - 1, Math.floor(width * x1Frac));
+  const y0 = Math.max(0, Math.floor(height * y0Frac));
+  const y1 = Math.min(height - 1, Math.floor(height * y1Frac));
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let count = 0;
+  const stepX = Math.max(1, Math.floor((x1 - x0) / 60));
+  const stepY = Math.max(1, Math.floor((y1 - y0) / 40));
+  for (let y = y0; y <= y1; y += stepY) {
+    for (let x = x0; x <= x1; x += stepX) {
+      const idx = (y * width + x) * 4;
+      sumR += rgba[idx];
+      sumG += rgba[idx + 1];
+      sumB += rgba[idx + 2];
+      count += 1;
+    }
+  }
+  return {
+    r: sumR / Math.max(1, count),
+    g: sumG / Math.max(1, count),
+    b: sumB / Math.max(1, count),
+    luma: (0.2126 * sumR + 0.7152 * sumG + 0.0722 * sumB) / Math.max(1, count),
+    count,
+  };
+}
+
 function buildOrcaFixtureHtml() {
   return `<!doctype html>
-<html lang="zh-CN" class="native-shell dark" data-native-chat-scheme="dark">
+<html lang="zh-CN" class="native-shell dark" data-native-chat-scheme="dark" style="--background: #0B0B0E; --chat-pane: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-canvas: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-user-message: #171E2E;">
 <head>
   <meta charset="UTF-8" />
   <title>Orca</title>
@@ -93,9 +189,30 @@ function buildOrcaFixtureHtml() {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
       background: #101116; position: relative;
     }
+    [data-terminal-workbench-container] {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background: #101116; position: relative;
+    }
+    .bg-chat-pane { background-color: var(--chat-pane); }
+    .bg-chat-canvas { background-color: var(--chat-canvas); }
+    .bg-chat-user-surface {
+      background-color: var(--chat-user-message);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #f2f2f5;
+      align-self: flex-end;
+      max-width: 72%;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
     [data-native-chat-root] {
       flex: 1; display: flex; flex-direction: column; justify-content: space-between;
-      padding: 36px 48px 28px; max-width: 860px; width: 100%; margin: 0 auto;
+      padding: 28px 48px 28px; width: 100%; margin: 0 auto; min-height: 0;
+    }
+    .native-chat-inner-pane {
+      flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+      max-width: 860px; width: 100%; margin: 0 auto; min-height: 0;
     }
     .chat-hero { display: flex; flex-direction: column; gap: 16px; }
     .chat-heading { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
@@ -373,32 +490,37 @@ function buildOrcaFixtureHtml() {
           <span>Terminal</span>
         </div>
         <div data-tab-group-body-id="main">
-          <section data-native-chat-root data-native-chat-working="false">
-            <div class="chat-hero">
-              <div class="chat-heading">Orca Prism Optical Suite</div>
-              <div class="metrics-grid">
-                <div class="metric-card">
-                  <div class="metric-label">Renderer</div>
-                  <div class="metric-val">WebGL2</div>
+          <div data-terminal-workbench-container>
+            <section class="native-chat-appearance bg-chat-canvas" data-native-chat-root data-native-chat-working="false">
+              <div class="native-chat-inner-pane bg-chat-pane">
+                <div class="chat-hero">
+                  <div class="chat-heading">Orca Prism Optical Suite</div>
+                  <div class="metrics-grid">
+                    <div class="metric-card">
+                      <div class="metric-label">Renderer</div>
+                      <div class="metric-val">WebGL2</div>
+                    </div>
+                    <div class="metric-card">
+                      <div class="metric-label">Rim Engine</div>
+                      <div class="metric-val">300 Hz</div>
+                    </div>
+                    <div class="metric-card">
+                      <div class="metric-label">Mode</div>
+                      <div class="metric-val">Lossless CDP</div>
+                    </div>
+                  </div>
+                  <div class="bg-chat-user-surface" data-native-chat-user-msg="1">
+                    帮我检查 Agent Chat 透明背景和从输入框向上渐变的主题光晕效果。
+                  </div>
+                  <div class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
+                    Smoked Obsidian glassmorphism, WebGL2 ASCII matrix ripples, horizon aurora, and dual pixel mascots injected cleanly over CDP without modifying Orca.app.
+                  </div>
                 </div>
-                <div class="metric-card">
-                  <div class="metric-label">Rim Engine</div>
-                  <div class="metric-val">300 Hz</div>
-                </div>
-                <div class="metric-card">
-                  <div class="metric-label">Mode</div>
-                  <div class="metric-val">Lossless CDP</div>
-                </div>
-              </div>
-              <div class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
-                Smoked Obsidian glassmorphism, WebGL2 ASCII matrix ripples, horizon aurora, and dual pixel mascots injected cleanly over CDP without modifying Orca.app.
-              </div>
-            </div>
 
-            <div data-native-chat-composer-scope>
-              <div data-native-chat-dock>
-                <div class="native-chat-composer-card">
-                  <div data-composer-field>
+                <div data-native-chat-composer-scope>
+                  <div data-native-chat-dock>
+                    <div class="native-chat-composer-card">
+                      <div data-composer-field class="bg-chat-pane">
                     <div id="composer-editor" data-native-chat-prompt-editor="true" contenteditable="true" role="textbox">描述任务或提出问题...</div>
                   </div>
                   <div class="group/toolbar">
@@ -430,7 +552,9 @@ function buildOrcaFixtureHtml() {
                 </div>
               </div>
             </div>
-          </section>
+              </div>
+            </section>
+          </div>
         </div>
       </main>
 
@@ -1276,8 +1400,55 @@ async function main() {
 
     // Capture preview screenshot while click ripple is visibly blooming
     const previewShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
-    fs.writeFileSync(SCREENSHOT_PREVIEW, Buffer.from(previewShot.data, 'base64'));
+    const previewBuf = Buffer.from(previewShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_PREVIEW, previewBuf);
     console.log(`[smoke] Saved preview screenshot to ${SCREENSHOT_PREVIEW}`);
+
+    // 4b. Verify real-Orca opaque blockers are transparent and bottom-up gradient renders cleanly on obsidian
+    const obsidianBackdropReport = await monitorSession.evaluate(`(() => {
+      const wb = document.querySelector('[data-terminal-workbench-container]');
+      const tb = document.querySelector('[data-tab-group-body-id]');
+      const root = document.querySelector('[data-native-chat-root]');
+      const pane = document.querySelector('[data-native-chat-root] .bg-chat-pane');
+      const field = document.querySelector('[data-composer-field]');
+      const userBubble = document.querySelector('[data-native-chat-root] .bg-chat-user-surface');
+      const beforeCs = root ? getComputedStyle(root, '::before') : null;
+      return {
+        workbenchBg: wb ? getComputedStyle(wb).backgroundColor : null,
+        tabBodyBg: tb ? getComputedStyle(tb).backgroundColor : null,
+        rootBg: root ? getComputedStyle(root).backgroundColor : null,
+        paneBg: pane ? getComputedStyle(pane).backgroundColor : null,
+        fieldBg: field ? getComputedStyle(field).backgroundColor : null,
+        userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : null,
+        beforeBgImage: beforeCs ? beforeCs.backgroundImage : null,
+        beforePointerEvents: beforeCs ? beforeCs.pointerEvents : null,
+      };
+    })()`);
+    console.log('[smoke] Obsidian chat backdrop transparency & gradient report:', JSON.stringify(obsidianBackdropReport, null, 2));
+    assert.equal(obsidianBackdropReport.workbenchBg, 'rgba(0, 0, 0, 0)', '[data-terminal-workbench-container] must be transparent');
+    assert.equal(obsidianBackdropReport.tabBodyBg, 'rgba(0, 0, 0, 0)', '[data-tab-group-body-id] must be transparent');
+    assert.equal(obsidianBackdropReport.rootBg, 'rgba(0, 0, 0, 0)', '[data-native-chat-root] must be transparent');
+    assert.equal(obsidianBackdropReport.paneBg, 'rgba(0, 0, 0, 0)', '.bg-chat-pane must be transparent');
+    assert.equal(obsidianBackdropReport.fieldBg, 'rgba(0, 0, 0, 0)', '[data-composer-field] must be transparent');
+    assert.ok(
+      obsidianBackdropReport.beforeBgImage && obsidianBackdropReport.beforeBgImage.includes('radial-gradient') && obsidianBackdropReport.beforeBgImage.includes('linear-gradient'),
+      `[data-native-chat-root]::before must have bottom-up radial+linear gradient, got ${obsidianBackdropReport.beforeBgImage}`
+    );
+    assert.equal(obsidianBackdropReport.beforePointerEvents, 'none');
+
+    const obsidianPng = decodePngRgba(previewBuf);
+    // Sample dark upper margin of chat pane (top-right inside chat column, clear of headings) vs bottom glow band behind/above composer
+    const obsidianTopSample = samplePngRegionRgb(obsidianPng, 0.62, 0.08, 0.76, 0.14);
+    const obsidianBottomSample = samplePngRegionRgb(obsidianPng, 0.24, 0.66, 0.76, 0.78);
+    console.log('[smoke] Obsidian PNG gradient sampling:', JSON.stringify({ top: obsidianTopSample, bottom: obsidianBottomSample }));
+    assert.ok(
+      obsidianBottomSample.b > obsidianBottomSample.r + 4,
+      `Obsidian bottom composer glow must have cool cobalt-blue hue (B > R), got R=${obsidianBottomSample.r.toFixed(1)} B=${obsidianBottomSample.b.toFixed(1)}`
+    );
+    assert.ok(
+      obsidianBottomSample.b > obsidianTopSample.b + 4 && obsidianBottomSample.luma > obsidianTopSample.luma + 1.5,
+      `Obsidian bottom glow must be brighter/richer than dark top (bottom luma=${obsidianBottomSample.luma.toFixed(2)} B=${obsidianBottomSample.b.toFixed(2)} vs top luma=${obsidianTopSample.luma.toFixed(2)} B=${obsidianTopSample.b.toFixed(2)})`
+    );
 
     // 5. Verify Context Window Water Vial Popover + Quota + Vial<->Bar Toggle (clicked via native #ctx-btn)
     await monitorSession.evaluate(`(() => {
@@ -1867,6 +2038,13 @@ async function main() {
         const gl = cv.getContext('webgl2');
         return gl ? gl.getError() : 0;
       };
+      const userBubble = document.querySelector('[data-native-chat-root] .bg-chat-user-surface');
+      const userBubbleBg = userBubble ? getComputedStyle(userBubble).backgroundColor : '';
+      const wb = document.querySelector('[data-terminal-workbench-container]');
+      const tb = document.querySelector('[data-tab-group-body-id]');
+      const root = document.querySelector('[data-native-chat-root]');
+      const pane = document.querySelector('[data-native-chat-root] .bg-chat-pane');
+      const field = document.querySelector('[data-composer-field]');
       return {
         activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
         mascotMode: window.__orcaPrism?.state?.mascotMode || null,
@@ -1880,6 +2058,12 @@ async function main() {
         quotaVialOpen: Boolean(qPop),
         vial5hGlError: glErr(cv5h),
         vialWkGlError: glErr(cvWk),
+        userBubbleBg,
+        workbenchBg: wb ? getComputedStyle(wb).backgroundColor : null,
+        tabBodyBg: tb ? getComputedStyle(tb).backgroundColor : null,
+        rootBg: root ? getComputedStyle(root).backgroundColor : null,
+        paneBg: pane ? getComputedStyle(pane).backgroundColor : null,
+        fieldBg: field ? getComputedStyle(field).backgroundColor : null,
       };
     })()`);
     console.log('[smoke] Vampire theme hot-swap report:', JSON.stringify(vampireReport, null, 2));
@@ -1896,14 +2080,45 @@ async function main() {
     assert.equal(vampireReport.quotaVialOpen, true);
     assert.equal(vampireReport.vial5hGlError, 0);
     assert.equal(vampireReport.vialWkGlError, 0);
+    assert.equal(vampireReport.workbenchBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.tabBodyBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.rootBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.paneBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.fieldBg, 'rgba(0, 0, 0, 0)');
+    {
+      const bgStr = String(vampireReport.userBubbleBg || '');
+      const rgbMatch = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(bgStr);
+      const srgbMatch = /color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i.exec(bgStr);
+      assert.ok(rgbMatch || srgbMatch, `Expected valid RGB or srgb() for .bg-chat-user-surface, got ${bgStr}`);
+      const r = rgbMatch ? Number(rgbMatch[1]) : Number(srgbMatch[1]) * 255;
+      const g = rgbMatch ? Number(rgbMatch[2]) : Number(srgbMatch[2]) * 255;
+      const b = rgbMatch ? Number(rgbMatch[3]) : Number(srgbMatch[3]) * 255;
+      assert.ok(!(Math.round(r) === 23 && Math.round(g) === 30 && Math.round(b) === 46), 'User bubble must not stay stuck on Orca hardcoded blue #171E2E');
+      assert.ok(r > b && r > g, `Under vampire theme, user bubble must shift to crimson/burgundy glass (R > B, R > G), got ${bgStr}`);
+    }
     assert.ok(
       bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'vampire'),
       'clicking vampire in Settings must emit set-theme over __orcaPrismBridge'
     );
 
     const vampireShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
-    fs.writeFileSync(SCREENSHOT_VAMPIRE, Buffer.from(vampireShot.data, 'base64'));
+    const vampireBuf = Buffer.from(vampireShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_VAMPIRE, vampireBuf);
     console.log(`[smoke] Saved vampire theme screenshot to ${SCREENSHOT_VAMPIRE}`);
+
+    const vampirePng = decodePngRgba(vampireBuf);
+    // Sample top-right chat pane void vs bottom composer crimson core (below composer card, above status bar)
+    const vampireTopSample = samplePngRegionRgb(vampirePng, 0.62, 0.08, 0.76, 0.14);
+    const vampireBottomSample = samplePngRegionRgb(vampirePng, 0.22, 0.93, 0.78, 0.965);
+    console.log('[smoke] Vampire PNG gradient sampling:', JSON.stringify({ top: vampireTopSample, bottom: vampireBottomSample }));
+    assert.ok(
+      vampireBottomSample.r > vampireBottomSample.b + 4 && vampireBottomSample.r > vampireBottomSample.g + 12,
+      `Vampire bottom composer glow must have warm crimson hue (R > B & R > G), got R=${vampireBottomSample.r.toFixed(1)} G=${vampireBottomSample.g.toFixed(1)} B=${vampireBottomSample.b.toFixed(1)}`
+    );
+    assert.ok(
+      vampireBottomSample.r > vampireTopSample.r + 15 && vampireBottomSample.luma > vampireTopSample.luma + 5,
+      `Vampire bottom glow must fade upward from warm crimson bottom to darker top (bottom R=${vampireBottomSample.r.toFixed(2)} luma=${vampireBottomSample.luma.toFixed(2)} vs top R=${vampireTopSample.r.toFixed(2)} luma=${vampireTopSample.luma.toFixed(2)})`
+    );
 
     // Close quota vial, re-open Settings (tests clean re-mount!), and REAL HUMAN CLICK #2 -> cyber-jade (L3 animated SVG Jade Koi!)
     await monitorSession.evaluate(`(() => {

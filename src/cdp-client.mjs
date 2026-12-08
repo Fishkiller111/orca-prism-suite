@@ -131,6 +131,7 @@ export class CdpSession {
         p.reject(new Error(reason || 'CDP connection closed'));
       }
       this.pending.clear();
+      this.listeners.clear();
       if (typeof this.onClose === 'function') {
         try {
           this.onClose();
@@ -195,6 +196,14 @@ export class CdpSession {
   on(method, callback) {
     if (!this.listeners.has(method)) this.listeners.set(method, []);
     this.listeners.get(method).push(callback);
+  }
+
+  off(method, callback) {
+    const list = this.listeners.get(method);
+    if (!list) return;
+    const next = list.filter((cb) => cb !== callback);
+    if (next.length > 0) this.listeners.set(method, next);
+    else this.listeners.delete(method);
   }
 
   async evaluate(expression, { awaitPromise = false, timeoutMs = 5000 } = {}) {

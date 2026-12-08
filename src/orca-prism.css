@@ -95,8 +95,8 @@ html[data-orca-prism="on"] {
   --primary: var(--op-accent);
   --ring: var(--op-accent-glow);
 
-  --chat-canvas: transparent;
-  --chat-pane: transparent;
+  --chat-canvas: transparent !important;
+  --chat-pane: transparent !important;
   --chat-composer-surface: var(--op-glass);
   --chat-composer-border: var(--op-hairline-strong);
   --chat-user-surface: var(--op-panel);
@@ -167,8 +167,16 @@ html[data-orca-prism="on"] #orca-prism-backdrop {
   z-index: 0 !important;
   pointer-events: none !important;
   overflow: hidden !important;
-  background: radial-gradient(120% 85% at 50% 100%, var(--op-backdrop-radial, rgba(28, 52, 110, 0.18)), transparent 64%),
-              linear-gradient(180deg, var(--op-bg-0) 0%, var(--op-bg-1) 52%, var(--op-bg-2) 100%);
+  background:
+    radial-gradient(115% 64% at 50% 100%,
+      color-mix(in srgb, var(--op-accent) 30%, transparent) 0%,
+      color-mix(in srgb, var(--op-accent-2) 15%, transparent) 38%,
+      transparent 74%),
+    linear-gradient(to top,
+      color-mix(in srgb, var(--op-accent) 17%, var(--op-bg-2)) 0%,
+      color-mix(in srgb, var(--op-accent-2) 8%, var(--op-bg-1)) 28%,
+      var(--op-bg-1) 60%,
+      var(--op-bg-0) 100%);
 }
 
 html[data-orca-prism="on"] #orca-prism-backdrop .ag-cs-brand-glow,
@@ -225,19 +233,62 @@ html[data-orca-prism="on"][data-orca-prism-hide-video="1"] video.theme-backgroun
 html[data-orca-prism="on"] .app-layout,
 html[data-orca-prism="on"] [data-shell-card],
 html[data-orca-prism="on"] [data-tab-group-body-id],
+html[data-orca-prism="on"] [data-terminal-workbench-container],
+html[data-orca-prism="on"] [data-terminal-chat-pane],
 html[data-orca-prism="on"] [data-native-chat-root],
+html[data-orca-prism="on"] [data-native-chat-root].bg-chat-canvas,
+html[data-orca-prism="on"] .native-chat-appearance,
 html[data-orca-prism="on"] .native-chat-pane-shell,
-html[data-orca-prism="on"] [data-terminal-chat-pane] {
+html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-pane:not(.native-chat-composer-card):not([data-worker-dock-chip]):not([data-event-badge]):not([data-native-chat-copy-image-src]):not(button):not([role="dialog"]):not([data-slot="popover-content"]):not(.bg-chat-user-surface):not(pre):not(code),
+html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-canvas:not([data-worker-dock-chip]):not([data-event-badge]):not([data-native-chat-copy-image-src]):not(button):not([role="dialog"]):not(.native-chat-composer-card):not([data-slot="popover-content"]):not(.bg-chat-user-surface):not(pre):not(code),
+html[data-orca-prism="on"] [data-composer-field],
+html[data-orca-prism="on"] [data-composer-field].bg-chat-pane,
+html[data-orca-prism="on"] [data-native-chat-dock] {
   background-color: transparent !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] {
+  position: relative;
+  isolation: isolate;
+  --chat-canvas: transparent !important;
+  --chat-pane: transparent !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(96% 52% at 50% 100%,
+      color-mix(in srgb, var(--op-accent) 26%, transparent) 0%,
+      color-mix(in srgb, var(--op-accent-2) 12%, transparent) 38%,
+      transparent 74%),
+    linear-gradient(to top,
+      color-mix(in srgb, var(--op-accent) 14%, transparent) 0%,
+      color-mix(in srgb, var(--op-accent-2) 6%, transparent) 26%,
+      transparent 58%);
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] > :not(.absolute):not(.fixed):not(.sticky):not([style*="position:"]) {
+  position: relative;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] > :not([class*="z-"]):not([style*="z-index"]) {
+  z-index: 1;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface {
+  background-color: color-mix(in srgb, var(--op-glass) 84%, var(--op-accent) 16%) !important;
+  border-color: color-mix(in srgb, var(--op-accent) 26%, var(--op-hairline-strong)) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  backdrop-filter: blur(12px) saturate(135%);
 }
 
 html[data-orca-prism="on"] [data-shell-card] {
   border-color: var(--op-hairline) !important;
   box-shadow: var(--op-specular) !important;
-}
-
-html[data-orca-prism="on"] [data-tab-group-body-id] {
-  background-color: color-mix(in srgb, var(--op-bg-1, #0B0B0E) 34%, transparent) !important;
 }
 
 html[data-orca-prism="on"] [data-tab-group-strip-id] {
@@ -277,11 +328,10 @@ html[data-orca-prism="on"] [data-worktree-card-selected] {
   box-shadow: var(--op-specular-strong), 0 6px 20px -8px rgba(0, 0, 0, 0.68) !important;
 }
 
-/* Terminal workbench & xterm translucency with crisp readability */
-html[data-orca-prism="on"] [data-terminal-workbench-container],
+/* Terminal xterm translucency with crisp readability (workbench container stays transparent for native chat) */
 html[data-orca-prism="on"] .xterm,
 html[data-orca-prism="on"] .xterm-viewport {
-  background-color: color-mix(in srgb, var(--op-bg-1, #0B0B0E) 74%, transparent) !important;
+  background-color: color-mix(in srgb, var(--op-bg-1, #0B0B0E) 72%, transparent) !important;
 }
 
 /* Right Sidebar */
@@ -307,6 +357,7 @@ html[data-orca-prism="on"] [data-native-chat-dock] {
   overflow: visible !important;
 }
 
+html[data-orca-prism="on"] [data-native-chat-root] .native-chat-composer-card,
 html[data-orca-prism="on"] .native-chat-composer-card {
   position: relative !important;
   contain: layout style !important;

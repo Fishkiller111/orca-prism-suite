@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -47,7 +49,7 @@ import {
   buildStatusScript,
   REPO_ROOT,
 } from '../src/bundle-builder.mjs';
-import { isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
+import { CdpSession, isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
 import {
   buildThemeCssVars,
   listBuiltInThemes,
@@ -68,7 +70,7 @@ import {
   saveConfigPatch,
 } from '../src/config.mjs';
 import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
-import { acquireDaemonLock } from '../src/daemon.mjs';
+import { acquireDaemonLock, startWatchDaemon } from '../src/daemon.mjs';
 
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
 const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
@@ -2542,4 +2544,236 @@ test('saveConfigPatch writes atomically and CLI theme list/set/validate work end
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('orca-prism.css forces real-Orca chat containers transparent, themes user bubbles, and adds bottom-up composer gradient', () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+
+  // Required real-Orca transparency selectors & CSS variable overrides
+  for (const snippet of [
+    '--chat-canvas: transparent !important;',
+    '--chat-pane: transparent !important;',
+    '[data-terminal-workbench-container]',
+    '[data-tab-group-body-id]',
+    '[data-native-chat-root].bg-chat-canvas',
+    '.native-chat-appearance',
+    '.native-chat-pane-shell',
+    '[data-native-chat-root] .bg-chat-pane',
+    '[data-native-chat-root] .bg-chat-canvas:not([data-worker-dock-chip]):not([data-event-badge]):not([data-native-chat-copy-image-src]):not(button):not([role="dialog"])',
+    '[data-composer-field]',
+    '[data-composer-field].bg-chat-pane',
+    '[data-native-chat-dock]',
+    '[data-native-chat-root]::before',
+    '[data-native-chat-root] .bg-chat-user-surface',
+    'color-mix(in srgb, var(--op-glass) 84%, var(--op-accent) 16%)',
+  ]) {
+    assert.ok(css.includes(snippet), `src/orca-prism.css missing required selector/rule: ${snippet}`);
+  }
+
+  // Ensure [data-terminal-workbench-container] and [data-tab-group-body-id] are NOT given opaque dark curtains
+  assert.doesNotMatch(
+    css,
+    /\[data-terminal-workbench-container\][^}]*color-mix\(/,
+    '[data-terminal-workbench-container] must stay transparent (72% scrim belongs only on .xterm / .xterm-viewport)'
+  );
+  assert.doesNotMatch(
+    css,
+    /\[data-tab-group-body-id\]\s*\{\s*background-color:\s*color-mix\(/,
+    '[data-tab-group-body-id] must not apply an opaque veil'
+  );
+  assert.match(
+    css,
+    /\.xterm,\s*\nhtml\[data-orca-prism="on"\]\s+\.xterm-viewport\s*\{\s*background-color:\s*color-mix\(in srgb, var\(--op-bg-1, #0B0B0E\) 72%, transparent\)\s*!important;/,
+    '.xterm and .xterm-viewport must retain 72% dark scrim'
+  );
+});
+
+function createWsFrame(text) {
+  const payload = Buffer.from(text, 'utf8');
+  const len = payload.length;
+  if (len < 126) {
+    return Buffer.concat([Buffer.from([0x81, len]), payload]);
+  }
+  const hdr = Buffer.alloc(4);
+  hdr[0] = 0x81;
+  hdr[1] = 126;
+  hdr.writeUInt16BE(len, 2);
+  return Buffer.concat([hdr, payload]);
+}
+
+function parseWsFrames(buf, onMessage) {
+  let offset = 0;
+  while (offset + 2 <= buf.length) {
+    const b0 = buf[offset];
+    const b1 = buf[offset + 1];
+    const opcode = b0 & 0x0f;
+    const masked = (b1 & 0x80) !== 0;
+    let len = b1 & 0x7f;
+    let pos = offset + 2;
+    if (len === 126) {
+      if (pos + 2 > buf.length) break;
+      len = buf.readUInt16BE(pos);
+      pos += 2;
+    } else if (len === 127) {
+      if (pos + 8 > buf.length) break;
+      len = Number(buf.readBigUInt64BE(pos));
+      pos += 8;
+    }
+    const maskLen = masked ? 4 : 0;
+    if (pos + maskLen + len > buf.length) break;
+    const maskKey = masked ? buf.subarray(pos, pos + 4) : null;
+    pos += maskLen;
+    const data = Buffer.from(buf.subarray(pos, pos + len));
+    if (masked && maskKey) {
+      for (let i = 0; i < data.length; i += 1) data[i] ^= maskKey[i & 3];
+    }
+    offset = pos + len;
+    if (opcode === 0x8) return { remaining: buf.subarray(offset), closed: true };
+    if (opcode === 0x1) onMessage(data.toString('utf8'));
+  }
+  return { remaining: buf.subarray(offset), closed: false };
+}
+
+test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries deferred reload in tick(), and cleans up listeners', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-daemon-reload-'));
+  const cfgPath = path.join(tmpDir, 'config.json');
+  const lockPath = path.join(tmpDir, 'daemon.lock');
+  const logPath = path.join(tmpDir, 'daemon.log');
+  const iconsDir = path.join(tmpDir, 'icons');
+  const portFile = path.join(tmpDir, 'DevToolsActivePort');
+
+  let active = false;
+  let injectCount = 0;
+  let verifyCheckCount = 0;
+  let failNextVerify = false;
+  let wsSocket = null;
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      const addr = server.address();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([
+        {
+          id: 'PAGE_RELOAD_1',
+          type: 'page',
+          title: 'Orca',
+          url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/index.html',
+          webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_RELOAD_1`,
+        },
+      ]));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key'];
+    const accept = crypto
+      .createHash('sha1')
+      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    );
+    wsSocket = socket;
+    let recvBuf = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      recvBuf = Buffer.concat([recvBuf, chunk]);
+      const parsed = parseWsFrames(recvBuf, (raw) => {
+        const msg = JSON.parse(raw);
+        let result = {};
+        if (msg.method === 'Page.addScriptToEvaluateOnNewDocument') {
+          result = { identifier: 'SCRIPT_1' };
+        } else if (msg.method === 'Runtime.evaluate') {
+          const expr = String(msg.params?.expression || '');
+          if (expr.includes('data-orca-prism') && expr.length < 250) {
+            verifyCheckCount += 1;
+            if (failNextVerify) {
+              failNextVerify = false;
+              socket.write(createWsFrame(JSON.stringify({
+                id: msg.id,
+                error: { message: 'Execution context was destroyed.' },
+              })));
+              return;
+            }
+            result = { result: { value: active } };
+          } else {
+            injectCount += 1;
+            active = true;
+            result = { result: { value: { status: 'injected' } } };
+          }
+        }
+        socket.write(createWsFrame(JSON.stringify({ id: msg.id, result })));
+      });
+      recvBuf = parsed.remaining;
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  fs.writeFileSync(portFile, `${port}\n/devtools/browser/MOCK\n`, 'utf8');
+
+  const sigintBefore = process.listenerCount('SIGINT');
+  const sigtermBefore = process.listenerCount('SIGTERM');
+  let daemon = null;
+
+  try {
+    daemon = await startWatchDaemon({
+      configPath: cfgPath,
+      lockPath,
+      logPath,
+      iconsDir,
+      portFile,
+      pollIntervalMs: 500,
+      silent: true,
+    });
+
+    assert.equal(injectCount, 1, 'initial attach must inject once');
+    assert.equal(active, true);
+    assert.ok(wsSocket, 'mock CDP WebSocket must be connected');
+
+    // Simulate in-place renderer reload keeping the same target & WebSocket open
+    active = false;
+    wsSocket.write(createWsFrame(JSON.stringify({ method: 'Page.loadEventFired', params: { timestamp: 1 } })));
+
+    for (let i = 0; i < 40 && injectCount < 2; i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(injectCount, 2, 'Page.loadEventFired with inactive DOM must trigger automatic re-injection');
+    assert.equal(active, true);
+    assert.ok(verifyCheckCount >= 1);
+
+    // Simulate reload where initial loadEventFired verification throws (navigating), then periodic tick() retries
+    active = false;
+    failNextVerify = true;
+    wsSocket.write(createWsFrame(JSON.stringify({ method: 'Runtime.executionContextsCleared', params: {} })));
+    wsSocket.write(createWsFrame(JSON.stringify({ method: 'Page.loadEventFired', params: { timestamp: 2 } })));
+
+    for (let i = 0; i < 60 && injectCount < 3; i += 1) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    assert.equal(injectCount, 3, 'periodic tick() must re-inject when needsVerify was deferred');
+    assert.equal(active, true);
+
+    // Verify CdpSession.off removes listeners cleanly
+    const dummyCb = () => {};
+    const mockWs = { addEventListener() {}, close() {} };
+    const sess = new CdpSession(mockWs);
+    sess.on('Page.loadEventFired', dummyCb);
+    assert.equal(sess.listeners.get('Page.loadEventFired').length, 1);
+    sess.off('Page.loadEventFired', dummyCb);
+    assert.equal(sess.listeners.has('Page.loadEventFired'), false);
+  } finally {
+    daemon?.stop();
+    try { wsSocket?.destroy(); } catch {}
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  assert.equal(process.listenerCount('SIGINT'), sigintBefore, 'daemon.stop() must remove SIGINT listener');
+  assert.equal(process.listenerCount('SIGTERM'), sigtermBefore, 'daemon.stop() must remove SIGTERM listener');
 });

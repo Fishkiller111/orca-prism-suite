@@ -256,7 +256,7 @@ export async function startWatchDaemon(opts = {}) {
     buildInjectBundle(loadConfig(configPath), { rootDir: opts.rootDir, themesDir, iconsDir });
   let currentBundle = buildCurrentBundle();
   let lastPort = null;
-  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string }>
+  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string, needsVerify: boolean, reloadEpoch: number, verifyPromise: Promise<void> | null, cleanupListeners: () => void }>
   const attached = new Map();
 
   let lastIconSyncKey = '';
@@ -309,6 +309,9 @@ export async function startWatchDaemon(opts = {}) {
     if (!entry) return;
     attached.delete(targetId);
     try {
+      entry.cleanupListeners?.();
+    } catch {}
+    try {
       entry.session.close();
     } catch {}
   };
@@ -357,7 +360,7 @@ export async function startWatchDaemon(opts = {}) {
   }
 
   function bindRuntimeBridge(pageId, session) {
-    session.on('Runtime.bindingCalled', async (params) => {
+    const onBindingCalled = async (params) => {
       if (stopped || params?.name !== '__orcaPrismBridge') return;
       let msg;
       try {
@@ -388,12 +391,74 @@ export async function startWatchDaemon(opts = {}) {
           logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
         }
       }
-    });
+    };
+    session.on('Runtime.bindingCalled', onBindingCalled);
+    return () => session.off?.('Runtime.bindingCalled', onBindingCalled);
+  }
+
+  async function verifyAndReinjectIfNeeded(pageId, entry, bundle = currentBundle) {
+    if (stopped || !entry || entry.session.closed) return;
+    if (attached.get(pageId) !== entry) return;
+    if (entry.verifyPromise) return entry.verifyPromise;
+
+    const run = (async () => {
+      const startEpoch = entry.reloadEpoch || 0;
+      try {
+        const isActive = await entry.session.evaluate(
+          `Boolean(window.__orcaPrism && document.documentElement?.getAttribute('data-orca-prism') === 'on')`,
+          { timeoutMs: 3000 }
+        );
+        if (stopped || entry.session.closed || attached.get(pageId) !== entry) return;
+        if (isActive && entry.buildHash === bundle.hash) {
+          if (entry.reloadEpoch === startEpoch) {
+            entry.needsVerify = false;
+          }
+          return;
+        }
+        if (entry.buildHash !== bundle.hash) {
+          if (entry.scriptId) {
+            await entry.session
+              .send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 2000)
+              .catch(() => {});
+          }
+          const added = await entry.session.send(
+            'Page.addScriptToEvaluateOnNewDocument',
+            { source: bundle.script },
+            5000
+          );
+          entry.scriptId = added?.identifier || null;
+        }
+        const evalRes = await entry.session.evaluate(bundle.script, { timeoutMs: 6000 });
+        if (stopped || entry.session.closed || attached.get(pageId) !== entry) return;
+        entry.buildHash = bundle.hash;
+        entry.codeHash = bundle.codeHash;
+        entry.themeHash = bundle.themeHash;
+        if (entry.reloadEpoch === startEpoch) {
+          entry.needsVerify = false;
+        }
+        logger.info(`Re-injected ${pageId} after page reload -> ${evalRes?.status || 'ok'} [${bundle.hash}]`);
+      } catch (err) {
+        entry.needsVerify = true;
+        if (!stopped && !entry.session.closed) {
+          logger.warn(`Reload verification deferred for ${pageId}: ${err?.message || err}`);
+        }
+      } finally {
+        if (entry.verifyPromise === run) {
+          entry.verifyPromise = null;
+        }
+      }
+    })();
+
+    entry.verifyPromise = run;
+    return run;
   }
 
   async function ensureTargetInjected(page, bundle) {
     const existing = attached.get(page.id);
     if (existing && !existing.session.closed && existing.buildHash === bundle.hash) {
+      if (existing.needsVerify) {
+        await verifyAndReinjectIfNeeded(page.id, existing, bundle);
+      }
       return;
     }
 
@@ -447,7 +512,29 @@ export async function startWatchDaemon(opts = {}) {
       await session.send('Page.enable', {}, 3000);
       await session.send('Runtime.enable', {}, 3000);
       await session.send('Runtime.addBinding', { name: '__orcaPrismBridge' }, 3000).catch(() => {});
-      bindRuntimeBridge(page.id, session);
+      const cleanupBridge = bindRuntimeBridge(page.id, session);
+      const onLoadEventFired = () => {
+        if (stopped || session.closed) return;
+        const cur = attached.get(page.id);
+        if (!cur || cur.session !== session) return;
+        cur.reloadEpoch = (cur.reloadEpoch || 0) + 1;
+        cur.needsVerify = true;
+        verifyAndReinjectIfNeeded(page.id, cur, currentBundle).catch(() => {});
+      };
+      const onContextsCleared = () => {
+        if (stopped || session.closed) return;
+        const cur = attached.get(page.id);
+        if (!cur || cur.session !== session) return;
+        cur.reloadEpoch = (cur.reloadEpoch || 0) + 1;
+        cur.needsVerify = true;
+      };
+      session.on('Page.loadEventFired', onLoadEventFired);
+      session.on('Runtime.executionContextsCleared', onContextsCleared);
+      const cleanupListeners = () => {
+        cleanupBridge?.();
+        session.off?.('Page.loadEventFired', onLoadEventFired);
+        session.off?.('Runtime.executionContextsCleared', onContextsCleared);
+      };
       const added = await session.send(
         'Page.addScriptToEvaluateOnNewDocument',
         { source: bundle.script },
@@ -461,6 +548,10 @@ export async function startWatchDaemon(opts = {}) {
         buildHash: bundle.hash,
         codeHash: bundle.codeHash,
         themeHash: bundle.themeHash,
+        needsVerify: false,
+        reloadEpoch: 0,
+        verifyPromise: null,
+        cleanupListeners,
       });
       logger.info(
         `Injected ${page.id} (${redactText(page.url)}) -> ${evalRes?.status || 'ok'} [${bundle.hash}]`
@@ -599,9 +690,15 @@ export async function startWatchDaemon(opts = {}) {
     }, pollIntervalMs);
   };
 
+  let onSig = null;
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    if (onSig) {
+      process.off('SIGINT', onSig);
+      process.off('SIGTERM', onSig);
+      onSig = null;
+    }
     if (watchDebounce) {
       clearTimeout(watchDebounce);
       watchDebounce = null;
@@ -620,7 +717,7 @@ export async function startWatchDaemon(opts = {}) {
     logger.info('Orca Prism daemon stopped cleanly');
   };
 
-  const onSig = () => {
+  onSig = () => {
     stop();
     process.exit(0);
   };
