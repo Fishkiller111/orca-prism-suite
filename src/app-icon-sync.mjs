@@ -1,0 +1,186 @@
+/*
+ * Orca Prism Suite — Theme App Icon Exporter & Wrapper .icns Sync
+ * Pure Node ESM (zero external npm deps). Exports per-theme PNGs into
+ * ~/Library/Application Support/orca-prism/icons/ and updates Orca Prism.app's
+ * AppIcon.icns via macOS sips + iconutil without blocking or throwing.
+ * Licensed under GPL-3.0-only (see LICENSE and NOTICE).
+ */
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { getIconsDir } from './config.mjs';
+
+const execFileAsync = promisify(execFile);
+
+function filesMatchByteExact(aPath, bPath) {
+  try {
+    const aBuf = fs.readFileSync(aPath);
+    const bBuf = fs.readFileSync(bPath);
+    return aBuf.equals(bBuf);
+  } catch {
+    return false;
+  }
+}
+
+function atomicCopyFileIfChanged(srcPath, destPath, { compareBytesOnSameSize = false } = {}) {
+  const srcStat = fs.statSync(srcPath);
+  if (!srcStat.isFile()) return false;
+
+  if (fs.existsSync(destPath)) {
+    try {
+      const destStat = fs.statSync(destPath);
+      if (destStat.isFile() && destStat.size === srcStat.size) {
+        if (compareBytesOnSameSize) {
+          if (filesMatchByteExact(srcPath, destPath)) return false;
+        } else if (Math.abs(destStat.mtimeMs - srcStat.mtimeMs) < 2) {
+          return false;
+        }
+      }
+    } catch {}
+  }
+
+  const dir = path.dirname(destPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(destPath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+  );
+  try {
+    fs.copyFileSync(srcPath, tmpPath);
+    try {
+      fs.utimesSync(tmpPath, srcStat.atime, srcStat.mtime);
+    } catch {}
+    fs.renameSync(tmpPath, destPath);
+    return true;
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+    } catch {}
+    throw err;
+  }
+}
+
+export function syncExportedThemeIcons({ catalogEntries = [], activeThemeId = 'obsidian', iconsDir = getIconsDir() } = {}) {
+  const targetDir = path.resolve(iconsDir || getIconsDir());
+  fs.mkdirSync(targetDir, { recursive: true });
+
+  let exportedCount = 0;
+  const exportedById = new Map();
+
+  for (const entry of Array.isArray(catalogEntries) ? catalogEntries : []) {
+    if (!entry || !entry.id || !entry.appIconPath) continue;
+    const srcPath = entry.appIconPath;
+    if (path.extname(srcPath).toLowerCase() !== '.png') continue;
+    try {
+      if (!fs.existsSync(srcPath) || !fs.statSync(srcPath).isFile()) continue;
+      const destPath = path.join(targetDir, `${entry.id}.png`);
+      atomicCopyFileIfChanged(srcPath, destPath);
+      exportedById.set(entry.id, destPath);
+      exportedCount += 1;
+    } catch {}
+  }
+
+  const activeSourcePath = exportedById.get(activeThemeId) || null;
+  let activeIconPath = activeSourcePath;
+  if (activeSourcePath && fs.existsSync(activeSourcePath)) {
+    const currentDest = path.join(targetDir, 'current.png');
+    try {
+      atomicCopyFileIfChanged(activeSourcePath, currentDest, { compareBytesOnSameSize: true });
+    } catch {}
+  } else {
+    activeIconPath = null;
+  }
+
+  return {
+    iconsDir: targetDir,
+    exportedCount,
+    activeIconPath,
+  };
+}
+
+function getDefaultWrapperBundlePath() {
+  const appsDir = process.env.ORCA_PRISM_APP_DIR
+    ? path.resolve(process.env.ORCA_PRISM_APP_DIR)
+    : path.join(os.homedir(), 'Applications');
+  return path.join(appsDir, 'Orca Prism.app');
+}
+
+export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
+  const targetBundle = appBundlePath ? path.resolve(appBundlePath) : getDefaultWrapperBundlePath();
+  const resourcesDir = path.join(targetBundle, 'Contents', 'Resources');
+  const icnsPath = path.join(resourcesDir, 'AppIcon.icns');
+
+  try {
+    if (process.platform !== 'darwin') {
+      return { ok: false, updated: false, icnsPath, reason: 'not-darwin' };
+    }
+    if (!iconPngPath || typeof iconPngPath !== 'string' || path.extname(iconPngPath).toLowerCase() !== '.png') {
+      return { ok: false, updated: false, icnsPath, reason: 'invalid-png-path' };
+    }
+    if (!fs.existsSync(iconPngPath) || !fs.statSync(iconPngPath).isFile()) {
+      return { ok: false, updated: false, icnsPath, reason: 'png-not-found' };
+    }
+    if (!fs.existsSync(resourcesDir) || !fs.statSync(resourcesDir).isDirectory()) {
+      return { ok: false, updated: false, icnsPath, reason: 'app-bundle-not-found' };
+    }
+
+    try {
+      await execFileAsync('which', ['sips'], { timeout: 3000 });
+      await execFileAsync('which', ['iconutil'], { timeout: 3000 });
+    } catch {
+      return { ok: false, updated: false, icnsPath, reason: 'sips-or-iconutil-missing' };
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-icns-'));
+    const tmpResourcesIcns = path.join(
+      resourcesDir,
+      `.AppIcon.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.icns.tmp`
+    );
+    try {
+      const iconsetDir = path.join(tmpDir, 'AppIcon.iconset');
+      fs.mkdirSync(iconsetDir, { recursive: true });
+
+      const sizes = [16, 32, 128, 256, 512];
+      for (const sz of sizes) {
+        await execFileAsync('sips', ['-z', String(sz), String(sz), iconPngPath, '--out', path.join(iconsetDir, `icon_${sz}x${sz}.png`)], {
+          timeout: 10000,
+        });
+        const sz2 = sz * 2;
+        await execFileAsync(
+          'sips',
+          ['-z', String(sz2), String(sz2), iconPngPath, '--out', path.join(iconsetDir, `icon_${sz}x${sz}@2x.png`)],
+          { timeout: 10000 }
+        );
+      }
+
+      const builtIcns = path.join(tmpDir, 'AppIcon.icns');
+      await execFileAsync('iconutil', ['-c', 'icns', iconsetDir, '-o', builtIcns], { timeout: 15000 });
+
+      fs.copyFileSync(builtIcns, tmpResourcesIcns);
+      fs.renameSync(tmpResourcesIcns, icnsPath);
+
+      try {
+        const now = new Date();
+        fs.utimesSync(targetBundle, now, now);
+      } catch {}
+
+      return { ok: true, updated: true, icnsPath, reason: 'updated' };
+    } finally {
+      try {
+        if (fs.existsSync(tmpResourcesIcns)) fs.rmSync(tmpResourcesIcns, { force: true });
+      } catch {}
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {}
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      updated: false,
+      icnsPath,
+      reason: err?.message || String(err),
+    };
+  }
+}

@@ -5,6 +5,8 @@
   "nameEn": "Ember Amber",
   "description": "Warm charcoal-obsidian smoked glass with molten ember spectrum and forge-lit crab & dragon.",
   "mode": "dark",
+  "appIcon": "assets/icons/ember.png",
+  "appIconThumb": "assets/icons/ember-thumb.png",
   "previewSwatches": ["#D97757", "#F59E0B", "#FDE68A", "#EA580C"],
   "colors": {
     "bg0": "#0E0B0A",

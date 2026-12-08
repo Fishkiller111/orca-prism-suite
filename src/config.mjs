@@ -37,6 +37,12 @@ export function getThemesDir(homeDir = os.homedir()) {
     : path.join(getAppSupportDir(homeDir), 'themes');
 }
 
+export function getIconsDir(homeDir = os.homedir()) {
+  return process.env.ORCA_PRISM_ICONS_DIR
+    ? path.resolve(process.env.ORCA_PRISM_ICONS_DIR)
+    : path.join(getAppSupportDir(homeDir), 'icons');
+}
+
 export function getConfigPath(homeDir = os.homedir()) {
   return process.env.ORCA_PRISM_CONFIG
     ? path.resolve(process.env.ORCA_PRISM_CONFIG)

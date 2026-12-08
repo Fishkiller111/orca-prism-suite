@@ -4,6 +4,8 @@
   "nameEn": "Crimson Nocturne",
   "description": "猩红血月哥特熏黑玻璃与双暗夜萌宠（吸血鬼伯爵 × 暗夜小蝙蝠）",
   "mode": "dark",
+  "appIcon": "assets/icons/vampire.png",
+  "appIconThumb": "assets/icons/vampire-thumb.png",
   "previewSwatches": ["#E11D48", "#9333EA", "#FB7185", "#FDE68A"],
   "colors": {
     "bg0": "#090609",

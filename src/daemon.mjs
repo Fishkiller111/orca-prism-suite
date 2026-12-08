@@ -4,6 +4,7 @@ import {
   ensureDefaultConfigFile,
   getAppSupportDir,
   getConfigPath,
+  getIconsDir,
   getLockPath,
   getLogPath,
   getOrcaDevToolsPortPath,
@@ -12,6 +13,7 @@ import {
   redactText,
   saveConfigPatch,
 } from './config.mjs';
+import { syncExportedThemeIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
 import {
   buildApplyThemeScript,
   buildInjectBundle,
@@ -115,7 +117,11 @@ export async function runInjectOnce(opts = {}) {
     return { ok: false, reason: 'no-devtools-port', targets: [] };
   }
   const config = opts.config || loadConfig(opts.configPath || getConfigPath());
-  const bundle = buildInjectBundle(config);
+  const bundle = buildInjectBundle(config, {
+    rootDir: opts.rootDir,
+    themesDir: opts.themesDir,
+    iconsDir: opts.iconsDir,
+  });
   const pages = await listEligibleOrcaPages(portInfo.port, opts);
   const results = [];
   for (const page of pages) {
@@ -238,6 +244,7 @@ export async function startWatchDaemon(opts = {}) {
   fs.mkdirSync(appDir, { recursive: true });
   const configPath = opts.configPath || getConfigPath();
   const themesDir = opts.themesDir !== undefined ? opts.themesDir : getThemesDir();
+  const iconsDir = opts.iconsDir !== undefined ? opts.iconsDir : getIconsDir();
   ensureDefaultConfigFile(configPath);
 
   const releaseLock = acquireDaemonLock(opts.lockPath || getLockPath());
@@ -246,15 +253,56 @@ export async function startWatchDaemon(opts = {}) {
 
   let stopped = false;
   const buildCurrentBundle = () =>
-    buildInjectBundle(loadConfig(configPath), { rootDir: opts.rootDir, themesDir });
+    buildInjectBundle(loadConfig(configPath), { rootDir: opts.rootDir, themesDir, iconsDir });
   let currentBundle = buildCurrentBundle();
   let lastPort = null;
   // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string }>
   const attached = new Map();
 
+  let lastIconSyncKey = '';
+  let iconSyncChain = Promise.resolve();
+  function scheduleIconSync(bundle) {
+    if (stopped || !bundle) return;
+    const activeThemeId = bundle.theme?.id || 'obsidian';
+    const syncKey = `${activeThemeId}::${bundle.themeHash}`;
+    if (syncKey === lastIconSyncKey) return;
+    lastIconSyncKey = syncKey;
+
+    let activeIconPath = null;
+    try {
+      const exp = syncExportedThemeIcons({
+        catalogEntries: bundle.catalogEntries || [],
+        activeThemeId,
+        iconsDir,
+      });
+      activeIconPath = exp.activeIconPath;
+      logger.info(`Synced ${exp.exportedCount} theme icon(s) -> ${exp.iconsDir} (active=${activeThemeId})`);
+    } catch (err) {
+      logger.warn(`Theme icon export warning: ${err?.message || err}`);
+    }
+
+    if (activeIconPath) {
+      iconSyncChain = iconSyncChain
+        .then(async () => {
+          if (stopped) return;
+          const res = await syncWrapperAppIcon({
+            iconPngPath: activeIconPath,
+            appBundlePath: opts.appBundlePath,
+          });
+          if (res.updated) {
+            logger.info(`Updated wrapper app icon (${activeThemeId}) -> ${res.icnsPath}`);
+          }
+        })
+        .catch((err) => {
+          logger.warn(`Wrapper app icon sync skipped: ${err?.message || err}`);
+        });
+    }
+  }
+
   logger.info(
     `Orca Prism daemon started (PID ${process.pid}, build ${currentBundle.hash}, theme ${currentBundle.theme?.id || 'obsidian'})`
   );
+  scheduleIconSync(currentBundle);
 
   const detachTarget = (targetId) => {
     const entry = attached.get(targetId);
@@ -334,6 +382,7 @@ export async function startWatchDaemon(opts = {}) {
           const nextBundle = buildCurrentBundle();
           currentBundle = nextBundle;
           logger.info(`Persisted UI theme switch from ${pageId}: ${themeId} [${nextBundle.themeHash}]`);
+          scheduleIconSync(nextBundle);
           await syncBundleAcrossAttached(nextBundle, pageId);
         } catch (err) {
           logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
@@ -462,6 +511,7 @@ export async function startWatchDaemon(opts = {}) {
             `Config/theme changed; rebuilding bundle ${currentBundle.hash} -> ${nextBundle.hash} (theme=${nextBundle.theme?.id || 'obsidian'})`
           );
           currentBundle = nextBundle;
+          scheduleIconSync(nextBundle);
           return true;
         }
       }

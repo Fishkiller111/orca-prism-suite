@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { getConfigPath, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
+import { getConfigPath, getIconsDir, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
+import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
 import { runInjectOnce, runRemoveOnce, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
   loadThemesCatalog,
@@ -19,6 +20,7 @@ function parseArgs(argv) {
     portFile: null,
     configPath: null,
     themesDir: null,
+    iconsDir: null,
     json: false,
     help: false,
     pollIntervalMs: null,
@@ -40,6 +42,8 @@ function parseArgs(argv) {
       flags.configPath = args[++i];
     } else if (a === '--themes-dir' && args[i + 1]) {
       flags.themesDir = args[++i];
+    } else if (a === '--icons-dir' && args[i + 1]) {
+      flags.iconsDir = args[++i];
     } else if (a === '--poll-ms' && args[i + 1]) {
       flags.pollIntervalMs = Number(args[++i]);
     } else if (!a.startsWith('-')) {
@@ -64,26 +68,35 @@ Commands:
   theme list             List all built-in and custom themes with active marker and mascot tier
   theme set <id>         Validate and set active theme in config.json (live hot-swaps via daemon)
   theme validate <file>  Validate a custom theme JSON file, asset paths, and SVG safety
+  theme icon             Print (and sync) the active theme's exported PNG app icon path
 
 Options:
   --port <num>           Override CDP port (default: auto-read Orca DevToolsActivePort)
   --port-file <path>     Override path to DevToolsActivePort file
   --config <path>        Override config.json path (default: ${getConfigPath()})
   --themes-dir <path>    Override user custom themes directory (default: ${getThemesDir()})
+  --icons-dir <path>     Override exported app icons directory (default: ${getIconsDir()})
   --poll-ms <ms>         Poll interval in watch mode (default: 1500)
   --json                 Output machine-readable JSON
   -h, --help             Show this help message
 `);
 }
 
+function resolveEffectiveIconsDir(flags, configPath) {
+  if (flags.iconsDir !== null) return path.resolve(flags.iconsDir);
+  if (flags.configPath) return path.join(path.dirname(path.resolve(configPath)), 'icons');
+  return getIconsDir();
+}
+
 function runThemeCommand(subArgs, flags) {
   const sub = subArgs[0] || 'list';
   const configPath = flags.configPath || getConfigPath();
   const themesDir = flags.themesDir !== null ? flags.themesDir : getThemesDir();
+  const iconsDir = resolveEffectiveIconsDir(flags, configPath);
 
   if (sub === 'list') {
     const cfg = loadConfig(configPath);
-    const resolved = resolveActiveTheme(cfg, { themesDir });
+    const resolved = resolveActiveTheme(cfg, { themesDir, iconsDir });
     const activeId = resolved.theme.id;
     const items = resolved.catalogSummaries.map((t) => ({
       ...t,
@@ -142,12 +155,68 @@ function runThemeCommand(subArgs, flags) {
       configPath
     );
     const chosen = catalog.byId.get(targetId);
+    const resolved = resolveActiveTheme(updated, { themesDir, iconsDir });
+    const iconSync = syncExportedThemeIcons({
+      catalogEntries: resolved.catalogEntries,
+      activeThemeId: targetId,
+      iconsDir,
+    });
+    const iconPath = iconSync.activeIconPath || null;
     if (flags.json) {
       process.stdout.write(
-        JSON.stringify({ ok: true, theme: targetId, name: chosen?.name || targetId, configPath, config: updated }, null, 2) + '\n'
+        JSON.stringify(
+          {
+            ok: true,
+            theme: targetId,
+            name: chosen?.name || targetId,
+            configPath,
+            iconsDir: iconSync.iconsDir,
+            iconPath,
+            config: updated,
+          },
+          null,
+          2
+        ) + '\n'
       );
     } else {
       process.stdout.write(`Theme set to "${targetId}" (${chosen?.name || targetId}) in ${configPath}\n`);
+      if (iconPath) {
+        process.stdout.write(`Icon PNG: ${iconPath}\n`);
+      }
+    }
+    return;
+  }
+
+  if (sub === 'icon') {
+    const cfg = loadConfig(configPath);
+    const resolved = resolveActiveTheme(cfg, { themesDir, iconsDir });
+    const activeId = resolved.theme.id;
+    const iconSync = syncExportedThemeIcons({
+      catalogEntries: resolved.catalogEntries,
+      activeThemeId: activeId,
+      iconsDir,
+    });
+    const iconPath = iconSync.activeIconPath || null;
+    const currentIconPath = iconPath ? path.join(iconSync.iconsDir, 'current.png') : null;
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify(
+          {
+            ok: Boolean(iconPath),
+            theme: activeId,
+            iconPath,
+            currentIconPath,
+            iconsDir: iconSync.iconsDir,
+          },
+          null,
+          2
+        ) + '\n'
+      );
+    } else if (iconPath) {
+      process.stdout.write(`${iconPath}\n`);
+    } else {
+      process.stderr.write(`Active theme "${activeId}" has no exported PNG icon.\n`);
+      process.exitCode = 1;
     }
     return;
   }
@@ -217,11 +286,17 @@ async function main() {
     return;
   }
 
+  if (command === 'icon') {
+    runThemeCommand(['icon', ...positionals], flags);
+    return;
+  }
+
   const commonOpts = {
     port: flags.port,
     portFile: flags.portFile,
     configPath: flags.configPath,
     themesDir: flags.themesDir !== null ? flags.themesDir : undefined,
+    iconsDir: flags.iconsDir !== null ? flags.iconsDir : undefined,
     pollIntervalMs: flags.pollIntervalMs,
   };
 

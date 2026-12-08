@@ -5,6 +5,8 @@
   "nameEn": "Cyber Jade",
   "description": "Deep teal-obsidian smoked glass with emerald-aqua spectrum and an animated SVG Jade Koi sprite pack.",
   "mode": "dark",
+  "appIcon": "assets/icons/cyber-jade.png",
+  "appIconThumb": "assets/icons/cyber-jade-thumb.png",
   "previewSwatches": ["#2DD4BF", "#38BDF8", "#34D399", "#A7F3D0"],
   "colors": {
     "bg0": "#060B0C",

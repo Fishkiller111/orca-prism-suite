@@ -60,6 +60,11 @@
         userBadge: '自定义',
         gridLabel: '可用主题列表',
         hint: '自定义主题目录：~/Library/Application Support/orca-prism/themes/（支持 L1/L2/L3 与 PNG/SVG 宠物）',
+        importIconBtn: '设为 Orca 图标...',
+        importIconCopiedPrefix: '已复制路径 ',
+        importIconCopiedSuffix: '，在弹窗按 ⌘⇧G 粘贴选择即可',
+        importIconApplied: '已导入并应用当前主题 Orca 图标',
+        importIconMissing: '当前主题未配置可导出的 PNG 应用图标',
       };
     }
     return {
@@ -72,6 +77,11 @@
       userBadge: 'Custom',
       gridLabel: 'Available themes',
       hint: 'Custom themes dir: ~/Library/Application Support/orca-prism/themes/ (supports L1/L2/L3 & PNG/SVG mascots)',
+      importIconBtn: 'Set as Orca Icon...',
+      importIconCopiedPrefix: 'Copied path ',
+      importIconCopiedSuffix: ' — press ⌘⇧G in the dialog to paste',
+      importIconApplied: 'Custom Orca Dock icon imported and applied',
+      importIconMissing: 'Active theme does not define an exportable PNG app icon',
     };
   }
 
@@ -105,6 +115,9 @@
     for (var i = 0; i < list.length; i += 1) {
       var item = list[i] || {};
       var sw = normalizeSwatches(item.previewSwatches).join(',');
+      var iconSig = item.appIconPreview
+        ? String(item.appIconPreview.length) + ':' + item.appIconPreview.slice(-24)
+        : '';
       parts.push(
         [
           item.id || '',
@@ -114,6 +127,8 @@
           item.mascotMode || '',
           item.mascotTier || '',
           item.source || '',
+          iconSig,
+          item.exportedIconPath || '',
           sw,
         ].join('|')
       );
@@ -160,7 +175,11 @@
     var countPillEl = null;
     var gridEl = null;
     var hintEl = null;
+    var iconBtnEl = null;
+    var feedbackEl = null;
     var gridClickHandler = null;
+    var iconBtnClickHandler = null;
+    var feedbackTimer = 0;
 
     var lastCatalogSig = '';
     var lastActiveThemeId = 'obsidian';
@@ -187,14 +206,51 @@
       }
     }
 
+    function clearFeedbackTimer() {
+      if (feedbackTimer) {
+        clearTimeout(feedbackTimer);
+        feedbackTimer = 0;
+      }
+    }
+
+    function setFeedback(text) {
+      clearFeedbackTimer();
+      if (!feedbackEl) return;
+      var msg = String(text || '');
+      runGuardedMut(function () {
+        setTextIfChanged(feedbackEl, msg);
+        setAttrIfChanged(feedbackEl, 'data-visible', msg ? '1' : '0');
+      });
+      if (msg) {
+        feedbackTimer = setTimeout(function () {
+          feedbackTimer = 0;
+          if (destroyed || !feedbackEl) return;
+          runGuardedMut(function () {
+            setTextIfChanged(feedbackEl, '');
+            setAttrIfChanged(feedbackEl, 'data-visible', '0');
+          });
+        }, 7000);
+        if (feedbackTimer && typeof feedbackTimer.unref === 'function') {
+          feedbackTimer.unref();
+        }
+      }
+    }
+
     function unmountCard(removeFromDom) {
       var wasMounted = Boolean(cardEl);
+      clearFeedbackTimer();
       if (gridEl && gridClickHandler) {
         safe(function () {
           gridEl.removeEventListener('click', gridClickHandler);
         });
       }
+      if (iconBtnEl && iconBtnClickHandler) {
+        safe(function () {
+          iconBtnEl.removeEventListener('click', iconBtnClickHandler);
+        });
+      }
       gridClickHandler = null;
+      iconBtnClickHandler = null;
       if (removeFromDom && cardEl) {
         runGuardedMut(function () {
           safe(function () {
@@ -210,6 +266,8 @@
       countPillEl = null;
       gridEl = null;
       hintEl = null;
+      iconBtnEl = null;
+      feedbackEl = null;
       lastCatalogSig = '';
       cardRefsById = Object.create(null);
       cardCount = 0;
@@ -254,6 +312,20 @@
       topRow.appendChild(preview);
       topRow.appendChild(statusEl);
 
+      var mainRow = el('span', 'orca-st-card-main');
+      if (item.appIconPreview) {
+        var iconEl = el('img', 'orca-st-icon', null, {
+          alt: '',
+          src: item.appIconPreview,
+          width: '40',
+          height: '40',
+          decoding: 'async',
+          draggable: 'false',
+        });
+        mainRow.appendChild(iconEl);
+      }
+
+      var infoCol = el('span', 'orca-st-card-info');
       var displayName = zh ? item.name || item.id : item.nameEn || item.name || item.id;
       var nameEl = el('span', 'orca-st-name', displayName);
 
@@ -270,9 +342,12 @@
       metaRow.appendChild(mascotEl);
       metaRow.appendChild(badgesEl);
 
+      infoCol.appendChild(nameEl);
+      infoCol.appendChild(metaRow);
+      mainRow.appendChild(infoCol);
+
       btn.appendChild(topRow);
-      btn.appendChild(nameEl);
-      btn.appendChild(metaRow);
+      btn.appendChild(mainRow);
 
       return {
         id: item.id,
@@ -283,20 +358,24 @@
       };
     }
 
-    function updateHeaderAndActiveState(list, activeId, zh, str) {
-      lastActiveThemeId = activeId;
-      var activeItem = null;
+    function findActiveCatalogItem(list, activeId) {
       for (var i = 0; i < list.length; i += 1) {
         if (list[i] && list[i].id === activeId) {
-          activeItem = list[i];
-          break;
+          return list[i];
         }
       }
+      return null;
+    }
+
+    function updateHeaderAndActiveState(list, activeId, zh, str) {
+      lastActiveThemeId = activeId;
+      var activeItem = findActiveCatalogItem(list, activeId);
       var activeName = activeItem
         ? zh
           ? activeItem.name || activeItem.id
           : activeItem.nameEn || activeItem.name || activeItem.id
         : activeId;
+      var activeIconPath = activeItem && activeItem.exportedIconPath ? activeItem.exportedIconPath : '';
 
       setAttrIfChanged(cardEl, 'aria-label', str.regionLabel);
       setAttrIfChanged(cardEl, 'data-active-theme', activeId);
@@ -306,6 +385,15 @@
       setTextIfChanged(countPillEl, String(list.length) + str.countSuffix);
       setAttrIfChanged(gridEl, 'aria-label', str.gridLabel);
       setTextIfChanged(hintEl, str.hint);
+      if (iconBtnEl) {
+        setTextIfChanged(iconBtnEl, str.importIconBtn);
+        setAttrIfChanged(iconBtnEl, 'data-icon-path', activeIconPath);
+        if (activeIconPath) {
+          setAttrIfChanged(iconBtnEl, 'title', activeIconPath);
+        } else if (iconBtnEl.hasAttribute?.('title')) {
+          iconBtnEl.removeAttribute('title');
+        }
+      }
 
       // Update every card IN PLACE — zero DOM removal or node recreation!
       for (var key in cardRefsById) {
@@ -404,11 +492,27 @@
           'aria-label': str.gridLabel,
         });
 
+        var footer = el('div', 'orca-st-footer');
+        var footerRow = el('div', 'orca-st-footer-row');
         var hint = el('div', 'orca-st-hint', str.hint);
+        var iconBtn = el('button', 'orca-st-icon-btn', str.importIconBtn, {
+          type: 'button',
+          'data-icon-path': '',
+        });
+        var feedback = el('div', 'orca-st-icon-feedback', '', {
+          role: 'status',
+          'aria-live': 'polite',
+          'data-visible': '0',
+        });
+
+        footerRow.appendChild(hint);
+        footerRow.appendChild(iconBtn);
+        footer.appendChild(footerRow);
+        footer.appendChild(feedback);
 
         rootCard.appendChild(head);
         rootCard.appendChild(grid);
-        rootCard.appendChild(hint);
+        rootCard.appendChild(footer);
 
         // Single event-delegated click handler on .orca-st-grid
         gridClickHandler = function (ev) {
@@ -433,6 +537,53 @@
         };
         grid.addEventListener('click', gridClickHandler);
 
+        iconBtnClickHandler = function (ev) {
+          if (destroyed) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          var zhNow = isZhLocale(doc, win, hostSectionEl);
+          var strNow = getStrings(zhNow);
+          var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
+          var list = Array.isArray(info.catalog) ? info.catalog : [];
+          var actId = info.activeThemeId || lastActiveThemeId || 'obsidian';
+          var actItem = findActiveCatalogItem(list, actId);
+          var iconPath =
+            (actItem && actItem.exportedIconPath) || iconBtn.getAttribute?.('data-icon-path') || '';
+
+          if (!iconPath) {
+            setFeedback(strNow.importIconMissing);
+            return;
+          }
+
+          setFeedback(strNow.importIconCopiedPrefix + iconPath + strNow.importIconCopiedSuffix);
+
+          Promise.resolve()
+            .then(function () {
+              var writeText = win && win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText;
+              if (typeof writeText === 'function') {
+                return Promise.resolve(writeText.call(win.navigator.clipboard, iconPath)).catch(function () {});
+              }
+            })
+            .then(function () {
+              var importCustom = win && win.api && win.api.appIcon && win.api.appIcon.importCustom;
+              if (typeof importCustom !== 'function') return null;
+              return importCustom();
+            })
+            .then(function (res) {
+              if (!res || !res.ok || destroyed) return null;
+              var settingsSet = win && win.api && win.api.settings && win.api.settings.set;
+              if (typeof settingsSet === 'function') {
+                return Promise.resolve(settingsSet({ appIcon: 'custom' })).then(function () {
+                  if (!destroyed) setFeedback(strNow.importIconApplied);
+                });
+              }
+              if (!destroyed) setFeedback(strNow.importIconApplied);
+              return null;
+            })
+            .catch(function () {});
+        };
+        iconBtn.addEventListener('click', iconBtnClickHandler);
+
         // React-safe mount right after section's first child (section header)
         var refNode = section.children && section.children.length > 1 ? section.children[1] : null;
         section.insertBefore(rootCard, refNode);
@@ -445,6 +596,8 @@
         countPillEl = countPill;
         gridEl = grid;
         hintEl = hint;
+        iconBtnEl = iconBtn;
+        feedbackEl = feedback;
       });
 
       reconcileContent();

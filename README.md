@@ -1,21 +1,62 @@
 # Orca Prism Suite
 
-Lossless CDP-injected **Obsidian Prism** optical UI, smoked glassmorphism, WebGL2 interactive ASCII character matrix & horizon aurora, 300Hz prism rim highlights, smooth caret, velvet stream feathering, spring micro-interactions, and dual pixel mascots (Clawd Crab + Gemini Cat) for **Orca** — with **zero modifications to `/Applications/Orca.app`**.
+Lossless CDP-injected **Obsidian Prism** optical UI, smoked glassmorphism, WebGL2 interactive ASCII character matrix & horizon aurora, 300Hz prism rim highlights, smooth caret, velvet stream feathering, spring micro-interactions, context water vial, effort starfield, usage pace HUD, and multi-theme pixel/SVG mascots + matched app logos for **Orca** — with **zero modifications to `/Applications/Orca.app`**.
+
+## Built-in Dark Themes & Matched App Logos
+
+All 5 built-in themes enforce the dark smoked-obsidian invariant (`mode: "dark"`) and ship with liquid-glass 512×512 macOS squircle App Logos (`src/themes/assets/icons/<id>.png`) and 128×128 Retina Settings previews:
+
+| Theme ID | Name | Mascot Tier & Companion | App Logo |
+| --- | --- | --- | --- |
+| `obsidian` | 黑曜棱镜 (`Obsidian Prism`) | `L1` Clawd Crab (`pixel-rig`) | `icons/obsidian.png` |
+| `vampire` | 暗夜吸血鬼 (`Crimson Nocturne`) | `L2` Vampire Count × Bat (`pixel-custom`) | `icons/vampire.png` |
+| `ember` | 余烬暖珀 (`Ember Amber`) | `L1` Forge Crab × Dragon (`pixel-rig` + campfire) | `icons/ember.png` |
+| `sakura-noir` | 樱夜灵狐 (`Sakura Noir`) | `L2` Sakura Fox (`pixel-custom`) | `icons/sakura-noir.png` |
+| `cyber-jade` | 翡翠深海 (`Cyber Jade`) | `L3` Animated Jade Koi (`sprite-pack` SVG) | `icons/cyber-jade.png` |
+
+## Settings → Appearance Theme Switcher & 1-Click Orca Icon Import
+
+Open Orca **Settings → Appearance (`外观`)** to switch themes with zero-flash hot-swap (`#orca-prism-theme-vars` in-place CSS variable update without disrupting active streams or telemetry):
+
+- Each theme card renders its `40×40px` rounded-squircle App Logo preview alongside spectrum swatches and mascot tier badges (custom themes without `appIcon` fall back cleanly to spectrum swatches).
+- The watch daemon automatically exports per-theme PNGs to `~/Library/Application Support/orca-prism/icons/<id>.png` (plus `current.png`) and keeps `~/Applications/Orca Prism.app` (`AppIcon.icns`) synced to the active theme.
+- Click **`设为 Orca 图标...` / `Set as Orca Icon...`** to copy the active theme's `<iconsDir>/<id>.png` path to your clipboard and open Orca's native custom icon picker (`⌘⇧G` to paste the copied path, then confirm to update Orca's live Dock icon).
 
 ## Architecture
 
 - `vendor/obsidian-prism/`: Self-contained core optical & motion engines from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0).
-- `src/orca-prism.css` & `src/orca-prism-runtime.js`: Orca-native DOM adapter, smoked obsidian optical tokens, `.native-chat-composer-card` `[contain:paint]` unclipping for mascots, and 100% lossless `window.__orcaPrism.destroy()`.
-- `src/cdp-client.mjs`, `src/bundle-builder.mjs`, `src/daemon.mjs`, `bin/orca-prism.mjs`: Zero-dependency Node.js CDP bridge (native `WebSocket` + `fetch`), target filter (`index.html` / `space.html` / `popout.html`), `Page.addScriptToEvaluateOnNewDocument` reload persistence, and live config hot-reload.
+- `src/themes/` & `src/theme-resolver.mjs`: Multi-theme JSON catalog, dark-mode validator, strict path-containment & SVG sanitizer, and custom theme loader (`~/Library/Application Support/orca-prism/themes/`).
+- `src/app-icon-sync.mjs`: Zero-dependency theme icon PNG exporter and non-blocking macOS `.icns` updater (`sips` + `iconutil`).
+- `src/orca-prism.css`, `src/orca-settings-themes.js`, `src/orca-prism-runtime.js`: Orca-native DOM adapter, smoked glass tokens, Settings → Appearance card switcher, and 100% lossless `window.__orcaPrism.destroy()`.
+- `src/cdp-client.mjs`, `src/bundle-builder.mjs`, `src/daemon.mjs`, `bin/orca-prism.mjs`: Zero-dependency Node.js CDP bridge (native `WebSocket` + `fetch`), target filter (`index.html` / `space.html` / `popout.html`), reload persistence, and live config/theme hot-reload.
 - `launcher/` & `scripts/`: Lossless macOS `Orca Prism.app` wrapper launcher (`--remote-debugging-port=0`) + `LaunchAgent` installer & uninstaller.
 
 ## Installation (macOS)
+
+Requires **Node.js >= 22** and **Orca** installed at `/Applications/Orca.app`.
 
 ```bash
 ./scripts/install.sh
 ```
 
 Then open **`~/Applications/Orca Prism.app`** (or restart Orca with `--remote-debugging-port=0`).
+
+## Installing on Another Mac
+
+1. Transfer the repository via git or tarball:
+   ```bash
+   # Either clone:
+   git clone <repo-url> orca-prism-suite && cd orca-prism-suite
+   # Or unpack a tarball from your primary Mac:
+   # tar -czf orca-prism-suite.tar.gz orca-prism-suite
+   tar -xzf orca-prism-suite.tar.gz && cd orca-prism-suite
+   ```
+2. Run the lossless installer (installs runtime + `icons/` + `~/Applications/Orca Prism.app` + LaunchAgent without touching `/Applications/Orca.app`):
+   ```bash
+   ./scripts/install.sh
+   ```
+3. Launch **`~/Applications/Orca Prism.app`**.
+4. *(Optional)* To carry over your theme selection and custom user themes from another Mac, copy `~/Library/Application Support/orca-prism/config.json` and `~/Library/Application Support/orca-prism/themes/` onto the new Mac; the daemon picks them up automatically.
 
 ## CLI Usage
 
@@ -24,6 +65,12 @@ node bin/orca-prism.mjs status
 node bin/orca-prism.mjs inject
 node bin/orca-prism.mjs remove
 node bin/orca-prism.mjs watch
+
+# Theme & App Icon commands
+node bin/orca-prism.mjs theme list [--json]
+node bin/orca-prism.mjs theme set <id> [--json]
+node bin/orca-prism.mjs theme validate <file> [--json]
+node bin/orca-prism.mjs theme icon [--json]
 ```
 
 ## Configuration
@@ -32,6 +79,7 @@ Stored at `~/Library/Application Support/orca-prism/config.json`:
 
 ```json
 {
+  "theme": "obsidian",
   "palette": "obsidian",
   "motionLevel": "ultra",
   "performanceMode": "balanced",
@@ -44,7 +92,12 @@ Stored at `~/Library/Application Support/orca-prism/config.json`:
   "smoothCaret": true,
   "streamFade": true,
   "glassmorphism": true,
-  "hideVideoWallpaper": true
+  "hideVideoWallpaper": true,
+  "contextVial": true,
+  "effortSlider": true,
+  "streamTelemetry": true,
+  "clickRipple": true,
+  "usageComponent": true
 }
 ```
 

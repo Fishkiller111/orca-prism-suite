@@ -8,13 +8,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getThemesDir } from './config.mjs';
+import { getIconsDir, getThemesDir } from './config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..');
 
 export const THEME_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 export const MAX_ASSET_BYTES = 512 * 1024;
+export const MAX_APP_ICON_BYTES = 1024 * 1024;
+export const MAX_APP_ICON_THUMB_BYTES = 256 * 1024;
 
 const ALLOWED_EXT_MIME = Object.freeze({
   '.png': 'image/png',
@@ -166,6 +168,12 @@ export function validateThemeObject(raw) {
     warnings.push('Theme "name" should be a non-empty string');
   } else if (raw.name === undefined) {
     warnings.push('Theme missing "name"; falling back to id');
+  }
+
+  for (const iconField of ['appIcon', 'appIconThumb']) {
+    if (raw[iconField] !== undefined && (typeof raw[iconField] !== 'string' || !raw[iconField].trim())) {
+      errors.push(`Theme "${iconField}" must be a non-empty string path or data URI`);
+    }
   }
 
   if (raw.colors !== undefined) {
@@ -390,7 +398,7 @@ export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getT
   return { themes, byId, warnings };
 }
 
-function validateAndNormalizeDataUri(ref, label) {
+function validateAndNormalizeDataUri(ref, label, maxBytes = MAX_ASSET_BYTES) {
   const m = ALLOWED_DATA_MIME_RE.exec(ref);
   if (!m) {
     throw new Error(`Unsupported or malformed data URI (${label})`);
@@ -409,25 +417,37 @@ function validateAndNormalizeDataUri(ref, label) {
       buf = Buffer.from(payload, 'utf8');
     }
   }
-  if (buf.length > MAX_ASSET_BYTES) {
-    throw new Error(`Inline data URI exceeds ${MAX_ASSET_BYTES} bytes limit (${label}: ${buf.length} bytes)`);
+  if (buf.length > maxBytes) {
+    throw new Error(`Inline data URI exceeds ${maxBytes} bytes limit (${label}: ${buf.length} bytes)`);
   }
   if (mime === 'image/svg+xml') {
     const svgText = buf.toString('utf8');
     assertSafeSvgContent(svgText, label);
-    return `data:image/svg+xml;base64,${Buffer.from(svgText, 'utf8').toString('base64')}`;
+    return {
+      dataUri: `data:image/svg+xml;base64,${Buffer.from(svgText, 'utf8').toString('base64')}`,
+      byteLength: buf.length,
+      filePath: null,
+      mime,
+    };
   }
-  return `data:${mime};base64,${buf.toString('base64')}`;
+  return {
+    dataUri: `data:${mime};base64,${buf.toString('base64')}`,
+    byteLength: buf.length,
+    filePath: null,
+    mime,
+  };
 }
 
-function resolveSingleAssetRef(ref, baseDir, realBaseDir, label) {
+function resolveSingleAssetDetailed(ref, baseDir, realBaseDir, label, opts = {}) {
+  const maxBytes = opts.maxBytes ?? MAX_ASSET_BYTES;
+  const readBytes = opts.readBytes !== false;
   if (typeof ref !== 'string' || !ref.trim()) {
     throw new Error(`Empty asset reference (${label})`);
   }
   const trimmed = ref.trim();
 
   if (/^data:/i.test(trimmed)) {
-    return validateAndNormalizeDataUri(trimmed, label);
+    return validateAndNormalizeDataUri(trimmed, label, maxBytes);
   }
 
   if (/^(?:https?|file|javascript|blob):/i.test(trimmed)) {
@@ -475,17 +495,33 @@ function resolveSingleAssetRef(ref, baseDir, realBaseDir, label) {
   if (!st.isFile()) {
     throw new Error(`Asset path is not a regular file (${label}): ${trimmed}`);
   }
-  if (st.size > MAX_ASSET_BYTES) {
-    throw new Error(`Asset exceeds max size of ${MAX_ASSET_BYTES} bytes (${label}: ${st.size} bytes)`);
+  if (st.size > maxBytes) {
+    throw new Error(`Asset exceeds max size of ${maxBytes} bytes (${label}: ${st.size} bytes)`);
   }
 
-  const rawBuf = fs.readFileSync(realCandidate);
+  let dataUri = null;
   if (mime === 'image/svg+xml') {
+    const rawBuf = fs.readFileSync(realCandidate);
     const svgText = rawBuf.toString('utf8');
     assertSafeSvgContent(svgText, `${label}:${trimmed}`);
+    if (readBytes) {
+      dataUri = `data:${mime};base64,${rawBuf.toString('base64')}`;
+    }
+  } else if (readBytes) {
+    const rawBuf = fs.readFileSync(realCandidate);
+    dataUri = `data:${mime};base64,${rawBuf.toString('base64')}`;
   }
 
-  return `data:${mime};base64,${rawBuf.toString('base64')}`;
+  return {
+    dataUri,
+    byteLength: st.size,
+    filePath: realCandidate,
+    mime,
+  };
+}
+
+function resolveSingleAssetRef(ref, baseDir, realBaseDir, label) {
+  return resolveSingleAssetDetailed(ref, baseDir, realBaseDir, label).dataUri;
 }
 
 export function resolveThemeAssets(theme, baseDir = null) {
@@ -512,6 +548,54 @@ export function resolveThemeAssets(theme, baseDir = null) {
     }
   }
 
+  let appIconRes = null;
+  if (typeof cloned.appIcon === 'string' && cloned.appIcon.trim()) {
+    appIconRes = resolveSingleAssetDetailed(
+      cloned.appIcon,
+      effectiveBaseDir,
+      realBaseDir,
+      `${cloned.id}.appIcon`,
+      { maxBytes: MAX_APP_ICON_BYTES, readBytes: false }
+    );
+    cloned.appIconPath = appIconRes.filePath;
+    // Keep appIcon inline ONLY if no appIconThumb exists and size <= 256KB (or data URI)
+    if (!cloned.appIconThumb && (!appIconRes.filePath || appIconRes.byteLength <= 256 * 1024)) {
+      if (!appIconRes.dataUri && appIconRes.filePath) {
+        const buf = fs.readFileSync(appIconRes.filePath);
+        appIconRes.dataUri = `data:${appIconRes.mime};base64,${buf.toString('base64')}`;
+      }
+      cloned.appIcon = appIconRes.dataUri;
+    } else {
+      delete cloned.appIcon;
+    }
+  } else {
+    delete cloned.appIcon;
+    cloned.appIconPath = null;
+  }
+
+  if (typeof cloned.appIconThumb === 'string' && cloned.appIconThumb.trim()) {
+    const thumbRes = resolveSingleAssetDetailed(
+      cloned.appIconThumb,
+      effectiveBaseDir,
+      realBaseDir,
+      `${cloned.id}.appIconThumb`,
+      { maxBytes: MAX_APP_ICON_THUMB_BYTES, readBytes: true }
+    );
+    cloned.appIconPreview = thumbRes.dataUri;
+    delete cloned.appIconThumb;
+  } else {
+    delete cloned.appIconThumb;
+    if (appIconRes && appIconRes.byteLength <= MAX_ASSET_BYTES) {
+      if (!appIconRes.dataUri && appIconRes.filePath) {
+        const buf = fs.readFileSync(appIconRes.filePath);
+        appIconRes.dataUri = `data:${appIconRes.mime};base64,${buf.toString('base64')}`;
+      }
+      cloned.appIconPreview = appIconRes.dataUri || null;
+    } else {
+      cloned.appIconPreview = null;
+    }
+  }
+
   return cloned;
 }
 
@@ -520,6 +604,10 @@ function stripInternalMeta(theme) {
   delete out.__source;
   delete out.__baseDir;
   delete out.__filePath;
+  delete out.appIconPath;
+  delete out.appIconPreview;
+  delete out.appIcon;
+  delete out.appIconThumb;
   return out;
 }
 
@@ -540,9 +628,16 @@ function summarizeMascotLabel(mascot) {
   return '像素萌宠';
 }
 
-function summarizeTheme(theme, source) {
+function summarizeTheme(theme, source, opts = {}) {
   const mode = theme.mascot?.mode || 'pixel-rig';
   const mascotTier = mode === 'pixel-rig' ? 'L1' : mode === 'pixel-custom' ? 'L2' : mode === 'sprite-pack' ? 'L3' : 'OFF';
+  const iconsDir = opts.iconsDir || null;
+  const appIconPath = opts.appIconPath || theme.appIconPath || null;
+  const appIconPreview = opts.appIconPreview ?? theme.appIconPreview ?? null;
+  const exportedIconPath =
+    iconsDir && appIconPath && path.extname(appIconPath).toLowerCase() === '.png'
+      ? path.join(iconsDir, `${theme.id}.png`)
+      : null;
   return {
     id: theme.id,
     name: theme.name || theme.id,
@@ -553,6 +648,8 @@ function summarizeTheme(theme, source) {
     mascotMode: mode,
     mascotTier,
     mascotLabel: summarizeMascotLabel(theme.mascot),
+    appIconPreview,
+    exportedIconPath,
     previewSwatches: Array.isArray(theme.previewSwatches)
       ? theme.previewSwatches.slice(0, 4)
       : Array.isArray(theme.spectrum?.stops)
@@ -564,6 +661,7 @@ function summarizeTheme(theme, source) {
 export function resolveActiveTheme(config = {}, opts = {}) {
   const rootDir = opts.rootDir || DEFAULT_ROOT_DIR;
   const themesDir = opts.themesDir !== undefined ? opts.themesDir : getThemesDir();
+  const iconsDir = opts.iconsDir !== undefined ? opts.iconsDir : getIconsDir();
   const catalog = loadThemesCatalog({ rootDir, themesDir });
   const warnings = [...catalog.warnings];
 
@@ -571,15 +669,24 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   if (!baseObsidianRaw) {
     throw new Error(`Built-in base theme "obsidian" missing in ${path.join(rootDir, 'src', 'themes')}`);
   }
-  const baseObsidian = resolveThemeAssets(baseObsidianRaw, baseObsidianRaw.__baseDir);
+  const baseObsidianForMerge = deepClone(baseObsidianRaw);
+  delete baseObsidianForMerge.appIcon;
+  delete baseObsidianForMerge.appIconThumb;
+  const baseObsidian = resolveThemeAssets(baseObsidianForMerge, baseObsidianRaw.__baseDir);
+  const baseObsidianFull = resolveThemeAssets(baseObsidianRaw, baseObsidianRaw.__baseDir);
 
   // Resolve all themes in catalog (merged onto obsidian base + resolved local assets)
   const resolvedThemesMap = {};
   const catalogSummaries = [];
+  const catalogEntries = [];
 
   for (const rawTheme of catalog.themes) {
     try {
       const mergedItem = rawTheme.id === 'obsidian' ? deepClone(rawTheme) : deepMerge(baseObsidian, rawTheme);
+      if (rawTheme.id !== 'obsidian') {
+        if (rawTheme.appIcon === undefined) delete mergedItem.appIcon;
+        if (rawTheme.appIconThumb === undefined) delete mergedItem.appIconThumb;
+      }
       if (
         rawTheme.id !== 'obsidian' &&
         isPlainObject(rawTheme.mascot) &&
@@ -591,7 +698,20 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       const withAssets = resolveThemeAssets(mergedItem, rawTheme.__baseDir);
       const clean = stripInternalMeta(withAssets);
       resolvedThemesMap[clean.id] = clean;
-      catalogSummaries.push(summarizeTheme(clean, rawTheme.__source));
+      const summary = summarizeTheme(clean, rawTheme.__source, {
+        iconsDir,
+        appIconPath: withAssets.appIconPath,
+        appIconPreview: withAssets.appIconPreview,
+      });
+      catalogSummaries.push(summary);
+      catalogEntries.push({
+        id: clean.id,
+        name: clean.name,
+        source: rawTheme.__source,
+        appIconPath: withAssets.appIconPath || null,
+        appIconPreview: withAssets.appIconPreview || null,
+        exportedIconPath: summary.exportedIconPath,
+      });
     } catch (err) {
       warnings.push({
         file: rawTheme.__filePath || rawTheme.id,
@@ -603,7 +723,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
 
   // Ensure obsidian is always available in map
   if (!resolvedThemesMap.obsidian) {
-    resolvedThemesMap.obsidian = stripInternalMeta(baseObsidian);
+    resolvedThemesMap.obsidian = stripInternalMeta(baseObsidianFull);
   }
 
   // Determine active theme ID with legacy palette fallback
@@ -664,12 +784,14 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     .createHash('sha256')
     .update(JSON.stringify(active))
     .update(JSON.stringify(resolvedThemesMap))
+    .update(JSON.stringify(catalogSummaries))
     .digest('hex')
     .slice(0, 16);
 
   return {
     theme: active,
     catalogSummaries,
+    catalogEntries,
     resolvedThemesMap,
     themeHash,
     warnings,

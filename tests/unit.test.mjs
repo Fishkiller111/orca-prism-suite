@@ -61,11 +61,13 @@ import {
 import {
   DEFAULT_CONFIG,
   ensureDefaultConfigFile,
+  getIconsDir,
   loadConfig,
   mergeConfig,
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
+import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
 import { acquireDaemonLock } from '../src/daemon.mjs';
 
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
@@ -234,13 +236,27 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
       'install.sh must recursively copy built-in theme SVG assets'
     );
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+      assert.equal(
+        fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)),
+        true,
+        `install.sh must export ${iconName}.png into $APP_SUPPORT/icons/`
+      );
+    }
+    assert.equal(
+      fs.readFileSync(path.join(appSupport, 'icons', 'current.png')).equals(
+        fs.readFileSync(path.join(appSupport, 'icons', 'obsidian.png'))
+      ),
+      true,
+      'initial install current.png must match obsidian.png'
+    );
 
     // Verify plutil -lint passes on generated plists
     execFileSync('plutil', ['-lint', plistPath], { stdio: 'pipe' });
     execFileSync('plutil', ['-lint', path.join(appBundle, 'Contents', 'Info.plist')], { stdio: 'pipe' });
 
-    // Verify re-running install preserves custom user config AND custom user themes/
-    fs.writeFileSync(configPath, JSON.stringify({ palette: 'warm' }), 'utf8');
+    // Verify re-running install preserves custom user config AND custom user themes/ and syncs current.png to config theme
+    fs.writeFileSync(configPath, JSON.stringify({ theme: 'vampire', palette: 'warm' }), 'utf8');
     const customUserTheme = path.join(appSupport, 'themes', 'my-custom.json');
     fs.writeFileSync(customUserTheme, JSON.stringify({ id: 'my-custom', mode: 'dark' }), 'utf8');
     execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'install.sh'), '--no-launchctl'], {
@@ -249,6 +265,13 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     });
     assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).palette, 'warm');
     assert.equal(fs.existsSync(customUserTheme), true, 're-running install.sh must preserve user themes/');
+    assert.equal(
+      fs.readFileSync(path.join(appSupport, 'icons', 'current.png')).equals(
+        fs.readFileSync(path.join(appSupport, 'icons', 'vampire.png'))
+      ),
+      true,
+      're-running install.sh must update current.png and AppIcon.icns for configured theme'
+    );
 
     // Verify clean uninstall
     execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'uninstall.sh'), '--no-launchctl'], {
@@ -1675,10 +1698,22 @@ test('theme-resolver validates all 5 built-in themes and resolves cyber-jade SVG
     assert.equal(t.mode, 'dark');
   }
 
-  const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null });
+  const tmpIconsDir = '/tmp/orca-prism-test-icons';
+  const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: tmpIconsDir });
   assert.equal(resolved.theme.id, 'cyber-jade');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
   assert.equal(resolved.catalogSummaries.length, 5);
+  assert.equal(resolved.catalogEntries.length, 5);
+
+  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']) {
+    const sum = resolved.catalogSummaries.find((s) => s.id === tid);
+    const ent = resolved.catalogEntries.find((e) => e.id === tid);
+    assert.ok(sum?.appIconPreview?.startsWith('data:image/png;base64,'), `${tid} summary must include compact PNG appIconPreview`);
+    assert.equal(sum.exportedIconPath, path.join(tmpIconsDir, `${tid}.png`));
+    assert.ok(ent?.appIconPath && fs.existsSync(ent.appIconPath), `${tid} entry must resolve real local appIconPath`);
+    assert.equal(resolved.resolvedThemesMap[tid].appIcon, undefined, 'resolvedThemesMap must not bloat CDP bundle with full-res base64 appIcon');
+  }
+  assert.ok(getIconsDir('/Users/example').endsWith('/Library/Application Support/orca-prism/icons'));
 
   const idleFrames = resolved.theme.mascot.states.idle.frames;
   assert.equal(idleFrames.length, 3);
@@ -1772,17 +1807,20 @@ test('theme-resolver custom themesDir discovery, override, partial fallback, and
     assert.ok(cat.byId.has('custom-koi'));
     assert.equal(cat.byId.get('ember').name, '自定义余烬', 'user theme should override built-in');
 
-    // Partial theme fallback to obsidian tokens
+    // Partial theme fallback to obsidian tokens (must NOT inherit obsidian appIcon)
     const resMint = resolveActiveTheme({ theme: 'midnight-mint' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
     assert.equal(resMint.theme.colors.accent, '#34D399');
     assert.equal(resMint.theme.colors.bg0, '#09090B', 'missing color tokens must inherit from obsidian base');
+    const mintSum = resMint.catalogSummaries.find((s) => s.id === 'midnight-mint');
+    assert.equal(mintSum.appIconPreview, null, 'custom theme without appIcon must not inherit obsidian icon');
+    assert.equal(mintSum.exportedIconPath, null);
 
     // Local PNG converted to data:image/png;base64,...
     const resKoi = resolveActiveTheme({ theme: 'custom-koi' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
     assert.ok(resKoi.theme.mascot.states.idle.frames[0].startsWith('data:image/png;base64,'));
 
     // Security checks on resolveThemeAssets:
-    // (a) Path traversal blocked
+    // (a) Path traversal blocked (mascot + appIcon)
     assert.throws(
       () =>
         resolveThemeAssets(
@@ -1791,8 +1829,12 @@ test('theme-resolver custom themesDir discovery, override, partial fallback, and
         ),
       /traversal|outside|escapes/i
     );
+    assert.throws(
+      () => resolveThemeAssets({ id: 't1-icon', mode: 'dark', appIcon: '../outside.png' }, packDir),
+      /traversal|outside|escapes/i
+    );
 
-    // (b) Symlink escaping baseDir blocked
+    // (b) Symlink escaping baseDir blocked (mascot + appIcon)
     const symlinkPath = path.join(packDir, 'assets', 'escape-link.png');
     fs.symlinkSync(outsideFile, symlinkPath);
     assert.throws(
@@ -1801,6 +1843,10 @@ test('theme-resolver custom themesDir discovery, override, partial fallback, and
           { id: 't2', mode: 'dark', mascot: { mode: 'sprite-pack', states: { idle: { frames: ['assets/escape-link.png'] } } } },
           packDir
         ),
+      /escape|outside/i
+    );
+    assert.throws(
+      () => resolveThemeAssets({ id: 't2-icon', mode: 'dark', appIcon: 'assets/escape-link.png' }, packDir),
       /escape|outside/i
     );
 
@@ -2191,7 +2237,43 @@ test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclu
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts React-safely, preserves button identity on sync(), switches themes, and cleans up with zero residue', () => {
+test('syncExportedThemeIcons exports all 5 built-in PNGs and keeps current.png synced to active theme', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-icon-sync-'));
+  try {
+    const iconsDir = path.join(tmpDir, 'icons');
+    const resolved = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir });
+    const res1 = syncExportedThemeIcons({
+      catalogEntries: resolved.catalogEntries,
+      activeThemeId: 'vampire',
+      iconsDir,
+    });
+    assert.equal(res1.iconsDir, iconsDir);
+    assert.equal(res1.exportedCount, 5);
+    assert.equal(res1.activeIconPath, path.join(iconsDir, 'vampire.png'));
+    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+      assert.equal(fs.existsSync(path.join(iconsDir, `${id}.png`)), true, `expected ${id}.png exported`);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'vampire.png'))),
+      true
+    );
+
+    const res2 = syncExportedThemeIcons({
+      catalogEntries: resolved.catalogEntries,
+      activeThemeId: 'cyber-jade',
+      iconsDir,
+    });
+    assert.equal(res2.activeIconPath, path.join(iconsDir, 'cyber-jade.png'));
+    assert.equal(
+      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'cyber-jade.png'))),
+      true
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts React-safely, renders card icons, preserves button identity on sync(), imports custom icon, and cleans up with zero residue', async () => {
   const settingsThemes = loadUmdModule('src/orca-settings-themes.js');
   const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
   const doc = createFakeDom();
@@ -2208,10 +2290,14 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   appearanceSec.appendChild(bodyEl);
   doc.body.appendChild(appearanceSec);
 
-  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null });
+  const testIconsDir = '/tmp/orca-prism-unit-icons';
+  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: testIconsDir });
   let activeThemeId = 'obsidian';
   const selectedCalls = [];
   const bridgeMessages = [];
+  const copiedTexts = [];
+  let importCustomCalls = 0;
+  const settingsSetCalls = [];
 
   // Track realistic streamTelemetry turnHistory to verify switching themes never touches telemetry
   const teleState = {
@@ -2222,7 +2308,29 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   };
 
   const win = {
-    navigator: { language: 'zh-CN' },
+    navigator: {
+      language: 'zh-CN',
+      clipboard: {
+        writeText: (text) => {
+          copiedTexts.push(text);
+          return Promise.resolve();
+        },
+      },
+    },
+    api: {
+      appIcon: {
+        importCustom: () => {
+          importCustomCalls += 1;
+          return Promise.resolve({ ok: true, path: '/mock/vampire.png' });
+        },
+      },
+      settings: {
+        set: (patch) => {
+          settingsSetCalls.push(patch);
+          return Promise.resolve({ ok: true });
+        },
+      },
+    },
     __orcaPrismBridge: (payload) => bridgeMessages.push(JSON.parse(payload)),
   };
 
@@ -2247,20 +2355,29 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
 
   const card = doc.getElementById('orca-prism-settings-themes');
   const btnsBefore = card.querySelectorAll('button.orca-st-card');
+  const iconBtnBefore = card.querySelector('button.orca-st-icon-btn');
+  assert.ok(iconBtnBefore, '.orca-st-icon-btn must render');
   assert.equal(btnsBefore.length, 5, 'must render all 5 built-in theme cards');
   assert.deepEqual(
     btnsBefore.map((b) => b.getAttribute('data-theme-id')),
     ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']
   );
+  for (const b of btnsBefore) {
+    const img = b.querySelector('img.orca-st-icon');
+    assert.ok(img, `card ${b.getAttribute('data-theme-id')} must render <img class="orca-st-icon">`);
+    assert.ok(String(img.getAttribute('src') || '').startsWith('data:image/png;base64,'));
+  }
   assert.equal(btnsBefore[0].getAttribute('data-active'), '1');
   assert.equal(btnsBefore[0].getAttribute('aria-pressed'), 'true');
 
-  // CRITICAL: Repeated sync() calls MUST NOT destroy or recreate button DOM references!
+  // CRITICAL: Repeated sync() calls MUST NOT destroy or recreate button or icon-btn DOM references!
   ctl.sync();
   ctl.sync();
   ctl.refreshTheme();
   ctl.sync();
   const btnsAfterSync = card.querySelectorAll('button.orca-st-card');
+  const iconBtnAfterSync = card.querySelector('button.orca-st-icon-btn');
+  assert.strictEqual(iconBtnBefore, iconBtnAfterSync, '.orca-st-icon-btn DOM node identity must survive sync()');
   assert.equal(btnsAfterSync.length, 5);
   for (let i = 0; i < 5; i += 1) {
     assert.strictEqual(btnsBefore[i], btnsAfterSync[i], `card[${i}] DOM node identity must survive sync()`);
@@ -2282,13 +2399,50 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   assert.ok(card.querySelector('.orca-st-active-pill').textContent.includes('暗夜吸血鬼'));
   assert.equal(teleState.turnHistory.length, 2, 'streamTelemetry turnHistory must remain intact');
 
-  const dbg = ctl.getDebugState();
+  // Click .orca-st-icon-btn -> copies active theme PNG path & triggers mocked importCustom + settings.set({ appIcon: 'custom' })
+  iconBtnAfterSync.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.deepEqual(copiedTexts, [path.join(testIconsDir, 'vampire.png')]);
+  assert.equal(importCustomCalls, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(settingsSetCalls)), [{ appIcon: 'custom' }]);
+  const feedbackEl = card.querySelector('.orca-st-icon-feedback');
+  assert.equal(feedbackEl.getAttribute('data-visible'), '1');
+  assert.ok(feedbackEl.textContent.length > 0);
+
+  // Also verify custom theme card without appIconPreview omits <img class="orca-st-icon"> cleanly
+  const noIconCtl = settingsThemes.createSettingsThemesController({
+    doc,
+    win,
+    getThemeCatalog: () => ({
+      activeThemeId: 'no-icon-theme',
+      catalog: [{ id: 'no-icon-theme', name: '无图标主题', previewSwatches: ['#111111', '#222222', '#333333', '#444444'] }],
+    }),
+  });
+  // Unmount primary first so noIconCtl mounts cleanly into reopened/current section
+  ctl.dispose();
+  noIconCtl.sync();
+  const noIconCard = doc.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="no-icon-theme"]');
+  assert.ok(noIconCard, 'custom theme card without appIconPreview must still render');
+  assert.equal(noIconCard.querySelector('img.orca-st-icon'), null, 'card without appIconPreview must omit <img> and fall back to swatch');
+  noIconCtl.dispose();
+
+  // Re-mount primary ctl to verify close/reopen & dispose lifecycle
+  ctl.sync();
+  assert.equal(ctl.getDebugState().mounted, false, 'disposed controller must remain disposed');
+
+  const ctl2 = settingsThemes.createSettingsThemesController({
+    doc,
+    win,
+    getThemeCatalog: () => ({ activeThemeId, catalog: resolved.catalogSummaries }),
+  });
+
+  const dbg = ctl2.getDebugState();
   assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 5, activeThemeId: 'vampire' });
 
   // Simulate Settings closing & reopening -> clean unmount & re-attach
   appearanceSec.remove();
-  ctl.sync();
-  assert.equal(ctl.getDebugState().mounted, false);
+  ctl2.sync();
+  assert.equal(ctl2.getDebugState().mounted, false);
 
   const reopenedSec = doc.createElement('section');
   reopenedSec.id = 'appearance';
@@ -2300,14 +2454,14 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   reopenedSec.appendChild(b2);
   doc.body.appendChild(reopenedSec);
 
-  ctl.sync();
-  assert.equal(ctl.getDebugState().mounted, true);
+  ctl2.sync();
+  assert.equal(ctl2.getDebugState().mounted, true);
   assert.equal(reopenedSec.children.length, 3);
   assert.equal(reopenedSec.children[1].id, 'orca-prism-settings-themes');
   assert.equal(reopenedSec.querySelector('button.orca-st-card[data-theme-id="vampire"]').getAttribute('data-active'), '1');
 
   // Dispose leaves zero residue & preserves React children
-  ctl.dispose();
+  ctl2.dispose();
   assert.equal(doc.getElementById('orca-prism-settings-themes'), null);
   assert.equal(doc.querySelectorAll('[data-orca-prism-settings-themes]').length, 0);
   assert.equal(reopenedSec.children.length, 2);
@@ -2348,7 +2502,22 @@ test('saveConfigPatch writes atomically and CLI theme list/set/validate work end
     const setJson = JSON.parse(setOut);
     assert.equal(setJson.ok, true);
     assert.equal(setJson.theme, 'cyber-jade');
+    assert.equal(setJson.iconPath, path.join(tmpDir, 'icons', 'cyber-jade.png'));
+    assert.equal(fs.existsSync(setJson.iconPath), true);
     assert.equal(loadConfig(cfgPath).theme, 'cyber-jade');
+
+    // theme icon --json and plain output
+    const iconJsonOut = execFileSync(process.execPath, [cliBin, 'theme', 'icon', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
+      encoding: 'utf8',
+    });
+    const iconJson = JSON.parse(iconJsonOut);
+    assert.equal(iconJson.ok, true);
+    assert.equal(iconJson.theme, 'cyber-jade');
+    assert.equal(iconJson.iconPath, path.join(tmpDir, 'icons', 'cyber-jade.png'));
+    const iconPlainOut = execFileSync(process.execPath, [cliBin, 'theme', 'icon', '--config', cfgPath, '--themes-dir', themesDir], {
+      encoding: 'utf8',
+    });
+    assert.equal(iconPlainOut.trim(), path.join(tmpDir, 'icons', 'cyber-jade.png'));
 
     // theme set unknown -> non-zero exit
     assert.throws(() => {

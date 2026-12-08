@@ -53,6 +53,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   const resolved = resolveActiveTheme(config, {
     rootDir,
     themesDir: opts.themesDir,
+    iconsDir: opts.iconsDir,
   });
   const themeCss = buildThemeCssVars(resolved.theme);
   const themeCssById = {};
@@ -174,6 +175,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     themeCssById,
     themesMap: resolved.resolvedThemesMap,
     catalog: resolved.catalogSummaries,
+    catalogEntries: resolved.catalogEntries,
     themePayload,
     warnings: resolved.warnings,
     script: parts.join('\n'),

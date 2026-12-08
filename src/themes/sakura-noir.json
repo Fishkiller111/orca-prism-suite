@@ -5,6 +5,8 @@
   "nameEn": "Sakura Noir",
   "description": "Plum-tinted smoked obsidian glass with sakura-orchid spectrum and a handcrafted pixel Sakura Fox.",
   "mode": "dark",
+  "appIcon": "assets/icons/sakura-noir.png",
+  "appIconThumb": "assets/icons/sakura-noir-thumb.png",
   "previewSwatches": ["#F472B6", "#C084FC", "#FB7185", "#FDE047"],
   "colors": {
     "bg0": "#0B080E",

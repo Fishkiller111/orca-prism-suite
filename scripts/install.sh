@@ -76,14 +76,49 @@ else
   echo "==> Preserved existing config: $CONFIG_FILE"
 fi
 
-echo "==> Building lossless wrapper app: $APP_BUNDLE"
+echo "==> Exporting theme app icons into: $APP_SUPPORT_DIR/icons"
+mkdir -p "$APP_SUPPORT_DIR/icons"
+if [ -d "$REPO_ROOT/src/themes/assets/icons" ]; then
+  for icon_png in "$REPO_ROOT/src/themes/assets/icons/"*.png; do
+    [ -f "$icon_png" ] || continue
+    case "$(basename "$icon_png")" in
+      *-thumb.png) continue ;;
+    esac
+    cp "$icon_png" "$APP_SUPPORT_DIR/icons/$(basename "$icon_png")"
+  done
+fi
+
+ACTIVE_THEME="$("$NODE_BIN" -e '
+const fs = require("fs");
+try {
+  const cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+  const t = typeof cfg.theme === "string" ? cfg.theme.trim() : "";
+  if (t && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(t)) {
+    process.stdout.write(t);
+    process.exit(0);
+  }
+} catch {}
+process.stdout.write("obsidian");
+' "$CONFIG_FILE")"
+
+ACTIVE_ICON_SRC="$APP_SUPPORT_DIR/icons/$ACTIVE_THEME.png"
+if [ ! -f "$ACTIVE_ICON_SRC" ] && [ -f "$APP_SUPPORT_DIR/icons/obsidian.png" ]; then
+  ACTIVE_ICON_SRC="$APP_SUPPORT_DIR/icons/obsidian.png"
+fi
+if [ -f "$ACTIVE_ICON_SRC" ]; then
+  cp "$ACTIVE_ICON_SRC" "$APP_SUPPORT_DIR/icons/current.png"
+  ICON_SRC="$ACTIVE_ICON_SRC"
+else
+  ICON_SRC="$REPO_ROOT/assets/icon.png"
+fi
+
+echo "==> Building lossless wrapper app: $APP_BUNDLE (icon: $(basename "$ICON_SRC"))"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$REPO_ROOT/launcher/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 cp "$REPO_ROOT/launcher/launch.sh" "$APP_BUNDLE/Contents/MacOS/launch"
 chmod +x "$APP_BUNDLE/Contents/MacOS/launch"
 plutil -lint "$APP_BUNDLE/Contents/Info.plist" >/dev/null
 
-ICON_SRC="$REPO_ROOT/assets/icon.png"
 if [ -f "$ICON_SRC" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
   TMP_ICON_DIR="$(mktemp -d)"
   trap 'rm -rf "$TMP_ICON_DIR"' EXIT

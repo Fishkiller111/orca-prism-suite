@@ -16,6 +16,7 @@ import {
   listEligibleOrcaPages,
   readDevToolsActivePort,
 } from '../src/cdp-client.mjs';
+import { DEFAULT_CONFIG } from '../src/config.mjs';
 import { runInjectOnce, runRemoveOnce, runStatusOnce } from '../src/daemon.mjs';
 
 const CHROME_CANDIDATES = [
@@ -709,6 +710,19 @@ function buildOrcaFixtureHtml() {
           get: function () { return Promise.resolve(payload); },
           onUpdate: function () { return function () {}; },
         },
+        appIcon: {
+          importCustom: function () {
+            window.__mockImportCustomCalls = (window.__mockImportCustomCalls || 0) + 1;
+            return Promise.resolve({ ok: true, path: '/tmp/mock-imported.png' });
+          },
+        },
+        settings: {
+          set: function (patch) {
+            window.__mockSettingsSetCalls = window.__mockSettingsSetCalls || [];
+            window.__mockSettingsSetCalls.push(patch);
+            return Promise.resolve({ ok: true });
+          },
+        },
       };
 
       // Toggleable React-like Settings → Appearance mount/unmount helper
@@ -922,8 +936,15 @@ async function main() {
       }
     });
 
-    // 1. Inject Orca Prism via real daemon/CDP pipeline
-    const injectRes = await runInjectOnce({ portFile });
+    const smokeIconsDir = path.join(tmpDir, 'icons');
+    const smokeConfigPath = path.join(tmpDir, 'config.json');
+    // 1. Inject Orca Prism via real daemon/CDP pipeline (isolated from user's live config.json)
+    const injectRes = await runInjectOnce({
+      portFile,
+      config: { ...DEFAULT_CONFIG, theme: 'obsidian' },
+      themesDir: null,
+      iconsDir: smokeIconsDir,
+    });
     assert.equal(injectRes.ok, true, `Inject failed: ${JSON.stringify(injectRes)}`);
     assert.equal(injectRes.targets.length, 1);
     console.log(`[smoke] Injected build ${injectRes.buildHash}`);
@@ -1615,7 +1636,7 @@ async function main() {
     assert.equal(baseReport.allAbove, true);
 
     // Verify status command
-    const statusRes = await runStatusOnce({ portFile });
+    const statusRes = await runStatusOnce({ portFile, configPath: smokeConfigPath });
     assert.equal(statusRes.cdpConnected, true);
     assert.equal(statusRes.targets[0]?.status?.active, true);
 
@@ -1660,11 +1681,22 @@ async function main() {
     const settingsMountReport = await monitorSession.evaluate(`(() => {
       const sec = document.querySelector('section[data-settings-section="appearance"]');
       const card = document.getElementById('orca-prism-settings-themes');
-      const items = Array.from(card?.querySelectorAll('button.orca-st-card') || []).map((el) => ({
-        id: el.getAttribute('data-theme-id'),
-        active: el.getAttribute('data-active'),
-        name: el.querySelector('.orca-st-name')?.textContent || '',
-      }));
+      const items = Array.from(card?.querySelectorAll('button.orca-st-card') || []).map((el) => {
+        const img = el.querySelector('img.orca-st-icon');
+        return {
+          id: el.getAttribute('data-theme-id'),
+          active: el.getAttribute('data-active'),
+          name: el.querySelector('.orca-st-name')?.textContent || '',
+          hasIcon: Boolean(img),
+          iconComplete: Boolean(img?.complete),
+          iconNaturalWidth: Number(img?.naturalWidth || 0),
+          iconNaturalHeight: Number(img?.naturalHeight || 0),
+        };
+      });
+      const iconBtn = card?.querySelector('button.orca-st-icon-btn') || null;
+      window.__smokeIconBtnBefore = iconBtn;
+      window.__orcaPrism?.refresh?.();
+      const iconBtnAfter = card?.querySelector('button.orca-st-icon-btn') || null;
       return {
         sectionExists: Boolean(sec),
         cardMountedInSection: Boolean(sec && card && card.parentNode === sec),
@@ -1672,7 +1704,10 @@ async function main() {
         sectionChildCount: sec ? sec.children.length : 0,
         itemCount: items.length,
         itemIds: items.map((i) => i.id),
+        items,
         activeId: items.find((i) => i.active === '1')?.id || null,
+        hasIconBtn: Boolean(iconBtn),
+        iconBtnSameNodeAcrossSync: Boolean(iconBtn && iconBtnAfter && iconBtn === iconBtnAfter),
         stateSettingsThemes: window.__orcaPrism?.state?.settingsThemes || null,
       };
     })()`);
@@ -1682,6 +1717,14 @@ async function main() {
     assert.equal(settingsMountReport.cardChildIndex, 1, 'card must mount right after section header (index 1)');
     assert.equal(settingsMountReport.sectionChildCount, 3, 'React header + our card + React body div');
     assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
+    for (const item of settingsMountReport.items) {
+      assert.equal(item.hasIcon, true, `${item.id} card must render <img class="orca-st-icon">`);
+      assert.equal(item.iconComplete, true, `${item.id} card icon must finish loading`);
+      assert.equal(item.iconNaturalWidth, 128, `${item.id} card icon naturalWidth must be 128`);
+      assert.equal(item.iconNaturalHeight, 128, `${item.id} card icon naturalHeight must be 128`);
+    }
+    assert.equal(settingsMountReport.hasIconBtn, true, '.orca-st-icon-btn must render');
+    assert.equal(settingsMountReport.iconBtnSameNodeAcrossSync, true, '.orca-st-icon-btn must stay identical across sync()');
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
@@ -1870,6 +1913,24 @@ async function main() {
     await new Promise((r) => setTimeout(r, 220));
 
     await performHumanHoldClickOnThemeCard('cyber-jade');
+
+    // Verify .orca-st-icon-btn click copies active icon path, triggers importCustom(), and sets appIcon: 'custom'
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-settings-themes button.orca-st-icon-btn')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const iconBtnReport = await monitorSession.evaluate(`(() => ({
+      importCustomCalls: Number(window.__mockImportCustomCalls || 0),
+      settingsSetCalls: window.__mockSettingsSetCalls || [],
+      feedbackVisible: document.querySelector('#orca-prism-settings-themes .orca-st-icon-feedback')?.getAttribute('data-visible') || null,
+      feedbackText: document.querySelector('#orca-prism-settings-themes .orca-st-icon-feedback')?.textContent || '',
+      iconPathAttr: document.querySelector('#orca-prism-settings-themes button.orca-st-icon-btn')?.getAttribute('data-icon-path') || '',
+    }))()`);
+    console.log('[smoke] Settings icon import button report:', JSON.stringify(iconBtnReport));
+    assert.equal(iconBtnReport.importCustomCalls, 1, 'clicking .orca-st-icon-btn must invoke window.api.appIcon.importCustom()');
+    assert.deepEqual(iconBtnReport.settingsSetCalls, [{ appIcon: 'custom' }], 'successful importCustom must call window.api.settings.set({ appIcon: "custom" })');
+    assert.equal(iconBtnReport.feedbackVisible, '1');
+    assert.ok(iconBtnReport.iconPathAttr.endsWith('/icons/cyber-jade.png'), `expected exported cyber-jade.png path, got ${iconBtnReport.iconPathAttr}`);
 
     // Close Settings so the Jade Koi + teal smoked glass shine unobstructed
     await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
