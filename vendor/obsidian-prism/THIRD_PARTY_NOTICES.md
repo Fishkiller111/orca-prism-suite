@@ -37,6 +37,13 @@ Any derivative work or modified redistribution MUST remain open-source under **G
 - **Copyright**: `Copyright (c) 2026 月上寒 (LLYSH-HANNARI)`
 - **Original License**: MIT License (compatible with `GPL-3.0-only`)
 - **Scope in Obsidian Prism**: Absorbed in `vendor/effort-slider/` for interactive reasoning effort slider inside the model selector menu, enhanced with smart coexistence yielding and 120ms MutationObserver throttling.
+- **Scope in Orca Prism Suite**: Pure visual math, 22-star deterministic particle table, braking spring physics, and Claude pixel-matrix dither renderer extracted in `vendor/obsidian-prism/effort-visuals.js` and integrated with Orca's native `[data-option-id="effort"]` slider.
+
+### 1.3b Obsidian Prism Optical Water Vial & Pulse Vial Bridge (`vial-core.js`, `pulse-vial-bridge.js`)
+- **Repository**: <https://github.com/RMvdesi/obsidian-prism>
+- **Copyright**: `Copyright (C) 2026 RMvdesi`
+- **Original License**: `GPL-3.0-only`
+- **Scope in Orca Prism Suite**: Physical WebGL2/2D shallow-water vial physics & shader vendored in `vendor/obsidian-prism/vial-core.js`; frosted popover layout, 3-segment breakdown bar, and vial/bar toggle adapted for Orca's Radix context popover in `src/orca-context-vial.js` and `src/orca-prism.css`.
 
 ### 1.4 `yiheng8023/antigravity-chinese` (`v3.3.63`)
 - **Repository**: <https://github.com/yiheng8023/antigravity-chinese>

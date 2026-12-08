@@ -16,6 +16,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   streamFade: true,
   glassmorphism: true,
   hideVideoWallpaper: true,
+  contextVial: true,
+  effortSlider: true,
+  streamTelemetry: true,
+  clickRipple: true,
 });
 
 export function getAppSupportDir(homeDir = os.homedir()) {

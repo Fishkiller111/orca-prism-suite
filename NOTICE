@@ -29,6 +29,16 @@ Modifications made to vendored files in `vendor/obsidian-prism/` (2026-12-08):
   - `prism-rim-canvas.js`: Extended the composer rim update check to recognize
     Orca's `.native-chat-composer-card` class alongside `.surface-composer-card`
     so mascot rim-light reflections synchronize with Orca's composer border.
+  - `vial-core.js`: Vendored from Obsidian Prism `native-plugin/vial-core.js`
+    and exported `formatTickTokens` on the UMD module object for unit verification.
+  - `effort-visuals.js`: Extracted the pure starfield particle math, color/gradient
+    resolvers, braking motion physics, and Claude pixel-matrix dither renderer
+    from Obsidian Prism `native-plugin/vendor/effort-slider/upstream-client.js`
+    (absorbing `LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider`, MIT) into
+    a zero-side-effect UMD module (`__agEffortVisuals`).
+  - `src/orca-context-vial.js` & `src/orca-prism.css`: Adapted layout and frosted
+    popover/vial styling inspired by Obsidian Prism `native-plugin/pulse-vial-bridge.js`
+    for Orca's native Radix popover and real `window.api.rateLimits` IPC.
 
 Non-Affiliation Notice:
 Orca Prism Suite is an independent open-source project and is not affiliated

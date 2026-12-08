@@ -10,7 +10,8 @@
 
   const STYLE_ID = 'orca-prism-style';
   const BACKDROP_ID = 'orca-prism-backdrop';
-  const RUNTIME_VERSION = '1.0.0';
+  const CLICK_RIPPLE_ID = 'orca-prism-click-ripples';
+  const RUNTIME_VERSION = '2.0.0';
 
   const DEFAULT_CONFIG = Object.freeze({
     palette: 'obsidian',
@@ -26,6 +27,10 @@
     streamFade: true,
     glassmorphism: true,
     hideVideoWallpaper: true,
+    contextVial: true,
+    effortSlider: true,
+    streamTelemetry: true,
+    clickRipple: true,
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -102,6 +107,10 @@
       streamFade: src.streamFade !== false,
       glassmorphism: src.glassmorphism !== false,
       hideVideoWallpaper: src.hideVideoWallpaper !== false,
+      contextVial: src.contextVial !== false,
+      effortSlider: src.effortSlider !== false,
+      streamTelemetry: src.streamTelemetry !== false,
+      clickRipple: src.clickRipple !== false,
     };
   }
 
@@ -167,6 +176,11 @@
     const smoothCaretApi = G.__agPrismSmoothCaret || null;
     const motionEngine = G.__agMotionEngine || null;
     const dualRig = G.__agDualMascotRig || null;
+    const vialCoreApi = G.__agVialCore || null;
+    const effortVisualsApi = G.__agEffortVisuals || null;
+    const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
+    const contextVialApi = G.__orcaPrismContextVial || null;
+    const effortSliderApi = G.__orcaPrismEffortSlider || null;
 
     const setAttrIfChanged = (el, key, val) => {
       if (!el || !isFn(el.setAttribute)) return;
@@ -250,15 +264,23 @@
       caretActive: false,
       streamFadeActive: false,
       microInteractionsBound: false,
+      clickRipplesBound: false,
+      lastClickRippleAt: 0,
+      wavesActive: false,
+      streamTelemetry: null,
+      contextVial: null,
+      effortSlider: null,
     };
 
     // 2. Orca Activity / Streaming Detection
     function readOrcaStatus() {
-      let running = false;
-      for (const el of doc.querySelectorAll(ORCA_RUNNING_SELECTOR)) {
-        if (isElementVisible(el)) {
-          running = true;
-          break;
+      let running = Boolean(doc.querySelector('[data-native-chat-root][data-native-chat-working="true"]'));
+      if (!running) {
+        for (const el of doc.querySelectorAll(ORCA_RUNNING_SELECTOR)) {
+          if (isElementVisible(el)) {
+            running = true;
+            break;
+          }
         }
       }
       let awaiting = false;
@@ -658,13 +680,30 @@
         const x = Number(ev.clientX);
         const y = Number(ev.clientY);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        waves.disturb(Math.floor(x / CW), Math.floor(y / CH));
+        const col = Math.floor(x / CW);
+        const row = Math.floor(y / CH);
+        // Primary crest + secondary harmonic echo for visible ASCII matrix shockwave
+        waves.disturb(col, row, {
+          radiusScale: 1.55,
+          amplitudeScale: 1.85,
+          frequency: 7.4,
+          duration: 0.45,
+        });
+        waves.disturb(col, row, {
+          delay: 0.065,
+          radiusScale: 2.05,
+          amplitudeScale: 1.05,
+          frequency: 6.2,
+          duration: 0.48,
+        });
+        runtimeState.wavesActive = Boolean(waves.active?.());
         field?.invalidate?.();
         lastPointerAt = nowMs();
         pointerAura.x = x;
         pointerAura.y = y;
         pointerAura.active = true;
-        wake(false);
+        pointerAura.strength = config.ambientIntensity;
+        wake(true);
       };
 
       let lastKeyPulseAt = 0;
@@ -714,7 +753,11 @@
         syncStatus() {
           const prev = auraPhase;
           const next = updateAuraPhase(nowMs());
+          runtimeState.wavesActive = Boolean(waves?.active?.());
           if (next !== prev) wake(true);
+        },
+        isWavesActive() {
+          return Boolean(waves?.active?.());
         },
         pause() {
           enterSleep();
@@ -1027,12 +1070,144 @@
       runtimeState.microInteractionsBound = Boolean(microBinding);
     }
 
+    // 9. Foreground Optical Click-Ripple Overlay (#orca-prism-click-ripples)
+    let clickRippleCtl = null;
+    function createClickRippleController() {
+      if (!config.clickRipple) return null;
+      const overlay = doc.createElement('div');
+      overlay.id = CLICK_RIPPLE_ID;
+      overlay.setAttribute('data-orca-prism-owned', '1');
+      overlay.setAttribute('aria-hidden', 'true');
+      (doc.body || html).appendChild(overlay);
+
+      const activeRings = [];
+      const MAX_RINGS = 10;
+
+      function removeRing(entry) {
+        if (!entry || entry.removed) return;
+        entry.removed = true;
+        if (entry.timer) {
+          clearTimeout(entry.timer);
+          entry.timer = 0;
+        }
+        entry.el?.remove?.();
+        const idx = activeRings.indexOf(entry);
+        if (idx >= 0) activeRings.splice(idx, 1);
+      }
+
+      function spawnAt(x, y) {
+        if (destroyed || !overlay.isConnected || isMotionReduced()) return;
+        while (activeRings.length >= MAX_RINGS) {
+          removeRing(activeRings[0]);
+        }
+        const wrap = doc.createElement('span');
+        wrap.className = 'orca-click-ripple';
+        wrap.style.left = `${Math.round(x)}px`;
+        wrap.style.top = `${Math.round(y)}px`;
+
+        const flash = doc.createElement('span');
+        flash.className = 'orca-click-ripple__flash';
+        const ring = doc.createElement('span');
+        ring.className = 'orca-click-ripple__ring';
+        const echo = doc.createElement('span');
+        echo.className = 'orca-click-ripple__echo';
+
+        wrap.appendChild(flash);
+        wrap.appendChild(ring);
+        wrap.appendChild(echo);
+        overlay.appendChild(wrap);
+
+        const entry = { el: wrap, timer: 0, removed: false };
+        activeRings.push(entry);
+
+        echo.addEventListener('animationend', () => removeRing(entry), { once: true });
+        entry.timer = setTimeout(() => removeRing(entry), 760);
+        runtimeState.lastClickRippleAt = Date.now();
+      }
+
+      const onPointerDownRipple = (ev) => {
+        if (destroyed || ev.button !== 0 || isMotionReduced() || doc.hidden) return;
+        const x = Number(ev.clientX);
+        const y = Number(ev.clientY);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        runGuardedMut(() => spawnAt(x, y));
+      };
+
+      win.addEventListener('pointerdown', onPointerDownRipple, { passive: true, capture: true });
+      runtimeState.clickRipplesBound = true;
+
+      return {
+        activeCount: () => activeRings.length,
+        dispose() {
+          win.removeEventListener('pointerdown', onPointerDownRipple, { capture: true });
+          while (activeRings.length) removeRing(activeRings[0]);
+          overlay.remove();
+          runtimeState.clickRipplesBound = false;
+        },
+      };
+    }
+
+    // 10. Phase 2 Controllers: Stream Telemetry, Context Window Water Vial, Reasoning Effort Slider
+    let streamTelemetryCtl = null;
+    let contextVialCtl = null;
+    let effortSliderCtl = null;
+
+    function syncPhase2State() {
+      runtimeState.wavesActive = Boolean(backdropCtl?.isWavesActive?.());
+      runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
+      runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
+      runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
+    }
+
     // Boot optical controllers
     backdropCtl = createBackdropController();
     rimCtl = createRimController();
+    clickRippleCtl = createClickRippleController();
+
+    if (streamTelemetryApi && config.streamTelemetry) {
+      streamTelemetryCtl = streamTelemetryApi.createStreamTelemetryTracker({
+        doc,
+        win,
+        onUpdate: () => {
+          contextVialCtl?.sync?.();
+          syncPhase2State();
+        },
+        onTokenBurst: (gain, tps) => {
+          contextVialCtl?.onTokenBurst?.(gain, tps);
+        },
+      });
+    }
+
+    if (contextVialApi && config.contextVial) {
+      contextVialCtl = contextVialApi.createContextVialController({
+        doc,
+        win,
+        telemetryApi: streamTelemetryApi,
+        vialCore: vialCoreApi,
+        getTelemetry: () => streamTelemetryCtl?.getSnapshot?.() || {},
+        getConfig: () => config,
+        isDarkTheme,
+        isMotionReduced,
+        runGuardedMut,
+      });
+    }
+
+    if (effortSliderApi && config.effortSlider) {
+      effortSliderCtl = effortSliderApi.createEffortSliderController({
+        doc,
+        win,
+        effortVisuals: effortVisualsApi,
+        getConfig: () => config,
+        isDarkTheme,
+        isMotionReduced,
+        runGuardedMut,
+      });
+    }
+
     tagPrismBoxes();
     syncMascot();
     caretCtl?.queue(false, true, true, false);
+    syncPhase2State();
 
     // Window blur / focus power management
     const onWinBlur = () => {
@@ -1062,7 +1237,11 @@
         tagPrismBoxes();
         syncMascot();
         backdropCtl?.syncStatus?.();
-      }, 90);
+        streamTelemetryCtl?.sync?.();
+        contextVialCtl?.sync?.();
+        effortSliderCtl?.sync?.();
+        syncPhase2State();
+      }, 65);
     };
 
     const domObserver = new MutationObserver((records) => {
@@ -1126,7 +1305,14 @@
           'data-worktree-card-selected',
           'data-native-chat-critical-action',
           'data-native-chat-turn-activity',
+          'data-native-chat-working',
+          'data-native-chat-context-usage',
+          'data-native-chat-context-usage-estimated',
           'data-state',
+          'aria-expanded',
+          'aria-label',
+          'aria-valuenow',
+          'aria-valuetext',
           'hidden',
           'aria-hidden',
         ],
@@ -1152,6 +1338,19 @@
         const fn = cleanups.pop();
         safe(fn);
       }
+
+      safe(() => effortSliderCtl?.dispose?.());
+      effortSliderCtl = null;
+
+      safe(() => contextVialCtl?.dispose?.());
+      contextVialCtl = null;
+
+      safe(() => streamTelemetryCtl?.dispose?.());
+      streamTelemetryCtl = null;
+
+      safe(() => clickRippleCtl?.dispose?.());
+      clickRippleCtl = null;
+      doc.getElementById(CLICK_RIPPLE_ID)?.remove();
 
       clearStreamFade(true);
       safe(() => microBinding?.unbind?.());
@@ -1215,6 +1414,7 @@
         return { ...config };
       },
       get state() {
+        syncPhase2State();
         return { ...runtimeState };
       },
       refresh() {
@@ -1223,7 +1423,11 @@
         tagPrismBoxes();
         syncMascot();
         backdropCtl?.refreshTheme?.();
+        streamTelemetryCtl?.sync?.();
+        contextVialCtl?.sync?.();
+        effortSliderCtl?.sync?.();
         caretCtl?.queue(false, true, true, false);
+        syncPhase2State();
       },
       updateConfig(nextConfig) {
         if (destroyed) return;

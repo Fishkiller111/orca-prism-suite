@@ -6,6 +6,37 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 
+function loadUmdModule(relPath) {
+  const fullPath = path.join(REPO_ROOT, relPath);
+  const code = fs.readFileSync(fullPath, 'utf8');
+  const mod = { exports: {} };
+  const ctx = {
+    module: mod,
+    exports: mod.exports,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Float32Array,
+    Uint8Array,
+    Promise,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  vm.runInNewContext(code, ctx, { filename: relPath });
+  return mod.exports;
+}
+
 import {
   buildInjectBundle,
   buildRemoveScript,
@@ -21,6 +52,10 @@ import {
   redactText,
 } from '../src/config.mjs';
 import { acquireDaemonLock } from '../src/daemon.mjs';
+
+const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
+const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
+const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
 
 test('isEligibleOrcaTarget accepts only Orca renderer index/space/popout pages', () => {
   const ws = 'ws://127.0.0.1:9222/devtools/page/ABC';
@@ -197,4 +232,166 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('vial-core exports physics engine and scales tick labels accurately for 512k and 1M', () => {
+  assert.equal(typeof vialCore.createWaterVialPhysics, 'function');
+  assert.equal(typeof vialCore.mountPhysicalWaterVial, 'function');
+  assert.equal(vialCore.WAVE_NODES, 24);
+
+  // Dynamic tick scaling for 512k and 1M context windows
+  assert.equal(vialCore.formatTickTokens(512000 * 0.25), '128k');
+  assert.equal(vialCore.formatTickTokens(512000 * 0.5), '256k');
+  assert.equal(vialCore.formatTickTokens(512000 * 0.75), '384k');
+  assert.equal(vialCore.formatTickTokens(1000000 * 0.25), '250k');
+  assert.equal(vialCore.formatTickTokens(1000000 * 0.5), '500k');
+  assert.equal(vialCore.formatTickTokens(1000000 * 0.75), '750k');
+  assert.equal(vialCore.formatTickTokens(1000000), '1M');
+
+  const phys = vialCore.createWaterVialPhysics({ fill: 0.31, streaming: false });
+  const initSnap = phys.getSnapshot();
+  assert.ok(Math.abs(initSnap.fill - 0.31) < 1e-4);
+  phys.injectSlosh(1.8);
+  phys.step(0.016);
+  const activeSnap = phys.getSnapshot();
+  assert.ok(activeSnap.waveEnergy > 0, 'slosh impulse should excite shallow-water wave energy');
+});
+
+test('effort-visuals provides 22 deterministic stars, gradients, value colors, and Claude detection', () => {
+  assert.equal(effortVisuals.PARTICLES.length, 22);
+  assert.equal(effortVisuals.PARTICLE_COUNT, 22);
+  for (let i = 0; i < 22; i++) {
+    const p = effortVisuals.PARTICLES[i];
+    assert.equal(p.id, i);
+    assert.ok(p.y >= 8 && p.y <= 92);
+    assert.ok(p.brightness >= 0.5 && p.brightness <= 1);
+    const dur = effortVisuals.starDurationFor(p, 1.5);
+    assert.ok(Number.isFinite(dur) && dur > 0);
+    const delay = effortVisuals.starDelayFor(p, dur);
+    assert.ok(Number.isFinite(delay) && delay <= 0);
+  }
+
+  assert.equal(effortVisuals.isClaudeModel('Claude Opus 5.5'), true);
+  assert.equal(effortVisuals.isClaudeModel('Claude Sonnet 4.5'), true);
+  assert.equal(effortVisuals.isClaudeModel('Gemini 4 Neon'), false);
+
+  const bgGemini = effortVisuals.fillBackgroundFor(0.75, 0, 0.5, false, 'follow');
+  assert.ok(bgGemini.includes('linear-gradient'), `expected gradient: ${bgGemini}`);
+  const bgClaude = effortVisuals.fillBackgroundFor(0.75, 0, 0.5, true, 'follow');
+  assert.ok(bgClaude.includes('rgba(142, 118, 192'), `expected claude purple wash: ${bgClaude}`);
+
+  assert.equal(effortVisuals.valueColorFor('XHigh', 3, 4, true, false, false, 'follow'), '#8b5cf6');
+  assert.equal(effortVisuals.valueColorFor('Max', 3, 4, true, false, true, 'follow'), '#c4b5fd');
+  assert.equal(effortVisuals.valueColorFor('Off', 0, 4, false, true, false, 'follow'), '');
+});
+
+test('stream-telemetry parses CN/EN context aria-labels, React fiber fallback, and formats rates honestly', () => {
+  const cn = streamTelemetry.parseContextAriaLabel('上下文 398.1k/1M token，已用 38%');
+  assert.equal(cn.usedTokens, 398100);
+  assert.equal(cn.windowTokens, 1000000);
+  assert.equal(cn.percentage, 38);
+
+  const en = streamTelemetry.parseContextAriaLabel('Context 158k of 512k tokens, 31% used');
+  assert.equal(en.usedTokens, 158000);
+  assert.equal(en.windowTokens, 512000);
+  assert.equal(en.percentage, 31);
+
+  // React fiber takes precedence over DOM attributes when present
+  const fakeBtn = {
+    __reactFiber$test: {
+      memoizedProps: {
+        usage: {
+          usedTokens: 158000,
+          windowTokens: 512000,
+          percentage: 31,
+          estimated: false,
+          rows: [
+            { name: 'System Prompt', tokens: 18000, deferred: false },
+            { name: 'Messages', tokens: 110000, deferred: false },
+            { name: 'Tool Results', tokens: 30000, deferred: false },
+            { name: 'MCP Schemas', tokens: 12000, deferred: true },
+          ],
+        },
+      },
+      return: null,
+    },
+    getAttribute(attr) {
+      if (attr === 'data-native-chat-context-usage') return '31';
+      if (attr === 'aria-label') return '上下文 158k/512k token，已用 31%';
+      return null;
+    },
+  };
+
+  const read = streamTelemetry.readContextUsageFromButton(fakeBtn);
+  assert.equal(read.source, 'fiber');
+  assert.equal(read.usedTokens, 158000);
+  assert.equal(read.windowTokens, 512000);
+  assert.equal(read.rows.length, 4);
+
+  const layers = streamTelemetry.computeLayerRatios(0.31, 512000, read.rows);
+  assert.equal(layers.fromRows, true);
+  assert.ok(layers.ratios[0] > 0 && layers.ratios[1] > layers.ratios[2]);
+
+  // Honest dash fallback for unmeasured telemetry
+  assert.equal(streamTelemetry.formatTps(null), '—');
+  assert.equal(streamTelemetry.formatTps(0), '—');
+  assert.equal(streamTelemetry.formatTps(121.84), '121.8 tok/s');
+  assert.equal(streamTelemetry.formatTtft(null), '—');
+  assert.equal(streamTelemetry.formatTtft(7.664), '7.66s');
+  assert.equal(streamTelemetry.formatTokensCompact(398100), '398k');
+  assert.equal(streamTelemetry.formatTokensCompact(1000000), '1M');
+});
+
+test('parseRateLimitsPayload normalizes real Antigravity, Claude, and Codex payloads and omits error buckets', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const payload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        {
+          label: 'Gemini Models · Five Hour',
+          usedPercent: 15,
+          resetsAt: '2026-12-08T13:10:00Z',
+        },
+        {
+          label: 'Gemini Models · Weekly',
+          usedPercent: 35,
+          resetsAt: '2026-12-12T18:00:00Z',
+        },
+        {
+          label: 'Claude and GPT models · Five Hour',
+          usedPercent: 20,
+          resetsAt: '2026-12-08T15:00:00Z',
+        },
+        {
+          label: 'Claude and GPT models · Weekly',
+          usedPercent: 40,
+          resetsAt: '2026-12-13T12:00:00Z',
+        },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      weekly: { usedPercent: 25, resetsAt: '2026-12-11T12:00:00Z' },
+    },
+    claude: {
+      status: 'unauthorized',
+      buckets: [{ label: 'Claude · Weekly', usedPercent: 10 }],
+    },
+  };
+
+  const groups = streamTelemetry.parseRateLimitsPayload(payload, now);
+  assert.equal(groups.length, 3, 'should include Gemini, Claude/GPT, and Codex while excluding unauthorized provider');
+  const gemini = groups.find((g) => g.key === 'gemini');
+  assert.ok(gemini);
+  assert.ok(Math.abs(gemini.windows['5h'].remaining - 0.85) < 1e-6);
+  assert.ok(Math.abs(gemini.windows.weekly.remaining - 0.65) < 1e-6);
+  assert.equal(streamTelemetry.formatDurationCompact(gemini.windows['5h'].resetInMs), '1h10m');
+  assert.equal(streamTelemetry.formatDurationCompact(gemini.windows.weekly.resetInMs), '4d6h');
+
+  const pickedClaude = streamTelemetry.chooseQuotaGroup(groups, 'Claude Opus 5.5');
+  assert.equal(pickedClaude.key, 'claude');
+
+  const emptyGroups = streamTelemetry.parseRateLimitsPayload({ antigravity: { status: 'error' } }, now);
+  assert.equal(emptyGroups.length, 0);
 });

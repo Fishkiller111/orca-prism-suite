@@ -17,6 +17,15 @@ export const VENDOR_MODULES = Object.freeze([
   'vendor/obsidian-prism/smooth-caret.js',
   'vendor/obsidian-prism/motion-engine.js',
   'vendor/obsidian-prism/dual-mascot-rig.js',
+  'vendor/obsidian-prism/vial-core.js',
+  'vendor/obsidian-prism/effort-visuals.js',
+]);
+
+export const RUNTIME_MODULES = Object.freeze([
+  'src/orca-stream-telemetry.js',
+  'src/orca-context-vial.js',
+  'src/orca-effort-slider.js',
+  'src/orca-prism-runtime.js',
 ]);
 
 export function readSourceFiles(rootDir = REPO_ROOT) {
@@ -24,21 +33,24 @@ export function readSourceFiles(rootDir = REPO_ROOT) {
     relPath,
     code: fs.readFileSync(path.join(rootDir, relPath), 'utf8'),
   }));
+  const runtimeSources = RUNTIME_MODULES.map((relPath) => ({
+    relPath,
+    code: fs.readFileSync(path.join(rootDir, relPath), 'utf8'),
+  }));
   const css = fs.readFileSync(path.join(rootDir, 'src', 'orca-prism.css'), 'utf8');
-  const runtime = fs.readFileSync(path.join(rootDir, 'src', 'orca-prism-runtime.js'), 'utf8');
-  return { vendorSources, css, runtime };
+  return { vendorSources, runtimeSources, css };
 }
 
 export function buildInjectBundle(userConfig = {}, opts = {}) {
   const rootDir = opts.rootDir || REPO_ROOT;
   const config = mergeConfig(userConfig);
-  const { vendorSources, css, runtime } = readSourceFiles(rootDir);
+  const { vendorSources, runtimeSources, css } = readSourceFiles(rootDir);
 
   const hash = crypto
     .createHash('sha256')
     .update(JSON.stringify(config))
     .update(css)
-    .update(runtime)
+    .update(runtimeSources.map((r) => r.code).join('\n'))
     .update(vendorSources.map((v) => v.code).join('\n'))
     .digest('hex')
     .slice(0, 16);
@@ -66,8 +78,10 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     parts.push(mod.code);
   }
 
-  parts.push('      /* --- src/orca-prism-runtime.js --- */');
-  parts.push(runtime);
+  for (const mod of runtimeSources) {
+    parts.push(`      /* --- ${mod.relPath} --- */`);
+    parts.push(mod.code);
+  }
   parts.push('    })(undefined, undefined, undefined);');
   parts.push('    if (typeof window.__orcaPrismMount !== "function") {');
   parts.push('      throw new Error("Orca Prism mount function missing after bundle evaluation");');
@@ -103,7 +117,31 @@ export function buildRemoveScript() {
   if (style) style.remove();
   const backdrop = document.getElementById("orca-prism-backdrop");
   if (backdrop) backdrop.remove();
+  const clickRipples = document.getElementById("orca-prism-click-ripples");
+  if (clickRipples) clickRipples.remove();
+  const pulseBar = document.getElementById("orca-prism-pulse-bar");
+  if (pulseBar) pulseBar.remove();
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());
+  document.querySelectorAll('[data-orca-prism-native-hidden]').forEach((n) => n.removeAttribute("data-orca-prism-native-hidden"));
+  document.querySelectorAll('[data-orca-prism-context-popover]').forEach((n) => {
+    n.removeAttribute("data-orca-prism-context-popover");
+    n.removeAttribute("data-pv-mode");
+    n.removeAttribute("data-pv-critical");
+  });
+  document.querySelectorAll('[data-orca-prism-model-popover]').forEach((n) => n.removeAttribute("data-orca-prism-model-popover"));
+  document.querySelectorAll('[data-orca-prism-effort-shell]').forEach((n) => n.removeAttribute("data-orca-prism-effort-shell"));
+  document.querySelectorAll('[data-orca-prism-effort-wrap]').forEach((n) => n.removeAttribute("data-orca-prism-effort-wrap"));
+  document.querySelectorAll('[data-orca-prism-effort-enhanced]').forEach((n) => {
+    n.removeAttribute("data-orca-prism-effort-enhanced");
+    n.removeAttribute("data-ces-max");
+    n.classList.remove("ces-ag-effort-row");
+  });
+  document.querySelectorAll('[data-orca-prism-ctx-styled]').forEach((n) => {
+    n.removeAttribute("data-orca-prism-ctx-styled");
+    n.removeAttribute("data-orca-ctx-warn");
+    n.removeAttribute("data-orca-ctx-empty");
+  });
+  document.querySelectorAll('[data-orca-prism-effort-tinted]').forEach((n) => n.removeAttribute("data-orca-prism-effort-tinted"));
   document.documentElement?.removeAttribute("data-orca-prism");
   return { removed: true, hadInstance };
 })();`;

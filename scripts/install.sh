@@ -62,7 +62,11 @@ if [ ! -f "$CONFIG_FILE" ]; then
   "smoothCaret": true,
   "streamFade": true,
   "glassmorphism": true,
-  "hideVideoWallpaper": true
+  "hideVideoWallpaper": true,
+  "contextVial": true,
+  "effortSlider": true,
+  "streamTelemetry": true,
+  "clickRipple": true
 }
 JSON
   echo "==> Wrote default config: $CONFIG_FILE"
