@@ -1,0 +1,17 @@
+{
+  "name": "orca-prism-suite",
+  "version": "1.0.0",
+  "description": "Lossless CDP-injected Obsidian Prism optical UI, glassmorphism, WebGL2 aurora/ASCII ripple matrix, 300Hz prism rim, and pixel dual mascots for Orca.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "orca-prism": "./bin/orca-prism.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs",
+    "smoke": "node tests/smoke-cdp.mjs"
+  }
+}

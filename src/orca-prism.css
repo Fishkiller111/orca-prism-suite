@@ -1,0 +1,515 @@
+/*
+ * Orca Prism Suite — Smoked Obsidian Optical UI & Motion Stylesheet
+ * Adapted from RMvdesi/obsidian-prism (GPL-3.0) for Orca native renderer DOM.
+ * All rules are scoped to html[data-orca-prism="on"] for 100% lossless teardown.
+ */
+
+html[data-orca-prism="on"] {
+  --op-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --op-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --op-bg-0: #09090B;
+  --op-bg-1: #0B0B0E;
+  --op-bg-2: #0E0E11;
+  --op-bg-3: #141418;
+  --op-bg-4: #1C1C22;
+
+  --op-hairline: rgba(218, 228, 255, 0.09);
+  --op-hairline-strong: rgba(218, 228, 255, 0.14);
+  --op-specular: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --op-specular-strong: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --op-shadow-card: 0 12px 32px -10px rgba(0, 0, 0, 0.72), 0 2px 8px -2px rgba(0, 0, 0, 0.52);
+  --op-shadow-dialog: 0 24px 56px -14px rgba(0, 0, 0, 0.84), 0 6px 18px -4px rgba(0, 0, 0, 0.6);
+  --op-blur: blur(16px) saturate(135%);
+
+  --ag-cs-accent: #669DF6;
+  --ag-cs-ripple-ink: #92949C;
+  --ag-cs-ripple-wave: #D6DAE4;
+  --ag-ambient-mul: 1;
+  --ag-accent-prism-mul: 1;
+  --ag-prism-strength: calc(var(--ag-ambient-mul, 1) * var(--ag-accent-prism-mul, 1));
+  --_lm: 1;
+
+  --ag-stream-f0: rgba(242, 242, 245, 0.18);
+  --ag-stream-f1: rgba(242, 242, 245, 0.42);
+  --ag-stream-f2: rgba(242, 242, 245, 0.66);
+  --ag-stream-f3: rgba(242, 242, 245, 0.85);
+  --ag-stream-f4: rgba(242, 242, 245, 0.94);
+
+  /* Smoked Obsidian palette override mapped onto Orca CSS tokens */
+  --background: #0B0B0E;
+  --app-canvas: #0B0B0E;
+  --shell-frame: #09090B;
+  --sidebar: rgba(9, 9, 11, 0.78);
+  --worktree-sidebar: rgba(9, 9, 11, 0.78);
+  --color-worktree-sidebar: rgba(9, 9, 11, 0.78);
+  --activity-bar-surface: rgba(9, 9, 11, 0.84);
+  --card: rgba(20, 20, 24, 0.74);
+  --popover: rgba(20, 21, 27, 0.86);
+  --dialog-surface: rgba(20, 21, 27, 0.88);
+  --floating-surface: rgba(20, 21, 27, 0.86);
+  --secondary: rgba(28, 28, 34, 0.78);
+  --muted: rgba(20, 20, 24, 0.72);
+  --border: rgba(218, 228, 255, 0.085);
+  --floating-border: rgba(218, 228, 255, 0.12);
+  --sidebar-border: rgba(218, 228, 255, 0.075);
+  --worktree-sidebar-border: rgba(218, 228, 255, 0.075);
+  --foreground: #F2F2F5;
+  --card-foreground: #F2F2F5;
+  --popover-foreground: #F2F2F5;
+  --muted-foreground: #8A8A98;
+  --primary: #669DF6;
+  --ring: rgba(102, 157, 246, 0.55);
+
+  --chat-canvas: transparent;
+  --chat-pane: transparent;
+  --chat-composer-surface: rgba(20, 21, 26, 0.78);
+  --chat-composer-border: rgba(218, 228, 255, 0.11);
+  --chat-user-surface: rgba(24, 26, 33, 0.72);
+  --chat-user-border: rgba(218, 228, 255, 0.09);
+  --chat-foreground: #ECECF1;
+  --chat-foreground-strong: #F7F7FA;
+}
+
+html[data-orca-prism="on"][data-ag-cs-palette="warm"] {
+  --op-bg-0: #10100F;
+  --op-bg-1: #141413;
+  --op-bg-2: #171614;
+  --op-bg-3: #1B1A18;
+  --op-bg-4: #24221F;
+  --op-hairline: rgba(245, 240, 230, 0.09);
+  --op-hairline-strong: rgba(245, 240, 230, 0.15);
+  --ag-cs-accent: #D97757;
+  --ag-cs-ripple-ink: #B4AEA2;
+  --ag-cs-ripple-wave: #D97757;
+  --background: #141413;
+  --app-canvas: #141413;
+  --shell-frame: #10100F;
+  --chat-composer-surface: rgba(27, 26, 24, 0.8);
+  --chat-composer-border: rgba(245, 240, 230, 0.12);
+}
+
+html[data-orca-prism="on"][data-ag-cs-theme="light"] {
+  --op-bg-0: #E8EEF6;
+  --op-bg-1: #F4F7FB;
+  --op-bg-2: #F8FAFD;
+  --op-bg-3: #FFFFFF;
+  --op-bg-4: #EDF3FB;
+  --op-hairline: rgba(15, 23, 42, 0.12);
+  --op-hairline-strong: rgba(15, 23, 42, 0.18);
+  --op-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --ag-cs-accent: #2563EB;
+  --ag-cs-ripple-ink: #556682;
+  --ag-cs-ripple-wave: #2563EB;
+  --ag-stream-f0: rgba(15, 23, 42, 0.18);
+  --ag-stream-f1: rgba(15, 23, 42, 0.42);
+  --ag-stream-f2: rgba(15, 23, 42, 0.66);
+  --ag-stream-f3: rgba(15, 23, 42, 0.85);
+  --ag-stream-f4: rgba(15, 23, 42, 0.94);
+}
+
+/* ============================================================================
+ * 1. Fullscreen Optical Backdrop (WebGL2 ASCII Ripple Matrix + Horizon Aurora)
+ * ============================================================================ */
+
+html[data-orca-prism="on"],
+html[data-orca-prism="on"] body {
+  background-color: var(--op-bg-1) !important;
+  color: var(--foreground);
+}
+
+html[data-orca-prism="on"] #root {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+  isolation: isolate;
+}
+
+html[data-orca-prism="on"] #orca-prism-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  background: radial-gradient(120% 85% at 50% 100%, rgba(28, 52, 110, 0.18), transparent 64%),
+              linear-gradient(180deg, var(--op-bg-0) 0%, var(--op-bg-1) 52%, var(--op-bg-2) 100%);
+}
+
+html[data-orca-prism="on"] #orca-prism-backdrop .ag-cs-brand-glow,
+html[data-orca-prism="on"] #orca-prism-backdrop .orca-prism-horizon-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+html[data-orca-prism="on"] #orca-prism-backdrop .ag-cs-ripple-canvas,
+html[data-orca-prism="on"] #orca-prism-backdrop .orca-prism-ripple-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+/* Conversation-scoped horizon aura host */
+html[data-orca-prism="on"] .ag-cs-conv-aura-host {
+  position: absolute !important;
+  inset: auto 0 0 0 !important;
+  height: 36% !important;
+  z-index: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+html[data-orca-prism="on"] .ag-cs-conv-glow {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+
+/* Suppress overlapping Orca video wallpaper by default to avoid double GPU cost */
+html[data-orca-prism="on"][data-orca-prism-hide-video="1"] .theme-background-video,
+html[data-orca-prism="on"][data-orca-prism-hide-video="1"] video.theme-background-video {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* ============================================================================
+ * 2. Translucent Shell Layers (let ASCII matrix & aurora breathe through)
+ * ============================================================================ */
+
+html[data-orca-prism="on"] .app-layout,
+html[data-orca-prism="on"] [data-shell-card],
+html[data-orca-prism="on"] [data-tab-group-body-id],
+html[data-orca-prism="on"] [data-native-chat-root],
+html[data-orca-prism="on"] .native-chat-pane-shell,
+html[data-orca-prism="on"] [data-terminal-chat-pane] {
+  background-color: transparent !important;
+}
+
+html[data-orca-prism="on"] [data-shell-card] {
+  border-color: var(--op-hairline) !important;
+  box-shadow: var(--op-specular) !important;
+}
+
+html[data-orca-prism="on"] [data-tab-group-body-id] {
+  background-color: rgba(11, 11, 14, 0.34) !important;
+}
+
+html[data-orca-prism="on"] [data-tab-group-strip-id] {
+  background-color: rgba(12, 13, 17, 0.72) !important;
+  border-bottom: 1px solid var(--op-hairline) !important;
+  box-shadow: var(--op-specular) !important;
+}
+
+/* Left Sidebar & Worktree Cards */
+html[data-orca-prism="on"] [data-app-left-column],
+html[data-orca-prism="on"] [data-sidebar-content-shell],
+html[data-orca-prism="on"] [data-worktree-sidebar-container] {
+  background-color: rgba(9, 9, 12, 0.76) !important;
+  border-color: var(--op-hairline) !important;
+}
+
+html[data-orca-prism="on"] [data-worktree-card-surface] {
+  background-color: rgba(20, 20, 25, 0.56) !important;
+  border: 1px solid rgba(218, 228, 255, 0.065) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 180ms ease, transform 140ms var(--op-ease-spring) !important;
+}
+
+html[data-orca-prism="on"] [data-worktree-card-surface]:hover {
+  background-color: rgba(28, 29, 36, 0.72) !important;
+  border-color: var(--op-hairline-strong) !important;
+}
+
+html[data-orca-prism="on"] [data-worktree-card-surface][data-worktree-card-active="true"],
+html[data-orca-prism="on"] [data-worktree-card-surface][data-worktree-card-selected="true"],
+html[data-orca-prism="on"] [data-worktree-card-active],
+html[data-orca-prism="on"] [data-worktree-card-selected] {
+  position: relative;
+  background-color: rgba(26, 29, 39, 0.76) !important;
+  background-image: radial-gradient(64% 130% at 0% 50%, rgba(102, 157, 246, 0.14), transparent 72%) !important;
+  border-color: rgba(218, 228, 255, 0.14) !important;
+  box-shadow: var(--op-specular-strong), 0 6px 20px -8px rgba(0, 0, 0, 0.68) !important;
+}
+
+/* Terminal workbench & xterm translucency with crisp readability */
+html[data-orca-prism="on"] [data-terminal-workbench-container],
+html[data-orca-prism="on"] .xterm,
+html[data-orca-prism="on"] .xterm-viewport {
+  background-color: rgba(10, 11, 15, 0.72) !important;
+}
+
+/* Right Sidebar */
+html[data-orca-prism="on"] [data-right-sidebar-panel] {
+  background-color: rgba(11, 11, 15, 0.72) !important;
+  border-color: var(--op-hairline) !important;
+}
+
+html[data-orca-prism="on"] [data-right-sidebar-panel-card] {
+  position: relative;
+  background-color: rgba(20, 21, 26, 0.72) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 45%) !important;
+  border: 1px solid var(--op-hairline) !important;
+  box-shadow: var(--op-specular), var(--op-shadow-card) !important;
+}
+
+/* ============================================================================
+ * 3. Smoked Glassmorphism Surfaces & Composer Card Unclipping
+ * ============================================================================ */
+
+html[data-orca-prism="on"] [data-native-chat-composer-scope],
+html[data-orca-prism="on"] [data-native-chat-dock] {
+  overflow: visible !important;
+}
+
+html[data-orca-prism="on"] .native-chat-composer-card {
+  position: relative !important;
+  contain: layout style !important;
+  overflow: visible !important;
+  background-color: rgba(18, 19, 24, 0.78) !important;
+  background-image: linear-gradient(176deg, rgba(255, 255, 255, 0.055) 0%, rgba(160, 185, 245, 0.02) 34%, rgba(10, 11, 16, 0.16) 100%) !important;
+  border: 1px solid rgba(218, 228, 255, 0.12) !important;
+  box-shadow: var(--op-specular-strong), 0 14px 36px -10px rgba(0, 0, 0, 0.78), 0 2px 10px -2px rgba(0, 0, 0, 0.56) !important;
+  transition: border-color 160ms ease, box-shadow 200ms ease, background-color 160ms ease !important;
+}
+
+html[data-orca-prism="on"] .native-chat-composer-card:focus-within {
+  border-color: rgba(130, 178, 255, 0.28) !important;
+  box-shadow: var(--op-specular-strong), 0 0 0 1px rgba(102, 157, 246, 0.16), 0 18px 44px -10px rgba(0, 0, 0, 0.84) !important;
+}
+
+/* Floating dialogs, popovers, toasts */
+html[data-orca-prism="on"] [role="dialog"],
+html[data-orca-prism="on"] [data-radix-popper-content-wrapper] > *,
+html[data-orca-prism="on"] [data-slot="popover-content"],
+html[data-orca-prism="on"] [data-toast-card] {
+  background-color: rgba(19, 20, 26, 0.82) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055), transparent 42%) !important;
+  border-color: var(--op-hairline-strong) !important;
+  box-shadow: var(--op-specular-strong), var(--op-shadow-dialog) !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-glass="on"] :is(
+  .native-chat-composer-card,
+  [role="dialog"],
+  [data-radix-popper-content-wrapper] > *,
+  [data-slot="popover-content"],
+  [data-toast-card],
+  [data-right-sidebar-panel-card],
+  [data-worktree-card-surface][data-worktree-card-active="true"],
+  [data-worktree-card-surface][data-worktree-card-selected="true"],
+  [data-tab-group-strip-id],
+  [data-app-left-column]
+) {
+  -webkit-backdrop-filter: var(--op-blur) !important;
+  backdrop-filter: var(--op-blur) !important;
+}
+
+/* ============================================================================
+ * 4. Prism 300Hz Rim Canvas
+ * ============================================================================ */
+
+html[data-orca-prism="on"] [data-ag-cs-prism-box="1"] {
+  isolation: isolate;
+}
+
+html[data-orca-prism="on"] [data-ag-cs-prism-box="1"] > .ag-cs-prism-rim-cv {
+  position: absolute !important;
+  inset: -1px !important;
+  width: calc(100% + 2px) !important;
+  height: calc(100% + 2px) !important;
+  box-sizing: border-box !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 7 !important;
+  opacity: calc(var(--ag-prism-strength) * var(--_lm));
+  transition: opacity 0.22s ease;
+}
+
+/* ============================================================================
+ * 5. Dual Pixel Mascot Stage (Crab + Cat on Composer Top-Right Rim)
+ * ============================================================================ */
+
+html[data-orca-prism="on"] .ag-cs-crab {
+  position: absolute;
+  right: 6px;
+  bottom: 100%;
+  z-index: 22;
+  width: 104px;
+  height: 72px;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.15s ease;
+}
+
+html[data-orca-prism="on"] .ag-cs-crab.ag-cs-dual-stage,
+html[data-orca-prism="on"] .ag-cs-dual-stage {
+  position: absolute !important;
+  inset-inline: 0 !important;
+  width: auto !important;
+  bottom: calc(100% - 9px) !important;
+  height: 84px !important;
+  z-index: 22 !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  overflow: visible !important;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 96px;
+  height: 84px;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  outline: 0;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor:is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 44px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.48), rgba(0, 0, 0, 0.18) 58%, transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor:is(:active, [data-direct="1"]) {
+  transition: none !important;
+  will-change: transform;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor:is(:active, [data-dragging="1"]) {
+  cursor: grabbing !important;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-canvas {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 84px;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mini-pile {
+  position: absolute;
+  left: 12px;
+  bottom: 1px;
+  height: 32px;
+  display: none;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 20;
+}
+
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mini-crab-canvas {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 40px;
+  height: 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transition: transform 0.1s linear;
+}
+
+/* Yield mascots below open modals/popovers */
+html[data-orca-prism="on"][data-modal-overlay-open="true"] .ag-cs-crab.ag-cs-dual-stage {
+  z-index: 6 !important;
+  pointer-events: none !important;
+}
+
+/* ============================================================================
+ * 6. Smooth Caret & Velvet Stream Feathering
+ * ============================================================================ */
+
+html[data-orca-prism="on"] [data-ag-cs-caret-host="1"] {
+  position: relative;
+}
+
+html[data-orca-prism="on"] [contenteditable="true"][data-ag-cs-smooth-caret="1"] {
+  caret-color: transparent !important;
+}
+
+html[data-orca-prism="on"] .ag-cs-smooth-caret {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--ag-cs-accent, #669DF6);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent);
+  pointer-events: none;
+  z-index: 12;
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 55ms cubic-bezier(0.22, 1, 0.36, 1), opacity 70ms ease;
+}
+
+html[data-orca-prism="on"] .ag-cs-smooth-caret[data-ag-cs-caret-visible="1"] {
+  opacity: 1;
+  visibility: visible;
+  animation: orca-prism-caret-blink 1.05s step-end infinite;
+}
+
+html[data-orca-prism="on"] .ag-cs-smooth-caret[data-ag-cs-caret-visible="1"][data-ag-cs-caret-typing="1"] {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes orca-prism-caret-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+::highlight(ag-stream-f0) { color: var(--ag-stream-f0); }
+::highlight(ag-stream-f1) { color: var(--ag-stream-f1); }
+::highlight(ag-stream-f2) { color: var(--ag-stream-f2); }
+::highlight(ag-stream-f3) { color: var(--ag-stream-f3); }
+::highlight(ag-stream-f4) { color: var(--ag-stream-f4); }
+
+/* ============================================================================
+ * 7. Reduced Motion & Off-Mode Safeguards
+ * ============================================================================ */
+
+html[data-orca-prism="on"][data-ag-cs-motion="off"] .ag-cs-smooth-caret,
+html[data-orca-prism="on"][data-ag-cs-motion="off"] .ag-cs-prism-rim-cv,
+html[data-orca-prism="on"][data-ag-cs-motion="off"] [data-worktree-card-surface] {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-orca-prism="on"][data-ag-cs-perf-mode="performance"] :is(
+  .native-chat-composer-card,
+  [role="dialog"],
+  [data-radix-popper-content-wrapper] > *,
+  [data-toast-card],
+  [data-right-sidebar-panel-card]
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

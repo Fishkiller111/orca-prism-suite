@@ -1,0 +1,36 @@
+Orca Prism Suite
+Copyright (C) 2026 Orca Prism Suite Contributors
+
+This project is licensed under the GNU General Public License v3.0 (GPL-3.0).
+See LICENSE and vendor/obsidian-prism/LICENSE for full license text.
+
+================================================================================
+Upstream Attribution: RMvdesi/obsidian-prism (GPL-3.0-only)
+================================================================================
+
+The optical, WebGL2 ripple/aurora, 300Hz prism rim, smooth caret, stream
+choreography, spring motion, and dual pixel mascot engines located in
+`vendor/obsidian-prism/` are derived from:
+
+  Obsidian Prism — https://github.com/RMvdesi/obsidian-prism
+  Copyright (C) 2026 RMvdesi
+  License: GNU General Public License v3.0 (GPL-3.0-only)
+
+See `vendor/obsidian-prism/THIRD_PARTY_NOTICES.md` for all upstream MIT
+attributions preserved from Obsidian Prism, including:
+  - 0DNANCY/agy-claude-style (MIT)
+  - wp3171216237/dsh-TUI (MIT)
+  - Nwflower/dsh-claude-style
+
+Modifications made to vendored files in `vendor/obsidian-prism/` (2026-12-08):
+  - `smooth-caret.js`: Added optional `editorSelector` parameter (defaulting to
+    the original selector) so Orca's `.native-chat-composer-card` Lexical /
+    contenteditable editors can be targeted without mutating host DOM testids.
+  - `prism-rim-canvas.js`: Extended the composer rim update check to recognize
+    Orca's `.native-chat-composer-card` class alongside `.surface-composer-card`
+    so mascot rim-light reflections synchronize with Orca's composer border.
+
+Non-Affiliation Notice:
+Orca Prism Suite is an independent open-source project and is not affiliated
+with or endorsed by Stably AI / Orca or Google LLC. It injects styles and
+runtime effects strictly over local CDP without modifying `/Applications/Orca.app`.
