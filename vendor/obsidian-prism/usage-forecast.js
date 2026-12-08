@@ -66,7 +66,7 @@
   });
 
   function isObj(v) {
-    return Boolean(v && typeof v === 'object');
+    return Boolean(v && typeof v === 'object' && !isArr(v));
   }
 
   function numOr(v) {
@@ -112,6 +112,7 @@
     if (/argon|wtu/.test(s)) return 'gemini-argon';
     if (/opencode/.test(s)) return 'opencode-go';
     if (/antigravity/.test(s)) return 'antigravity';
+    if (/gemini/.test(s) && /claude\s*\/\s*gpt|claude and gpt/.test(s)) return 'antigravity';
     if (/cursor/.test(s)) return 'cursor';
     if (/copilot/.test(s)) return 'copilot';
     if (/deepseek/.test(s)) return 'deepseek';
@@ -368,7 +369,7 @@
     var now = fin(Number(numOr(nowMs))) ? Number(numOr(nowMs)) : Date.now();
     var out = [];
 
-    function pushWindow(windows, bucket, fallbackKey, fallbackLabel) {
+    function pushWindow(windows, seenKeys, bucket, fallbackKey, fallbackLabel) {
       if (!isObj(bucket)) return;
       var rem = quotaRemaining(bucket);
       if (rem === null) return;
@@ -376,12 +377,16 @@
       var forecast = quotaForecast(bucket, wk, now);
       if (!forecast) return;
       var rawLbl = String(bucket.label || bucket.name || fallbackLabel || wk).trim();
+      var winMins = fin(Number(numOr(bucket.windowMinutes))) ? Number(numOr(bucket.windowMinutes)) : null;
+      var dedupKey = [rawLbl.toLowerCase(), wk, winMins || '', forecast.usedPercent, forecast.resetAtMs || ''].join('|');
+      if (seenKeys.has(dedupKey)) return;
+      seenKeys.add(dedupKey);
       windows.push({
         key: wk,
         label: rawLbl,
         remaining: forecast.remaining,
         usedPercent: forecast.usedPercent,
-        windowMinutes: fin(Number(numOr(bucket.windowMinutes))) ? Number(numOr(bucket.windowMinutes)) : null,
+        windowMinutes: winMins,
         resetsAt: bucket.resetsAt || bucket.resetAt || bucket.resetTime || null,
         resetInMs: forecast.resetInMs,
         forecast: forecast,
@@ -397,9 +402,10 @@
       }
 
       var windows = [];
+      var seenKeys = new Set();
       if (isArr(entry.buckets)) {
         for (var i = 0; i < entry.buckets.length; i += 1) {
-          pushWindow(windows, entry.buckets[i], '', '');
+          pushWindow(windows, seenKeys, entry.buckets[i], '', '');
         }
       }
       if (isArr(entry.groups)) {
@@ -408,45 +414,48 @@
           if (!isObj(g)) continue;
           var gw = isObj(g.windows) ? g.windows : g;
           if (gw['5h'] || gw.fiveHour || gw.five_hour) {
-            pushWindow(windows, gw['5h'] || gw.fiveHour || gw.five_hour, '5h', g.name || g.label || '5h');
+            pushWindow(windows, seenKeys, gw['5h'] || gw.fiveHour || gw.five_hour, '5h', g.name || g.label || '5h');
           }
           if (gw.weekly || gw.sevenDay || gw.seven_day) {
-            pushWindow(windows, gw.weekly || gw.sevenDay || gw.seven_day, 'weekly', g.name || g.label || 'Weekly');
+            pushWindow(windows, seenKeys, gw.weekly || gw.sevenDay || gw.seven_day, 'weekly', g.name || g.label || 'Weekly');
           }
         }
       }
-      if (isObj(entry.windows) && !isArr(entry.windows)) {
+      if (isObj(entry.windows)) {
         var wKeys = Object.keys(entry.windows);
         for (var wkIdx = 0; wkIdx < wKeys.length; wkIdx += 1) {
           var k = wKeys[wkIdx];
-          pushWindow(windows, entry.windows[k], k, k);
+          pushWindow(windows, seenKeys, entry.windows[k], k, k);
         }
       } else if (isArr(entry.windows)) {
         for (var wa = 0; wa < entry.windows.length; wa += 1) {
-          pushWindow(windows, entry.windows[wa], '', '');
+          pushWindow(windows, seenKeys, entry.windows[wa], '', '');
         }
       }
 
-      if (entry.fiveHour || entry.five_hour || entry.session) {
-        pushWindow(windows, entry.fiveHour || entry.five_hour || entry.session, '5h', '5h');
-      }
-      if (entry.weekly || entry.sevenDay || entry.seven_day) {
-        pushWindow(windows, entry.weekly || entry.sevenDay || entry.seven_day, 'weekly', 'Weekly');
-      }
-      if (entry.daily) {
-        pushWindow(windows, entry.daily, 'daily', 'Daily');
-      }
-      if (entry.monthly) {
-        pushWindow(windows, entry.monthly, 'monthly', 'Monthly');
-      }
-      if (entry.primary) {
-        pushWindow(windows, entry.primary, '5h', 'Primary');
-      }
-      if (entry.secondary) {
-        pushWindow(windows, entry.secondary, 'weekly', 'Secondary');
-      }
-      if (windows.length === 0 && quotaRemaining(entry) !== null) {
-        pushWindow(windows, entry, entry.window || 'weekly', entry.label || providerDisplayName(providerKey));
+      // Only fall back to top-level alias windows if structured buckets/groups/windows yielded none
+      if (windows.length === 0) {
+        if (entry.fiveHour || entry.five_hour || entry.session) {
+          pushWindow(windows, seenKeys, entry.fiveHour || entry.five_hour || entry.session, '5h', '5h');
+        }
+        if (entry.weekly || entry.sevenDay || entry.seven_day) {
+          pushWindow(windows, seenKeys, entry.weekly || entry.sevenDay || entry.seven_day, 'weekly', 'Weekly');
+        }
+        if (entry.daily) {
+          pushWindow(windows, seenKeys, entry.daily, 'daily', 'Daily');
+        }
+        if (entry.monthly) {
+          pushWindow(windows, seenKeys, entry.monthly, 'monthly', 'Monthly');
+        }
+        if (entry.primary) {
+          pushWindow(windows, seenKeys, entry.primary, '5h', 'Primary');
+        }
+        if (entry.secondary) {
+          pushWindow(windows, seenKeys, entry.secondary, 'weekly', 'Secondary');
+        }
+        if (windows.length === 0 && quotaRemaining(entry) !== null) {
+          pushWindow(windows, seenKeys, entry, entry.window || 'weekly', entry.label || providerDisplayName(providerKey));
+        }
       }
 
       if (windows.length === 0) return;

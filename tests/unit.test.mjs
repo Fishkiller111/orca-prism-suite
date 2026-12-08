@@ -56,6 +56,7 @@ import { acquireDaemonLock } from '../src/daemon.mjs';
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
 const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
 const usageForecast = loadUmdModule('vendor/obsidian-prism/usage-forecast.js');
+const usagePanel = loadUmdModule('src/orca-usage-panel.js');
 const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
 
 test('isEligibleOrcaTarget accepts only Orca renderer index/space/popout pages', () => {
@@ -510,4 +511,54 @@ test('usageComponent config default, bundle wiring, and remove script cleanup', 
   assert.ok(removeScript.includes('data-orca-prism-usage-chip'), 'remove script must strip usage chip attrs');
   assert.ok(removeScript.includes('data-orca-prism-usage-menu'), 'remove script must strip usage menu attrs');
   assert.ok(removeScript.includes('data-orca-prism-pace'), 'remove script must strip pace attrs');
+});
+
+test('real-Orca compatibility: array skip, Antigravity buckets+session dedup, and dual-pool provider key', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const HOUR = 3600_000;
+  const DAY = 86400_000;
+
+  // 1. Dual-pool Antigravity status bar chip must classify as 'antigravity', NOT 'claude'
+  assert.equal(
+    usagePanel.inferProviderKey('Gemini82% 5h·65% 周Claude/GPT100% 5h·100% 周'),
+    'antigravity'
+  );
+  assert.equal(
+    usagePanel.inferProviderKey('Gemini 82% · Claude and GPT models 100%'),
+    'antigravity'
+  );
+  assert.equal(
+    usageForecast.normalizeProviderKey('Gemini82% 5h·65% 周Claude/GPT100% 5h·100% 周'),
+    'antigravity'
+  );
+  // Standalone Claude still classifies as 'claude'
+  assert.equal(usagePanel.inferProviderKey('Claude Pro'), 'claude');
+
+  // 2. Live rateLimits payload with array metadata & duplicate top-level session/weekly aliases
+  const livePayload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { label: 'Gemini Models · Five Hour', usedPercent: 18, windowMinutes: 300, resetsAt: new Date(now + 2 * HOUR).toISOString() },
+        { label: 'Gemini Models · Weekly', usedPercent: 35, windowMinutes: 10080, resetsAt: new Date(now + 4 * DAY).toISOString() },
+        { label: 'Claude and GPT models · Five Hour', usedPercent: 0, windowMinutes: 300, resetsAt: new Date(now + 4 * HOUR).toISOString() },
+        { label: 'Claude and GPT models · Weekly', usedPercent: 0, windowMinutes: 10080, resetsAt: new Date(now + 6 * DAY).toISOString() },
+      ],
+      // Duplicate top-level aliases present in live Orca payloads
+      session: { usedPercent: 18, windowMinutes: 300, resetsAt: new Date(now + 2 * HOUR).toISOString() },
+      weekly: { usedPercent: 35, windowMinutes: 10080, resetsAt: new Date(now + 4 * DAY).toISOString() },
+    },
+    antigravityAccounts: [
+      { email: 'user@example.com', usedPercent: 18 },
+    ],
+    inactiveClaudeAccounts: [
+      { email: 'inactive@example.com', usedPercent: 0 },
+    ],
+    inactiveCodexAccounts: [],
+  };
+
+  const snaps = usageForecast.extractProviderSnapshots(livePayload, now);
+  assert.equal(snaps.length, 1, 'array metadata fields must be skipped');
+  assert.equal(snaps[0].provider, 'antigravity');
+  assert.equal(snaps[0].windows.length, 4, 'Antigravity top-level session/weekly aliases must not duplicate 4 buckets');
 });

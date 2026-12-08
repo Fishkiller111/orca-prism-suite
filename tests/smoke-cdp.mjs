@@ -257,9 +257,9 @@ function buildOrcaFixtureHtml() {
     .ur-tab-btn.bg-background { background: rgba(255,255,255,0.1); color: #f2f2f5; }
     .ur-card-item { cursor: pointer; }
     [data-usage-mode] { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-    .ur-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ur-card-title { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
-    .size-5 { width: 20px; height: 20px; }
+    .ur-card-hd { display: flex; align-items: center; gap: 10px; }
+    .ur-card-title { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
+    .size-5 { width: 20px; height: 20px; flex-shrink: 0; }
     .rounded-md { border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); }
     .ur-plan { font-size: 10.5px; color: #8a8a98; font-weight: 400; }
     [data-usage-reset] { font-size: 11px; color: #9a9ca9; font-family: ui-monospace, Menlo, monospace; }
@@ -434,11 +434,11 @@ function buildOrcaFixtureHtml() {
     <div class="ur-card-item" role="menuitem" id="usage-row-codex">
       <div data-usage-mode="verbose">
         <div class="ur-card-hd">
-          <div class="ur-card-title">
-            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="#34d399" stroke-width="1.5"/></svg></span>
+          <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="#34d399" stroke-width="1.5"/></svg></span>
+          <span class="ur-card-title">
             <span>Codex</span>
             <span class="ur-plan">Pro</span>
-          </div>
+          </span>
           <span data-usage-reset>3d 19h</span>
         </div>
         <div data-usage-window="weekly">
@@ -451,11 +451,11 @@ function buildOrcaFixtureHtml() {
     <div class="ur-card-item" role="menuitem" id="usage-row-antigravity">
       <div data-usage-mode="verbose">
         <div class="ur-card-hd">
-          <div class="ur-card-title">
-            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 10,6 14.5,8 10,10 8,14.5 6,10 1.5,8 6,6" fill="#60a5fa"/></svg></span>
-            <span>Antigravity · Gemini</span>
-            <span class="ur-plan">Ultra</span>
-          </div>
+          <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 10,6 14.5,8 10,10 8,14.5 6,10 1.5,8 6,6" fill="#60a5fa"/></svg></span>
+          <span class="ur-card-title">
+            <span>Antigravity</span>
+            <span class="ur-plan">Gemini · Claude/GPT</span>
+          </span>
           <span data-usage-reset>1h 10m</span>
         </div>
         <div data-usage-window="5h">
@@ -472,11 +472,11 @@ function buildOrcaFixtureHtml() {
     <div class="ur-card-item" role="menuitem" id="usage-row-cursor">
       <div data-usage-mode="verbose">
         <div class="ur-card-hd">
-          <div class="ur-card-title">
-            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="#a78bfa" stroke-width="1.5"/></svg></span>
+          <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5L8 2Z" stroke="#a78bfa" stroke-width="1.5"/></svg></span>
+          <span class="ur-card-title">
             <span>Cursor</span>
             <span class="ur-plan">Pro</span>
-          </div>
+          </span>
           <span data-usage-reset>已耗尽</span>
         </div>
         <div data-usage-window="monthly">
@@ -489,10 +489,10 @@ function buildOrcaFixtureHtml() {
     <div class="ur-card-item" role="menuitem" id="usage-row-claude">
       <div data-usage-mode="verbose">
         <div class="ur-card-hd">
-          <div class="ur-card-title">
-            <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2V14M2 8H14" stroke="#f59e0b" stroke-width="1.4"/></svg></span>
+          <span class="size-5 rounded-md"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2V14M2 8H14" stroke="#f59e0b" stroke-width="1.4"/></svg></span>
+          <span class="ur-card-title">
             <span>Claude</span>
-          </div>
+          </span>
           <span class="ur-signin-badge">Sign in</span>
         </div>
       </div>
@@ -573,7 +573,13 @@ function buildOrcaFixtureHtml() {
             { label: 'Claude and GPT models · Five Hour', usedPercent: 22, windowMinutes: 300, resetsAt: new Date(now + 7200000).toISOString() },
             { label: 'Claude and GPT models · Weekly', usedPercent: 40, windowMinutes: 10080, resetsAt: new Date(now + 216000000).toISOString() },
           ],
+          // Live Orca includes duplicate top-level session/weekly aliases alongside buckets
+          session: { usedPercent: 15, windowMinutes: 300, resetsAt: new Date(now + 4200000).toISOString() },
+          weekly: { usedPercent: 35, windowMinutes: 10080, resetsAt: new Date(now + 367200000).toISOString() },
         },
+        antigravityAccounts: [{ email: 'active@example.com', usedPercent: 15 }],
+        inactiveClaudeAccounts: [{ email: 'inactive@example.com', usedPercent: 0 }],
+        inactiveCodexAccounts: [],
         cursor: {
           status: 'ok',
           monthly: { usedPercent: 100, windowMinutes: 43200 },
@@ -1086,11 +1092,16 @@ async function main() {
       const hudRect = hud?.getBoundingClientRect?.();
       const cards = Array.from(menu?.querySelectorAll('[data-orca-prism-usage-card="1"]') || []).map((c) => {
         const modeEl = c.querySelector('[data-usage-mode]');
+        const iconBox = c.querySelector('.size-5.rounded-md');
+        const titleBox = c.querySelector('.ur-card-title');
         return {
           id: c.id,
           provider: c.getAttribute('data-orca-prism-provider'),
           pace: modeEl?.getAttribute('data-orca-prism-pace') || null,
           paceLabel: modeEl?.getAttribute('data-orca-prism-pace-label') || null,
+          iconBoxStamped: Boolean(iconBox?.hasAttribute('data-orca-prism-usage-card-title') || iconBox?.hasAttribute('data-orca-prism-pace')),
+          titleBoxStamped: titleBox?.getAttribute('data-orca-prism-usage-card-title') === '1',
+          titleBoxPace: titleBox?.getAttribute('data-orca-prism-pace') || null,
           textPreserved: Boolean((c.textContent || '').trim().length > 0),
         };
       });
@@ -1103,6 +1114,7 @@ async function main() {
         cards,
         hudExists: Boolean(hud),
         hudVisible: hud?.getAttribute('data-visible'),
+        hudPointerEvents: hud ? getComputedStyle(hud).pointerEvents : null,
         hudStatus: hud?.getAttribute('data-status'),
         hudCriticalText: hud?.querySelector('.orca-uh-critical')?.textContent || '',
         hudPillCount: hud?.querySelectorAll('.orca-uh-pill').length || 0,
@@ -1124,13 +1136,19 @@ async function main() {
     const agCard = usageMenuReport.cards.find((c) => c.id === 'usage-row-antigravity');
     const claudeCard = usageMenuReport.cards.find((c) => c.id === 'usage-row-claude');
     assert.equal(codexCard?.pace, 'exhaust', 'Codex 96% weekly used must forecast exhaust');
-    assert.equal(agCard?.pace, 'ok', 'Antigravity Gemini healthy quota must forecast ok');
+    assert.equal(agCard?.pace, 'ok', 'Antigravity dual-pool healthy quota must forecast ok');
     assert.equal(claudeCard?.pace, null, 'Unavailable Sign-in Claude row must NOT get fabricated pace badge');
+    assert.ok(usageMenuReport.cards.every((c) => !c.iconBoxStamped), '20x20 square icon box must NEVER be stamped as title/pace target');
+    assert.equal(codexCard?.titleBoxStamped, true, 'Codex title wrapper must receive card-title stamp');
+    assert.equal(codexCard?.titleBoxPace, 'exhaust', 'Codex title wrapper must receive pace pill');
+    assert.equal(agCard?.titleBoxStamped, true, 'Antigravity title wrapper must receive card-title stamp');
+    assert.equal(agCard?.titleBoxPace, 'ok', 'Antigravity title wrapper must receive pace pill');
     assert.ok(usageMenuReport.cards.every((c) => c.textPreserved), 'Original React text content must remain intact');
 
     assert.equal(usageMenuReport.hudExists, true, 'Docked Starfield HUD must mount');
     assert.equal(usageMenuReport.hudVisible, '1', 'Docked Starfield HUD must be visible while menu is open');
-    assert.ok(usageMenuReport.hudPillCount >= 2, 'HUD must render active metered provider mini-pills');
+    assert.equal(usageMenuReport.hudPointerEvents, 'none', 'Starfield HUD must use pointer-events: none to avoid Radix DismissableLayer conflicts');
+    assert.equal(usageMenuReport.hudPillCount, 3, 'HUD must show exactly 3 active providers (skipping array metadata)');
     assert.ok(usageMenuReport.hudRect && usageMenuReport.menuRect, 'HUD and Menu rects must exist');
     assert.ok(
       usageMenuReport.hudRect.bottom <= usageMenuReport.menuRect.top + 2,

@@ -57,6 +57,7 @@
   var MORE_TEXT_RE = /^\+\d+$/;
   var UNAVAIL_TEXT_RE = /not\s*checked|sign\s*in|unauthenticated|unauthorized|unavailable|未检查|未登录|登录|不可用|连接失败/i;
   var TAB_WORD_RE = /^(?:detailed|compact|详细|精简)$/i;
+  var USAGE_DIALOG_HEADING_RE = /usage\s*details|account\s*usage|codex\s*usage|claude\s*usage|rate\s*limit|使用量|用量明细|配额/i;
 
   var KNOWN_PROVIDERS = [
     'opencode-go',
@@ -129,6 +130,7 @@
     if (!s) return '';
     if (/opencode/.test(s)) return 'opencode-go';
     if (/antigravity/.test(s)) return 'antigravity';
+    if (/gemini/.test(s) && /claude\s*\/\s*gpt|claude and gpt/.test(s)) return 'antigravity';
     if (/cursor/.test(s)) return 'cursor';
     if (/copilot/.test(s)) return 'copilot';
     if (/deepseek/.test(s)) return 'deepseek';
@@ -412,21 +414,78 @@
       }, 60000);
     }
 
+    function isPureIconWrapper(el) {
+      if (!el || el.nodeType !== 1) return false;
+      var txt = (el.textContent || '').trim();
+      if (txt.length > 0) return false;
+      var cls = String(el.className || '');
+      if (/\bsize-5\b|\brounded-md\b/.test(cls) && el.querySelector('svg, img')) return true;
+      return Boolean(el.querySelector('svg, img'));
+    }
+
+    function pickCardTitleTarget(headEl) {
+      if (!headEl || headEl.nodeType !== 1) return null;
+      var kids = Array.from(headEl.children);
+      for (var i = 0; i < kids.length; i += 1) {
+        var ch = kids[i];
+        if (!ch || ch.nodeType !== 1) continue;
+        if (ch.hasAttribute('data-usage-reset') || ch.hasAttribute('data-usage-refresh')) continue;
+        if (ch.tagName === 'BUTTON' || ch.getAttribute('role') === 'button') continue;
+        if (isPureIconWrapper(ch)) continue;
+        var txt = (ch.textContent || '').trim();
+        if (!txt) continue;
+        if (i === kids.length - 1 && kids.length >= 2 && (ch.querySelector('[data-usage-reset]') || UNAVAIL_TEXT_RE.test(txt))) {
+          continue;
+        }
+        var hasInnerBtn = Boolean(ch.querySelector('button, [role="button"], [data-usage-refresh]'));
+        if (hasInnerBtn) {
+          var innerKids = Array.from(ch.children);
+          for (var j = 0; j < innerKids.length; j += 1) {
+            var ik = innerKids[j];
+            if (ik.tagName === 'BUTTON' || ik.getAttribute('role') === 'button' || ik.hasAttribute('data-usage-refresh')) {
+              break;
+            }
+            if (isPureIconWrapper(ik)) continue;
+            if ((ik.textContent || '').trim().length > 0) return ik;
+          }
+        }
+        return ch;
+      }
+      return headEl;
+    }
+
+    function isUsageFocusedDialog(dlg) {
+      if (!dlg) return false;
+      if (dlg.querySelector('[data-usage-display-toggle], [data-usage-mode]')) return true;
+      var r = dlg.getBoundingClientRect?.();
+      if (r && r.width > 0 && r.width <= 680) return true;
+      var headings = dlg.querySelectorAll('h1, h2, h3, [data-slot="dialog-title"], [role="heading"]');
+      for (var i = 0; i < headings.length; i += 1) {
+        if (USAGE_DIALOG_HEADING_RE.test((headings[i].textContent || '').trim())) return true;
+      }
+      return false;
+    }
+
     function findSnapshotForProvider(providerKey, rowText) {
       if (!providerSnapshots.length) return null;
       var k = String(providerKey || '').toLowerCase();
       var txt = String(rowText || '').toLowerCase();
 
-      // 1. Sub-pool match inside Antigravity when row explicitly scopes to Gemini or Claude/GPT
+      // 1. Sub-pool match inside Antigravity (or full combined pool when row lists both Gemini and Claude/GPT)
       var ag = providerSnapshots.find(function (s) {
         return s.provider === 'antigravity' || s.rawKey.toLowerCase() === 'antigravity';
       });
       if (ag && ag.windows && ag.windows.length > 0) {
-        if ((k === 'gemini' || (k === 'antigravity' && /gemini/.test(txt) && !/claude|gpt/.test(txt)))) {
+        var hasGeminiTxt = /gemini/.test(txt);
+        var hasClaudeGptTxt = /claude\s*\/\s*gpt|claude and gpt|\bclaude\b/.test(txt);
+        if (k === 'antigravity' && hasGeminiTxt && hasClaudeGptTxt) {
+          return ag;
+        }
+        if (k === 'gemini' || (k === 'antigravity' && hasGeminiTxt && !hasClaudeGptTxt)) {
           var gemWins = ag.windows.filter(function (w) { return /gemini/i.test(w.label); });
           if (gemWins.length > 0) return buildSubSnapshot('gemini', 'Gemini', gemWins);
         }
-        if ((k === 'claude' && /gpt|antigravity/.test(txt)) || /claude\s*\/\s*gpt|claude and gpt/.test(txt)) {
+        if ((k === 'claude' && /gpt|antigravity/.test(txt)) || (!hasGeminiTxt && /claude\s*\/\s*gpt|claude and gpt/.test(txt))) {
           var clWins = ag.windows.filter(function (w) { return /claude|gpt/i.test(w.label); });
           if (clWins.length > 0) return buildSubSnapshot('claude', 'Claude / GPT', clWins);
         }
@@ -713,18 +772,13 @@
         }
         setStamp(cardEl, 'data-orca-prism-usage-warn', String(maxWarn));
 
-        // Stamp header & title targets so CSS renders inline pace badge cleanly without overlapping right-side reset text
+        // Stamp header & title targets so CSS renders inline pace badge cleanly beside title (skipping icon box!)
         var headEl = modeEl.firstElementChild;
         var titleTarget = null;
         if (headEl && !headEl.hasAttribute('data-usage-window')) {
           setStamp(headEl, 'data-orca-prism-usage-card-head', '1');
-          var firstChild = headEl.firstElementChild;
-          if (firstChild && !firstChild.hasAttribute('data-usage-reset') && firstChild !== headEl.lastElementChild) {
-            titleTarget = firstChild;
-          } else {
-            titleTarget = headEl;
-          }
-          setStamp(titleTarget, 'data-orca-prism-usage-card-title', '1');
+          titleTarget = pickCardTitleTarget(headEl);
+          if (titleTarget) setStamp(titleTarget, 'data-orca-prism-usage-card-title', '1');
         }
 
         // Honest real-data pace forecast ONLY from live window.api.rateLimits snapshot
@@ -788,13 +842,17 @@
         });
       }
 
-      // 3. Account Usage Dialogs / Settings Stats cards containing usage bars
+      // 3. Compact usage-focused dialogs (always style usage bars inside any visible dialog/pane)
       var dialogs = doc.querySelectorAll('[data-slot="dialog-content"], [role="dialog"]');
       for (var d = 0; d < dialogs.length; d += 1) {
         var dlg = dialogs[d];
         if (!isElementVisible(dlg)) continue;
         if (!dlg.querySelector('[data-usage-bar]')) continue;
-        setStamp(dlg, 'data-orca-prism-usage-dialog', '1');
+        if (isUsageFocusedDialog(dlg)) {
+          setStamp(dlg, 'data-orca-prism-usage-dialog', '1');
+        } else {
+          clearStampsOn(dlg, ['data-orca-prism-usage-dialog']);
+        }
         var dlgRem = detectRemainingMode(dlg, true);
         dlg.querySelectorAll('[data-usage-bar="true"], [data-usage-bar]').forEach(function (bar) {
           var rowProv = inferProviderFromElement(bar.closest('[data-usage-mode], [data-usage-window], section, article, div'));

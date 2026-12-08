@@ -2018,7 +2018,7 @@ html[data-orca-prism="on"] #orca-prism-usage-hud {
   color: #eef1f7 !important;
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Segoe UI", sans-serif !important;
   font-variant-numeric: tabular-nums !important;
-  pointer-events: auto !important;
+  pointer-events: none !important;
   user-select: none !important;
   animation: orca-usage-hud-in 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
