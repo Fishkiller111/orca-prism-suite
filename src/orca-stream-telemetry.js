@@ -557,6 +557,51 @@
     }) || null;
   }
 
+  var RUNNING_SELECTOR = [
+    '[data-native-chat-critical-action="stop"]',
+    '[data-native-chat-loading-cue]',
+    '[data-native-chat-turn-activity]',
+    '[data-testid="input-cancel-button"]',
+    '[data-testid="stop-button"]',
+  ].join(', ');
+
+  var MAX_CURVE_SAMPLES = 48;
+  var MAX_TURN_HISTORY = 5;
+  var CURVE_SAMPLE_INTERVAL_MS = 150;
+
+  function readActiveModelLabel(doc) {
+    if (!doc || typeof doc.querySelector !== 'function') return null;
+    var trigger =
+      doc.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]:not([data-orca-pb-part])') ||
+      doc.querySelector('[data-composer-control="model"] button:not([data-orca-pb-part])') ||
+      doc.querySelector('[data-testid="model-selector-trigger"]');
+    if (!trigger) return null;
+
+    var labelRoot = trigger.querySelector('[data-composer-label="true"]') || trigger;
+    var spans = Array.from(labelRoot.querySelectorAll('span')).filter(function (s) {
+      return s.children.length === 0 && (s.textContent || '').trim().length > 0;
+    });
+
+    var name = '';
+    var effort = '';
+    if (spans.length >= 2) {
+      name = (spans[0].textContent || '').trim();
+      effort = (spans[1].textContent || '').trim();
+    } else {
+      var raw = (labelRoot.textContent || trigger.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ');
+      var effRe = /\b(XHigh|Extra|Max|High|Medium|Low|Minimal|Off)\b/i;
+      var m = effRe.exec(raw);
+      if (m) {
+        effort = m[1];
+        name = raw.replace(effRe, '').replace(/[()]/g, '').trim();
+      } else {
+        name = raw;
+      }
+    }
+    var display = name && effort ? name + ' (' + effort + ')' : name || effort;
+    return display || null;
+  }
+
   function createStreamTelemetryTracker(options) {
     var opts = options || {};
     var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
@@ -565,29 +610,41 @@
     var onTokenBurst = typeof opts.onTokenBurst === 'function' ? opts.onTokenBurst : null;
 
     var destroyed = false;
-    var nowMs = function () {
-      return typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
-    };
+    var nowMs =
+      typeof opts.nowFn === 'function'
+        ? opts.nowFn
+        : function () {
+            return typeof performance !== 'undefined' && typeof performance.now === 'function'
+              ? performance.now()
+              : Date.now();
+          };
 
     var state = {
       streaming: false,
       tps: null,
       latestTps: null,
+      peakTps: null,
       ttftSeconds: null,
+      durationSeconds: null,
       measuredTokens: 0,
       exactTokens: false,
+      activeModel: null,
       turnsMeasured: 0,
     };
 
     var turnActive = false;
+    var turnSeq = 0;
     var turnStartMs = 0;
     var firstTokenMs = null;
     var baselineTokens = 0;
     var lastDeltaTokens = 0;
-    var samples = [];
+    var windowSamples = [];
+    var curveSamples = [];
+    var lastCurveSampleAt = 0;
+    var turnHistory = [];
+    var prevCompleted = null;
     var sampleTimer = 0;
+    var heartbeatTimer = 0;
     var rootObserver = null;
     var observedRoot = null;
     var bodyObserver = null;
@@ -595,6 +652,15 @@
     function emit() {
       if (destroyed) return;
       if (onUpdate) safe(function () { onUpdate(getSnapshot()); });
+    }
+
+    function isNodeVisible(el) {
+      if (!el || !el.isConnected) return false;
+      if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+      if (el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+      if (el.offsetParent !== undefined && el.offsetParent !== null) return true;
+      var r = el.getBoundingClientRect?.();
+      return Boolean(r && r.width > 4 && r.height > 4);
     }
 
     function isRootVisible(el) {
@@ -619,24 +685,76 @@
 
     function isRootWorking(chatRoot) {
       if (!chatRoot) return false;
-      if (chatRoot.getAttribute('data-native-chat-working') === 'true') return true;
-      if (chatRoot.getAttribute('data-native-chat-working') === 'false') return false;
-      var stopBtn = chatRoot.querySelector('[data-native-chat-critical-action="stop"]');
-      return Boolean(stopBtn && !stopBtn.hidden && stopBtn.offsetParent !== null);
+      var explicit = chatRoot.getAttribute?.('data-native-chat-working');
+      if (explicit === 'true') return true;
+      if (explicit === 'false') return false;
+      var cues = chatRoot.querySelectorAll ? chatRoot.querySelectorAll(RUNNING_SELECTOR) : [];
+      for (var i = 0; i < cues.length; i += 1) {
+        if (isNodeVisible(cues[i])) return true;
+      }
+      return false;
+    }
+
+    function stopTimers() {
+      if (sampleTimer) {
+        clearTimeout(sampleTimer);
+        sampleTimer = 0;
+      }
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = 0;
+      }
+    }
+
+    function pushCurveSample(elapsedMs, tpsVal, now) {
+      if (!isFiniteNum(tpsVal) || tpsVal <= 0) return;
+      curveSamples.push({
+        t: Math.max(0, Math.round(elapsedMs)),
+        tps: Number(tpsVal.toFixed(2)),
+      });
+      if (curveSamples.length > MAX_CURVE_SAMPLES) {
+        curveSamples.shift();
+      }
+      lastCurveSampleAt = now;
     }
 
     function beginTurn(chatRoot) {
       var rootEl = chatRoot || findActiveChatRoot();
+      prevCompleted = {
+        latestTps: state.latestTps,
+        peakTps: state.peakTps,
+        ttftSeconds: state.ttftSeconds,
+        durationSeconds: state.durationSeconds,
+        measuredTokens: state.measuredTokens,
+        exactTokens: state.exactTokens,
+        curveSamples: curveSamples.slice(),
+      };
       turnActive = true;
       turnStartMs = nowMs();
       firstTokenMs = null;
       lastDeltaTokens = 0;
-      samples = [];
+      windowSamples = [];
+      curveSamples = [];
+      lastCurveSampleAt = 0;
       baselineTokens = estimateTextTokens(readTranscriptText(rootEl));
       state.streaming = true;
       state.tps = null;
+      state.peakTps = null;
+      state.ttftSeconds = null;
+      state.durationSeconds = null;
       state.measuredTokens = 0;
       state.exactTokens = false;
+      state.activeModel = readActiveModelLabel(doc) || state.activeModel;
+
+      if (!heartbeatTimer) {
+        heartbeatTimer = setInterval(function () {
+          if (destroyed || !turnActive) {
+            stopTimers();
+            return;
+          }
+          sampleProgress(observedRoot);
+        }, 200);
+      }
       emit();
     }
 
@@ -645,6 +763,9 @@
       var rootEl = chatRoot || observedRoot || findActiveChatRoot();
       if (!rootEl) return;
       var now = nowMs();
+      var detectedModel = readActiveModelLabel(doc);
+      if (detectedModel) state.activeModel = detectedModel;
+
       var currentTokens = estimateTextTokens(readTranscriptText(rootEl));
       var deltaTokens = Math.max(0, currentTokens - baselineTokens);
 
@@ -656,26 +777,27 @@
         var tokenGain = deltaTokens - lastDeltaTokens;
         lastDeltaTokens = deltaTokens;
         state.measuredTokens = Math.round(deltaTokens);
+        state.durationSeconds = Math.max(0.05, (now - firstTokenMs) / 1000);
 
-        samples.push({ t: now, tokens: deltaTokens });
+        windowSamples.push({ t: now, tokens: deltaTokens });
         // Retain ~2.2s rolling window for responsive instantaneous throughput
         var cutoff = now - 2200;
-        while (samples.length > 2 && samples[0].t < cutoff) {
-          samples.shift();
+        while (windowSamples.length > 2 && windowSamples[0].t < cutoff) {
+          windowSamples.shift();
         }
 
         var instTps = null;
-        if (samples.length >= 2) {
-          var first = samples[0];
+        if (windowSamples.length >= 2) {
+          var first = windowSamples[0];
           var dtSec = (now - first.t) / 1000;
           var dTok = deltaTokens - first.tokens;
-          if (dtSec >= 0.08 && dTok > 0) {
+          if (dtSec >= 0.06 && dTok > 0) {
             instTps = dTok / dtSec;
           }
         }
         if (instTps === null && firstTokenMs !== null) {
           var elapsed = (now - firstTokenMs) / 1000;
-          if (elapsed >= 0.08) {
+          if (elapsed >= 0.06) {
             instTps = deltaTokens / elapsed;
           }
         }
@@ -684,11 +806,19 @@
           var clamped = clamp(instTps, 0.1, 2500);
           state.tps = state.tps !== null ? state.tps * 0.45 + clamped * 0.55 : clamped;
           state.latestTps = state.tps;
+          state.peakTps = state.peakTps !== null ? Math.max(state.peakTps, state.tps) : state.tps;
+
+          if (curveSamples.length === 0 || now - lastCurveSampleAt >= CURVE_SAMPLE_INTERVAL_MS) {
+            pushCurveSample(now - firstTokenMs, state.tps, now);
+          }
         }
 
         if (tokenGain > 0.5 && onTokenBurst) {
           safe(function () { onTokenBurst(tokenGain, state.tps); });
         }
+        emit();
+      } else if (firstTokenMs !== null) {
+        state.durationSeconds = Math.max(0.05, (now - firstTokenMs) / 1000);
         emit();
       }
     }
@@ -700,31 +830,77 @@
 
       var now = nowMs();
       var exact = readFiberExactTurnUsage(rootEl);
+      var detectedModel = readActiveModelLabel(doc) || state.activeModel || null;
+      if (detectedModel) state.activeModel = detectedModel;
+
+      var produced = false;
+      var avgTps = null;
+      var durSec = null;
+
       if (exact && exact.outputTokens > 0) {
-        var durSec = exact.durationMs
-          ? exact.durationMs / 1000
+        durSec = exact.durationMs
+          ? Math.max(0.05, exact.durationMs / 1000)
           : firstTokenMs !== null
             ? Math.max(0.08, (now - firstTokenMs) / 1000)
             : Math.max(0.1, (now - turnStartMs) / 1000);
-        state.latestTps = clamp(exact.outputTokens / durSec, 0.1, 2500);
+        avgTps = clamp(exact.outputTokens / durSec, 0.1, 2500);
+        state.latestTps = avgTps;
         state.measuredTokens = Math.round(exact.outputTokens);
         state.exactTokens = true;
+        state.durationSeconds = durSec;
         if (exact.ttftMs) state.ttftSeconds = Math.max(0.05, exact.ttftMs / 1000);
-        state.turnsMeasured += 1;
+        produced = true;
       } else if (lastDeltaTokens > 0.25 && firstTokenMs !== null) {
-        var totalGenSec = Math.max(0.08, (now - firstTokenMs) / 1000);
-        var avgTps = clamp(lastDeltaTokens / totalGenSec, 0.1, 2500);
-        state.latestTps = state.tps !== null ? state.tps * 0.5 + avgTps * 0.5 : avgTps;
-        state.turnsMeasured += 1;
+        durSec = Math.max(0.08, (now - firstTokenMs) / 1000);
+        var rawAvg = clamp(lastDeltaTokens / durSec, 0.1, 2500);
+        avgTps = state.tps !== null ? state.tps * 0.5 + rawAvg * 0.5 : rawAvg;
+        state.latestTps = avgTps;
+        state.durationSeconds = durSec;
+        produced = true;
       }
 
+      if (produced && isFiniteNum(avgTps) && avgTps > 0) {
+        var finalPeak = state.peakTps !== null ? Math.max(state.peakTps, avgTps) : avgTps;
+        state.peakTps = finalPeak;
+        state.turnsMeasured += 1;
+
+        var endElapsedMs = Math.max(0, Math.round(durSec * 1000));
+        if (curveSamples.length === 0) {
+          pushCurveSample(endElapsedMs, avgTps, now);
+        } else if (now - lastCurveSampleAt >= 40) {
+          pushCurveSample(endElapsedMs, state.tps || avgTps, now);
+        }
+
+        turnSeq += 1;
+        turnHistory.unshift({
+          id: turnSeq,
+          endedAt: Date.now(),
+          model: detectedModel,
+          avgTps: Number(avgTps.toFixed(2)),
+          peakTps: Number(finalPeak.toFixed(2)),
+          ttftSeconds: state.ttftSeconds !== null ? Number(state.ttftSeconds.toFixed(3)) : null,
+          outputTokens: Math.round(state.measuredTokens),
+          durationSeconds: Number(durSec.toFixed(2)),
+          exactTokens: Boolean(state.exactTokens),
+        });
+        if (turnHistory.length > MAX_TURN_HISTORY) {
+          turnHistory.length = MAX_TURN_HISTORY;
+        }
+      } else if (prevCompleted) {
+        state.latestTps = prevCompleted.latestTps;
+        state.peakTps = prevCompleted.peakTps;
+        state.ttftSeconds = prevCompleted.ttftSeconds;
+        state.durationSeconds = prevCompleted.durationSeconds;
+        state.measuredTokens = prevCompleted.measuredTokens;
+        state.exactTokens = prevCompleted.exactTokens;
+        curveSamples = prevCompleted.curveSamples;
+      }
+
+      prevCompleted = null;
       turnActive = false;
       state.streaming = false;
       state.tps = null;
-      if (sampleTimer) {
-        clearTimeout(sampleTimer);
-        sampleTimer = 0;
-      }
+      stopTimers();
       emit();
     }
 
@@ -758,11 +934,15 @@
         var contentChanged = false;
         for (var i = 0; i < records.length; i += 1) {
           var m = records[i];
-          if (m.type === 'attributes' && m.attributeName === 'data-native-chat-working') {
+          if (m.type === 'attributes') {
             workingChanged = true;
           } else {
             var t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-            if (t && t.closest && t.closest('.native-chat-composer-card, [data-orca-prism-owned="1"]')) continue;
+            if (t && t.closest && t.closest('.native-chat-composer-card, [data-orca-prism-owned="1"]')) {
+              if (m.type === 'childList') workingChanged = true;
+              continue;
+            }
+            if (m.type === 'childList') workingChanged = true;
             contentChanged = true;
           }
         }
@@ -778,7 +958,13 @@
 
       rootObserver.observe(observedRoot, {
         attributes: true,
-        attributeFilter: ['data-native-chat-working'],
+        attributeFilter: [
+          'data-native-chat-working',
+          'data-native-chat-critical-action',
+          'data-native-chat-turn-activity',
+          'hidden',
+          'aria-hidden',
+        ],
         childList: true,
         subtree: true,
         characterData: true,
@@ -832,39 +1018,60 @@
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['data-native-chat-working'],
+          attributeFilter: ['data-native-chat-working', 'data-native-chat-critical-action', 'data-native-chat-turn-activity'],
         });
       }
     }
 
+    function clearHistory() {
+      if (destroyed) return;
+      turnHistory = [];
+      emit();
+    }
+
     function getSnapshot() {
+      var modelNow = state.activeModel || readActiveModelLabel(doc);
       return {
         streaming: state.streaming,
         tps: state.tps,
         latestTps: state.latestTps,
+        peakTps: state.peakTps,
         ttftSeconds: state.ttftSeconds,
+        durationSeconds: state.durationSeconds,
         measuredTokens: state.measuredTokens,
         exactTokens: state.exactTokens,
+        activeModel: modelNow || null,
         turnsMeasured: state.turnsMeasured,
+        samples: curveSamples.map(function (s) {
+          return { t: s.t, tps: s.tps };
+        }),
+        turnHistory: turnHistory.map(function (h) {
+          return Object.assign({}, h);
+        }),
+        sampleCount: curveSamples.length,
+        turnHistoryCount: turnHistory.length,
       };
     }
 
     return {
       getSnapshot: getSnapshot,
+      clearHistory: clearHistory,
       sync: function () {
         if (destroyed) return getSnapshot();
         var nextRoot = findActiveChatRoot();
         bindChatRoot(nextRoot);
+        if (nextRoot) {
+          var w = isRootWorking(nextRoot);
+          if (w && !turnActive) beginTurn(nextRoot);
+          else if (!w && turnActive) finishTurn(nextRoot);
+        }
         if (turnActive) sampleProgress(nextRoot);
         return getSnapshot();
       },
       dispose: function () {
         if (destroyed) return;
         destroyed = true;
-        if (sampleTimer) {
-          clearTimeout(sampleTimer);
-          sampleTimer = 0;
-        }
+        stopTimers();
         if (rootObserver) {
           safe(function () { rootObserver.disconnect(); });
           rootObserver = null;

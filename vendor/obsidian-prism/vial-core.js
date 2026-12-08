@@ -2,6 +2,7 @@
  * Vendored from RMvdesi/obsidian-prism (native-plugin/vial-core.js)
  * Copyright (C) 2026 RMvdesi — Licensed under GNU General Public License v3.0 (GPL-3.0-only).
  * Modification (2026-12-08): Exported `formatTickTokens` on the UMD module object for unit verification.
+ * Modification (2026-12-09): Added optional `crimson` accent tone and `empty` (0% glass-only) state for dual quota vials.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -369,6 +370,12 @@
         vec3 crit = mix(CRIT_DEEP, CRIT_SYS, smoothstep(0.0, 0.36, h));
         crit = mix(crit, CRIT_CONV, smoothstep(0.30, 0.76, h));
         crit = mix(crit, CRIT_TOOL, smoothstep(0.68, 1.00, h));
+        if (u_accent > 3.5) {
+          vec3 crimSea = mix(vec3(0.240, 0.035, 0.068), vec3(0.640, 0.085, 0.165), smoothstep(0.0, 0.40, h));
+          crimSea = mix(crimSea, vec3(0.890, 0.185, 0.285), smoothstep(0.34, 0.78, h));
+          crimSea = mix(crimSea, vec3(0.992, 0.520, 0.585), smoothstep(0.70, 1.00, h));
+          return crimSea;
+        }
         if (u_accent > 2.5) {
           vec3 monoSea = mix(vec3(0.110, 0.115, 0.128), vec3(0.310, 0.320, 0.345), smoothstep(0.0, 0.40, h));
           monoSea = mix(monoSea, vec3(0.580, 0.595, 0.625), smoothstep(0.34, 0.78, h));
@@ -397,6 +404,10 @@
       vec3 dayCrit = mix(DAY_VIOLET * 0.86, DAY_VIOLET, smoothstep(0.0, 0.34, h));
       dayCrit = mix(dayCrit, DAY_AMBER_RED, smoothstep(0.28, 0.80, h));
       dayCrit = mix(dayCrit, vec3(0.960, 0.560, 0.065), smoothstep(0.76, 1.00, h));
+      if (u_accent > 3.5) {
+        vec3 dayCrim = mix(vec3(0.620, 0.060, 0.140), vec3(0.840, 0.125, 0.220), smoothstep(0.0, 0.50, h));
+        return mix(dayCrim, vec3(0.955, 0.295, 0.385), smoothstep(0.45, 1.00, h));
+      }
       if (u_accent > 2.5) {
         vec3 dayMono = mix(vec3(0.153, 0.153, 0.165), vec3(0.322, 0.322, 0.357), smoothstep(0.0, 0.50, h));
         return mix(mix(dayMono, vec3(0.455, 0.455, 0.490), smoothstep(0.45, 1.00, h)), dayCrit, u_critical);
@@ -459,9 +470,10 @@
       float alpha = 0.0;
 
       // 2. 实时 3D 液位与电离激光弯月面坐标
+      bool hasLiquid = u_fill > 0.001;
       highp float topChamber = LIP_Y + 8.0;
       highp float botChamber = HEM_Y + 14.0;
-      highp float baseSurfY = botChamber - u_fill * (botChamber - topChamber);
+      highp float baseSurfY = hasLiquid ? (botChamber - u_fill * (botChamber - topChamber)) : (FLOOR_IN + 20.0);
       float uIn = (rInAtY > 0.5) ? clamp(dx / rInAtY, -1.0, 1.0) : clamp(dx / R_IN, -1.0, 1.0);
       float au = abs(uIn);
       float slopeTilt = u_tiltTrig.z * dx;
@@ -506,7 +518,7 @@
       }
 
       // 4. 连续电离能量柱 + 微米星尘缓升
-      if (inInnerBore && px.y >= surfBackY - 0.6) {
+      if (hasLiquid && inInnerBore && px.y >= surfBackY - 0.6) {
         float boreMask = smoothstep(-0.45, 0.55, distIn) * smoothstep(-0.5, 0.5, px.y - surfBackY);
         float depthPx = max(0.0, px.y - surfCenterY);
         float nz = sqrt(max(0.0, 1.0 - uIn * uIn));
@@ -586,7 +598,7 @@
       }
 
       // 5. 3D 折光椭圆液面 + 高对比度弯月面刀锋（复用单次 wL/wR 斜率与曲率差）
-      if (inInnerBore) {
+      if (hasLiquid && inInnerBore) {
         float boreMask = smoothstep(-0.35, 0.55, distIn);
         float dFront = abs(px.y - surfFrontY);
         bool inDisc = px.y >= surfBackY - 0.5 && px.y <= surfFrontY + 0.5;
@@ -640,7 +652,7 @@
       }
 
       // 6. 空气段内壁残留电离润湿细丝 & 显式下落光滴
-      if (inInnerBore && px.y < surfCenterY) {
+      if (hasLiquid && inInnerBore && px.y < surfCenterY) {
         float wetSpan = 54.0;
         vec3 wetCol = u_dark > 0.5 ? mix(surfTint, ION_HAZE, 0.48) : mix(DAY_COBALT, DAY_SKY, 0.5);
         if (dx < 0.0 && u_wetL > 0.01 && px.y > surfCenterY - u_wetL * wetSpan) {
@@ -663,7 +675,7 @@
 
       // 7. 垂直玻璃折射丝
       if (px.y > TOP_OUT + 9.0 && px.y < FLOOR_OUT - 9.0) {
-        bool submerged = px.y >= surfCenterY;
+        bool submerged = hasLiquid && px.y >= surfCenterY;
         float fineAxisX = CX - R_OUT * 0.72 + (submerged ? 1.0 : 0.0);
         float fineThread = (1.0 - smoothstep(0.18, 0.85, abs(px.x - fineAxisX)))
           * smoothstep(TOP_OUT + 9.0, TOP_OUT + 22.0, px.y)
@@ -693,10 +705,10 @@
       layerOver(col, alpha, rimCol, rimMask * mix(0.82, 0.84, u_dark));
 
       // 8. Mono 钛银单色纯化 + 抖动 + 刻度小纹理 premultiplied alpha 混合叠加
-      if (u_accent > 2.5 && u_critical < 0.5) {
+      if (u_accent > 2.5 && u_accent < 3.5 && u_critical < 0.5) {
         float monoLum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(monoLum * 0.99, monoLum, monoLum * 1.01), 0.94);
-      } else if (u_accent > 0.5 && u_dark <= 0.5 && u_critical < 0.5) {
+      } else if (u_accent > 0.5 && u_accent < 3.5 && u_dark <= 0.5 && u_critical < 0.5) {
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         vec3 toneTint = u_accent > 1.5 ? vec3(lum * 1.24, lum * 0.88, lum * 0.52) : vec3(lum * 0.96, lum * 0.78, lum * 1.28);
         col = mix(col, clamp(toneTint, 0.0, 1.0), 0.24 * (1.0 - step(surfBackY, px.y)));
@@ -830,7 +842,7 @@
       const rawTone = raw.accentTone || docEl?.getAttribute?.('data-ag-cs-accent') || 'follow';
       const rawPal = raw.palette || docEl?.getAttribute?.('data-ag-cs-palette') || 'obsidian';
       const effTone =
-        rawTone === 'iris' || rawTone === 'amber' || rawTone === 'mono' || rawTone === 'cobalt'
+        rawTone === 'iris' || rawTone === 'amber' || rawTone === 'mono' || rawTone === 'cobalt' || rawTone === 'crimson'
           ? rawTone
           : rawPal === 'warm'
             ? 'amber'
@@ -841,6 +853,7 @@
         accentTone: effTone,
         camp: raw.camp === 'claude' ? 'claude' : 'gemini',
         critical: raw.critical !== undefined ? Boolean(raw.critical) : effFill >= 0.85,
+        empty: Boolean(raw.empty),
         fill: effFill,
         maxTokens: Number(raw.maxTokens) > 0 ? Number(raw.maxTokens) : 512000,
         hoveredSlice: typeof raw.hoveredSlice === 'number' ? raw.hoveredSlice : -1,
@@ -998,7 +1011,7 @@
     const snapBuf = {};
 
     const buildVisualSig = (st) =>
-      `${st.isDark ? 1 : 0}|${st.lightPreset}|${st.camp}|${st.critical ? 1 : 0}|${st.hoveredSlice}|${st.maxTokens}|${st.fill.toFixed(4)}|${st.accentTone}`;
+      `${st.isDark ? 1 : 0}|${st.lightPreset}|${st.camp}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.hoveredSlice}|${st.maxTokens}|${st.fill.toFixed(4)}|${st.accentTone}`;
 
     const notifyWake = () => {
       dirtyRender = true;
@@ -1083,13 +1096,15 @@
 
       const tone = st.accentTone || 'cobalt';
       const activeCols =
-        tone === 'mono'
-          ? isDark ? ['#71717A', '#A1A1AA', '#E4E4E7'] : ['#3F3F46', '#52525B', '#71717A']
-          : tone === 'amber'
-            ? isDark ? ['#B45309', '#D97706', '#FBBF24'] : ['#92400E', '#B45309', '#D97706']
-            : tone === 'iris'
-              ? isDark ? ['#6D28D9', '#8B5CF6', '#C4B5FD'] : ['#5B21B6', '#7C3AED', '#9333EA']
-              : [isDark ? '#2A6EE8' : '#1D4ED8', isDark ? '#3186FF' : '#2563EB', isDark ? '#5CC6FC' : '#0284C7'];
+        tone === 'crimson'
+          ? isDark ? ['#BE123C', '#E11D48', '#FB7185'] : ['#9F1239', '#BE123C', '#E11D48']
+          : tone === 'mono'
+            ? isDark ? ['#71717A', '#A1A1AA', '#E4E4E7'] : ['#3F3F46', '#52525B', '#71717A']
+            : tone === 'amber'
+              ? isDark ? ['#B45309', '#D97706', '#FBBF24'] : ['#92400E', '#B45309', '#D97706']
+              : tone === 'iris'
+                ? isDark ? ['#6D28D9', '#8B5CF6', '#C4B5FD'] : ['#5B21B6', '#7C3AED', '#9333EA']
+                : [isDark ? '#2A6EE8' : '#1D4ED8', isDark ? '#3186FF' : '#2563EB', isDark ? '#5CC6FC' : '#0284C7'];
       const majorSpecs = [
         { frac: 0.25, label: formatTickTokens(maxTok * 0.25), activeCol: activeCols[0] },
         { frac: 0.5, label: formatTickTokens(maxTok * 0.5), activeCol: activeCols[1] },
@@ -1109,8 +1124,10 @@
         if (reached) {
           ctx.fillStyle = st.critical
             ? 'rgba(234, 88, 12, 0.20)'
-            : tone === 'mono'
-              ? 'rgba(161, 161, 170, 0.20)'
+            : tone === 'crimson'
+              ? 'rgba(244, 63, 94, 0.22)'
+              : tone === 'mono'
+                ? 'rgba(161, 161, 170, 0.20)'
               : tone === 'amber'
                 ? 'rgba(217, 119, 6, 0.18)'
                 : tone === 'iris'
@@ -1202,12 +1219,26 @@
       ctx.fillStyle = isDark ? (tone === 'mono' ? 'rgba(24, 24, 27, 0.14)' : 'rgba(11, 16, 30, 0.12)') : getAirGlassGrad2D(ctx, tone);
       ctx.fill();
 
+      if (st.empty) {
+        const threadX0 = TUBE_X - TUBE_OUT_R * 0.72;
+        ctx.fillStyle = isDark ? 'rgba(200, 226, 255, 0.28)' : 'rgba(30, 64, 175, 0.32)';
+        ctx.fillRect(threadX0, TOP_OUT + 16, 0.8, FLOOR_OUT - TOP_OUT - 32);
+        traceClosedCapsule(ctx, TUBE_X, TUBE_OUT_R, TOP_OUT, FLOOR_OUT, RC_OUT, RC_OUT);
+        ctx.strokeStyle = isDark ? 'rgba(172, 204, 248, 0.56)' : 'rgba(30, 64, 175, 0.62)';
+        ctx.lineWidth = isDark ? 1.0 : 1.15;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
       // 2. 连续电离能量柱
       if (surfY < FLOOR_IN - 0.5) {
         const liqGrad = ctx.createLinearGradient(TUBE_X, FLOOR_IN, TUBE_X, Math.min(FLOOR_IN - 6, surfY));
         const stops = isCrit
           ? (isDark ? [[0, 'rgba(92, 37, 9, 0.92)'], [0.38, 'rgba(189, 84, 19, 0.90)'], [0.75, 'rgba(241, 153, 18, 0.90)'], [1, 'rgba(254, 213, 79, 0.90)']] : [[0, 'rgba(124, 58, 237, 0.94)'], [0.52, 'rgba(234, 88, 12, 0.93)'], [1, 'rgba(245, 158, 11, 0.94)']])
-          : tone === 'mono'
+          : tone === 'crimson'
+            ? (isDark ? [[0, 'rgba(62, 10, 18, 0.94)'], [0.42, 'rgba(165, 22, 44, 0.92)'], [0.78, 'rgba(225, 45, 72, 0.92)'], [1, 'rgba(251, 113, 133, 0.92)']] : [[0, 'rgba(159, 18, 57, 0.94)'], [0.52, 'rgba(225, 29, 72, 0.93)'], [1, 'rgba(244, 63, 94, 0.94)']])
+            : tone === 'mono'
             ? (isDark ? [[0, 'rgba(24, 24, 27, 0.92)'], [0.45, 'rgba(82, 82, 91, 0.90)'], [1, 'rgba(212, 212, 216, 0.90)']] : [[0, 'rgba(39, 39, 42, 0.94)'], [0.52, 'rgba(82, 82, 91, 0.93)'], [1, 'rgba(113, 113, 122, 0.94)']])
             : tone === 'amber'
               ? (isDark ? [[0, 'rgba(69, 26, 3, 0.92)'], [0.45, 'rgba(180, 83, 9, 0.90)'], [1, 'rgba(251, 191, 36, 0.90)']] : [[0, 'rgba(146, 64, 14, 0.94)'], [0.52, 'rgba(217, 119, 6, 0.93)'], [1, 'rgba(245, 158, 11, 0.94)']])
@@ -1410,7 +1441,8 @@
             gl.texImage2D(gl.TEXTURE_2D || 0x0de1, 0, gl.RGBA || 0x1908, WAVE_NODES, 1, 0, gl.RGBA || 0x1908, gl.UNSIGNED_BYTE || 0x1401, waveTexBuf);
           }
         }
-        const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${st.critical ? 1 : 0}|${st.maxTokens}|${snap.fill >= 0.238 ? 1 : 0}${snap.fill >= 0.488 ? 1 : 0}${snap.fill >= 0.738 ? 1 : 0}|${targetW}x${targetH}`;
+        const effectiveFill = st.empty ? 0.0 : snap.fill;
+        const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${st.critical ? 1 : 0}|${st.empty ? 1 : 0}|${st.maxTokens}|${effectiveFill >= 0.238 ? 1 : 0}${effectiveFill >= 0.488 ? 1 : 0}${effectiveFill >= 0.738 ? 1 : 0}|${targetW}x${targetH}`;
         if (sSig !== lastScaleSig && scaleTex && scaleCanvas && scaleCtx) {
           if (scaleCanvas.width !== targetW || scaleCanvas.height !== targetH) {
             scaleCanvas.width = targetW;
@@ -1418,7 +1450,7 @@
           }
           scaleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           scaleCtx.clearRect(0, 0, cssW, cssH);
-          drawScaleMarks(scaleCtx, st, snap.fill);
+          drawScaleMarks(scaleCtx, st, effectiveFill);
           gl.activeTexture?.((gl.TEXTURE0 || 0x84c0) + 1);
           gl.bindTexture?.(gl.TEXTURE_2D || 0x0de1, scaleTex);
           gl.pixelStorei?.(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL || 0x9241, true);
@@ -1430,12 +1462,12 @@
         gl.uniform2f(u.res, targetW, targetH);
         gl.uniform1f(u.time, elapsedTime);
         gl.uniform1f(u.dark, st.isDark ? 1.0 : 0.0);
-        gl.uniform1f(u.fill, snap.fill);
+        gl.uniform1f(u.fill, effectiveFill);
         gl.uniform1f(u.tilt, snap.tiltAngle);
         if (u.tiltTrig != null) gl.uniform3f(u.tiltTrig, Math.cos(snap.tiltAngle), Math.sin(snap.tiltAngle), Math.tan(snap.tiltAngle));
         gl.uniform3fv(u.tint, tintVec);
         gl.uniform1f(u.camp, st.camp === 'claude' ? 1.0 : 0.0);
-        const accentNum = st.accentTone === 'mono' ? 3.0 : st.accentTone === 'amber' ? 2.0 : st.accentTone === 'iris' ? 1.0 : 0.0;
+        const accentNum = st.accentTone === 'crimson' ? 4.0 : st.accentTone === 'mono' ? 3.0 : st.accentTone === 'amber' ? 2.0 : st.accentTone === 'iris' ? 1.0 : 0.0;
         if (u.accent !== null && u.accent !== undefined) gl.uniform1f(u.accent, accentNum);
         gl.uniform1f(u.critical, st.critical ? 1.0 : 0.0);
         gl.uniform1f(u.pendant, snap.streaming ? snap.pendantSize : 0.0);
@@ -1453,7 +1485,7 @@
         ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx2d.clearRect(0, 0, cssW, cssH);
         drawFallback2D(ctx2d, st);
-        drawScaleMarks(ctx2d, st, snap.fill);
+        drawScaleMarks(ctx2d, st, st.empty ? 0.0 : snap.fill);
       }
 
       renderedSig = buildVisualSig(st);

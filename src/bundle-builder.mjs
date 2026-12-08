@@ -125,6 +125,8 @@ export function buildRemoveScript() {
   if (pulseBar) pulseBar.remove();
   const quotaVialPopover = document.getElementById("orca-prism-quota-vial-popover");
   if (quotaVialPopover) quotaVialPopover.remove();
+  const tokPopover = document.getElementById("orca-prism-tok-popover");
+  if (tokPopover) tokPopover.remove();
   document.querySelectorAll('[data-orca-pb-open]').forEach((n) => n.removeAttribute("data-orca-pb-open"));
   document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());

@@ -1194,6 +1194,7 @@
         prismRim: rimCtl,
         onStateChange: syncPhase2State,
         getTelemetry: () => streamTelemetryCtl?.getSnapshot?.() || {},
+        clearTelemetryHistory: () => streamTelemetryCtl?.clearHistory?.(),
         getConfig: () => config,
         isDarkTheme,
         isMotionReduced,
