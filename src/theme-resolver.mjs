@@ -34,7 +34,7 @@ const UNSAFE_SVG_PATTERNS = [
   /<\s*object\b/i,
 ];
 
-const BUILTIN_ORDER = ['obsidian', 'ember', 'sakura-noir', 'cyber-jade'];
+const BUILTIN_ORDER = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade'];
 const VALID_MASCOT_MODES = new Set(['pixel-rig', 'pixel-custom', 'sprite-pack', 'off']);
 
 function isPlainObject(v) {
@@ -523,7 +523,26 @@ function stripInternalMeta(theme) {
   return out;
 }
 
+function summarizeMascotLabel(mascot) {
+  if (!mascot || typeof mascot !== 'object' || mascot.mode === 'off') return '已关闭';
+  if (mascot.mode === 'pixel-custom') {
+    const names = Array.isArray(mascot.species)
+      ? mascot.species.map((s) => s?.name || s?.id).filter(Boolean).slice(0, 2)
+      : [];
+    return names.length ? names.join(' × ') : '自定义像素宠';
+  }
+  if (mascot.mode === 'sprite-pack') {
+    return mascot.name || mascot.id || '贴图宠物';
+  }
+  const spec = String(mascot.spec || 'crab');
+  if (spec === 'crab') return '像素蟹';
+  if (spec === 'r:c1,d1' || /d1/.test(spec)) return '熔炉龙 × 像素蟹';
+  return '像素萌宠';
+}
+
 function summarizeTheme(theme, source) {
+  const mode = theme.mascot?.mode || 'pixel-rig';
+  const mascotTier = mode === 'pixel-rig' ? 'L1' : mode === 'pixel-custom' ? 'L2' : mode === 'sprite-pack' ? 'L3' : 'OFF';
   return {
     id: theme.id,
     name: theme.name || theme.id,
@@ -531,7 +550,9 @@ function summarizeTheme(theme, source) {
     description: theme.description || '',
     mode: 'dark',
     source: source || theme.__source || 'builtin',
-    mascotMode: theme.mascot?.mode || 'pixel-rig',
+    mascotMode: mode,
+    mascotTier,
+    mascotLabel: summarizeMascotLabel(theme.mascot),
     previewSwatches: Array.isArray(theme.previewSwatches)
       ? theme.previewSwatches.slice(0, 4)
       : Array.isArray(theme.spectrum?.stops)

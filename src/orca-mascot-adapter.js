@@ -267,6 +267,7 @@
     const cleanups = [];
 
     const stageW = resolveStageWidth(hostEl);
+    const PAIR_SPACING = 88;
     const actors = validSpecies.map((sp, idx) => {
       const actorEl = doc.createElement('div');
       actorEl.className = 'orca-custom-mascot-actor';
@@ -285,7 +286,8 @@
       actorEl.appendChild(canvas);
       hostEl.appendChild(actorEl);
 
-      const baseX = Math.max(12, Math.round(stageW - 122 - idx * 82));
+      // Side-by-side placement near the right rim with generous non-overlapping gap
+      const baseX = Math.max(12, Math.round(stageW - 118 - idx * PAIR_SPACING));
       const actor = {
         id: sp.id,
         name: sp.name,
@@ -426,8 +428,8 @@
       tickCount += 1;
 
       const sw = resolveStageWidth(hostEl);
-      const minX = Math.max(12, Math.round(sw - 260));
-      const maxX = Math.max(minX + 16, Math.round(sw - 108));
+      const minX = Math.max(12, Math.round(sw - (actors.length > 1 ? 300 : 240)));
+      const maxX = Math.max(minX + 16, Math.round(sw - 106));
 
       for (const a of actors) {
         if (!reducedMotion && !streaming && now >= a.pokeUntil && now - lastActivityAt < SLEEP_IDLE_MS) {
@@ -450,8 +452,31 @@
         } else {
           a.x = clamp(a.x, minX, maxX);
         }
-        drawActor(a, now);
       }
+
+      // Enforce clean side-by-side separation when 2 custom pixel species share the stage
+      if (actors.length === 2) {
+        const minSep = 74;
+        const a0 = actors[0];
+        const a1 = actors[1];
+        const diff = a0.x - a1.x;
+        if (Math.abs(diff) < minSep) {
+          const push = (minSep - Math.abs(diff)) / 2;
+          if (diff >= 0) {
+            a0.x = clamp(a0.x + push, minX + minSep, maxX);
+            a1.x = clamp(a1.x - push, minX, maxX - minSep);
+            a0.dir = 1;
+            a1.dir = -1;
+          } else {
+            a0.x = clamp(a0.x - push, minX, maxX - minSep);
+            a1.x = clamp(a1.x + push, minX + minSep, maxX);
+            a0.dir = -1;
+            a1.dir = 1;
+          }
+        }
+      }
+
+      for (const a of actors) drawActor(a, now);
     }
 
     function triggerPoke(actor) {

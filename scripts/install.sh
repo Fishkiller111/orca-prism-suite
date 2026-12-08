@@ -36,7 +36,7 @@ if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
 fi
 
 echo "==> Installing Orca Prism runtime into: $APP_SUPPORT_DIR"
-mkdir -p "$APP_SUPPORT_DIR"
+mkdir -p "$APP_SUPPORT_DIR" "$APP_SUPPORT_DIR/themes"
 rm -rf "$APP_SUPPORT_DIR/bin" "$APP_SUPPORT_DIR/src" "$APP_SUPPORT_DIR/vendor"
 cp -R "$REPO_ROOT/bin" "$APP_SUPPORT_DIR/bin"
 cp -R "$REPO_ROOT/src" "$APP_SUPPORT_DIR/src"
@@ -50,6 +50,7 @@ CONFIG_FILE="$APP_SUPPORT_DIR/config.json"
 if [ ! -f "$CONFIG_FILE" ]; then
   cat >"$CONFIG_FILE" <<'JSON'
 {
+  "theme": "obsidian",
   "palette": "obsidian",
   "motionLevel": "ultra",
   "performanceMode": "balanced",

@@ -92,6 +92,35 @@ export function ensureDefaultConfigFile(configPath = getConfigPath()) {
   return false;
 }
 
+export function saveConfigPatch(patch = {}, configPath = getConfigPath()) {
+  const dir = path.dirname(configPath);
+  fs.mkdirSync(dir, { recursive: true });
+  let existing = {};
+  try {
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed;
+      }
+    }
+  } catch {
+    existing = {};
+  }
+  const nextRaw = { ...existing, ...(patch && typeof patch === 'object' ? patch : {}) };
+  const merged = mergeConfig(nextRaw);
+  const tmpPath = path.join(dir, `.config.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`);
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(nextRaw, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmpPath, configPath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+    } catch {}
+    throw err;
+  }
+  return merged;
+}
+
 const SENSITIVE_QUERY_RE = /([?&](?:token|auth|signature|key|secret|password)=)[^&\s#"']+/gi;
 const SENSITIVE_AUTH_RE = /(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi;
 

@@ -59,24 +59,46 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     themeCssById[id] = buildThemeCssVars(t);
   }
 
-  const hash = crypto
+  const codeHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify(config))
-    .update(resolved.themeHash)
     .update(css)
-    .update(themeCss)
     .update(runtimeSources.map((r) => r.code).join('\n'))
     .update(vendorSources.map((v) => v.code).join('\n'))
     .digest('hex')
     .slice(0, 16);
 
+  const themeConfigSlice = {
+    theme: config.theme,
+    themeOverrides: config.themeOverrides,
+    palette: config.palette,
+    accentTone: config.accentTone,
+    mascot: config.mascot,
+  };
+  const themeHash = crypto
+    .createHash('sha256')
+    .update(resolved.themeHash)
+    .update(themeCss)
+    .update(JSON.stringify(themeConfigSlice))
+    .digest('hex')
+    .slice(0, 16);
+
+  const hash = crypto
+    .createHash('sha256')
+    .update(codeHash)
+    .update(themeHash)
+    .update(JSON.stringify(config))
+    .digest('hex')
+    .slice(0, 16);
+
   const parts = [
     '/* Orca Prism Suite — Self-Contained CDP Optical Bundle */',
-    `/* Build Hash: ${hash} */`,
+    `/* Build Hash: ${hash} (code=${codeHash} theme=${themeHash}) */`,
     '(function (globalRoot) {',
     '  "use strict";',
     '  if (typeof window === "undefined" || typeof document === "undefined") return { skipped: "no-dom" };',
     `  const __ORCA_PRISM_BUILD_HASH__ = ${JSON.stringify(hash)};`,
+    `  const __ORCA_PRISM_CODE_HASH__ = ${JSON.stringify(codeHash)};`,
+    `  const __ORCA_PRISM_THEME_HASH__ = ${JSON.stringify(themeHash)};`,
     `  const __ORCA_PRISM_CONFIG__ = ${JSON.stringify(config)};`,
     `  const __ORCA_PRISM_CSS__ = ${JSON.stringify(css)};`,
     `  const __ORCA_PRISM_THEME__ = ${JSON.stringify(resolved.theme)};`,
@@ -87,7 +109,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     '  function __orcaPrismRun() {',
     '    if (window.__orcaPrism && window.__orcaPrism.__buildHash === __ORCA_PRISM_BUILD_HASH__ && document.documentElement?.getAttribute("data-orca-prism") === "on") {',
     '      window.__orcaPrism.refresh?.();',
-    '      return { status: "already-active", buildHash: __ORCA_PRISM_BUILD_HASH__, state: window.__orcaPrism.state };',
+    '      return { status: "already-active", buildHash: __ORCA_PRISM_BUILD_HASH__, codeHash: __ORCA_PRISM_CODE_HASH__, themeHash: __ORCA_PRISM_THEME_HASH__, state: window.__orcaPrism.state };',
     '    }',
     '    // Ensure CommonJS module/exports from host Electron preloads do not hijack UMD vendor globals',
     '    (function (module, exports, define) {',
@@ -112,26 +134,67 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('      themesMap: __ORCA_PRISM_THEMES__,');
   parts.push('      catalog: __ORCA_PRISM_THEME_CATALOG__,');
   parts.push('      themeCssById: __ORCA_PRISM_THEME_CSS_MAP__,');
+  parts.push('      codeHash: __ORCA_PRISM_CODE_HASH__,');
+  parts.push('      themeHash: __ORCA_PRISM_THEME_HASH__,');
   parts.push('    });');
-  parts.push('    if (api) api.__buildHash = __ORCA_PRISM_BUILD_HASH__;');
-  parts.push('    return { status: "injected", buildHash: __ORCA_PRISM_BUILD_HASH__, state: api?.state || null };');
+  parts.push('    if (api) {');
+  parts.push('      api.__buildHash = __ORCA_PRISM_BUILD_HASH__;');
+  parts.push('      api.__codeHash = __ORCA_PRISM_CODE_HASH__;');
+  parts.push('      api.__themeHash = __ORCA_PRISM_THEME_HASH__;');
+  parts.push('    }');
+  parts.push('    return { status: "injected", buildHash: __ORCA_PRISM_BUILD_HASH__, codeHash: __ORCA_PRISM_CODE_HASH__, themeHash: __ORCA_PRISM_THEME_HASH__, state: api?.state || null };');
   parts.push('  }');
   parts.push('  if (document.readyState === "loading") {');
   parts.push('    document.addEventListener("DOMContentLoaded", () => { try { __orcaPrismRun(); } catch {} }, { once: true });');
-  parts.push('    return { status: "deferred", buildHash: __ORCA_PRISM_BUILD_HASH__ };');
+  parts.push('    return { status: "deferred", buildHash: __ORCA_PRISM_BUILD_HASH__, codeHash: __ORCA_PRISM_CODE_HASH__, themeHash: __ORCA_PRISM_THEME_HASH__ };');
   parts.push('  }');
   parts.push('  return __orcaPrismRun();');
   parts.push('})(typeof globalThis !== "undefined" ? globalThis : window);');
 
+  const themePayload = {
+    theme: resolved.theme,
+    themeCss,
+    themesMap: resolved.resolvedThemesMap,
+    catalog: resolved.catalogSummaries,
+    themeCssById,
+    codeHash,
+    themeHash,
+    buildHash: hash,
+    config: themeConfigSlice,
+  };
+
   return {
     hash,
+    codeHash,
+    themeHash,
     config,
     theme: resolved.theme,
+    themeCss,
+    themeCssById,
+    themesMap: resolved.resolvedThemesMap,
     catalog: resolved.catalogSummaries,
-    themeHash: resolved.themeHash,
+    themePayload,
     warnings: resolved.warnings,
     script: parts.join('\n'),
   };
+}
+
+export function buildApplyThemeScript(payload) {
+  return `(function () {
+  "use strict";
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { applied: false, reason: "no-dom" };
+  }
+  const api = window.__orcaPrism;
+  if (!api || typeof api.applyTheme !== "function" || document.documentElement?.getAttribute("data-orca-prism") !== "on") {
+    return { applied: false, reason: "not-mounted" };
+  }
+  const payload = ${JSON.stringify(payload || {})};
+  if (payload.codeHash && api.__codeHash && api.__codeHash !== payload.codeHash) {
+    return { applied: false, reason: "code-hash-mismatch" };
+  }
+  return api.applyTheme(payload);
+})();`;
 }
 
 export function buildRemoveScript() {
@@ -157,6 +220,8 @@ export function buildRemoveScript() {
   if (quotaVialPopover) quotaVialPopover.remove();
   const tokPopover = document.getElementById("orca-prism-tok-popover");
   if (tokPopover) tokPopover.remove();
+  const themePopover = document.getElementById("orca-prism-theme-popover");
+  if (themePopover) themePopover.remove();
   document.querySelectorAll('[data-orca-pb-open]').forEach((n) => n.removeAttribute("data-orca-pb-open"));
   document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());
@@ -212,6 +277,7 @@ export function buildRemoveScript() {
   }
   document.documentElement?.removeAttribute("data-orca-prism");
   document.documentElement?.removeAttribute("data-orca-theme");
+  document.documentElement?.removeAttribute("data-orca-prism-theme");
   return { removed: true, hadInstance };
 })();`;
 }

@@ -41,6 +41,7 @@ function loadUmdModule(relPath) {
 }
 
 import {
+  buildApplyThemeScript,
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
@@ -63,6 +64,7 @@ import {
   loadConfig,
   mergeConfig,
   redactText,
+  saveConfigPatch,
 } from '../src/config.mjs';
 import { acquireDaemonLock } from '../src/daemon.mjs';
 
@@ -225,18 +227,28 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     assert.equal(fs.existsSync(path.join(appBundle, 'Contents', 'Resources', 'AppIcon.icns')), true);
     assert.equal(fs.existsSync(plistPath), true);
     assert.equal(fs.existsSync(configPath), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true, 'install.sh must copy built-in vampire.json');
+    assert.equal(
+      fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'cyber-jade', 'idle-0.svg')),
+      true,
+      'install.sh must recursively copy built-in theme SVG assets'
+    );
+    assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
 
     // Verify plutil -lint passes on generated plists
     execFileSync('plutil', ['-lint', plistPath], { stdio: 'pipe' });
     execFileSync('plutil', ['-lint', path.join(appBundle, 'Contents', 'Info.plist')], { stdio: 'pipe' });
 
-    // Verify re-running install preserves custom user config
+    // Verify re-running install preserves custom user config AND custom user themes/
     fs.writeFileSync(configPath, JSON.stringify({ palette: 'warm' }), 'utf8');
+    const customUserTheme = path.join(appSupport, 'themes', 'my-custom.json');
+    fs.writeFileSync(customUserTheme, JSON.stringify({ id: 'my-custom', mode: 'dark' }), 'utf8');
     execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'install.sh'), '--no-launchctl'], {
       env,
       stdio: 'pipe',
     });
     assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).palette, 'warm');
+    assert.equal(fs.existsSync(customUserTheme), true, 're-running install.sh must preserve user themes/');
 
     // Verify clean uninstall
     execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'uninstall.sh'), '--no-launchctl'], {
@@ -1629,15 +1641,16 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('theme-resolver validates all 4 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
+test('theme-resolver validates all 5 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
   assert.equal(THEME_ID_RE.test('obsidian'), true);
+  assert.equal(THEME_ID_RE.test('vampire'), true);
   assert.equal(THEME_ID_RE.test('sakura-noir'), true);
   assert.equal(THEME_ID_RE.test('Bad_Upper'), false);
   assert.equal(THEME_ID_RE.test('../escape'), false);
 
   const builtins = listBuiltInThemes(REPO_ROOT);
   const ids = builtins.map((t) => t.id);
-  assert.deepEqual(ids, ['obsidian', 'ember', 'sakura-noir', 'cyber-jade']);
+  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
 
   for (const t of builtins) {
     const v = validateThemeObject(t);
@@ -1648,7 +1661,7 @@ test('theme-resolver validates all 4 built-in themes and resolves cyber-jade SVG
   const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null });
   assert.equal(resolved.theme.id, 'cyber-jade');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
-  assert.equal(resolved.catalogSummaries.length, 4);
+  assert.equal(resolved.catalogSummaries.length, 5);
 
   const idleFrames = resolved.theme.mascot.states.idle.frames;
   assert.equal(idleFrames.length, 3);
@@ -1958,23 +1971,36 @@ test('orca-mascot-adapter supports L1 pixel-rig (non-mutating paletteOverrides/h
   }
 });
 
-test('buildInjectBundle compiles valid bundles for all 4 built-in themes and remove script cleans theme vars', () => {
+test('buildInjectBundle compiles valid bundles for all 5 built-in themes with invariant codeHash and clean remove script', () => {
   const hashes = new Set();
-  for (const themeId of ['obsidian', 'ember', 'sakura-noir', 'cyber-jade']) {
+  const themeHashes = new Set();
+  const codeHashes = new Set();
+  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']) {
     const bundle = buildInjectBundle({ theme: themeId }, { themesDir: null });
     assert.equal(bundle.theme.id, themeId);
+    assert.ok(bundle.codeHash && bundle.themeHash);
+    assert.ok(bundle.script.includes('__ORCA_PRISM_CODE_HASH__'));
+    assert.ok(bundle.script.includes('__ORCA_PRISM_THEME_HASH__'));
     assert.ok(bundle.script.includes('__ORCA_PRISM_THEME__'));
     assert.ok(bundle.script.includes('__ORCA_PRISM_THEME_CSS__'));
     assert.ok(bundle.script.includes('__ORCA_PRISM_THEMES__'));
     assert.ok(bundle.script.includes('__ORCA_PRISM_THEME_CATALOG__'));
     assert.doesNotThrow(() => new vm.Script(bundle.script), `bundle for ${themeId} must be valid JS`);
+    const applyScript = buildApplyThemeScript(bundle.themePayload);
+    assert.doesNotThrow(() => new vm.Script(applyScript), `applyTheme script for ${themeId} must be valid JS`);
     hashes.add(bundle.hash);
+    themeHashes.add(bundle.themeHash);
+    codeHashes.add(bundle.codeHash);
   }
-  assert.equal(hashes.size, 4, 'each built-in theme must yield a distinct build hash');
+  assert.equal(hashes.size, 5, 'each built-in theme must yield a distinct build hash');
+  assert.equal(themeHashes.size, 5, 'each built-in theme must yield a distinct themeHash');
+  assert.equal(codeHashes.size, 1, 'codeHash must be strictly invariant across theme changes');
 
   const removeScript = buildRemoveScript();
   assert.ok(removeScript.includes('orca-prism-theme-vars'), 'remove script must remove #orca-prism-theme-vars');
+  assert.ok(removeScript.includes('orca-prism-theme-popover'), 'remove script must remove #orca-prism-theme-popover');
   assert.ok(removeScript.includes('data-orca-theme'), 'remove script must remove data-orca-theme attribute');
+  assert.ok(removeScript.includes('data-orca-prism-theme'), 'remove script must remove data-orca-prism-theme attribute');
 
   // Verify effort-visuals customStops override without breaking default
   const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
@@ -1984,4 +2010,249 @@ test('buildInjectBundle compiles valid bundles for all 4 built-in themes and rem
   assert.equal(effortVisuals.valueColorFor('Low', 0, 4, false, false, false, 'follow', customStops), '#EC4899');
   assert.equal(effortVisuals.valueColorFor('Max', 3, 4, true, false, false, 'follow', customStops), '#F9A8D4');
   assert.ok(effortVisuals.fillBackgroundFor(0.8, undefined, undefined, false, 'follow', customStops).includes('#EC4899'));
+});
+
+test('vampire flagship theme mounts dual non-overlapping L2 mascots (vampire-count + vampire-bat) with full interaction lifecycle', () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'vampire');
+  assert.equal(resolved.theme.name, '暗夜吸血鬼');
+  assert.equal(resolved.theme.colors.accent, '#E11D48');
+  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.deepEqual(
+    resolved.theme.mascot.species.map((s) => s.id),
+    ['vampire-count', 'vampire-bat']
+  );
+
+  // Every state must exist with 16x12 frames
+  for (const sp of resolved.theme.mascot.species) {
+    for (const st of ['idle', 'blink', 'walk', 'typing', 'working', 'sleep', 'poke']) {
+      assert.ok(Array.isArray(sp.frames[st]) && sp.frames[st].length >= 1, `${sp.id} missing state ${st}`);
+      for (const frame of sp.frames[st]) {
+        assert.equal(frame.length, 12, `${sp.id}.${st} frame must be 12 rows`);
+        for (const row of frame) assert.equal(row.length, 16, `${sp.id}.${st} row must be 16 cols`);
+      }
+    }
+  }
+
+  const doc = createFakeDom();
+  const win = { devicePixelRatio: 2, matchMedia: () => ({ matches: false }) };
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const dbg = ctl.getDebugState();
+    assert.equal(dbg.actors.length, 2);
+    assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual vampire mascots must have non-overlapping separation');
+
+    const canvases = stage.querySelectorAll('canvas.orca-custom-mascot-canvas');
+    assert.equal(canvases.length, 2);
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#e11d48'), 'vampire-count must paint crimson cloak');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#ffffff'), 'vampire-count must paint white fangs');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#e11d48'), 'vampire-bat must paint crimson wing membrane');
+
+    ctl.onUserType('blood moon');
+    assert.equal(ctl.getDebugState().actors[0].state, 'typing');
+    assert.equal(ctl.getDebugState().actors[1].state, 'typing');
+    ctl.setState({ streaming: true });
+    assert.equal(ctl.getDebugState().actors[0].state, 'working');
+    ctl.poke('vampire-bat');
+    assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
+});
+
+test('theme switcher popover (#orca-prism-theme-popover) supports 4-way mutual exclusion, bridge sync, Escape/outside close, and dispose cleanup', async () => {
+  const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
+  const contextVial = loadUmdModule('src/orca-context-vial.js');
+  const doc = createFakeDom();
+
+  const composer = doc.createElement('div');
+  composer.className = 'native-chat-composer-card';
+  composer._rect = { left: 0, top: 720, width: 700, height: 110 };
+  const toolbar = doc.createElement('div');
+  toolbar.className = 'group/toolbar';
+  const leftSide = doc.createElement('div');
+  const rightSide = doc.createElement('div');
+  const ctxCtrl = doc.createElement('div');
+  ctxCtrl.setAttribute('data-composer-control', 'context');
+  const ctxBtn = doc.createElement('button');
+  ctxBtn.setAttribute('data-native-chat-context-usage', '25');
+  ctxBtn.setAttribute('aria-expanded', 'false');
+  ctxBtn._rect = { left: 660, top: 760, width: 32, height: 22 };
+  ctxCtrl.appendChild(ctxBtn);
+  rightSide.appendChild(ctxCtrl);
+  toolbar.appendChild(leftSide);
+  toolbar.appendChild(rightSide);
+  composer.appendChild(toolbar);
+  doc.body.appendChild(composer);
+
+  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null });
+  let activeThemeId = 'obsidian';
+  const selectedCalls = [];
+  const bridgeMessages = [];
+
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 860,
+    navigator: { language: 'zh-CN' },
+    __orcaPrismBridge: (payload) => bridgeMessages.push(JSON.parse(payload)),
+    api: {
+      rateLimits: {
+        get: () =>
+          Promise.resolve({
+            antigravity: {
+              status: 'ok',
+              buckets: [
+                { label: 'Gemini Models · Five Hour', usedPercent: 15, resetsAt: new Date(Date.now() + 3600_000).toISOString() },
+              ],
+            },
+          }),
+        onUpdate: () => () => {},
+      },
+    },
+  };
+
+  const ctl = contextVial.createContextVialController({
+    doc,
+    win,
+    telemetryApi: streamTelemetry,
+    vialCore: { mountPhysicalWaterVial: () => ({ step() {}, wake() {}, isSettled: () => true, dispose() {} }) },
+    getTelemetry: () => ({}),
+    getConfig: () => ({ prismRim: false }),
+    getTheme: () => resolved.resolvedThemesMap[activeThemeId],
+    getThemeCatalog: () => ({ activeThemeId, catalog: resolved.catalogSummaries }),
+    onSelectTheme: (id) => {
+      selectedCalls.push(id);
+      activeThemeId = id;
+      win.__orcaPrismBridge(JSON.stringify({ type: 'set-theme', themeId: id }));
+    },
+  });
+
+  await new Promise((r) => setTimeout(r, 15));
+
+  const themeBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-theme');
+  const tokBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-tok');
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar button.orca-pb-quota');
+  assert.ok(themeBtn && themeBtn.hidden === false, 'button.orca-pb-theme must be visible when catalog has themes');
+  themeBtn._rect = { left: 620, top: 760, width: 24, height: 22, bottom: 782 };
+  tokBtn._rect = { left: 540, top: 760, width: 72, height: 22, bottom: 782 };
+  quotaBtn._rect = { left: 450, top: 760, width: 82, height: 22, bottom: 782 };
+
+  // Open theme popover
+  themeBtn.click();
+  const pop = doc.getElementById('orca-prism-theme-popover');
+  assert.ok(pop, '#orca-prism-theme-popover must mount');
+  assert.equal(themeBtn.getAttribute('data-orca-pb-open'), '1');
+  assert.equal(themeBtn.getAttribute('aria-expanded'), 'true');
+  assert.equal(ctl.getDebugState().themePopoverOpen, true);
+  assert.equal(pop.querySelectorAll('.orca-theme-item').length, 5);
+
+  // Select vampire inside popover -> fires callback + bridge + updates active item
+  const vampBtn = pop.querySelector('.orca-theme-item[data-theme-id="vampire"]');
+  assert.ok(vampBtn);
+  vampBtn.click();
+  assert.deepEqual(selectedCalls, ['vampire']);
+  assert.deepEqual(bridgeMessages, [{ type: 'set-theme', themeId: 'vampire' }]);
+  assert.equal(pop.querySelector('.orca-theme-item[data-theme-id="vampire"]').getAttribute('data-active'), '1');
+
+  // 4-way mutual exclusion: Tok Popover closes Theme Popover, Theme Popover closes Tok & Quota Popovers
+  tokBtn.click();
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null, 'opening tok popover must close theme popover');
+  assert.ok(doc.getElementById('orca-prism-tok-popover'));
+
+  themeBtn.click();
+  assert.equal(doc.getElementById('orca-prism-tok-popover'), null, 'opening theme popover must close tok popover');
+  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+
+  quotaBtn.click();
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null, 'opening quota popover must close theme popover');
+  assert.ok(doc.getElementById('orca-prism-quota-vial-popover'));
+
+  themeBtn.click();
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 'opening theme popover must close quota popover');
+  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+
+  // Escape & outside click & dispose cleanup
+  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
+  assert.equal(themeBtn.getAttribute('aria-expanded'), 'false');
+
+  themeBtn.click();
+  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+  doc.dispatchEvent({ type: 'pointerdown', target: doc.body });
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
+
+  themeBtn.click();
+  assert.ok(doc.getElementById('orca-prism-theme-popover'));
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-theme-popover'), null);
+  assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
+});
+
+test('saveConfigPatch writes atomically and CLI theme list/set/validate work end-to-end', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-cli-theme-'));
+  try {
+    const cfgPath = path.join(tmpDir, 'config.json');
+    const themesDir = path.join(tmpDir, 'themes');
+    fs.mkdirSync(themesDir, { recursive: true });
+
+    // Atomic saveConfigPatch
+    const saved1 = saveConfigPatch({ theme: 'vampire' }, cfgPath);
+    assert.equal(saved1.theme, 'vampire');
+    const saved2 = saveConfigPatch({ motionLevel: 'standard' }, cfgPath);
+    assert.equal(saved2.theme, 'vampire', 'subsequent patch must preserve existing keys');
+    assert.equal(saved2.motionLevel, 'standard');
+
+    const cliBin = path.join(REPO_ROOT, 'bin', 'orca-prism.mjs');
+
+    // theme list --json
+    const listOut = execFileSync(process.execPath, [cliBin, 'theme', 'list', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
+      encoding: 'utf8',
+    });
+    const listJson = JSON.parse(listOut);
+    assert.equal(listJson.activeThemeId, 'vampire');
+    assert.equal(listJson.themes.length, 5);
+    assert.equal(listJson.themes.find((t) => t.id === 'vampire').active, true);
+
+    // theme set cyber-jade --json
+    const setOut = execFileSync(process.execPath, [cliBin, 'theme', 'set', 'cyber-jade', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
+      encoding: 'utf8',
+    });
+    const setJson = JSON.parse(setOut);
+    assert.equal(setJson.ok, true);
+    assert.equal(setJson.theme, 'cyber-jade');
+    assert.equal(loadConfig(cfgPath).theme, 'cyber-jade');
+
+    // theme set unknown -> non-zero exit
+    assert.throws(() => {
+      execFileSync(process.execPath, [cliBin, 'theme', 'set', 'nonexistent-theme', '--config', cfgPath, '--themes-dir', themesDir], {
+        stdio: 'pipe',
+      });
+    });
+
+    // theme validate valid file -> exit 0
+    const validFile = path.join(REPO_ROOT, 'src', 'themes', 'vampire.json');
+    const valOkOut = execFileSync(process.execPath, [cliBin, 'theme', 'validate', validFile, '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(JSON.parse(valOkOut).ok, true);
+
+    // theme validate invalid light-mode file -> non-zero exit
+    const badFile = path.join(tmpDir, 'bad-light.json');
+    fs.writeFileSync(badFile, JSON.stringify({ id: 'bad-light', mode: 'light' }), 'utf8');
+    assert.throws(() => {
+      execFileSync(process.execPath, [cliBin, 'theme', 'validate', badFile, '--json'], { stdio: 'pipe' });
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

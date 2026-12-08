@@ -1,0 +1,499 @@
+{
+  "id": "vampire",
+  "name": "暗夜吸血鬼",
+  "nameEn": "Crimson Nocturne",
+  "description": "猩红血月哥特熏黑玻璃与双暗夜萌宠（吸血鬼伯爵 × 暗夜小蝙蝠）",
+  "mode": "dark",
+  "previewSwatches": ["#E11D48", "#9333EA", "#FB7185", "#FDE68A"],
+  "colors": {
+    "bg0": "#090609",
+    "bg1": "#0E080D",
+    "bg2": "#130B12",
+    "bg3": "#1B0F18",
+    "bg4": "#261421",
+    "glass": "rgba(26, 13, 21, 0.80)",
+    "glassHover": "rgba(38, 19, 31, 0.80)",
+    "sidebar": "rgba(11, 6, 10, 0.80)",
+    "panel": "rgba(24, 12, 20, 0.76)",
+    "popover": "rgba(22, 11, 18, 0.94)",
+    "popoverDeep": "rgba(13, 7, 11, 0.96)",
+    "well": "rgba(11, 6, 10, 0.92)",
+    "statusBg0": "rgba(17, 9, 15, 0.92)",
+    "statusBg1": "rgba(11, 6, 10, 0.96)",
+    "hairline": "rgba(255, 178, 198, 0.10)",
+    "hairlineStrong": "rgba(255, 178, 198, 0.17)",
+    "text": "#F7EDF2",
+    "textStrong": "#FFF5F8",
+    "textMuted": "#A98998",
+    "accent": "#E11D48",
+    "accent2": "#9333EA",
+    "accentGlow": "rgba(225, 29, 72, 0.48)",
+    "accentBorder": "rgba(225, 29, 72, 0.36)",
+    "accentSoft": "rgba(225, 29, 72, 0.16)",
+    "backdropRadial": "rgba(159, 18, 57, 0.25)",
+    "rippleInk": "#9E7E8F",
+    "rippleWave": "#FB7185",
+    "tok0": "#E11D48",
+    "tok1": "#C084FC",
+    "tok2": "#FDE68A",
+    "vial0": "#3B0615",
+    "vial1": "#9F1239",
+    "vial2": "#E11D48",
+    "vial3": "#FDA4AF",
+    "effort0": "#9F1239",
+    "effort1": "#E11D48",
+    "effort2": "#9333EA",
+    "effort3": "#FDA4AF",
+    "clickPrimary": "#E11D48",
+    "clickSecondary": "#C084FC",
+    "hudBg0": "#1A0A14",
+    "hudBg1": "#11070E",
+    "hudBg2": "#090408",
+    "hudCloud0": "rgba(225, 29, 72, 0.24)",
+    "hudCloud1": "rgba(147, 51, 234, 0.18)",
+    "hudCloud2": "rgba(251, 113, 133, 0.14)",
+    "hudStar": "#FFE4E6",
+    "hudStarHalo": "rgba(253, 164, 175, 0.44)"
+  },
+  "spectrum": {
+    "stops": ["#E11D48", "#9333EA", "#FB7185", "#FDE68A"],
+    "horizon": ["#2A0816", "#9F1239", "#E11D48", "#FDA4AF"],
+    "rimStops": [
+      [0, "rgba(255,240,245,.96)"],
+      [0.24, "#E11D48"],
+      [0.52, "#9333EA"],
+      [0.76, "#FB7185"],
+      [0.92, "#FDE68A"],
+      [1, "rgba(253,230,138,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#3B0615", "#9F1239", "#E11D48", "#FDA4AF"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#9F1239", "#E11D48", "#9333EA", "#FDA4AF"],
+    "starColor": "#FFE4E6"
+  },
+  "mascot": {
+    "mode": "pixel-custom",
+    "species": [
+      {
+        "id": "vampire-count",
+        "name": "吸血鬼伯爵",
+        "px": 3,
+        "fps": 4,
+        "palette": {
+          "k": "#1a1220",
+          "d": "#2e1c38",
+          "c": "#e11d48",
+          "b": "#9f1239",
+          "p": "#f7edf2",
+          "s": "#d8c3d0",
+          "e": "#ff1e56",
+          "g": "#fde68a",
+          "w": "#ffffff",
+          "v": "#c084fc"
+        },
+        "frames": {
+          "idle": [
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              "..kcckkggkkcck..",
+              ".kcckkwwwwkkcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "....kk....kk...."
+            ],
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              "..kcckkggkkcck..",
+              ".kcckkwwwwkkcck.",
+              "kcckkkkkkkkkkcck",
+              "kdckkkkkkkkkkcdk",
+              "....kk....kk...."
+            ]
+          ],
+          "blink": [
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppppppppkck.",
+              ".kckpkppppkpkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              "..kcckkggkkcck..",
+              ".kcckkwwwwkkcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "....kk....kk...."
+            ]
+          ],
+          "walk": [
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              "..kcckkggkkcck..",
+              ".kcckkwwwwkkcck.",
+              "kcckkkkkkkkkcck.",
+              "kdckkkkkkkkkcdk.",
+              "...kk......kk..."
+            ],
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              "..kcckkggkkcck..",
+              ".kcckkwwwwkkcck.",
+              ".kcckkkkkkkkkcck",
+              ".kdckkkkkkkkkcdk",
+              ".....kk..kk....."
+            ]
+          ],
+          "typing": [
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwbbwkpck..",
+              "..kcckkggkkcck..",
+              ".kccpkwwwwkpcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "....kk....kk...."
+            ],
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwkkwkpck..",
+              ".pkcckkggkkcckp.",
+              ".kcckkwwwwkkcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "....kk....kk...."
+            ]
+          ],
+          "working": [
+            [
+              ".g..kkkkkkkk..v.",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwbbwkpck..",
+              "..kcckkggkkcck..",
+              "kcckkkwwwwkkkcck",
+              "kcckkkkkkkkkkcck",
+              "kdckkkkkkkkkkcdk",
+              "....kk....kk...."
+            ],
+            [
+              "..v.kkkkkkkk.g..",
+              ".e.kdkkkkkkdk.e.",
+              "..ckkppkkppkkc..",
+              ".kckppepppepkck.",
+              ".kckppepppepkck.",
+              ".kckpspppppskck.",
+              "..kcpkwbbwkpck..",
+              "..kcckkggkkcck..",
+              "kcckkkwwwwkkkcck",
+              "kcckkkkkkkkkkcck",
+              "kdckkkkkkkkkkcdk",
+              "....kk....kk...."
+            ]
+          ],
+          "sleep": [
+            [
+              "....kkkkkkkk....",
+              "...kdkkkkkkdk.v.",
+              "..ckkppkkppkkc..",
+              ".kckppppppppkck.",
+              ".kckpkppppkpkck.",
+              ".kckkkkkkkkkkck.",
+              ".kcckkkkkkkkcck.",
+              ".kcckkcggckkcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "..kkkkkkkkkkkk..",
+              "....kk....kk...."
+            ],
+            [
+              "....kkkkkkkk..v.",
+              "...kdkkkkkkdk...",
+              "..ckkppkkppkkc..",
+              ".kckppppppppkck.",
+              ".kckpkppppkpkck.",
+              ".kckkkkkkkkkkck.",
+              ".kcckkkkkkkkcck.",
+              ".kcckkcggckkcck.",
+              ".kcckkkkkkkkcck.",
+              ".kdckkkkkkkkcdk.",
+              "..kkkkkkkkkkkk..",
+              "....kk....kk...."
+            ]
+          ],
+          "poke": [
+            [
+              "..g.kkkkkkkk.g..",
+              "...kdkkkkkkdk...",
+              ".cckkppkkppkkcc.",
+              "kcckppepppepkcck",
+              "kcckppepppepkcck",
+              "kcckpspppppskcck",
+              "kcckpkwbbwkpccck",
+              "kccckkkggkkkccck",
+              "kcckkkwwwwkkkcck",
+              ".kdckkkkkkkkcdk.",
+              "...kk......kk...",
+              "................"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "vampire-bat",
+        "name": "暗夜小蝙蝠",
+        "px": 3,
+        "fps": 5,
+        "palette": {
+          "k": "#2a183b",
+          "d": "#6b3fa0",
+          "c": "#e11d48",
+          "b": "#b91c4c",
+          "e": "#ff2a6d",
+          "w": "#ffffff",
+          "g": "#fde68a",
+          "v": "#c084fc"
+        },
+        "frames": {
+          "idle": [
+            [
+              ".kk..........kk.",
+              "kcck..k..k..kcck",
+              "kcbk.kdkkdk.kbck",
+              ".kcbkddddddkbck.",
+              "..kkddekkeddkk..",
+              "....kddddddk....",
+              "....kdwkkwdk....",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              "......k..k......",
+              ".....kdkkdk.....",
+              "kkkk.dddddd.kkkk",
+              "kcckkdekkedkkcck",
+              "kcbkkddddddkkbck",
+              ".kk.kdwkkwdk.kk.",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              "......k..k......",
+              ".....kdkkdk.....",
+              ".....dddddd.....",
+              "....kdekkedk....",
+              "..kkkddddddkkk..",
+              ".kcckdwkkwdkcck.",
+              "kcbk.kddddk.kbck",
+              "kk....kkkk....kk",
+              ".....k....k.....",
+              "................",
+              "................"
+            ]
+          ],
+          "blink": [
+            [
+              "................",
+              "......k..k......",
+              ".....kdkkdk.....",
+              "kkkk.dddddd.kkkk",
+              "kcckkdkddkdkkcck",
+              "kcbkkddddddkkbck",
+              ".kk.kdwkkwdk.kk.",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ]
+          ],
+          "walk": [
+            [
+              ".kk..........kk.",
+              "kcck..k..k..kcck",
+              "kcbk.kdkkdk.kbck",
+              ".kcbkddddddkbck.",
+              "..kkddekkeddkk..",
+              "....kddddddk....",
+              "....kdwkkwdk....",
+              ".....kddddk.....",
+              "......kkkk......",
+              "....k......k....",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              "......k..k......",
+              ".....kdkkdk.....",
+              ".....dddddd.....",
+              "....kdekkedk....",
+              "..kkkddddddkkk..",
+              ".kcckdwkkwdkcck.",
+              "kcbk.kddddk.kbck",
+              "kk....kkkk....kk",
+              "......k..k......",
+              "................",
+              "................"
+            ]
+          ],
+          "typing": [
+            [
+              ".kk..........kk.",
+              "kcck..k..k..kcck",
+              "kcbk.kdkkdk.kbck",
+              ".kcbkddddddkbck.",
+              "..kkddekkeddkk..",
+              "....kddddddk....",
+              "....kdwbbwdk....",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              "......k..k......",
+              ".....kdkkdk.....",
+              "kkkk.dddddd.kkkk",
+              "kcckkdekkedkkcck",
+              "kcbkkddddddkkbck",
+              ".kk.kdwbbwdk.kk.",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ]
+          ],
+          "working": [
+            [
+              ".kk..g....v..kk.",
+              "kcck..k..k..kcck",
+              "kcbk.kdkkdk.kbck",
+              ".kcbkddddddkbck.",
+              "..kkddekkeddkk..",
+              "....kddddddk....",
+              "....kdwbbwdk....",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ],
+            [
+              ".....v....g.....",
+              "......k..k......",
+              ".....kdkkdk.....",
+              "kkkk.dddddd.kkkk",
+              "kcckkdekkedkkcck",
+              "kcbkkddddddkkbck",
+              ".kk.kdwbbwdk.kk.",
+              ".....kddddk.....",
+              "......kkkk......",
+              ".....k....k.....",
+              "................",
+              "................"
+            ]
+          ],
+          "sleep": [
+            [
+              "................",
+              "................",
+              "......k..k...v..",
+              ".....kdkkdk.....",
+              "....kddddddk....",
+              "....kdkddkdk....",
+              "...kkcccccckk...",
+              "...kckkkkkkck...",
+              "...kckkkkkkck...",
+              "....kkkkkkkk....",
+              ".....k....k.....",
+              "................"
+            ],
+            [
+              "................",
+              "..............v.",
+              "......k..k......",
+              ".....kdkkdk.....",
+              "....kddddddk....",
+              "....kdkddkdk....",
+              "...kkcccccckk...",
+              "...kckkkkkkck...",
+              "...kckkkkkkck...",
+              "....kkkkkkkk....",
+              ".....k....k.....",
+              "................"
+            ]
+          ],
+          "poke": [
+            [
+              "kk...g....g...kk",
+              "kcck..k..k..kcck",
+              "kcbk.kdkkdk.kbck",
+              "kcbkkddddddkkbck",
+              ".kk.kdekkedk.kk.",
+              "....kddddddk....",
+              "....kdwbbwdk....",
+              ".....kddddk.....",
+              "......kkkk......",
+              "....k......k....",
+              "................",
+              "................"
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -7,10 +7,18 @@ import {
   getLockPath,
   getLogPath,
   getOrcaDevToolsPortPath,
+  getThemesDir,
   loadConfig,
   redactText,
+  saveConfigPatch,
 } from './config.mjs';
-import { buildInjectBundle, buildRemoveScript, buildStatusScript } from './bundle-builder.mjs';
+import {
+  buildApplyThemeScript,
+  buildInjectBundle,
+  buildRemoveScript,
+  buildStatusScript,
+} from './bundle-builder.mjs';
+import { loadThemesCatalog, THEME_ID_RE } from './theme-resolver.mjs';
 import {
   CdpSession,
   inspectTarget,
@@ -229,6 +237,7 @@ export async function startWatchDaemon(opts = {}) {
   const appDir = getAppSupportDir();
   fs.mkdirSync(appDir, { recursive: true });
   const configPath = opts.configPath || getConfigPath();
+  const themesDir = opts.themesDir !== undefined ? opts.themesDir : getThemesDir();
   ensureDefaultConfigFile(configPath);
 
   const releaseLock = acquireDaemonLock(opts.lockPath || getLockPath());
@@ -236,12 +245,16 @@ export async function startWatchDaemon(opts = {}) {
   const pollIntervalMs = Math.max(500, Number(opts.pollIntervalMs) || 1500);
 
   let stopped = false;
-  let currentBundle = buildInjectBundle(loadConfig(configPath));
+  const buildCurrentBundle = () =>
+    buildInjectBundle(loadConfig(configPath), { rootDir: opts.rootDir, themesDir });
+  let currentBundle = buildCurrentBundle();
   let lastPort = null;
-  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string }>
+  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string }>
   const attached = new Map();
 
-  logger.info(`Orca Prism daemon started (PID ${process.pid}, build ${currentBundle.hash})`);
+  logger.info(
+    `Orca Prism daemon started (PID ${process.pid}, build ${currentBundle.hash}, theme ${currentBundle.theme?.id || 'obsidian'})`
+  );
 
   const detachTarget = (targetId) => {
     const entry = attached.get(targetId);
@@ -256,10 +269,113 @@ export async function startWatchDaemon(opts = {}) {
     for (const id of [...attached.keys()]) detachTarget(id);
   };
 
+  async function syncBundleAcrossAttached(bundle, excludeTargetId = null) {
+    for (const [targetId, entry] of [...attached.entries()]) {
+      if (stopped || !entry || entry.session.closed) continue;
+      if (entry.buildHash === bundle.hash) continue;
+      if (entry.codeHash === bundle.codeHash && entry.themeHash !== bundle.themeHash) {
+        try {
+          if (entry.scriptId) {
+            await entry.session
+              .send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 2000)
+              .catch(() => {});
+          }
+          const added = await entry.session.send(
+            'Page.addScriptToEvaluateOnNewDocument',
+            { source: bundle.script },
+            5000
+          );
+          entry.scriptId = added?.identifier || null;
+          if (targetId !== excludeTargetId) {
+            const applyRes = await entry.session.evaluate(buildApplyThemeScript(bundle.themePayload), {
+              timeoutMs: 4000,
+            });
+            if (applyRes?.applied === true) {
+              entry.themeHash = bundle.themeHash;
+              entry.buildHash = bundle.hash;
+              logger.info(`Hot-swapped theme on ${targetId} -> ${applyRes.activeThemeId} [${bundle.themeHash}]`);
+              continue;
+            }
+          } else {
+            entry.themeHash = bundle.themeHash;
+            entry.buildHash = bundle.hash;
+            continue;
+          }
+        } catch (err) {
+          logger.warn(`Theme hot-swap fallback on ${targetId}: ${err?.message || err}`);
+        }
+      }
+    }
+  }
+
+  function bindRuntimeBridge(pageId, session) {
+    session.on('Runtime.bindingCalled', async (params) => {
+      if (stopped || params?.name !== '__orcaPrismBridge') return;
+      let msg;
+      try {
+        msg = JSON.parse(String(params.payload || ''));
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'set-theme') {
+        const themeId = typeof msg.themeId === 'string' ? msg.themeId.trim() : '';
+        if (!THEME_ID_RE.test(themeId)) {
+          logger.warn(`Ignored invalid set-theme ID from ${pageId}: ${themeId}`);
+          return;
+        }
+        const catalog = loadThemesCatalog({ rootDir: opts.rootDir, themesDir });
+        if (!catalog.byId.has(themeId)) {
+          logger.warn(`Ignored unknown set-theme ID from ${pageId}: ${themeId}`);
+          return;
+        }
+        try {
+          saveConfigPatch({ theme: themeId, palette: themeId === 'ember' ? 'warm' : 'obsidian' }, configPath);
+          const nextBundle = buildCurrentBundle();
+          currentBundle = nextBundle;
+          logger.info(`Persisted UI theme switch from ${pageId}: ${themeId} [${nextBundle.themeHash}]`);
+          await syncBundleAcrossAttached(nextBundle, pageId);
+        } catch (err) {
+          logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
+        }
+      }
+    });
+  }
+
   async function ensureTargetInjected(page, bundle) {
     const existing = attached.get(page.id);
     if (existing && !existing.session.closed && existing.buildHash === bundle.hash) {
       return;
+    }
+
+    // Zero-flash theme hot-swap when codeHash matches and only themeHash changed
+    if (existing && !existing.session.closed && existing.codeHash === bundle.codeHash && existing.themeHash !== bundle.themeHash) {
+      try {
+        if (existing.scriptId) {
+          await existing.session
+            .send('Page.removeScriptToEvaluateOnNewDocument', { identifier: existing.scriptId }, 2000)
+            .catch(() => {});
+        }
+        const added = await existing.session.send(
+          'Page.addScriptToEvaluateOnNewDocument',
+          { source: bundle.script },
+          5000
+        );
+        existing.scriptId = added?.identifier || null;
+        const applyRes = await existing.session.evaluate(buildApplyThemeScript(bundle.themePayload), {
+          timeoutMs: 4000,
+        });
+        if (applyRes?.applied === true) {
+          existing.themeHash = bundle.themeHash;
+          existing.buildHash = bundle.hash;
+          logger.info(
+            `Hot-swapped ${page.id} (${redactText(page.url)}) -> theme ${applyRes.activeThemeId} [${bundle.themeHash}]`
+          );
+          return;
+        }
+      } catch (err) {
+        logger.warn(`Hot-swap failed for ${page.id}, falling back to full inject: ${err?.message || err}`);
+      }
     }
 
     if (existing) {
@@ -281,6 +397,8 @@ export async function startWatchDaemon(opts = {}) {
     try {
       await session.send('Page.enable', {}, 3000);
       await session.send('Runtime.enable', {}, 3000);
+      await session.send('Runtime.addBinding', { name: '__orcaPrismBridge' }, 3000).catch(() => {});
+      bindRuntimeBridge(page.id, session);
       const added = await session.send(
         'Page.addScriptToEvaluateOnNewDocument',
         { source: bundle.script },
@@ -288,7 +406,13 @@ export async function startWatchDaemon(opts = {}) {
       );
       const scriptId = added?.identifier || null;
       const evalRes = await session.evaluate(bundle.script, { timeoutMs: 6000 });
-      attached.set(page.id, { session, scriptId, buildHash: bundle.hash });
+      attached.set(page.id, {
+        session,
+        scriptId,
+        buildHash: bundle.hash,
+        codeHash: bundle.codeHash,
+        themeHash: bundle.themeHash,
+      });
       logger.info(
         `Injected ${page.id} (${redactText(page.url)}) -> ${evalRes?.status || 'ok'} [${bundle.hash}]`
       );
@@ -299,16 +423,73 @@ export async function startWatchDaemon(opts = {}) {
   }
 
   let configMtimeMs = 0;
-  function maybeReloadConfig() {
+  let lastThemesSig = '';
+  function computeThemesDirSig() {
+    if (!themesDir || !fs.existsSync(themesDir)) return '';
     try {
-      const st = fs.statSync(configPath);
-      if (st.mtimeMs !== configMtimeMs) {
-        configMtimeMs = st.mtimeMs;
-        const nextBundle = buildInjectBundle(loadConfig(configPath));
+      const entries = fs.readdirSync(themesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+      const parts = [];
+      for (const ent of entries) {
+        if (ent.name.startsWith('.')) continue;
+        const full = path.join(themesDir, ent.name);
+        try {
+          const st = fs.statSync(full);
+          parts.push(`${ent.name}:${st.mtimeMs}`);
+          if (ent.isDirectory()) {
+            const sub = path.join(full, 'theme.json');
+            if (fs.existsSync(sub)) {
+              parts.push(`${ent.name}/theme.json:${fs.statSync(sub).mtimeMs}`);
+            }
+          }
+        } catch {}
+      }
+      return parts.join('|');
+    } catch {
+      return '';
+    }
+  }
+
+  function maybeReloadConfig(force = false) {
+    try {
+      const cfgMtime = fs.existsSync(configPath) ? fs.statSync(configPath).mtimeMs : 0;
+      const thSig = computeThemesDirSig();
+      if (force || cfgMtime !== configMtimeMs || thSig !== lastThemesSig) {
+        configMtimeMs = cfgMtime;
+        lastThemesSig = thSig;
+        const nextBundle = buildCurrentBundle();
         if (nextBundle.hash !== currentBundle.hash) {
-          logger.info(`Config changed; rebuilding bundle ${currentBundle.hash} -> ${nextBundle.hash}`);
+          logger.info(
+            `Config/theme changed; rebuilding bundle ${currentBundle.hash} -> ${nextBundle.hash} (theme=${nextBundle.theme?.id || 'obsidian'})`
+          );
           currentBundle = nextBundle;
+          return true;
         }
+      }
+    } catch {}
+    return false;
+  }
+
+  // Debounced fs.watch on config directory & themesDir for sub-200ms theme hot-swap
+  const fsWatchers = [];
+  let watchDebounce = null;
+  const triggerWatchedReload = () => {
+    if (stopped) return;
+    if (watchDebounce) clearTimeout(watchDebounce);
+    watchDebounce = setTimeout(async () => {
+      watchDebounce = null;
+      if (stopped) return;
+      if (maybeReloadConfig(true)) {
+        await tick();
+      }
+    }, 120);
+    watchDebounce.unref?.();
+  };
+  for (const watchPath of [path.dirname(configPath), themesDir].filter(Boolean)) {
+    try {
+      if (fs.existsSync(watchPath)) {
+        const w = fs.watch(watchPath, { persistent: false }, () => triggerWatchedReload());
+        w.on?.('error', () => {});
+        fsWatchers.push(w);
       }
     } catch {}
   }
@@ -371,6 +552,15 @@ export async function startWatchDaemon(opts = {}) {
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    if (watchDebounce) {
+      clearTimeout(watchDebounce);
+      watchDebounce = null;
+    }
+    while (fsWatchers.length) {
+      try {
+        fsWatchers.pop().close();
+      } catch {}
+    }
     if (timer) {
       clearTimeout(timer);
       timer = null;

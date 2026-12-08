@@ -170,9 +170,11 @@
     let config = normalizeConfig(initialConfig);
     let activeTheme = themePayload?.activeTheme && typeof themePayload.activeTheme === 'object' ? themePayload.activeTheme : null;
     let activeThemeCss = typeof themePayload?.themeCss === 'string' ? themePayload.themeCss : '';
-    const themesMap = themePayload?.themesMap && typeof themePayload.themesMap === 'object' ? themePayload.themesMap : null;
-    const themeCatalog = Array.isArray(themePayload?.catalog) ? themePayload.catalog : [];
-    const themeCssById = themePayload?.themeCssById && typeof themePayload.themeCssById === 'object' ? themePayload.themeCssById : null;
+    let themesMap = themePayload?.themesMap && typeof themePayload.themesMap === 'object' ? { ...themePayload.themesMap } : null;
+    let themeCatalog = Array.isArray(themePayload?.catalog) ? themePayload.catalog.slice() : [];
+    let themeCssById = themePayload?.themeCssById && typeof themePayload.themeCssById === 'object' ? { ...themePayload.themeCssById } : null;
+    let currentCodeHash = typeof themePayload?.codeHash === 'string' ? themePayload.codeHash : null;
+    let currentThemeHash = typeof themePayload?.themeHash === 'string' ? themePayload.themeHash : null;
     let destroyed = false;
     let guardedDepth = 0;
     let windowBlurred = false;
@@ -281,8 +283,10 @@
       if (!html) return;
       const effMascot = resolveEffectiveMascotConfig();
       runGuardedMut(() => {
+        const themeId = activeTheme?.id || config.theme || 'obsidian';
         setAttrIfChanged(html, 'data-orca-prism', 'on');
-        setAttrIfChanged(html, 'data-orca-theme', activeTheme?.id || config.theme || 'obsidian');
+        setAttrIfChanged(html, 'data-orca-theme', themeId);
+        setAttrIfChanged(html, 'data-orca-prism-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -909,7 +913,7 @@
       runtimeState.mascotMode = 'off';
     }
 
-    function syncMascot() {
+    function syncMascot(forceRemount = false) {
       const effMascot = resolveEffectiveMascotConfig();
       if (destroyed || effMascot.mode === 'off' || (!mascotAdapter && !dualRig)) {
         unmountMascot();
@@ -928,7 +932,14 @@
         ? `pixel-rig`
         : `${effMascot.mode}:${activeTheme?.id || 'custom'}`;
 
-      if (mascotCtl && mascotHostEl === targetCard && mascotStageEl?.isConnected && mountedMascotSig === nextSig) {
+      const canUpdateInPlace =
+        mascotCtl &&
+        mascotHostEl === targetCard &&
+        mascotStageEl?.isConnected &&
+        mountedMascotSig === nextSig &&
+        (!forceRemount || effMascot.mode === 'pixel-rig');
+
+      if (canUpdateInPlace) {
         const stateUpdate = {
           camp,
           streaming: running,
@@ -1292,6 +1303,161 @@
       });
     }
 
+    function buildThemeCssVarsFallback(theme) {
+      if (!theme || typeof theme !== 'object' || !theme.colors) return '';
+      const c = theme.colors;
+      const vs = Array.isArray(theme.vial?.stops) ? theme.vial.stops : [];
+      const es = Array.isArray(theme.effort?.barStops) ? theme.effort.barStops : [];
+      const pairs = [
+        ['--op-bg-0', c.bg0], ['--op-bg-1', c.bg1], ['--op-bg-2', c.bg2], ['--op-bg-3', c.bg3], ['--op-bg-4', c.bg4],
+        ['--op-glass', c.glass], ['--op-glass-hover', c.glassHover], ['--op-sidebar', c.sidebar],
+        ['--op-panel', c.panel], ['--op-popover', c.popover], ['--op-popover-deep', c.popoverDeep],
+        ['--op-well', c.well], ['--op-status-bg-0', c.statusBg0], ['--op-status-bg-1', c.statusBg1],
+        ['--op-hairline', c.hairline], ['--op-hairline-strong', c.hairlineStrong],
+        ['--op-text', c.text], ['--op-text-strong', c.textStrong], ['--op-text-muted', c.textMuted],
+        ['--op-accent', c.accent], ['--op-accent-2', c.accent2], ['--op-accent-glow', c.accentGlow],
+        ['--op-accent-border', c.accentBorder], ['--op-accent-soft', c.accentSoft],
+        ['--op-backdrop-radial', c.backdropRadial],
+        ['--op-tok-0', c.tok0], ['--op-tok-1', c.tok1], ['--op-tok-2', c.tok2],
+        ['--op-vial-0', c.vial0 || vs[0]], ['--op-vial-1', c.vial1 || vs[1]], ['--op-vial-2', c.vial2 || vs[2]], ['--op-vial-3', c.vial3 || vs[3]],
+        ['--op-effort-0', c.effort0 || es[0]], ['--op-effort-1', c.effort1 || es[1]], ['--op-effort-2', c.effort2 || es[2]], ['--op-effort-3', c.effort3 || es[3]],
+        ['--op-effort-star', theme.effort?.starColor],
+        ['--op-click-primary', c.clickPrimary || c.tok0 || c.accent], ['--op-click-secondary', c.clickSecondary || c.accent2],
+        ['--ag-cs-accent', c.accent], ['--ag-cs-ripple-ink', c.rippleInk], ['--ag-cs-ripple-wave', c.rippleWave],
+      ];
+      const lines = pairs.filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `  ${k}: ${v.trim()};`);
+      return `/* Orca Prism Active Theme Variables: ${theme.id || 'obsidian'} */\nhtml[data-orca-prism="on"] {\n${lines.join('\n')}\n}\n`;
+    }
+
+    function applyTheme(themeIdOrPayload) {
+      if (destroyed) return { applied: false, reason: 'destroyed' };
+
+      let nextTheme = null;
+      let nextCss = null;
+      let nextThemeHash = currentThemeHash;
+
+      if (typeof themeIdOrPayload === 'string') {
+        const id = themeIdOrPayload.trim();
+        if (!id || !themesMap || !themesMap[id]) {
+          return { applied: false, reason: 'unknown-theme', themeId: id };
+        }
+        nextTheme = themesMap[id];
+        nextCss = (themeCssById && themeCssById[id]) || buildThemeCssVarsFallback(nextTheme);
+        config = {
+          ...config,
+          theme: nextTheme.id,
+          themeOverrides: {},
+          palette: nextTheme.id === 'ember' ? 'warm' : 'obsidian',
+        };
+      } else if (themeIdOrPayload && typeof themeIdOrPayload === 'object') {
+        const p = themeIdOrPayload;
+        if (p.codeHash && currentCodeHash && p.codeHash !== currentCodeHash) {
+          return { applied: false, reason: 'code-hash-mismatch' };
+        }
+        if (p.themesMap && typeof p.themesMap === 'object') {
+          themesMap = { ...p.themesMap };
+        }
+        if (Array.isArray(p.catalog)) {
+          themeCatalog = p.catalog.slice();
+        }
+        if (p.themeCssById && typeof p.themeCssById === 'object') {
+          themeCssById = { ...p.themeCssById };
+        }
+        if (p.config && typeof p.config === 'object') {
+          config = normalizeConfig({ ...config, ...p.config });
+        }
+        nextTheme =
+          (p.theme && typeof p.theme === 'object' && p.theme) ||
+          (p.activeTheme && typeof p.activeTheme === 'object' && p.activeTheme) ||
+          (typeof p.themeId === 'string' && themesMap?.[p.themeId]) ||
+          null;
+        if (!nextTheme) {
+          return { applied: false, reason: 'missing-theme' };
+        }
+        config = { ...config, theme: nextTheme.id };
+        nextCss =
+          typeof p.themeCss === 'string'
+            ? p.themeCss
+            : (themeCssById && themeCssById[nextTheme.id]) || buildThemeCssVarsFallback(nextTheme);
+        if (typeof p.themeHash === 'string') {
+          nextThemeHash = p.themeHash;
+        }
+        if (typeof p.buildHash === 'string' && api) {
+          api.__buildHash = p.buildHash;
+        }
+      } else {
+        return { applied: false, reason: 'invalid-argument' };
+      }
+
+      activeTheme = nextTheme;
+      activeThemeCss = String(nextCss || '');
+      currentThemeHash = nextThemeHash;
+      if (api) api.__themeHash = currentThemeHash;
+
+      // 1. Update #orca-prism-theme-vars textContent in place (zero-flash: never touch #orca-prism-style)
+      runGuardedMut(() => {
+        if (!themeStyleEl || !themeStyleEl.isConnected) {
+          themeStyleEl = doc.getElementById(THEME_STYLE_ID);
+          if (!themeStyleEl) {
+            themeStyleEl = doc.createElement('style');
+            themeStyleEl.id = THEME_STYLE_ID;
+            themeStyleEl.setAttribute('data-orca-prism-owned', '1');
+            if (styleEl && styleEl.parentNode) {
+              styleEl.parentNode.insertBefore(themeStyleEl, styleEl.nextSibling);
+            } else {
+              (doc.head || html).appendChild(themeStyleEl);
+            }
+          }
+        }
+        themeStyleEl.textContent = activeThemeCss;
+      });
+
+      // 2. Update root attributes
+      applyRootAttributes();
+
+      // 3. Refresh WebGL2 backdrop, rim canvas, vial/popovers, effort slider, and usage panel in place
+      const themeArg = isCustomThemeActive() ? activeTheme : null;
+      safe(() => backdropCtl?.refreshTheme?.(themeArg));
+      safe(() => rimCtl?.refreshTheme?.());
+      safe(() => contextVialCtl?.refreshTheme?.(themeArg));
+      safe(() => effortSliderCtl?.refreshTheme?.(themeArg));
+      safe(() => usagePanelCtl?.refreshTheme?.(themeArg));
+
+      // 4. Smoothly update mascot (never touches streamTelemetryCtl!)
+      syncMascot(true);
+
+      // 5. Update runtime state
+      runtimeState.activeThemeId = activeTheme.id;
+      runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
+      syncPhase2State();
+
+      return {
+        applied: true,
+        activeThemeId: activeTheme.id,
+        mascotMode: runtimeState.mascotMode,
+        themeHash: currentThemeHash,
+      };
+    }
+
+    function getThemesCatalogInfo() {
+      return {
+        activeThemeId: activeTheme?.id || config.theme || 'obsidian',
+        catalog: themeCatalog.slice(),
+      };
+    }
+
+    function handleUiSelectTheme(themeId) {
+      const res = applyTheme(themeId);
+      if (res && res.applied) {
+        safe(() => {
+          if (typeof win.__orcaPrismBridge === 'function') {
+            win.__orcaPrismBridge(JSON.stringify({ type: 'set-theme', themeId: res.activeThemeId }));
+          }
+        });
+      }
+      return res;
+    }
+
     if (contextVialApi && config.contextVial) {
       contextVialCtl = contextVialApi.createContextVialController({
         doc,
@@ -1305,6 +1471,8 @@
         clearTelemetryHistory: () => streamTelemetryCtl?.clearHistory?.(),
         getConfig: () => config,
         getTheme: () => (isCustomThemeActive() ? activeTheme : null),
+        getThemeCatalog: getThemesCatalogInfo,
+        onSelectTheme: handleUiSelectTheme,
         isDarkTheme,
         isMotionReduced,
         runGuardedMut,
@@ -1532,6 +1700,7 @@
         for (const attr of [
           'data-orca-prism',
           'data-orca-theme',
+          'data-orca-prism-theme',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',
@@ -1584,6 +1753,8 @@
         caretCtl?.queue(false, true, true, false);
         syncPhase2State();
       },
+      applyTheme,
+      getThemesCatalog: getThemesCatalogInfo,
       getActiveTheme() {
         return activeTheme;
       },
@@ -1596,6 +1767,8 @@
       getThemeCssById() {
         return themeCssById;
       },
+      __codeHash: currentCodeHash,
+      __themeHash: currentThemeHash,
       updateConfig(nextConfig) {
         if (destroyed) return;
         return mountOrcaPrism({ ...config, ...(nextConfig || {}) }, cssText, themePayload);

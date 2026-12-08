@@ -31,6 +31,9 @@ const SCREENSHOT_VIAL = process.env.ORCA_PRISM_SMOKE_VIAL || '/tmp/orca-prism-sm
 const SCREENSHOT_EFFORT = process.env.ORCA_PRISM_SMOKE_EFFORT || '/tmp/orca-prism-smoke-effort.png';
 const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-smoke-usage.png';
 const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/orca-prism-smoke-usage-menu.png';
+const SCREENSHOT_THEME_SWITCHER = process.env.ORCA_PRISM_SMOKE_THEME_SWITCHER || '/tmp/orca-prism-smoke-theme-switcher.png';
+const SCREENSHOT_VAMPIRE = process.env.ORCA_PRISM_SMOKE_VAMPIRE || '/tmp/orca-prism-smoke-vampire.png';
+const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -1524,20 +1527,204 @@ async function main() {
     assert.equal(statusRes.cdpConnected, true);
     assert.equal(statusRes.targets[0]?.status?.active, true);
 
+    // 7b. Live Multi-Theme Hot-Swap (Theme Switcher Popover -> Vampire L2 Dual Mascots -> Cyber-Jade L3 SVG Koi)
+    // Close usage dropdown first so composer & popovers are crystal-clear in screenshots
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('usage-menu-trigger')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 140));
+
+    // Register CDP Runtime.addBinding to verify UI theme clicks fire __orcaPrismBridge
+    const bridgeEvents = [];
+    await monitorSession.send('Runtime.addBinding', { name: '__orcaPrismBridge' }, 3000);
+    monitorSession.on('Runtime.bindingCalled', (params) => {
+      if (params?.name === '__orcaPrismBridge') {
+        try {
+          bridgeEvents.push(JSON.parse(params.payload));
+        } catch {}
+      }
+    });
+
+    const preThemeTurns = await monitorSession.evaluate(`window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0`);
+    assert.ok(preThemeTurns >= 2, `expected recorded turnHistory before theme switch, got ${preThemeTurns}`);
+
+    // Open Theme Switcher Popover via button.orca-pb-theme
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
+
+    const switcherReport = await monitorSession.evaluate(`(() => {
+      const pop = document.getElementById('orca-prism-theme-popover');
+      const items = Array.from(pop?.querySelectorAll('.orca-theme-item') || []).map((el) => ({
+        id: el.getAttribute('data-theme-id'),
+        active: el.getAttribute('data-active'),
+        name: el.querySelector('.orca-theme-name')?.textContent || '',
+      }));
+      return {
+        exists: Boolean(pop),
+        btnOpen: document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.getAttribute('data-orca-pb-open') || null,
+        itemCount: items.length,
+        itemIds: items.map((i) => i.id),
+        activeId: items.find((i) => i.active === '1')?.id || null,
+        themePopoverOpen: Boolean(window.__orcaPrism?.state?.contextVial?.themePopoverOpen),
+      };
+    })()`);
+    console.log('[smoke] Theme switcher popover report:', JSON.stringify(switcherReport, null, 2));
+    assert.equal(switcherReport.exists, true, '#orca-prism-theme-popover must open');
+    assert.equal(switcherReport.btnOpen, '1');
+    assert.equal(switcherReport.themePopoverOpen, true);
+    assert.deepEqual(switcherReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
+    assert.equal(switcherReport.activeId, 'obsidian');
+
+    const switcherShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_THEME_SWITCHER, Buffer.from(switcherShot.data, 'base64'));
+    console.log(`[smoke] Saved theme switcher screenshot to ${SCREENSHOT_THEME_SWITCHER}`);
+
+    // Click 'vampire' inside popover -> instant zero-flash hot-swap!
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-theme-popover .orca-theme-item[data-theme-id="vampire"]')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 260));
+
+    // Close theme popover and open Dual Quota Vial Popover under vampire to showcase crimson blood-moon vials + dual vampire pets!
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar button.orca-pb-quota')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 340));
+
+    const vampireReport = await monitorSession.evaluate(`(() => {
+      const html = document.documentElement;
+      const accent = getComputedStyle(html).getPropertyValue('--op-accent').trim();
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
+      const actorMetrics = canvases.map((cv) => {
+        const ctx = cv.getContext('2d');
+        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
+        let nonZero = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+        const r = cv.parentElement?.getBoundingClientRect?.();
+        return {
+          id: cv.parentElement?.getAttribute('data-mascot-id'),
+          nonZeroAlphaPixels: nonZero,
+          left: r ? Math.round(r.left) : 0,
+          right: r ? Math.round(r.right) : 0,
+        };
+      });
+      const qPop = document.getElementById('orca-prism-quota-vial-popover');
+      const cv5h = qPop?.querySelector('[data-quota-tube="5h"] canvas');
+      const cvWk = qPop?.querySelector('[data-quota-tube="weekly"] canvas');
+      const glErr = (cv) => {
+        if (!cv) return -1;
+        const gl = cv.getContext('webgl2');
+        return gl ? gl.getError() : 0;
+      };
+      return {
+        activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+        mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+        dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
+        accent,
+        webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
+        turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
+        themePopClosed: !document.getElementById('orca-prism-theme-popover'),
+        actorCount: actorMetrics.length,
+        actorMetrics,
+        quotaVialOpen: Boolean(qPop),
+        vial5hGlError: glErr(cv5h),
+        vialWkGlError: glErr(cvWk),
+      };
+    })()`);
+    console.log('[smoke] Vampire theme hot-swap report:', JSON.stringify(vampireReport, null, 2));
+    assert.equal(vampireReport.activeThemeId, 'vampire');
+    assert.equal(vampireReport.dataOrcaTheme, 'vampire');
+    assert.equal(vampireReport.mascotMode, 'pixel-custom');
+    assert.equal(vampireReport.accent.toUpperCase(), '#E11D48');
+    assert.equal(vampireReport.webgl2Ripple, true, 'WebGL2 ripple must remain active after hot-swap');
+    assert.equal(vampireReport.turnHistoryCount, preThemeTurns, 'streamTelemetry turnHistory must survive hot-swap with zero loss');
+    assert.equal(vampireReport.themePopClosed, true, 'opening quota vial must close theme popover (4-way mutual exclusion)');
+    assert.equal(vampireReport.actorCount, 2, 'vampire theme must render both vampire-count and vampire-bat');
+    assert.ok(vampireReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'vampire-count canvas must have painted pixels');
+    assert.ok(vampireReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'vampire-bat canvas must have painted pixels');
+    assert.equal(vampireReport.quotaVialOpen, true);
+    assert.equal(vampireReport.vial5hGlError, 0);
+    assert.equal(vampireReport.vialWkGlError, 0);
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'vampire'),
+      'clicking vampire in popover must emit set-theme over __orcaPrismBridge'
+    );
+
+    const vampireShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_VAMPIRE, Buffer.from(vampireShot.data, 'base64'));
+    console.log(`[smoke] Saved vampire theme screenshot to ${SCREENSHOT_VAMPIRE}`);
+
+    // Close quota vial and hot-switch to cyber-jade (L3 animated SVG Jade Koi!)
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-theme-popover .orca-theme-item[data-theme-id="cyber-jade"]')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 320));
+    // Close theme popover so the Jade Koi + teal smoked glass shine unobstructed
+    await monitorSession.evaluate(`(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 160));
+
+    const jadeReport = await monitorSession.evaluate(`(() => {
+      const html = document.documentElement;
+      const img = document.querySelector('.orca-prism-custom-mascot-stage img.orca-custom-mascot-sprite');
+      return {
+        activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+        mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+        accent: getComputedStyle(html).getPropertyValue('--op-accent').trim(),
+        turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
+        imgExists: Boolean(img),
+        imgComplete: Boolean(img?.complete),
+        imgNaturalWidth: Number(img?.naturalWidth || 0),
+        imgNaturalHeight: Number(img?.naturalHeight || 0),
+        imgIsDataSvg: Boolean(img?.src?.startsWith('data:image/svg+xml;base64,')),
+      };
+    })()`);
+    console.log('[smoke] Cyber-Jade hot-swap report:', JSON.stringify(jadeReport, null, 2));
+    assert.equal(jadeReport.activeThemeId, 'cyber-jade');
+    assert.equal(jadeReport.mascotMode, 'sprite-pack');
+    assert.equal(jadeReport.accent.toUpperCase(), '#2DD4BF');
+    assert.equal(jadeReport.turnHistoryCount, preThemeTurns, 'turnHistory must remain intact across multiple hot-swaps');
+    assert.equal(jadeReport.imgExists, true);
+    assert.equal(jadeReport.imgComplete, true);
+    assert.ok(jadeReport.imgNaturalWidth > 0 && jadeReport.imgNaturalHeight > 0, 'Jade Koi SVG sprite must load cleanly');
+    assert.equal(jadeReport.imgIsDataSvg, true);
+
+    const jadeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_CYBER_JADE, Buffer.from(jadeShot.data, 'base64'));
+    console.log(`[smoke] Saved cyber-jade theme screenshot to ${SCREENSHOT_CYBER_JADE}`);
+
+    // Re-open theme popover right before remove() to verify zero-residue teardown even while open
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar button.orca-pb-theme')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+
     // 8. Trigger lossless remove while popovers exist & assert ZERO residue!
     const removeRes = await runRemoveOnce({ portFile });
     assert.equal(removeRes.ok, true);
 
     const afterRemove = await monitorSession.evaluate(`(() => ({
       dataOrcaPrism: document.documentElement.getAttribute('data-orca-prism'),
+      dataOrcaTheme: document.documentElement.getAttribute('data-orca-theme'),
+      dataOrcaPrismTheme: document.documentElement.getAttribute('data-orca-prism-theme'),
       dataAgStyle: document.documentElement.getAttribute('data-ag-cs-style'),
       hasGlobal: typeof window.__orcaPrism !== 'undefined',
       styleEl: Boolean(document.getElementById('orca-prism-style')),
+      themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
+      themePopoverEl: Boolean(document.getElementById('orca-prism-theme-popover')),
       pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,
@@ -1546,7 +1733,7 @@ async function main() {
       ctxStyledAttrCount: document.querySelectorAll('[data-orca-prism-ctx-styled], [data-orca-ctx-warn], [data-orca-ctx-empty]').length,
       effortAttrCount: document.querySelectorAll('[data-orca-prism-effort-enhanced], [data-orca-prism-effort-shell], [data-orca-prism-effort-wrap]').length,
       tintedCount: document.querySelectorAll('[data-orca-prism-effort-tinted]').length,
-      mascotCount: document.querySelectorAll('.ag-cs-dual-stage, .ag-cs-crab').length,
+      mascotCount: document.querySelectorAll('.ag-cs-dual-stage, .ag-cs-crab, .orca-prism-custom-mascot-stage').length,
       rimCanvasCount: document.querySelectorAll('.ag-cs-prism-rim-cv').length,
       prismBoxAttrCount: document.querySelectorAll('[data-ag-cs-prism-box]').length,
       caretCount: document.querySelectorAll('.ag-cs-smooth-caret').length,
@@ -1557,14 +1744,18 @@ async function main() {
 
     console.log('[smoke] Post-remove inspection:', JSON.stringify(afterRemove, null, 2));
     assert.equal(afterRemove.dataOrcaPrism, null);
+    assert.equal(afterRemove.dataOrcaTheme, null);
+    assert.equal(afterRemove.dataOrcaPrismTheme, null);
     assert.equal(afterRemove.dataAgStyle, null);
     assert.equal(afterRemove.hasGlobal, false);
     assert.equal(afterRemove.styleEl, false);
+    assert.equal(afterRemove.themeVarsEl, false, '#orca-prism-theme-vars must be removed on destroy');
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
     assert.equal(afterRemove.pulseBarEl, false);
     assert.equal(afterRemove.quotaVialEl, false, '#orca-prism-quota-vial-popover must be removed on destroy');
     assert.equal(afterRemove.tokPopoverEl, false, '#orca-prism-tok-popover must be removed on destroy');
+    assert.equal(afterRemove.themePopoverEl, false, '#orca-prism-theme-popover must be removed on destroy');
     assert.equal(afterRemove.pbOpenCount, 0, 'data-orca-pb-open must be stripped on destroy');
     assert.equal(afterRemove.ownedCount, 0);
     assert.equal(afterRemove.nativeHiddenCount, 0);
@@ -1608,7 +1799,7 @@ async function main() {
         });
       });
     }
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 });
   }
 }
 

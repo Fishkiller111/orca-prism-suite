@@ -1,14 +1,24 @@
 #!/usr/bin/env node
-import { getConfigPath } from '../src/config.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { getConfigPath, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
 import { runInjectOnce, runRemoveOnce, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
+import {
+  loadThemesCatalog,
+  resolveActiveTheme,
+  resolveThemeAssets,
+  THEME_ID_RE,
+  validateThemeObject,
+} from '../src/theme-resolver.mjs';
 
 function parseArgs(argv) {
   const args = argv.slice(2);
-  let command = 'status';
+  const positionals = [];
   const flags = {
     port: null,
     portFile: null,
     configPath: null,
+    themesDir: null,
     json: false,
     help: false,
     pollIntervalMs: null,
@@ -16,29 +26,28 @@ function parseArgs(argv) {
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (!a.startsWith('-') && i === 0) {
-      command = a;
-      continue;
-    }
-    if (a === '-h' || a === '--help' || a === 'help') {
+    if (a === '-h' || a === '--help' || (a === 'help' && positionals.length === 0)) {
       flags.help = true;
     } else if (a === '--json') {
       flags.json = true;
     } else if (a === '--watch') {
-      command = 'watch';
+      positionals.unshift('watch');
     } else if (a === '--port' && args[i + 1]) {
       flags.port = Number(args[++i]);
     } else if (a === '--port-file' && args[i + 1]) {
       flags.portFile = args[++i];
     } else if (a === '--config' && args[i + 1]) {
       flags.configPath = args[++i];
+    } else if (a === '--themes-dir' && args[i + 1]) {
+      flags.themesDir = args[++i];
     } else if (a === '--poll-ms' && args[i + 1]) {
       flags.pollIntervalMs = Number(args[++i]);
     } else if (!a.startsWith('-')) {
-      command = a;
+      positionals.push(a);
     }
   }
-  return { command, flags };
+  const command = positionals[0] || 'status';
+  return { command, positionals: positionals.slice(1), flags };
 }
 
 function printHelp() {
@@ -48,25 +57,163 @@ Usage:
   orca-prism <command> [options]
 
 Commands:
-  inject        Inject Obsidian Prism optical UI & motion suite into running Orca pages
-  remove        Cleanly remove Orca Prism from all running Orca pages (lossless restore)
-  status        Show CDP bridge, daemon, and per-window injection status
-  watch         Run persistent background daemon watching DevToolsActivePort & new windows
+  inject                 Inject Obsidian Prism optical UI & motion suite into running Orca pages
+  remove                 Cleanly remove Orca Prism from all running Orca pages (lossless restore)
+  status                 Show CDP bridge, daemon, and per-window injection status
+  watch                  Run persistent background daemon watching DevToolsActivePort & new windows
+  theme list             List all built-in and custom themes with active marker and mascot tier
+  theme set <id>         Validate and set active theme in config.json (live hot-swaps via daemon)
+  theme validate <file>  Validate a custom theme JSON file, asset paths, and SVG safety
 
 Options:
-  --port <num>          Override CDP port (default: auto-read Orca DevToolsActivePort)
-  --port-file <path>    Override path to DevToolsActivePort file
-  --config <path>       Override config.json path (default: ${getConfigPath()})
-  --poll-ms <ms>        Poll interval in watch mode (default: 1500)
-  --json                Output machine-readable JSON
-  -h, --help            Show this help message
+  --port <num>           Override CDP port (default: auto-read Orca DevToolsActivePort)
+  --port-file <path>     Override path to DevToolsActivePort file
+  --config <path>        Override config.json path (default: ${getConfigPath()})
+  --themes-dir <path>    Override user custom themes directory (default: ${getThemesDir()})
+  --poll-ms <ms>         Poll interval in watch mode (default: 1500)
+  --json                 Output machine-readable JSON
+  -h, --help             Show this help message
 `);
 }
 
+function runThemeCommand(subArgs, flags) {
+  const sub = subArgs[0] || 'list';
+  const configPath = flags.configPath || getConfigPath();
+  const themesDir = flags.themesDir !== null ? flags.themesDir : getThemesDir();
+
+  if (sub === 'list') {
+    const cfg = loadConfig(configPath);
+    const resolved = resolveActiveTheme(cfg, { themesDir });
+    const activeId = resolved.theme.id;
+    const items = resolved.catalogSummaries.map((t) => ({
+      ...t,
+      active: t.id === activeId,
+    }));
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ activeThemeId: activeId, themesDir, themes: items, warnings: resolved.warnings }, null, 2) + '\n'
+      );
+      return;
+    }
+    process.stdout.write(`Active theme: ${activeId}\n`);
+    for (const item of items) {
+      const mark = item.active ? '*' : ' ';
+      const tier = item.mascotTier || 'L1';
+      const src = item.source === 'user' ? 'user' : 'built-in';
+      process.stdout.write(
+        `  ${mark} ${item.id.padEnd(14)} ${item.name} [${tier} · ${item.mascotMode}] (${src})\n`
+      );
+    }
+    if (resolved.warnings.length) {
+      process.stdout.write(`Warnings (${resolved.warnings.length}):\n`);
+      for (const w of resolved.warnings) {
+        process.stdout.write(`  - ${w.file || w.themeId || 'theme'}: ${w.error || (w.warnings || []).join('; ')}\n`);
+      }
+    }
+    return;
+  }
+
+  if (sub === 'set') {
+    const targetId = String(subArgs[1] || '').trim();
+    if (!targetId || !THEME_ID_RE.test(targetId)) {
+      const msg = `Invalid theme ID: "${targetId}". Must match ${THEME_ID_RE}`;
+      if (flags.json) {
+        process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+      } else {
+        process.stderr.write(`${msg}\n`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const catalog = loadThemesCatalog({ themesDir });
+    if (!catalog.byId.has(targetId)) {
+      const available = Array.from(catalog.byId.keys()).join(', ');
+      const msg = `Unknown theme "${targetId}". Available themes: ${available}`;
+      if (flags.json) {
+        process.stdout.write(JSON.stringify({ ok: false, error: msg, available: Array.from(catalog.byId.keys()) }, null, 2) + '\n');
+      } else {
+        process.stderr.write(`${msg}\n`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const updated = saveConfigPatch(
+      { theme: targetId, palette: targetId === 'ember' ? 'warm' : 'obsidian' },
+      configPath
+    );
+    const chosen = catalog.byId.get(targetId);
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ ok: true, theme: targetId, name: chosen?.name || targetId, configPath, config: updated }, null, 2) + '\n'
+      );
+    } else {
+      process.stdout.write(`Theme set to "${targetId}" (${chosen?.name || targetId}) in ${configPath}\n`);
+    }
+    return;
+  }
+
+  if (sub === 'validate') {
+    const fileArg = subArgs[1];
+    if (!fileArg) {
+      const msg = 'Usage: orca-prism theme validate <file> [--json]';
+      if (flags.json) process.stdout.write(JSON.stringify({ ok: false, errors: [msg], warnings: [] }, null, 2) + '\n');
+      else process.stderr.write(`${msg}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    const absPath = path.resolve(fileArg);
+    const errors = [];
+    const warnings = [];
+    let parsed = null;
+    try {
+      const raw = fs.readFileSync(absPath, 'utf8');
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      errors.push(`Failed to read/parse JSON: ${err?.message || err}`);
+    }
+    if (parsed !== null) {
+      const v = validateThemeObject(parsed);
+      errors.push(...v.errors);
+      warnings.push(...v.warnings);
+      if (v.ok) {
+        try {
+          resolveThemeAssets(parsed, path.dirname(absPath));
+        } catch (err) {
+          errors.push(`Asset validation failed: ${err?.message || err}`);
+        }
+      }
+    }
+    const ok = errors.length === 0;
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ ok, file: absPath, themeId: parsed?.id || null, errors, warnings }, null, 2) + '\n'
+      );
+    } else if (ok) {
+      process.stdout.write(`VALID: ${absPath} (id=${parsed.id}, mode=${parsed.mode})\n`);
+      for (const w of warnings) process.stdout.write(`  warn: ${w}\n`);
+    } else {
+      process.stderr.write(`INVALID: ${absPath}\n`);
+      for (const e of errors) process.stderr.write(`  error: ${e}\n`);
+      for (const w of warnings) process.stderr.write(`  warn: ${w}\n`);
+    }
+    if (!ok) process.exitCode = 1;
+    return;
+  }
+
+  process.stderr.write(`Unknown theme subcommand: ${sub}\n\n`);
+  printHelp();
+  process.exitCode = 2;
+}
+
 async function main() {
-  const { command, flags } = parseArgs(process.argv);
+  const { command, positionals, flags } = parseArgs(process.argv);
   if (flags.help) {
     printHelp();
+    return;
+  }
+
+  if (command === 'theme' || command === 'themes') {
+    runThemeCommand(positionals, flags);
     return;
   }
 
@@ -74,6 +221,7 @@ async function main() {
     port: flags.port,
     portFile: flags.portFile,
     configPath: flags.configPath,
+    themesDir: flags.themesDir !== null ? flags.themesDir : undefined,
     pollIntervalMs: flags.pollIntervalMs,
   };
 
