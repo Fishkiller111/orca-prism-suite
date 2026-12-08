@@ -513,6 +513,8 @@ test('usageComponent config default, bundle wiring, and remove script cleanup', 
 
   const removeScript = buildRemoveScript();
   assert.ok(removeScript.includes('orca-prism-usage-'), 'remove script must remove #orca-prism-usage-* portals');
+  assert.ok(removeScript.includes('orca-prism-quota-vial-popover'), 'remove script must remove #orca-prism-quota-vial-popover portal');
+  assert.ok(removeScript.includes('data-orca-pb-open'), 'remove script must strip data-orca-pb-open attr');
   assert.ok(removeScript.includes('data-orca-prism-usage-chip'), 'remove script must strip usage chip attrs');
   assert.ok(removeScript.includes('data-orca-prism-usage-menu'), 'remove script must strip usage menu attrs');
   assert.ok(removeScript.includes('data-orca-prism-pace'), 'remove script must strip pace attrs');
@@ -784,6 +786,21 @@ function createFakeDom() {
       const idx = arr.indexOf(fn);
       if (idx >= 0) arr.splice(idx, 1);
     }
+    dispatchEvent(ev) {
+      const event = {
+        preventDefault() {},
+        stopPropagation() {},
+        target: this,
+        currentTarget: this,
+        ...(ev || {}),
+      };
+      const arr = [...(this._listeners.get(event.type) || [])];
+      for (const fn of arr) fn(event);
+      return true;
+    }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -808,10 +825,32 @@ function createFakeDom() {
     }
   }
 
+  const docListeners = new Map();
   const doc = {
     hidden: false,
     activeElement: null,
     createElement(tag) { return new FakeElement(tag, doc); },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = docListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      const event = {
+        preventDefault() {},
+        stopPropagation() {},
+        target: doc.body,
+        ...(ev || {}),
+      };
+      const arr = [...(docListeners.get(event.type) || [])];
+      for (const fn of arr) fn(event);
+      return true;
+    },
   };
   doc.documentElement = new FakeElement('html', doc);
   doc.documentElement.setAttribute('lang', 'zh-CN');
@@ -819,6 +858,7 @@ function createFakeDom() {
   doc.documentElement.appendChild(doc.body);
   doc.querySelector = (s) => doc.documentElement.querySelector(s);
   doc.querySelectorAll = (s) => doc.documentElement.querySelectorAll(s);
+  doc.getElementById = (id) => doc.documentElement.querySelector('#' + id);
   return doc;
 }
 
@@ -1029,4 +1069,193 @@ test('orca-effort-slider mounts on real-Orca display:contents (0x0 rect) effortR
   assert.equal(rowParent.hasAttribute('data-orca-prism-effort-wrap'), false);
   assert.equal(skeLabel.hasAttribute('data-orca-prism-native-hidden'), false);
   assert.equal(slider.querySelector('.ces-root'), null);
+});
+
+test('clicking .orca-pb-quota opens standalone Quota Water Vial Popover with 5h/weekly cards, provider switch, Escape & dispose cleanup', async () => {
+  const doc = createFakeDom();
+  const composer = doc.createElement('div');
+  composer.className = 'native-chat-composer-card';
+  composer._rect = { left: 200, top: 680, width: 640, height: 120 };
+
+  const toolbar = doc.createElement('div');
+  toolbar.className = 'group/toolbar';
+  const leftSide = doc.createElement('div');
+  const modelCtrl = doc.createElement('div');
+  modelCtrl.setAttribute('data-composer-control', 'model');
+  const modelBtn = doc.createElement('button');
+  modelBtn.setAttribute('aria-haspopup', 'dialog');
+  const modelLbl = doc.createElement('span');
+  modelLbl.setAttribute('data-composer-label', 'true');
+  const modelName = doc.createElement('span');
+  modelName.textContent = 'Gemini 4 Neon';
+  const modelEffort = doc.createElement('span');
+  modelEffort.textContent = 'High';
+  modelLbl.appendChild(modelName);
+  modelLbl.appendChild(modelEffort);
+  modelBtn.appendChild(modelLbl);
+  modelCtrl.appendChild(modelBtn);
+  leftSide.appendChild(modelCtrl);
+
+  const rightSide = doc.createElement('div');
+  const ctxCtrl = doc.createElement('div');
+  ctxCtrl.setAttribute('data-composer-control', 'context');
+  const ctxBtn = doc.createElement('button');
+  ctxBtn.setAttribute('data-native-chat-context-usage', '31');
+  ctxBtn.setAttribute('aria-label', '上下文 158k/512k token，已用 31%');
+  ctxBtn._rect = { left: 740, top: 760, width: 28, height: 24 };
+  let nativeCtxClicked = 0;
+  ctxBtn.addEventListener('click', () => { nativeCtxClicked += 1; });
+  ctxCtrl.appendChild(ctxBtn);
+  rightSide.appendChild(ctxCtrl);
+
+  toolbar.appendChild(leftSide);
+  toolbar.appendChild(rightSide);
+  composer.appendChild(toolbar);
+  doc.body.appendChild(composer);
+
+  const now = Date.now();
+  const HOUR = 3600_000;
+  const DAY = 86400_000;
+  const payload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { label: 'Gemini Models · Five Hour', usedPercent: 20, windowMinutes: 300, resetsAt: new Date(now + 2 * HOUR).toISOString() },
+        { label: 'Gemini Models · Weekly', usedPercent: 37, windowMinutes: 10080, resetsAt: new Date(now + 4 * DAY).toISOString() },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      weekly: { usedPercent: 96, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY + 19 * HOUR).toISOString() },
+    },
+  };
+
+  let mountBoxesCalls = 0;
+  let impulseCalls = 0;
+  let vialDisposed = 0;
+  const stubVialCore = {
+    mountPhysicalWaterVial(_canvas, opts) {
+      return {
+        step() {},
+        wake() {},
+        impulse() { impulseCalls += 1; },
+        isSettled() { return true; },
+        getDebugState() { return { rendererMode: 'webgl2', fill: opts.getState().fill }; },
+        dispose() { vialDisposed += 1; },
+      };
+    },
+  };
+
+  const winListeners = new Map();
+  const win = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    navigator: { language: 'zh-CN' },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    api: {
+      rateLimits: {
+        get: () => Promise.resolve(payload),
+        onUpdate: () => () => {},
+      },
+    },
+  };
+
+  const ctl = contextVial.createContextVialController({
+    doc,
+    win,
+    telemetryApi: streamTelemetry,
+    vialCore: stubVialCore,
+    forecastApi: usageForecast,
+    prismRim: { mountNewBoxes() { mountBoxesCalls += 1; } },
+    getTelemetry: () => ({}),
+    getConfig: () => ({ prismRim: true }),
+  });
+
+  await new Promise((r) => setTimeout(r, 15));
+
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+  assert.ok(quotaBtn);
+  quotaBtn._rect = { left: 660, top: 760, width: 88, height: 22, bottom: 782 };
+
+  // 1. Click quota capsule -> opens #orca-prism-quota-vial-popover directly WITHOUT clicking native ctxBtn
+  quotaBtn.click();
+  assert.equal(nativeCtxClicked, 0, 'clicking .orca-pb-quota must NOT click [data-native-chat-context-usage]');
+  assert.equal(quotaBtn.getAttribute('data-orca-pb-open'), '1');
+  assert.equal(quotaBtn.getAttribute('aria-expanded'), 'true');
+  assert.ok(mountBoxesCalls >= 1, 'prismRim.mountNewBoxes should be invoked for open quota popover');
+
+  const pop = doc.getElementById('orca-prism-quota-vial-popover');
+  assert.ok(pop, 'standalone #orca-prism-quota-vial-popover must mount on document.body');
+  assert.equal(pop.getAttribute('data-orca-prism-owned'), '1');
+
+  const dbg1 = ctl.getDebugState();
+  assert.equal(dbg1.quotaVialOpen, true);
+  assert.equal(dbg1.quotaVialMode, 'webgl2');
+  assert.equal(dbg1.quotaVialWindow, '5h');
+
+  // Verify both 5h (80%) and weekly (63%) cards render with exact percentages
+  const card5h = pop.querySelector('.orca-qv-card[data-window="5h"]');
+  const cardWk = pop.querySelector('.orca-qv-card[data-window="weekly"]');
+  assert.ok(card5h && cardWk, 'both 5h and weekly cards must render for Gemini');
+  assert.equal(card5h.getAttribute('data-active'), '1');
+  assert.equal(cardWk.getAttribute('data-active'), '0');
+  assert.ok(card5h.textContent.includes('80%'), `5h card must show 80%, got ${card5h.textContent}`);
+  assert.ok(cardWk.textContent.includes('63%'), `weekly card must show 63%, got ${cardWk.textContent}`);
+  assert.equal(pop.querySelector('.orca-qv-well-pct').textContent, '80%');
+  assert.equal(pop.querySelector('.orca-qv-win-tag').textContent, '5H');
+
+  // 2. Switch active vial window from 5h -> weekly via card click
+  const prevImpulse = impulseCalls;
+  cardWk.click();
+  assert.equal(ctl.getDebugState().quotaVialWindow, 'weekly');
+  assert.equal(pop.querySelector('.orca-qv-well-pct').textContent, '63%');
+  assert.equal(pop.querySelector('.orca-qv-win-tag').textContent, '周');
+  assert.ok(impulseCalls > prevImpulse, 'switching window must impulse/slosh the water vial');
+
+  // 3. Switch provider Gemini -> Codex (weekly-only 4% remaining, exhaust forecast)
+  const codexTab = pop.querySelector('.orca-qv-ptab[data-qgroup="codex"]');
+  assert.ok(codexTab, 'provider switcher must include Codex tab');
+  codexTab.click();
+  assert.equal(pop.querySelector('.orca-qv-well-pct').textContent, '4%');
+  assert.equal(pop.querySelector('.orca-qv-card[data-window="5h"]'), null, 'Codex has no 5h window');
+  const codexWk = pop.querySelector('.orca-qv-card[data-window="weekly"]');
+  assert.ok(codexWk && codexWk.textContent.includes('4%'));
+  assert.equal(codexWk.querySelector('.orca-qv-pace').getAttribute('data-pace'), 'exhaust');
+  assert.ok(pop.querySelector('.orca-qv-empty-note'), 'weekly-only provider should show honest no-5h note');
+
+  // Switch back to Gemini
+  const geminiTab = pop.querySelector('.orca-qv-ptab[data-qgroup="gemini"]');
+  assert.ok(geminiTab);
+  geminiTab.click();
+  assert.ok(pop.querySelector('.orca-qv-card[data-window="5h"]'));
+
+  // 4. Dismiss via Escape key
+  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 'Escape must close quota popover');
+  assert.equal(ctl.getDebugState().quotaVialOpen, false);
+  assert.equal(quotaBtn.hasAttribute('data-orca-pb-open'), false);
+  assert.equal(quotaBtn.getAttribute('aria-expanded'), 'false');
+  assert.ok(vialDisposed >= 1, 'closing must dispose water vial resources');
+
+  // 5. Re-open and dismiss via re-clicking quotaBtn
+  quotaBtn.click();
+  assert.ok(doc.getElementById('orca-prism-quota-vial-popover'));
+  quotaBtn.click();
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 're-clicking quotaBtn must toggle closed');
+
+  // 6. Open again and verify dispose() removes everything cleanly
+  quotaBtn.click();
+  assert.ok(doc.getElementById('orca-prism-quota-vial-popover'));
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null);
+  assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });

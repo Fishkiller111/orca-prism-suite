@@ -389,12 +389,14 @@
         };
         groupMap.set(identity.id, group);
       }
+      var winMinsRaw = Number(bucket.windowMinutes);
       group.windows[winType] = {
         window: winType,
         remaining: remaining,
         usedPercent: Math.round((1 - remaining) * 100),
+        windowMinutes: isFiniteNum(winMinsRaw) && winMinsRaw > 0 ? winMinsRaw : null,
         resetInMs: resolveResetMs(bucket, now),
-        resetsAt: bucket.resetsAt || bucket.resetAt || null,
+        resetsAt: bucket.resetsAt || bucket.resetAt || bucket.resetTime || bucket.resets_at || null,
       };
     }
 

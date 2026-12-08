@@ -25,6 +25,7 @@ const CHROME_CANDIDATES = [
 ].filter(Boolean);
 
 const SCREENSHOT_PREVIEW = process.env.ORCA_PRISM_SMOKE_SCREENSHOT || '/tmp/orca-prism-smoke-preview.png';
+const SCREENSHOT_QUOTA_VIAL = process.env.ORCA_PRISM_SMOKE_QUOTA_VIAL || '/tmp/orca-prism-smoke-quota-vial.png';
 const SCREENSHOT_VIAL = process.env.ORCA_PRISM_SMOKE_VIAL || '/tmp/orca-prism-smoke-vial.png';
 const SCREENSHOT_EFFORT = process.env.ORCA_PRISM_SMOKE_EFFORT || '/tmp/orca-prism-smoke-effort.png';
 const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-smoke-usage.png';
@@ -881,6 +882,147 @@ async function main() {
     assert.ok(preStream.quotaTitle.includes('85%') && preStream.quotaTitle.includes('65%'), `Tooltip must show both 5h and weekly details: ${preStream.quotaTitle}`);
     assert.ok(preStream.modelEffortColor.length > 0, 'Composer effort badge should be tinted');
 
+    // 2b. Verify clicking 5h quota capsule opens standalone Quota Water Vial Popover (#orca-prism-quota-vial-popover)
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.click();
+    })()`);
+    await sleep(380);
+
+    const quotaVialReport = await monitorSession.evaluate(`(() => {
+      const btn = document.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+      const pop = document.getElementById('orca-prism-quota-vial-popover');
+      const ctxPop = document.getElementById('ctx-popover');
+      const cv = pop?.querySelector('canvas[data-qv-vial-canvas="1"]');
+      const popRect = pop?.getBoundingClientRect?.();
+      const btnRect = btn?.getBoundingClientRect?.();
+      const cvRect = cv?.getBoundingClientRect?.();
+      let glError = 0;
+      if (cv) {
+        const gl = cv.getContext('webgl2');
+        if (gl) glError = gl.getError();
+      }
+      const card5h = pop?.querySelector('.orca-qv-card[data-window="5h"]');
+      const cardWk = pop?.querySelector('.orca-qv-card[data-window="weekly"]');
+      return {
+        exists: Boolean(pop),
+        ctxPopState: ctxPop?.getAttribute('data-state'),
+        btnOpenAttr: btn?.getAttribute('data-orca-pb-open'),
+        btnExpanded: btn?.getAttribute('aria-expanded'),
+        popRect: popRect ? { left: Math.round(popRect.left), top: Math.round(popRect.top), bottom: Math.round(popRect.bottom), width: Math.round(popRect.width), height: Math.round(popRect.height) } : null,
+        btnRect: btnRect ? { left: Math.round(btnRect.left), top: Math.round(btnRect.top), bottom: Math.round(btnRect.bottom), width: Math.round(btnRect.width) } : null,
+        vialCanvas: cv ? { w: cv.width, h: cv.height, rect: cvRect ? { x: cvRect.left, y: cvRect.top, width: cvRect.width, height: cvRect.height } : null, glError } : null,
+        wellTag: pop?.querySelector('.orca-qv-win-tag')?.textContent || '',
+        wellPct: pop?.querySelector('.orca-qv-well-pct')?.textContent || '',
+        heroText: pop?.querySelector('.orca-qv-hero')?.textContent || '',
+        card5hText: card5h?.textContent || '',
+        card5hActive: card5h?.getAttribute('data-active'),
+        card5hPace: card5h?.querySelector('.orca-qv-pace')?.textContent || '',
+        cardWkText: cardWk?.textContent || '',
+        cardWkActive: cardWk?.getAttribute('data-active'),
+        cardWkPace: cardWk?.querySelector('.orca-qv-pace')?.textContent || '',
+        providerTabs: pop?.querySelectorAll('.orca-qv-ptab').length || 0,
+        debugState: window.__orcaPrism?.state?.contextVial || null,
+      };
+    })()`);
+    console.log('[smoke] Quota water vial popover report:', JSON.stringify(quotaVialReport, null, 2));
+    assert.equal(quotaVialReport.exists, true, '#orca-prism-quota-vial-popover must open on .orca-pb-quota click');
+    assert.equal(quotaVialReport.ctxPopState, 'closed', 'Native context popover must remain closed when opening quota vial');
+    assert.equal(quotaVialReport.btnOpenAttr, '1', 'Quota button must set data-orca-pb-open="1" while open');
+    assert.equal(quotaVialReport.btnExpanded, 'true', 'Quota button must set aria-expanded="true" while open');
+    assert.ok(quotaVialReport.popRect && quotaVialReport.popRect.width >= 390, `Expected quota popover width >= 390, got ${JSON.stringify(quotaVialReport.popRect)}`);
+    assert.ok(
+      quotaVialReport.popRect.bottom <= quotaVialReport.btnRect.top + 2,
+      `Quota popover bottom (${quotaVialReport.popRect.bottom}) must anchor cleanly above button top (${quotaVialReport.btnRect.top})`
+    );
+    assert.ok(quotaVialReport.vialCanvas && quotaVialReport.vialCanvas.w > 0 && quotaVialReport.vialCanvas.h > 0, 'Quota vial canvas must mount with non-zero dimensions');
+    assert.equal(quotaVialReport.vialCanvas.glError, 0, 'Quota vial WebGL2 context must have zero GL errors');
+    assert.equal(quotaVialReport.wellTag, '5H');
+    assert.equal(quotaVialReport.wellPct, '85%');
+    assert.equal(quotaVialReport.card5hActive, '1');
+    assert.equal(quotaVialReport.cardWkActive, '0');
+    assert.ok(quotaVialReport.card5hText.includes('85%'), `5h card must include 85%, got ${quotaVialReport.card5hText}`);
+    assert.ok(quotaVialReport.cardWkText.includes('65%'), `weekly card must include 65%, got ${quotaVialReport.cardWkText}`);
+    assert.equal(quotaVialReport.card5hPace, '充裕');
+    assert.equal(quotaVialReport.cardWkPace, '充裕');
+    assert.equal(quotaVialReport.debugState?.quotaVialOpen, true);
+    assert.equal(quotaVialReport.debugState?.quotaVialWindow, '5h');
+
+    // Verify non-blank GPU-composited pixels on quota water vial canvas
+    const qVialClipShot = await monitorSession.send('Page.captureScreenshot', {
+      format: 'png',
+      clip: { ...quotaVialReport.vialCanvas.rect, scale: 1 },
+    }, 8000);
+    const qVialClipBuf = Buffer.from(qVialClipShot.data, 'base64');
+    console.log(`[smoke] Clipped quota vial canvas PNG size: ${qVialClipBuf.length} bytes`);
+    assert.ok(qVialClipBuf.length > 1500, `Quota vial canvas should render rich non-blank graphics (got ${qVialClipBuf.length} bytes)`);
+
+    // Capture full screenshot of the opened Quota Water Vial Popover
+    const quotaVialShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_QUOTA_VIAL, Buffer.from(quotaVialShot.data, 'base64'));
+    console.log(`[smoke] Saved quota vial screenshot to ${SCREENSHOT_QUOTA_VIAL}`);
+
+    // Click weekly card -> verify vial rail updates from 85% to 65%
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-quota-vial-popover .orca-qv-card[data-window="weekly"]')?.click();
+    })()`);
+    await sleep(220);
+
+    const afterWeeklySwitch = await monitorSession.evaluate(`(() => {
+      const pop = document.getElementById('orca-prism-quota-vial-popover');
+      return {
+        wellTag: pop?.querySelector('.orca-qv-win-tag')?.textContent || '',
+        wellPct: pop?.querySelector('.orca-qv-well-pct')?.textContent || '',
+        card5hActive: pop?.querySelector('.orca-qv-card[data-window="5h"]')?.getAttribute('data-active'),
+        cardWkActive: pop?.querySelector('.orca-qv-card[data-window="weekly"]')?.getAttribute('data-active'),
+        windowState: window.__orcaPrism?.state?.contextVial?.quotaVialWindow || null,
+      };
+    })()`);
+    console.log('[smoke] After switching to weekly window:', JSON.stringify(afterWeeklySwitch));
+    assert.equal(afterWeeklySwitch.wellTag, '周');
+    assert.equal(afterWeeklySwitch.wellPct, '65%');
+    assert.equal(afterWeeklySwitch.card5hActive, '0');
+    assert.equal(afterWeeklySwitch.cardWkActive, '1');
+    assert.equal(afterWeeklySwitch.windowState, 'weekly');
+
+    // Switch provider to Codex -> verify 将耗尽 badge & 4% weekly, then switch back to Gemini
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-quota-vial-popover .orca-qv-ptab[data-qgroup="codex"]')?.click();
+    })()`);
+    await sleep(160);
+    const codexQuotaCheck = await monitorSession.evaluate(`(() => {
+      const pop = document.getElementById('orca-prism-quota-vial-popover');
+      return {
+        wellPct: pop?.querySelector('.orca-qv-well-pct')?.textContent || '',
+        paceText: pop?.querySelector('.orca-qv-card[data-window="weekly"] .orca-qv-pace')?.textContent || '',
+        paceAttr: pop?.querySelector('.orca-qv-card[data-window="weekly"] .orca-qv-pace')?.getAttribute('data-pace') || '',
+      };
+    })()`);
+    console.log('[smoke] Codex provider switch check:', JSON.stringify(codexQuotaCheck));
+    assert.equal(codexQuotaCheck.wellPct, '4%');
+    assert.equal(codexQuotaCheck.paceAttr, 'exhaust');
+    assert.equal(codexQuotaCheck.paceText, '将耗尽');
+
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-quota-vial-popover .orca-qv-ptab[data-qgroup="gemini"]')?.click();
+      document.querySelector('#orca-prism-quota-vial-popover .orca-qv-wbtn[data-qv-tab="5h"]')?.click();
+    })()`);
+    await sleep(120);
+
+    // Dismiss cleanly via Escape key
+    await monitorSession.evaluate(`(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`);
+    await sleep(140);
+
+    const afterQuotaEsc = await monitorSession.evaluate(`(() => ({
+      exists: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
+      pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
+      quotaVialOpen: window.__orcaPrism?.state?.contextVial?.quotaVialOpen,
+    }))()`);
+    assert.equal(afterQuotaEsc.exists, false, 'Escape must dismiss #orca-prism-quota-vial-popover');
+    assert.equal(afterQuotaEsc.pbOpenCount, 0, 'Closing quota popover must clear data-orca-pb-open');
+    assert.equal(afterQuotaEsc.quotaVialOpen, false);
+
     // 3. Simulate real streaming turn to verify honest TPS & TTFT measurement
     await monitorSession.evaluate(`(() => {
       const root = document.querySelector('[data-native-chat-root]');
@@ -1314,6 +1456,8 @@ async function main() {
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
+      quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
+      pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,
       ctxPopoverAttrCount: document.querySelectorAll('[data-orca-prism-context-popover]').length,
@@ -1338,6 +1482,8 @@ async function main() {
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
     assert.equal(afterRemove.pulseBarEl, false);
+    assert.equal(afterRemove.quotaVialEl, false, '#orca-prism-quota-vial-popover must be removed on destroy');
+    assert.equal(afterRemove.pbOpenCount, 0, 'data-orca-pb-open must be stripped on destroy');
     assert.equal(afterRemove.ownedCount, 0);
     assert.equal(afterRemove.nativeHiddenCount, 0);
     assert.equal(afterRemove.ctxPopoverAttrCount, 0);

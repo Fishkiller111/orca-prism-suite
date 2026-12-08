@@ -18,6 +18,7 @@
 
   var STORAGE_KEY = 'orcaPrism.vialMode';
   var PULSE_BAR_ID = 'orca-prism-pulse-bar';
+  var QUOTA_POPOVER_ID = 'orca-prism-quota-vial-popover';
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -62,6 +63,27 @@
         paceOk: '充裕',
         paceTight: '余量偏紧',
         paceLow: '额度偏低',
+        paceIdle: '空闲',
+        paceTightShort: '偏紧',
+        paceExhaust: '将耗尽',
+        quotaTitle: '配额监控',
+        quotaDialogLabel: '配额试管',
+        fiveCardTitle: '5h 窗口',
+        weekCardTitle: '周额度',
+        fiveTag: '5H',
+        weekTag: '周',
+        refreshTitle: '刷新配额',
+        resetSuffix: ' 后重置',
+        noResetTime: '无重置时间',
+        forecastLowBurn: '低消耗',
+        forecastOnTrack: '预计重置仍充裕',
+        forecastTight: '当前消耗偏快',
+        forecastDepletesIn: '预计约 {dur} 后耗尽',
+        forecastExhausted: '已耗尽',
+        forecastNearlyOut: '已接近耗尽',
+        noFiveWindow: '当前提供商暂未返回 5h 窗口数据',
+        noWeeklyWindow: '当前提供商暂未返回周额度数据',
+        noQuotaData: '暂未获取到实时配额数据',
         slices: ['系统与规则', '对话消息', '工具输出'],
         deferred: '延迟',
         inserted: '✓ 已填入',
@@ -88,6 +110,27 @@
       paceOk: 'Healthy',
       paceTight: 'Running Low',
       paceLow: 'Low Quota',
+      paceIdle: 'Idle',
+      paceTightShort: 'Tight',
+      paceExhaust: 'Depleting',
+      quotaTitle: 'Quota Monitor',
+      quotaDialogLabel: 'Quota Water Vial',
+      fiveCardTitle: '5h Window',
+      weekCardTitle: 'Weekly Quota',
+      fiveTag: '5H',
+      weekTag: 'WK',
+      refreshTitle: 'Refresh quotas',
+      resetPrefix: 'Resets in ',
+      noResetTime: 'No reset time',
+      forecastLowBurn: 'Low burn',
+      forecastOnTrack: 'On track until reset',
+      forecastTight: 'Burning fast',
+      forecastDepletesIn: 'Depletes in ~{dur}',
+      forecastExhausted: 'Exhausted',
+      forecastNearlyOut: 'Nearly depleted',
+      noFiveWindow: 'No 5h window reported for this provider',
+      noWeeklyWindow: 'No weekly window reported for this provider',
+      noQuotaData: 'No live quota data available',
       slices: ['System & Rules', 'Messages', 'Tool Output'],
       deferred: 'deferred',
       inserted: '✓ Inserted',
@@ -99,8 +142,8 @@
   function readActiveModelInfo(doc) {
     if (!doc) return { name: '', effort: '', display: '', camp: 'gemini' };
     var trigger =
-      doc.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]') ||
-      doc.querySelector('[data-composer-control="model"] button') ||
+      doc.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]:not([data-orca-pb-part])') ||
+      doc.querySelector('[data-composer-control="model"] button:not([data-orca-pb-part])') ||
       doc.querySelector('[data-testid="model-selector-trigger"]');
     if (!trigger) return { name: '', effort: '', display: '', camp: 'gemini' };
 
@@ -150,6 +193,9 @@
     var win = opts.win || (typeof window !== 'undefined' ? window : G);
     var telemetryApi = opts.telemetryApi || G.__orcaPrismStreamTelemetry || null;
     var vialCore = opts.vialCore || G.__agVialCore || null;
+    var forecastApi = opts.forecastApi || G.__ORCA_PRISM_USAGE_FORECAST__ || null;
+    var prismRim = opts.prismRim || null;
+    var onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
     var getTelemetry = typeof opts.getTelemetry === 'function' ? opts.getTelemetry : function () { return {}; };
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return {}; };
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
@@ -204,8 +250,41 @@
     var compactResetTimer = 0;
     var popoverCleanups = [];
 
-    // DOM elements inside popover
+    // DOM elements inside context popover
     var ui = {};
+
+    // Dedicated standalone Quota Water Vial Portal refs (#orca-prism-quota-vial-popover)
+    var quotaPopoverEl = null;
+    var quotaVialInst = null;
+    var quotaVialCanvasEl = null;
+    var quotaVialRafId = 0;
+    var quotaVialLastFrameAt = 0;
+    var quotaPopoverCleanups = [];
+    var quotaSelectedWindow = '5h';
+    var quotaActiveWindow = null;
+    var quotaUi = {};
+    var quotaDragging = false;
+    var quotaDraggedCustom = false;
+    var quotaDragLastX = 0;
+    var quotaDragLastY = 0;
+    var quotaPosLeft = 0;
+    var quotaPosTop = 0;
+    var quotaRefreshing = false;
+    var quotaRefreshTimer = 0;
+    var quotaLastFill = -1;
+    var quotaVialState = {
+      fill: 0.5,
+      critical: false,
+      warn: false,
+      camp: 'gemini',
+      ratios: [0.11, 0.28, 0.11],
+    };
+
+    function notifyStateChange() {
+      if (onStateChange && !destroyed) {
+        safe(onStateChange);
+      }
+    }
 
     // Current snapshot state for vial-core getState()
     var state = {
@@ -303,6 +382,8 @@
       quotaGroups = parsed;
       renderFooter();
       if (activePopoverEl && popoverShellEl) renderPopoverContent();
+      if (quotaPopoverEl && quotaPopoverEl.isConnected) renderQuotaPopoverContent(false);
+      notifyStateChange();
     }
 
     function refreshRateLimits() {
@@ -338,6 +419,7 @@
 
     /* ── 1. Footer Telemetry Strip (#orca-prism-pulse-bar) ──────────────── */
     function toggleNativeContextPopover() {
+      closeQuotaVialPopover();
       var composer = findPrimaryComposer();
       var btn = findContextButton(composer);
       if (btn && typeof btn.click === 'function') {
@@ -386,8 +468,8 @@
 
       // Find the right-side toolbar group inside the composer card
       var targetHost =
-        composer.querySelector('.group\\/toolbar > div:last-child') ||
         (ctxBtn && ctxBtn.closest('[data-composer-control="context"]')?.parentElement) ||
+        composer.querySelector('.group\\/toolbar > div:last-child') ||
         composer.querySelector('.composer-footer > div:last-child') ||
         composer.querySelector('.composer-footer');
 
@@ -407,6 +489,8 @@
         var quotaBtn = el('button', 'orca-pb-quota', null, {
           type: 'button',
           'data-orca-pb-part': 'quota',
+          'aria-haspopup': 'dialog',
+          'aria-expanded': 'false',
         });
         var quotaLbl = el('span', 'orca-pb-qlbl', '5h');
         var quotaBar = el('span', 'orca-pb-qbar', null, { 'aria-hidden': 'true' });
@@ -417,9 +501,17 @@
         quotaBtn.appendChild(quotaBar);
         quotaBtn.appendChild(quotaPct);
         quotaBtn.hidden = true;
-        quotaBtn.addEventListener('click', function (ev) {
+        quotaBtn.addEventListener('pointerdown', function (ev) {
           ev.stopPropagation();
-          toggleNativeContextPopover();
+        });
+        quotaBtn.addEventListener('mousedown', function (ev) {
+          ev.stopPropagation();
+          ev.preventDefault();
+        });
+        quotaBtn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleQuotaVialPopover();
         });
 
         var sep1 = el('span', 'orca-pb-dot', '·', { 'aria-hidden': 'true' });
@@ -801,6 +893,7 @@
       }
 
       unmountPopover();
+      closeQuotaVialPopover();
       refreshRateLimits();
 
       runGuardedMut(function () {
@@ -1231,6 +1324,814 @@
       }
     }
 
+    /* ── 3. Standalone Quota Water Vial Portal (#orca-prism-quota-vial-popover) ─ */
+    function computeWindowForecast(winData, winType) {
+      if (!winData || typeof winData.remaining !== 'number' || !Number.isFinite(winData.remaining)) {
+        return null;
+      }
+      if (forecastApi && typeof forecastApi.quotaForecast === 'function') {
+        return forecastApi.quotaForecast(winData, winType, Date.now());
+      }
+      var rem = clamp(winData.remaining, 0, 1);
+      var usedPct = Math.round((1 - rem) * 100);
+      var status = rem <= 0.15 ? 'exhaust' : rem <= 0.35 ? 'tight' : rem >= 0.995 ? 'idle' : 'ok';
+      var resetAtMs = winData.resetsAt ? Date.parse(String(winData.resetsAt)) : NaN;
+      return {
+        window: winType,
+        remaining: rem,
+        usedPercent: usedPct,
+        endRemaining: rem,
+        forecastDrop: 0,
+        willExhaust: rem <= 0.01,
+        exhaustInMs: rem <= 0.01 ? 0 : null,
+        paceRatio: 0,
+        status: status,
+        resetAtMs: Number.isFinite(resetAtMs) ? resetAtMs : null,
+        resetInMs: winData.resetInMs || 0,
+      };
+    }
+
+    function getQuotaPaceText(status, zh, str) {
+      if (forecastApi && typeof forecastApi.paceLabel === 'function') {
+        return forecastApi.paceLabel(status, zh ? 'zh-CN' : 'en');
+      }
+      if (status === 'exhaust') return str.paceExhaust;
+      if (status === 'tight') return str.paceTightShort;
+      if (status === 'ok') return str.paceOk;
+      return str.paceIdle;
+    }
+
+    function formatQuotaCountdown(ms) {
+      if (forecastApi && typeof forecastApi.formatDurationCompact === 'function') {
+        return forecastApi.formatDurationCompact(ms);
+      }
+      return telemetryApi.formatDurationCompact(ms);
+    }
+
+    function formatQuotaForecastDetail(fc, zh, str) {
+      if (!fc) return '';
+      var hasReset = fc.resetAtMs !== null && Number.isFinite(fc.resetAtMs) && fc.resetInMs > 0;
+      if (!hasReset) {
+        if (fc.status === 'exhaust' && fc.remaining <= 0.005) return str.forecastExhausted;
+        return str.noResetTime;
+      }
+      if (fc.status === 'idle') return str.forecastLowBurn;
+      if (fc.willExhaust) {
+        if (fc.exhaustInMs !== null && fc.exhaustInMs > 0) {
+          var dur = formatQuotaCountdown(fc.exhaustInMs);
+          if (dur) return str.forecastDepletesIn.replace('{dur}', dur);
+        }
+        return fc.remaining <= 0.005 ? str.forecastExhausted : str.forecastNearlyOut;
+      }
+      if (fc.status === 'tight') return str.forecastTight;
+      return str.forecastOnTrack;
+    }
+
+    function resolveQuotaSelection() {
+      var group = telemetryApi.chooseQuotaGroup(quotaGroups, state.modelDisplay, selectedQuotaGroupId);
+      if (!group || !group.windows) {
+        return { group: null, winKey: null, winData: null, hasFive: false, hasWeekly: false };
+      }
+      var fiveWin = group.windows['5h'] || null;
+      var weekWin = group.windows.weekly || null;
+      var hasFive = Boolean(fiveWin && typeof fiveWin.remaining === 'number' && Number.isFinite(fiveWin.remaining));
+      var hasWeekly = Boolean(weekWin && typeof weekWin.remaining === 'number' && Number.isFinite(weekWin.remaining));
+
+      var winKey = null;
+      if (quotaSelectedWindow === 'weekly' && hasWeekly) {
+        winKey = 'weekly';
+      } else if (quotaSelectedWindow === '5h' && hasFive) {
+        winKey = '5h';
+      } else if (hasFive) {
+        winKey = '5h';
+      } else if (hasWeekly) {
+        winKey = 'weekly';
+      }
+
+      return {
+        group: group,
+        winKey: winKey,
+        winData: winKey ? group.windows[winKey] : null,
+        hasFive: hasFive,
+        hasWeekly: hasWeekly,
+      };
+    }
+
+    function stopQuotaVialLoop() {
+      if (quotaVialRafId) {
+        cancelAnimationFrame(quotaVialRafId);
+        quotaVialRafId = 0;
+      }
+      quotaVialLastFrameAt = 0;
+    }
+
+    function disposeQuotaVial() {
+      stopQuotaVialLoop();
+      if (quotaVialInst) {
+        safe(function () { quotaVialInst.dispose?.(); });
+        quotaVialInst = null;
+      }
+      quotaVialCanvasEl = null;
+    }
+
+    function stepQuotaVialLoop(ts) {
+      quotaVialRafId = 0;
+      if (destroyed || !quotaVialInst || !quotaPopoverEl || !quotaPopoverEl.isConnected || doc.hidden) {
+        quotaVialLastFrameAt = 0;
+        return;
+      }
+      var dt = quotaVialLastFrameAt > 0 ? clamp((ts - quotaVialLastFrameAt) / 1000, 0.004, 0.05) : 0.016;
+      quotaVialLastFrameAt = ts;
+      safe(function () { quotaVialInst.step(dt); });
+      if (!quotaVialInst.isSettled?.()) {
+        quotaVialRafId = requestAnimationFrame(stepQuotaVialLoop);
+      } else {
+        quotaVialLastFrameAt = 0;
+      }
+    }
+
+    function wakeQuotaVial(forceWake) {
+      if (destroyed || !quotaVialInst || !quotaPopoverEl || !quotaPopoverEl.isConnected || doc.hidden) {
+        stopQuotaVialLoop();
+        return;
+      }
+      if (forceWake) safe(function () { quotaVialInst.wake?.(); });
+      if (!quotaVialRafId && (forceWake || !quotaVialInst.isSettled?.())) {
+        quotaVialRafId = requestAnimationFrame(stepQuotaVialLoop);
+      }
+    }
+
+    function ensureQuotaVialMounted() {
+      if (destroyed || !quotaPopoverEl || !quotaPopoverEl.isConnected || !quotaUi.vialSlot) {
+        disposeQuotaVial();
+        return;
+      }
+      if (quotaVialInst && quotaVialCanvasEl && quotaVialCanvasEl.isConnected) {
+        wakeQuotaVial(false);
+        return;
+      }
+      disposeQuotaVial();
+      if (!vialCore || typeof vialCore.mountPhysicalWaterVial !== 'function') return;
+
+      var cv = el('canvas', 'orca-qv-cv', null, {
+        'data-qv-vial-canvas': '1',
+        width: '96',
+        height: '220',
+      });
+      quotaUi.vialSlot.textContent = '';
+      quotaUi.vialSlot.appendChild(cv);
+      quotaVialCanvasEl = cv;
+
+      quotaVialInst = vialCore.mountPhysicalWaterVial(cv, {
+        isDark: isDarkTheme(),
+        streaming: false,
+        fill: clamp(quotaVialState.fill, 0.06, 0.95),
+        maxTokens: 100,
+        reduceMotion: isMotionReduced(),
+        onWake: function () { wakeQuotaVial(false); },
+        getState: function () {
+          var liveCfg = getConfig() || {};
+          var effTone = quotaVialState.warn && !quotaVialState.critical ? 'amber' : (liveCfg.accentTone || 'follow');
+          return {
+            isDark: isDarkTheme(),
+            lightPreset: 'crystal',
+            accentTone: effTone,
+            palette: liveCfg.palette || 'obsidian',
+            camp: quotaVialState.camp === 'claude' ? 'claude' : 'gemini',
+            critical: quotaVialState.critical,
+            fill: clamp(quotaVialState.fill, 0.06, 0.95),
+            maxTokens: 100,
+            hoveredSlice: -1,
+            streaming: false,
+            ratios: quotaVialState.ratios,
+          };
+        },
+      });
+      safe(function () { quotaVialInst.step(0.016); });
+      wakeQuotaVial(true);
+    }
+
+    function positionQuotaPopover() {
+      if (destroyed || !quotaPopoverEl || !quotaPopoverEl.isConnected) return;
+      var vw = Number(win.innerWidth) || 1280;
+      var vh = Number(win.innerHeight) || 800;
+      var popRect = quotaPopoverEl.getBoundingClientRect?.() || { width: 408, height: 312 };
+      var popW = popRect.width > 40 ? popRect.width : Math.min(408, vw - 24);
+      var popH = popRect.height > 40 ? popRect.height : 312;
+
+      if (quotaDraggedCustom) {
+        quotaPosLeft = clamp(quotaPosLeft, 8, Math.max(8, vw - popW - 8));
+        quotaPosTop = clamp(quotaPosTop, 8, Math.max(8, vh - popH - 8));
+        quotaPopoverEl.style.left = Math.round(quotaPosLeft) + 'px';
+        quotaPopoverEl.style.top = Math.round(quotaPosTop) + 'px';
+        return;
+      }
+
+      var anchor = pulseQuotaEl && pulseQuotaEl.isConnected ? pulseQuotaEl : pulseBarEl;
+      var ar = anchor?.getBoundingClientRect?.();
+      var left;
+      var top;
+      if (ar && (ar.width > 0 || ar.height > 0)) {
+        left = ar.left + ar.width / 2 - popW / 2;
+        left = clamp(left, 8, Math.max(8, vw - popW - 8));
+        top = ar.top - popH - 8;
+        if (top < 8) {
+          var belowTop = ar.bottom + 8;
+          if (belowTop + popH <= vh - 8) {
+            top = belowTop;
+          } else {
+            top = clamp(top, 8, Math.max(8, vh - popH - 8));
+          }
+        }
+      } else {
+        left = clamp(vw - popW - 24, 8, Math.max(8, vw - popW - 8));
+        top = clamp(vh - popH - 96, 8, Math.max(8, vh - popH - 8));
+      }
+      quotaPosLeft = left;
+      quotaPosTop = top;
+      quotaPopoverEl.style.left = Math.round(left) + 'px';
+      quotaPopoverEl.style.top = Math.round(top) + 'px';
+    }
+
+    function triggerManualQuotaRefresh() {
+      if (destroyed) return;
+      quotaRefreshing = true;
+      if (quotaUi.refreshBtn) {
+        quotaUi.refreshBtn.setAttribute('data-refreshing', '1');
+      }
+      if (quotaRefreshTimer) {
+        clearTimeout(quotaRefreshTimer);
+        quotaRefreshTimer = 0;
+      }
+      var rl = win.api && win.api.rateLimits;
+      var finish = function () {
+        if (destroyed) return;
+        quotaRefreshing = false;
+        if (quotaUi.refreshBtn) {
+          quotaUi.refreshBtn.removeAttribute('data-refreshing');
+        }
+      };
+      var p = rl && typeof rl.refresh === 'function' ? safe(function () { return rl.refresh(); }) : null;
+      refreshRateLimits();
+      if (p && typeof p.then === 'function') {
+        Promise.resolve(p).then(
+          function (payload) {
+            if (!destroyed && payload && typeof payload === 'object') ingestRateLimits(payload);
+            else refreshRateLimits();
+            quotaRefreshTimer = setTimeout(function () {
+              quotaRefreshTimer = 0;
+              finish();
+            }, 260);
+          },
+          function () {
+            refreshRateLimits();
+            quotaRefreshTimer = setTimeout(function () {
+              quotaRefreshTimer = 0;
+              finish();
+            }, 260);
+          }
+        );
+      } else {
+        quotaRefreshTimer = setTimeout(function () {
+          quotaRefreshTimer = 0;
+          finish();
+        }, 520);
+      }
+    }
+
+    function selectQuotaWindowFocus(nextWin) {
+      if (nextWin !== '5h' && nextWin !== 'weekly') return;
+      var prev = quotaActiveWindow;
+      quotaSelectedWindow = nextWin;
+      renderQuotaPopoverContent(prev !== nextWin);
+      notifyStateChange();
+    }
+
+    function renderQuotaPopoverContent(forceSlosh) {
+      if (destroyed || !quotaPopoverEl || !quotaPopoverEl.isConnected) return;
+      var zh = isZhLocale(doc, win);
+      var str = getStrings(zh);
+      var sel = resolveQuotaSelection();
+      var group = sel.group;
+      var activeKey = sel.winKey;
+      var activeWin = sel.winData;
+      quotaActiveWindow = activeKey;
+
+      quotaPopoverEl.setAttribute('aria-label', str.quotaDialogLabel);
+      if (activeKey) quotaPopoverEl.setAttribute('data-qv-window', activeKey);
+      else quotaPopoverEl.removeAttribute('data-qv-window');
+
+      quotaUi.titleEl.textContent = str.quotaTitle;
+      quotaUi.refreshBtn.title = str.refreshTitle;
+      quotaUi.refreshBtn.setAttribute('aria-label', str.refreshTitle);
+
+      // Focus window pill switcher (5h | 周)
+      quotaUi.winBtn5h.textContent = str.fiveShort;
+      quotaUi.winBtnWk.textContent = str.weekShort;
+      quotaUi.winBtn5h.hidden = !sel.hasFive;
+      quotaUi.winBtnWk.hidden = !sel.hasWeekly;
+      quotaUi.winBtn5h.disabled = !sel.hasFive;
+      quotaUi.winBtnWk.disabled = !sel.hasWeekly;
+      quotaUi.winBtn5h.setAttribute('aria-pressed', String(activeKey === '5h'));
+      quotaUi.winBtnWk.setAttribute('aria-pressed', String(activeKey === 'weekly'));
+      quotaUi.winSwitch.hidden = !(sel.hasFive || sel.hasWeekly);
+
+      // Provider switcher pills (shown when multiple real providers exist)
+      quotaUi.providersEl.textContent = '';
+      if (quotaGroups.length > 1 && group) {
+        quotaUi.providersEl.hidden = false;
+        for (var i = 0; i < quotaGroups.length; i += 1) {
+          (function (grp) {
+            var pBtn = el('button', 'orca-qv-ptab', grp.shortLabel, {
+              type: 'button',
+              'data-qgroup': grp.id,
+              'aria-pressed': String(grp.id === group.id),
+            });
+            pBtn.addEventListener('click', function (ev) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (selectedQuotaGroupId === grp.id) return;
+              selectedQuotaGroupId = grp.id;
+              renderFooter();
+              if (activePopoverEl && popoverShellEl) renderPopoverContent();
+              renderQuotaPopoverContent(true);
+              notifyStateChange();
+            });
+            quotaUi.providersEl.appendChild(pBtn);
+          })(quotaGroups[i]);
+        }
+      } else {
+        quotaUi.providersEl.hidden = true;
+      }
+
+      // Compute forecasts honestly via forecastApi
+      var fiveWin = sel.hasFive ? group.windows['5h'] : null;
+      var weekWin = sel.hasWeekly ? group.windows.weekly : null;
+      var fiveFc = fiveWin ? computeWindowForecast(fiveWin, '5h') : null;
+      var weekFc = weekWin ? computeWindowForecast(weekWin, 'weekly') : null;
+      var activeFc = activeKey === 'weekly' ? weekFc : activeKey === '5h' ? fiveFc : null;
+
+      // Update left rail & WebGL2 physical water vial state
+      if (activeWin && activeFc) {
+        var rem = clamp(activeWin.remaining, 0, 1);
+        var remPct = Math.round(rem * 100);
+        var warnLvl = remPct <= 15 ? '2' : remPct <= 35 ? '1' : '0';
+        var paceStatus = activeFc.status || 'ok';
+        var paceTxt = getQuotaPaceText(paceStatus, zh, str);
+        var cdTxt = formatQuotaCountdown(activeFc.resetInMs || activeWin.resetInMs);
+
+        quotaUi.wellTag.textContent = activeKey === 'weekly' ? str.weekTag : str.fiveTag;
+        quotaUi.wellPct.textContent = remPct + '%';
+        quotaUi.wellPct.setAttribute('data-warn', warnLvl);
+        quotaUi.wellCd.textContent = cdTxt || telemetryApi.EM_DASH;
+        quotaUi.wellPace.textContent = paceTxt;
+        quotaUi.wellPace.setAttribute('data-pace', paceStatus);
+        quotaUi.wellPace.hidden = false;
+
+        quotaUi.headerPace.textContent = paceTxt;
+        quotaUi.headerPace.setAttribute('data-pace', paceStatus);
+        quotaUi.headerPace.hidden = false;
+
+        quotaPopoverEl.setAttribute('data-qv-critical', warnLvl === '2' ? '1' : '0');
+
+        var fillChanged = quotaLastFill >= 0 && Math.abs(quotaLastFill - rem) > 0.005;
+        quotaLastFill = rem;
+        quotaVialState.fill = rem;
+        quotaVialState.critical = rem <= 0.15;
+        quotaVialState.warn = rem <= 0.35;
+        quotaVialState.camp = group && group.key === 'claude' ? 'claude' : 'gemini';
+        quotaVialState.ratios = [rem * 0.22, rem * 0.56, rem * 0.22];
+
+        ensureQuotaVialMounted();
+        if (quotaVialInst && (forceSlosh || fillChanged)) {
+          safe(function () { quotaVialInst.impulse(0.28); });
+          wakeQuotaVial(true);
+        } else {
+          wakeQuotaVial(false);
+        }
+      } else {
+        quotaUi.wellTag.textContent = str.fiveTag;
+        quotaUi.wellPct.textContent = telemetryApi.EM_DASH;
+        quotaUi.wellPct.setAttribute('data-warn', '0');
+        quotaUi.wellCd.textContent = telemetryApi.EM_DASH;
+        quotaUi.wellPace.hidden = true;
+        quotaUi.headerPace.hidden = true;
+        quotaPopoverEl.setAttribute('data-qv-critical', '0');
+
+        quotaVialState.fill = 0.06;
+        quotaVialState.critical = false;
+        quotaVialState.warn = false;
+        quotaVialState.camp = 'gemini';
+        quotaVialState.ratios = [0.02, 0.02, 0.02];
+        ensureQuotaVialMounted();
+      }
+
+      // Hero headline & sub-line
+      if (fiveWin && weekWin) {
+        var p5 = Math.round(clamp(fiveWin.remaining * 100, 0, 100));
+        var pw = Math.round(clamp(weekWin.remaining * 100, 0, 100));
+        quotaUi.heroMain.textContent = zh
+          ? str.fiveShort + ' ' + str.left + ' ' + p5 + '% · ' + str.weekShort + ' ' + str.left + ' ' + pw + '%'
+          : str.fiveShort + ' ' + p5 + '% ' + str.left + ' · ' + str.weekShort + ' ' + pw + '% ' + str.left;
+      } else if (fiveWin) {
+        var p5Only = Math.round(clamp(fiveWin.remaining * 100, 0, 100));
+        var u5Only = Math.max(0, 100 - p5Only);
+        quotaUi.heroMain.textContent = zh
+          ? str.fiveShort + ' ' + str.left + ' ' + p5Only + '% · ' + str.used + ' ' + u5Only + '%'
+          : str.fiveShort + ' ' + p5Only + '% ' + str.left + ' · ' + u5Only + '% ' + str.used;
+      } else if (weekWin) {
+        var pwOnly = Math.round(clamp(weekWin.remaining * 100, 0, 100));
+        var uwOnly = Math.max(0, 100 - pwOnly);
+        quotaUi.heroMain.textContent = zh
+          ? str.weekShort + ' ' + str.left + ' ' + pwOnly + '% · ' + str.used + ' ' + uwOnly + '%'
+          : str.weekShort + ' ' + pwOnly + '% ' + str.left + ' · ' + uwOnly + '% ' + str.used;
+      } else {
+        quotaUi.heroMain.textContent = str.noQuotaData;
+      }
+
+      var subParts = [];
+      if (state.modelDisplay) subParts.push(state.modelDisplay);
+      if (group && group.label) subParts.push(group.label);
+      quotaUi.heroSub.textContent = subParts.length ? subParts.join(' · ') : telemetryApi.EM_DASH;
+
+      // Render interactive 5h & Weekly detail cards
+      quotaUi.cardsEl.textContent = '';
+
+      function appendWindowCard(winKey, winData, fc) {
+        var remPctCard = Math.round(clamp(winData.remaining * 100, 0, 100));
+        var usedPctCard = Math.max(0, 100 - remPctCard);
+        var cardWarn = remPctCard <= 15 ? '2' : remPctCard <= 35 ? '1' : '0';
+        var isFocused = activeKey === winKey;
+        var cardPace = fc ? fc.status || 'ok' : 'ok';
+        var cardPaceTxt = getQuotaPaceText(cardPace, zh, str);
+        var cdCard = formatQuotaCountdown((fc && fc.resetInMs) || winData.resetInMs);
+        var resetLabel = cdCard
+          ? zh
+            ? cdCard + str.resetSuffix
+            : str.resetPrefix + cdCard
+          : '';
+
+        var card = el('button', 'orca-qv-card', null, {
+          type: 'button',
+          'data-window': winKey,
+          'data-active': isFocused ? '1' : '0',
+          'data-warn': cardWarn,
+          'aria-pressed': String(isFocused),
+        });
+
+        var topRow = el('div', 'orca-qv-card-top');
+        var leftGroup = el('div', 'orca-qv-card-lead');
+        var nameEl = el('span', 'orca-qv-card-name', winKey === 'weekly' ? str.weekCardTitle : str.fiveCardTitle);
+        var paceEl = el('span', 'orca-qv-pace', cardPaceTxt, { 'data-pace': cardPace });
+        leftGroup.appendChild(nameEl);
+        leftGroup.appendChild(paceEl);
+        var resetEl = el('span', 'orca-qv-card-reset', resetLabel || telemetryApi.EM_DASH);
+        topRow.appendChild(leftGroup);
+        topRow.appendChild(resetEl);
+
+        var trackEl = el('div', 'orca-qv-bar', null, { 'data-warn': cardWarn, 'aria-hidden': 'true' });
+        var fillEl = el('span', 'orca-qv-fill');
+        fillEl.style.width = remPctCard + '%';
+        trackEl.appendChild(fillEl);
+
+        var botRow = el('div', 'orca-qv-card-bot');
+        var statsTxt = remPctCard + '% ' + str.left + ' · ' + usedPctCard + '% ' + str.used;
+        var statsEl = el('span', 'orca-qv-card-stats', statsTxt);
+        var detailEl = el('span', 'orca-qv-card-detail', formatQuotaForecastDetail(fc, zh, str));
+        botRow.appendChild(statsEl);
+        botRow.appendChild(detailEl);
+
+        card.appendChild(topRow);
+        card.appendChild(trackEl);
+        card.appendChild(botRow);
+
+        card.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          selectQuotaWindowFocus(winKey);
+        });
+        quotaUi.cardsEl.appendChild(card);
+      }
+
+      if (fiveWin) appendWindowCard('5h', fiveWin, fiveFc);
+      if (weekWin) appendWindowCard('weekly', weekWin, weekFc);
+
+      if (group && !fiveWin && weekWin) {
+        quotaUi.cardsEl.appendChild(el('div', 'orca-qv-empty-note', str.noFiveWindow));
+      } else if (group && fiveWin && !weekWin) {
+        quotaUi.cardsEl.appendChild(el('div', 'orca-qv-empty-note', str.noWeeklyWindow));
+      } else if (!group) {
+        quotaUi.cardsEl.appendChild(el('div', 'orca-qv-empty-note', str.noQuotaData));
+      }
+
+      positionQuotaPopover();
+    }
+
+    function closeQuotaVialPopover() {
+      disposeQuotaVial();
+      if (quotaRefreshTimer) {
+        clearTimeout(quotaRefreshTimer);
+        quotaRefreshTimer = 0;
+      }
+      quotaRefreshing = false;
+      while (quotaPopoverCleanups.length) {
+        safe(quotaPopoverCleanups.pop());
+      }
+      if (quotaPopoverEl) {
+        safe(function () {
+          quotaPopoverEl.removeAttribute('data-ag-cs-prism-box');
+          quotaPopoverEl.remove();
+        });
+        quotaPopoverEl = null;
+      }
+      if (pulseQuotaEl) {
+        safe(function () {
+          pulseQuotaEl.removeAttribute('data-orca-pb-open');
+          pulseQuotaEl.setAttribute('aria-expanded', 'false');
+        });
+      }
+      quotaActiveWindow = null;
+      quotaUi = {};
+      quotaDragging = false;
+      quotaDraggedCustom = false;
+      quotaLastFill = -1;
+      notifyStateChange();
+    }
+
+    function openQuotaVialPopover() {
+      if (destroyed || !doc.body) return;
+
+      // Ensure mutual exclusion with Context Vial popover
+      var openCtx = activePopoverEl || findOpenContextPopover();
+      if (openCtx) {
+        var ctxBtn = findContextButton(findPrimaryComposer());
+        if (ctxBtn && ctxBtn.getAttribute('aria-expanded') === 'true' && typeof ctxBtn.click === 'function') {
+          ctxBtn.click();
+        }
+        unmountPopover();
+      }
+
+      if (quotaPopoverEl && quotaPopoverEl.isConnected) {
+        renderQuotaPopoverContent(false);
+        return;
+      }
+
+      closeQuotaVialPopover();
+      refreshRateLimits();
+
+      var zh = isZhLocale(doc, win);
+      var str = getStrings(zh);
+
+      runGuardedMut(function () {
+        var portal = el('div', 'orca-qv-popover', null, {
+          id: QUOTA_POPOVER_ID,
+          'data-orca-prism-owned': '1',
+          role: 'dialog',
+          'aria-label': str.quotaDialogLabel,
+        });
+
+        var shell = el('div', 'orca-qv-shell');
+
+        // Left Rail (112px WebGL2 Physical Quota Water Vial)
+        var rail = el('aside', 'orca-qv-rail');
+        var well = el('div', 'orca-qv-well');
+        var wellHead = el('div', 'orca-qv-well-hd');
+        var wellTag = el('span', 'orca-qv-win-tag', str.fiveTag);
+        var wellPct = el('strong', 'orca-qv-well-pct', telemetryApi.EM_DASH, { 'data-warn': '0' });
+        wellHead.appendChild(wellTag);
+        wellHead.appendChild(wellPct);
+
+        var vialSlot = el('div', 'orca-qv-slot');
+        var wellFt = el('div', 'orca-qv-well-ft');
+        var wellCd = el('span', 'orca-qv-well-cd', telemetryApi.EM_DASH);
+        var wellPace = el('span', 'orca-qv-well-pace', '', { 'data-pace': 'ok' });
+        wellPace.hidden = true;
+        wellFt.appendChild(wellCd);
+        wellFt.appendChild(wellPace);
+
+        well.appendChild(wellHead);
+        well.appendChild(vialSlot);
+        well.appendChild(wellFt);
+        rail.appendChild(well);
+
+        // Right Main Panel
+        var main = el('div', 'orca-qv-main');
+        var head = el('div', 'orca-qv-head');
+        var headLeft = el('div', 'orca-qv-head-l');
+        var titleEl = el('div', 'orca-qv-title', str.quotaTitle);
+        var headerPace = el('span', 'orca-qv-pace', '', { 'data-pace': 'ok' });
+        headerPace.hidden = true;
+        headLeft.appendChild(titleEl);
+        headLeft.appendChild(headerPace);
+
+        var acts = el('div', 'orca-qv-acts');
+        var winSwitch = el('div', 'orca-qv-win-switch', null, { role: 'group' });
+        var winBtn5h = el('button', 'orca-qv-wbtn', str.fiveShort, {
+          type: 'button',
+          'data-qv-tab': '5h',
+          'aria-pressed': 'true',
+        });
+        var winBtnWk = el('button', 'orca-qv-wbtn', str.weekShort, {
+          type: 'button',
+          'data-qv-tab': 'weekly',
+          'aria-pressed': 'false',
+        });
+        winBtn5h.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          selectQuotaWindowFocus('5h');
+        });
+        winBtnWk.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          selectQuotaWindowFocus('weekly');
+        });
+        winSwitch.appendChild(winBtn5h);
+        winSwitch.appendChild(winBtnWk);
+
+        var refreshBtn = el('button', 'orca-qv-refresh', '↻', {
+          type: 'button',
+          'data-qv-refresh': '1',
+          title: str.refreshTitle,
+          'aria-label': str.refreshTitle,
+        });
+        refreshBtn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          triggerManualQuotaRefresh();
+        });
+
+        acts.appendChild(winSwitch);
+        acts.appendChild(refreshBtn);
+        head.appendChild(headLeft);
+        head.appendChild(acts);
+
+        var providersEl = el('div', 'orca-qv-providers');
+        providersEl.hidden = true;
+
+        var heroWrap = el('div', 'orca-qv-hero-wrap');
+        var heroMain = el('div', 'orca-qv-hero', telemetryApi.EM_DASH);
+        var heroSub = el('div', 'orca-qv-sub', telemetryApi.EM_DASH);
+        heroWrap.appendChild(heroMain);
+        heroWrap.appendChild(heroSub);
+
+        var cardsEl = el('div', 'orca-qv-cards');
+
+        main.appendChild(head);
+        main.appendChild(providersEl);
+        main.appendChild(heroWrap);
+        main.appendChild(cardsEl);
+
+        shell.appendChild(rail);
+        shell.appendChild(main);
+        portal.appendChild(shell);
+
+        // Stop pointerdown from leaking out to Radix DismissableLayer
+        var onPortalPointerDown = function (ev) {
+          ev.stopPropagation();
+        };
+        portal.addEventListener('pointerdown', onPortalPointerDown);
+
+        var onPortalEnter = function () {
+          if (quotaVialInst) {
+            safe(function () { quotaVialInst.impulse(0.14); });
+            wakeQuotaVial(true);
+          }
+        };
+        portal.addEventListener('pointerenter', onPortalEnter);
+
+        // Draggable header moves portal & sloshes vial horizontally
+        var onHeaderDown = function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+          quotaDragging = true;
+          quotaDragLastX = Number(ev.clientX) || 0;
+          quotaDragLastY = Number(ev.clientY) || 0;
+          var r = portal.getBoundingClientRect?.();
+          if (r && (r.width > 0 || r.height > 0)) {
+            quotaPosLeft = r.left;
+            quotaPosTop = r.top;
+          }
+          head.setAttribute('data-dragging', '1');
+          wakeQuotaVial(true);
+        };
+        var onWinMove = function (ev) {
+          if (!quotaDragging || !quotaPopoverEl || !quotaPopoverEl.isConnected) return;
+          var x = Number(ev.clientX) || 0;
+          var y = Number(ev.clientY) || 0;
+          var dx = x - quotaDragLastX;
+          var dy = y - quotaDragLastY;
+          quotaDragLastX = x;
+          quotaDragLastY = y;
+          if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
+            quotaDraggedCustom = true;
+            var vw = Number(win.innerWidth) || 1280;
+            var vh = Number(win.innerHeight) || 800;
+            var pr = portal.getBoundingClientRect?.() || { width: 408, height: 312 };
+            var popW = pr.width > 40 ? pr.width : 408;
+            var popH = pr.height > 40 ? pr.height : 312;
+            quotaPosLeft = clamp(quotaPosLeft + dx, 8, Math.max(8, vw - popW - 8));
+            quotaPosTop = clamp(quotaPosTop + dy, 8, Math.max(8, vh - popH - 8));
+            portal.style.left = Math.round(quotaPosLeft) + 'px';
+            portal.style.top = Math.round(quotaPosTop) + 'px';
+            if (quotaVialInst && Math.abs(dx) >= 1) {
+              safe(function () { quotaVialInst.impulse(clamp(dx * 0.16, -3.2, 3.2)); });
+              wakeQuotaVial(false);
+            }
+          }
+        };
+        var onWinUp = function () {
+          if (!quotaDragging) return;
+          quotaDragging = false;
+          head.removeAttribute('data-dragging');
+        };
+        var onOutsidePointerDown = function (ev) {
+          if (!quotaPopoverEl || !quotaPopoverEl.isConnected) return;
+          var target = ev && ev.target;
+          if (target && (quotaPopoverEl.contains(target) || (pulseQuotaEl && pulseQuotaEl.contains(target)))) {
+            return;
+          }
+          closeQuotaVialPopover();
+        };
+        var onEscapeKeyDown = function (ev) {
+          if (!quotaPopoverEl || !quotaPopoverEl.isConnected) return;
+          if (ev && ev.key === 'Escape') {
+            ev.preventDefault?.();
+            ev.stopPropagation?.();
+            closeQuotaVialPopover();
+          }
+        };
+        var onViewportChange = function () {
+          positionQuotaPopover();
+        };
+
+        head.addEventListener('pointerdown', onHeaderDown);
+        win.addEventListener?.('pointermove', onWinMove, true);
+        win.addEventListener?.('pointerup', onWinUp, true);
+        win.addEventListener?.('pointercancel', onWinUp, true);
+        win.addEventListener?.('resize', onViewportChange, { passive: true });
+        win.addEventListener?.('scroll', onViewportChange, { passive: true, capture: true });
+        doc.addEventListener?.('pointerdown', onOutsidePointerDown, true);
+        doc.addEventListener?.('keydown', onEscapeKeyDown, true);
+
+        quotaPopoverCleanups.push(function () {
+          portal.removeEventListener('pointerdown', onPortalPointerDown);
+          portal.removeEventListener('pointerenter', onPortalEnter);
+          head.removeEventListener('pointerdown', onHeaderDown);
+          win.removeEventListener?.('pointermove', onWinMove, true);
+          win.removeEventListener?.('pointerup', onWinUp, true);
+          win.removeEventListener?.('pointercancel', onWinUp, true);
+          win.removeEventListener?.('resize', onViewportChange);
+          win.removeEventListener?.('scroll', onViewportChange, { capture: true });
+          doc.removeEventListener?.('pointerdown', onOutsidePointerDown, true);
+          doc.removeEventListener?.('keydown', onEscapeKeyDown, true);
+        });
+
+        doc.body.appendChild(portal);
+        quotaPopoverEl = portal;
+        quotaUi = {
+          rail: rail,
+          wellTag: wellTag,
+          wellPct: wellPct,
+          vialSlot: vialSlot,
+          wellCd: wellCd,
+          wellPace: wellPace,
+          titleEl: titleEl,
+          headerPace: headerPace,
+          winSwitch: winSwitch,
+          winBtn5h: winBtn5h,
+          winBtnWk: winBtnWk,
+          refreshBtn: refreshBtn,
+          providersEl: providersEl,
+          heroMain: heroMain,
+          heroSub: heroSub,
+          cardsEl: cardsEl,
+        };
+
+        if (pulseQuotaEl) {
+          pulseQuotaEl.setAttribute('data-orca-pb-open', '1');
+          pulseQuotaEl.setAttribute('aria-expanded', 'true');
+        }
+
+        var cfg = getConfig() || {};
+        if (cfg.prismRim !== false) {
+          portal.setAttribute('data-ag-cs-prism-box', '1');
+          safe(function () { prismRim?.mountNewBoxes?.(); });
+        }
+      });
+
+      renderQuotaPopoverContent(false);
+      notifyStateChange();
+    }
+
+    function toggleQuotaVialPopover() {
+      if (destroyed) return;
+      if (quotaPopoverEl && quotaPopoverEl.isConnected) {
+        closeQuotaVialPopover();
+      } else {
+        openQuotaVialPopover();
+      }
+    }
+
     function sync() {
       if (destroyed) return;
       var res = readLiveState();
@@ -1242,6 +2143,10 @@
         mountPopover(openPopover);
       } else if (activePopoverEl) {
         unmountPopover();
+      }
+
+      if (quotaPopoverEl && quotaPopoverEl.isConnected) {
+        renderQuotaPopoverContent(false);
       }
     }
 
@@ -1266,6 +2171,7 @@
         safe(quotaUnsubscribers.pop());
       }
       unmountPopover();
+      closeQuotaVialPopover();
       unmountFooter();
     }
 
@@ -1277,6 +2183,9 @@
       onTokenBurst: onTokenBurst,
       setMode: setMode,
       refreshRateLimits: refreshRateLimits,
+      openQuotaVialPopover: openQuotaVialPopover,
+      closeQuotaVialPopover: closeQuotaVialPopover,
+      toggleQuotaVialPopover: toggleQuotaVialPopover,
       getDebugState: function () {
         return {
           mode: mode,
@@ -1285,6 +2194,9 @@
           popoverOpen: Boolean(activePopoverEl && activePopoverEl.isConnected),
           vialMounted: Boolean(vialInst && vialCanvasEl && vialCanvasEl.isConnected),
           vialMode: vialInst?.getDebugState?.()?.rendererMode || null,
+          quotaVialOpen: Boolean(quotaPopoverEl && quotaPopoverEl.isConnected),
+          quotaVialMode: quotaVialInst?.getDebugState?.()?.rendererMode || null,
+          quotaVialWindow: quotaPopoverEl && quotaPopoverEl.isConnected ? quotaActiveWindow : null,
           quotaGroups: quotaGroups.length,
           percentage: state.percentage,
           usedTokens: state.usedTokens,
@@ -1301,6 +2213,7 @@
   return Object.freeze({
     STORAGE_KEY: STORAGE_KEY,
     PULSE_BAR_ID: PULSE_BAR_ID,
+    QUOTA_POPOVER_ID: QUOTA_POPOVER_ID,
     readActiveModelInfo: readActiveModelInfo,
     createContextVialController: createContextVialController,
   });
