@@ -25,10 +25,10 @@
   'use strict';
 
   var _F = Object.freeze;
-  var KNOB_RADIUS = 14;
+  var KNOB_RADIUS = 15;
   var ENERGY_START = 0;
   var ENERGY_END = 0.5;
-  var CLAUDE_CELL = 28 / 6;
+  var CLAUDE_CELL = 30 / 6;
   var CLAUDE_SWEEP_MS = 1600;
 
   var MOTION = _F({ maxSpeed: 3.2, accel: 28, decel: 18, snapEps: 0.0015, velEps: 0.01 });
@@ -137,12 +137,16 @@
     var byPhase = [];
     for (var i = 0; i < count; i += 1) {
       var b = STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(i, 61);
+      var sz = 1.5 + 1.7 * starHash01(i, 79);
+      var halo = 3.5 + 4.5 * starHash01(i, 83);
       out.push({
         id: i,
         y: 0,
         phase: ((i + 1) * GOLDEN_RATIO) % 1,
         threshold: i / count,
         brightness: Math.round(b * 1000) / 1000,
+        size: Math.round(sz * 100) / 100,
+        halo: Math.round(halo * 10) / 10,
       });
       byPhase.push(i);
     }

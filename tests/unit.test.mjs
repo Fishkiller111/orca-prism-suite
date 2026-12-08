@@ -26,6 +26,9 @@ function loadUmdModule(relPath) {
     Float32Array,
     Uint8Array,
     Promise,
+    performance: globalThis.performance,
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
     setTimeout,
     clearTimeout,
     setInterval,
@@ -58,6 +61,8 @@ const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
 const usageForecast = loadUmdModule('vendor/obsidian-prism/usage-forecast.js');
 const usagePanel = loadUmdModule('src/orca-usage-panel.js');
 const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
+const contextVial = loadUmdModule('src/orca-context-vial.js');
+const effortSlider = loadUmdModule('src/orca-effort-slider.js');
 
 test('isEligibleOrcaTarget accepts only Orca renderer index/space/popout pages', () => {
   const ws = 'ws://127.0.0.1:9222/devtools/page/ABC';
@@ -561,4 +566,467 @@ test('real-Orca compatibility: array skip, Antigravity buckets+session dedup, an
   assert.equal(snaps.length, 1, 'array metadata fields must be skipped');
   assert.equal(snaps[0].provider, 'antigravity');
   assert.equal(snaps[0].windows.length, 4, 'Antigravity top-level session/weekly aliases must not duplicate 4 buckets');
+});
+
+/* Lightweight fake DOM harness for unit testing orca-context-vial & orca-effort-slider without jsdom */
+function createFakeDom() {
+  class FakeClassList {
+    constructor(el) {
+      this._el = el;
+    }
+    _tokens() {
+      return String(this._el._attrs.get('class') || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    }
+    _write(arr) {
+      this._el._attrs.set('class', [...new Set(arr)].join(' '));
+    }
+    add(...names) {
+      this._write([...this._tokens(), ...names]);
+    }
+    remove(...names) {
+      const drop = new Set(names);
+      this._write(this._tokens().filter((t) => !drop.has(t)));
+    }
+    contains(name) {
+      return this._tokens().includes(name);
+    }
+    toggle(name, force) {
+      const has = this.contains(name);
+      const next = force === undefined ? !has : Boolean(force);
+      if (next) this.add(name);
+      else this.remove(name);
+      return next;
+    }
+  }
+
+  class FakeStyle {
+    constructor() {
+      this._props = new Map();
+    }
+    setProperty(k, v) {
+      this._props.set(k, String(v));
+    }
+    getPropertyValue(k) {
+      return this._props.get(k) || '';
+    }
+    get width() { return this._props.get('width') || ''; }
+    set width(v) { this._props.set('width', String(v)); }
+    get height() { return this._props.get('height') || ''; }
+    set height(v) { this._props.set('height', String(v)); }
+    get color() { return this._props.get('color') || ''; }
+    set color(v) { this._props.set('color', String(v)); }
+    get fontWeight() { return this._props.get('fontWeight') || ''; }
+    set fontWeight(v) { this._props.set('fontWeight', String(v)); }
+    get top() { return this._props.get('top') || ''; }
+    set top(v) { this._props.set('top', String(v)); }
+    get left() { return this._props.get('left') || ''; }
+    set left(v) { this._props.set('left', String(v)); }
+    get visibility() { return this._props.get('visibility') || ''; }
+    set visibility(v) { this._props.set('visibility', String(v)); }
+    get animationDuration() { return this._props.get('animationDuration') || ''; }
+    set animationDuration(v) { this._props.set('animationDuration', String(v)); }
+    get animationDelay() { return this._props.get('animationDelay') || ''; }
+    set animationDelay(v) { this._props.set('animationDelay', String(v)); }
+  }
+
+  function matchSingleSelector(el, sel) {
+    const s = sel.trim();
+    if (!s || !el) return false;
+    // Handle simple descendant combinator "A B"
+    const parts = s.split(/\s+/);
+    if (parts.length > 1) {
+      const leaf = parts[parts.length - 1];
+      if (!matchCompound(el, leaf)) return false;
+      let cur = el.parentElement;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        let matched = false;
+        while (cur) {
+          if (matchCompound(cur, parts[i])) {
+            matched = true;
+            cur = cur.parentElement;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+        if (!matched) return false;
+      }
+      return true;
+    }
+    return matchCompound(el, s);
+  }
+
+  function matchCompound(el, compound) {
+    let rest = compound;
+    // Strip :not(...) simple clauses
+    const nots = [];
+    rest = rest.replace(/:not\(([^)]+)\)/g, (_, inner) => {
+      nots.push(inner.trim());
+      return '';
+    });
+    for (const n of nots) {
+      if (matchSingleSelector(el, n)) return false;
+    }
+    // Tag prefix
+    const tagMatch = /^([a-zA-Z0-9_-]+)/.exec(rest);
+    if (tagMatch) {
+      if (el.tagName.toLowerCase() !== tagMatch[1].toLowerCase()) return false;
+      rest = rest.slice(tagMatch[0].length);
+    }
+    // IDs, classes, attrs
+    const tokenRe = /#([a-zA-Z0-9_-]+)|\.([a-zA-Z0-9_\\/-]+)|\[([^\]=*~^$|]+)(?:(\*?=)"([^"]*)")?\]/g;
+    let m;
+    while ((m = tokenRe.exec(rest)) !== null) {
+      if (m[1]) {
+        if (el.id !== m[1]) return false;
+      } else if (m[2]) {
+        const cls = m[2].replace(/\\\//g, '/');
+        if (!el.classList.contains(cls)) return false;
+      } else if (m[3]) {
+        const attr = m[3];
+        const op = m[4];
+        const val = m[5];
+        if (!el.hasAttribute(attr)) return false;
+        const actual = el.getAttribute(attr);
+        if (op === '=' && actual !== val) return false;
+        if (op === '*=' && !String(actual || '').includes(val)) return false;
+      }
+    }
+    return true;
+  }
+
+  function matchesSelectorList(el, selectorList) {
+    return String(selectorList)
+      .split(',')
+      .some((sel) => matchSingleSelector(el, sel));
+  }
+
+  class FakeElement {
+    constructor(tagName, ownerDocument) {
+      this.tagName = String(tagName || 'div').toUpperCase();
+      this.ownerDocument = ownerDocument;
+      this.parentNode = null;
+      this.children = [];
+      this._attrs = new Map();
+      this._text = '';
+      this.hidden = false;
+      this.title = '';
+      this.style = new FakeStyle();
+      this.classList = new FakeClassList(this);
+      this._rect = { left: 0, top: 0, width: 120, height: 28 };
+      this._listeners = new Map();
+    }
+    get parentElement() { return this.parentNode; }
+    get isConnected() {
+      let cur = this;
+      while (cur) {
+        if (cur === this.ownerDocument.documentElement) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    get id() { return this._attrs.get('id') || ''; }
+    set id(v) { this._attrs.set('id', String(v)); }
+    get className() { return this._attrs.get('class') || ''; }
+    set className(v) { this._attrs.set('class', String(v)); }
+    get firstChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children[this.children.length - 1] || null; }
+    get textContent() {
+      if (this.children.length === 0) return this._text;
+      return this._text + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this.children = [];
+      this._text = String(v ?? '');
+    }
+    setAttribute(k, v) { this._attrs.set(k, String(v)); }
+    getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
+    hasAttribute(k) { return this._attrs.has(k); }
+    removeAttribute(k) { this._attrs.delete(k); }
+    appendChild(child) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    insertBefore(child, ref) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx === -1) this.children.push(child);
+      else this.children.splice(idx, 0, child);
+      return child;
+    }
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    getBoundingClientRect() { return { ...this._rect }; }
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    }
+    removeEventListener(type, fn) {
+      const arr = this._listeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (matchesSelectorList(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const ch of node.children) {
+          if (matchesSelectorList(ch, sel)) out.push(ch);
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+  }
+
+  const doc = {
+    hidden: false,
+    activeElement: null,
+    createElement(tag) { return new FakeElement(tag, doc); },
+  };
+  doc.documentElement = new FakeElement('html', doc);
+  doc.documentElement.setAttribute('lang', 'zh-CN');
+  doc.body = new FakeElement('body', doc);
+  doc.documentElement.appendChild(doc.body);
+  doc.querySelector = (s) => doc.documentElement.querySelector(s);
+  doc.querySelectorAll = (s) => doc.documentElement.querySelectorAll(s);
+  return doc;
+}
+
+test('orca-context-vial footer prefers 5h quota with progress bar and falls back to weekly only when 5h is absent', async () => {
+  const doc = createFakeDom();
+  const composer = doc.createElement('div');
+  composer.className = 'native-chat-composer-card';
+  composer._rect = { left: 0, top: 0, width: 640, height: 120 };
+
+  const toolbar = doc.createElement('div');
+  toolbar.className = 'group/toolbar';
+  const leftSide = doc.createElement('div');
+  const modelCtrl = doc.createElement('div');
+  modelCtrl.setAttribute('data-composer-control', 'model');
+  const modelBtn = doc.createElement('button');
+  modelBtn.setAttribute('aria-haspopup', 'dialog');
+  const modelLbl = doc.createElement('span');
+  modelLbl.setAttribute('data-composer-label', 'true');
+  const modelName = doc.createElement('span');
+  modelName.textContent = 'Gemini 4 Neon';
+  const modelEffort = doc.createElement('span');
+  modelEffort.textContent = 'High';
+  modelLbl.appendChild(modelName);
+  modelLbl.appendChild(modelEffort);
+  modelBtn.appendChild(modelLbl);
+  modelCtrl.appendChild(modelBtn);
+  leftSide.appendChild(modelCtrl);
+
+  const rightSide = doc.createElement('div');
+  const ctxCtrl = doc.createElement('div');
+  ctxCtrl.setAttribute('data-composer-control', 'context');
+  const ctxBtn = doc.createElement('button');
+  ctxBtn.setAttribute('data-native-chat-context-usage', '31');
+  ctxBtn.setAttribute('aria-label', '上下文 158k/512k token，已用 31%');
+  ctxBtn._rect = { left: 0, top: 0, width: 28, height: 24 };
+  ctxCtrl.appendChild(ctxBtn);
+  rightSide.appendChild(ctxCtrl);
+
+  toolbar.appendChild(leftSide);
+  toolbar.appendChild(rightSide);
+  composer.appendChild(toolbar);
+  doc.body.appendChild(composer);
+
+  const now = Date.now();
+  let updateCb = null;
+  const initialPayload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { label: 'Gemini Models · Five Hour', usedPercent: 19, resetsAt: new Date(now + 4200_000).toISOString() },
+        { label: 'Gemini Models · Weekly', usedPercent: 37, resetsAt: new Date(now + 4 * 86400_000).toISOString() },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      weekly: { usedPercent: 92, resetsAt: new Date(now + 2 * 86400_000).toISOString() },
+    },
+  };
+
+  const win = {
+    navigator: { language: 'zh-CN' },
+    api: {
+      rateLimits: {
+        get: () => Promise.resolve(initialPayload),
+        onUpdate: (cb) => {
+          updateCb = cb;
+          return () => {};
+        },
+      },
+    },
+  };
+
+  const ctl = contextVial.createContextVialController({
+    doc,
+    win,
+    telemetryApi: streamTelemetry,
+    vialCore,
+    getTelemetry: () => ({}),
+    getConfig: () => ({}),
+  });
+
+  // Wait for Promise.resolve(rateLimits.get()) microtask
+  await new Promise((r) => setTimeout(r, 10));
+
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+  assert.ok(quotaBtn, 'quota capsule button should be mounted');
+  assert.equal(quotaBtn.hidden, false);
+  assert.equal(quotaBtn.getAttribute('data-window'), '5h', 'should prefer 5h window when available');
+  assert.equal(quotaBtn.getAttribute('data-warn'), '0');
+
+  const lbl = quotaBtn.querySelector('.orca-pb-qlbl');
+  const bar = quotaBtn.querySelector('.orca-pb-qbar');
+  const fill = quotaBtn.querySelector('.orca-pb-qfill');
+  const pct = quotaBtn.querySelector('.orca-pb-qpct');
+  assert.ok(lbl && bar && fill && pct, 'quota capsule must contain label, bar, fill, and pct elements');
+  assert.equal(lbl.textContent, '5h');
+  assert.equal(fill.style.width, '81%');
+  assert.equal(pct.textContent, '81%');
+  assert.ok(quotaBtn.title.includes('81%') && quotaBtn.title.includes('63%'), `tooltip should include both 5h and weekly: ${quotaBtn.title}`);
+
+  // Switch active model to Codex (weekly-only provider) -> must fall back to weekly
+  modelName.textContent = 'GPT-5.3 Codex';
+  ctl.sync();
+  assert.equal(quotaBtn.hidden, false);
+  assert.equal(quotaBtn.getAttribute('data-window'), 'weekly', 'should fall back to weekly when 5h is unavailable');
+  assert.equal(quotaBtn.getAttribute('data-warn'), '2', '8% remaining must trigger warn=2');
+  assert.equal(lbl.textContent, '周');
+  assert.equal(fill.style.width, '8%');
+  assert.equal(pct.textContent, '8%');
+
+  // Empty/error payload -> must hide without fabricating percentages
+  updateCb({ antigravity: { status: 'error' } });
+  assert.equal(quotaBtn.hidden, true);
+
+  ctl.dispose();
+  assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
+});
+
+test('orca-effort-slider mounts on real-Orca display:contents (0x0 rect) effortRow when inner role="slider" is visible', () => {
+  const doc = createFakeDom();
+  const popover = doc.createElement('div');
+  popover.setAttribute('data-slot', 'popover-content');
+  popover.setAttribute('data-state', 'open');
+  popover._rect = { left: 100, top: 100, width: 320, height: 340 };
+
+  const shell = doc.createElement('div');
+  shell.className = 'flex h-[38px] shrink-0 flex-col justify-center border-t px-2.5';
+  shell._rect = { left: 100, top: 400, width: 320, height: 38 };
+
+  const rowParent = doc.createElement('div');
+  rowParent.className = 'flex items-center gap-2.5';
+  rowParent._rect = { left: 110, top: 404, width: 300, height: 30 };
+
+  // Replicate real Orca's `<div data-option-id="effort" class="contents">` -> 0x0 bounding rect!
+  const effortRow = doc.createElement('div');
+  effortRow.setAttribute('data-option-id', 'effort');
+  effortRow.className = 'contents';
+  effortRow._rect = { left: 0, top: 0, width: 0, height: 0 };
+
+  const innerWrap = doc.createElement('div');
+  innerWrap.className = 'flex min-w-0 flex-1 items-center gap-2';
+  innerWrap._rect = { left: 110, top: 404, width: 300, height: 30 };
+
+  const skeLabel = doc.createElement('span');
+  skeLabel.className = 'relative grid shrink-0';
+  const invisSpan = doc.createElement('span');
+  invisSpan.className = 'invisible';
+  invisSpan.textContent = 'Extra high';
+  const visSpan = doc.createElement('span');
+  visSpan.textContent = 'XHigh';
+  skeLabel.appendChild(invisSpan);
+  skeLabel.appendChild(visSpan);
+
+  const slider = doc.createElement('div');
+  slider.setAttribute('role', 'slider');
+  slider.setAttribute('aria-valuemin', '0');
+  slider.setAttribute('aria-valuemax', '3');
+  slider.setAttribute('aria-valuenow', '3');
+  slider.setAttribute('aria-valuetext', 'XHigh');
+  slider._rect = { left: 170, top: 408, width: 220, height: 20 };
+
+  innerWrap.appendChild(skeLabel);
+  innerWrap.appendChild(slider);
+  effortRow.appendChild(innerWrap);
+
+  const emptySpacer = doc.createElement('div');
+  emptySpacer.className = 'grid shrink-0';
+  emptySpacer.appendChild(doc.createElement('div'));
+
+  rowParent.appendChild(effortRow);
+  rowParent.appendChild(emptySpacer);
+  shell.appendChild(rowParent);
+  popover.appendChild(shell);
+  doc.body.appendChild(popover);
+
+  const ctl = effortSlider.createEffortSliderController({
+    doc,
+    win: { navigator: { language: 'zh-CN' }, devicePixelRatio: 2 },
+    effortVisuals,
+    getConfig: () => ({ accentTone: 'follow' }),
+    isDarkTheme: () => true,
+    isMotionReduced: () => true,
+  });
+
+  const dbg = ctl.getDebugState();
+  assert.equal(dbg.popoverEnhanced, true, 'must detect open popover despite display:contents 0x0 effortRow');
+  assert.equal(dbg.sliderMounted, true, 'must mount cosmic starfield capsule inside role="slider"');
+  assert.equal(dbg.starCount, 22);
+  assert.equal(dbg.valueText, 'XHigh');
+  assert.equal(dbg.isMax, true);
+  assert.equal(effortRow.getAttribute('data-orca-prism-effort-enhanced'), '1');
+  assert.equal(shell.getAttribute('data-orca-prism-effort-shell'), '1');
+  assert.equal(rowParent.getAttribute('data-orca-prism-effort-wrap'), '1');
+  assert.equal(skeLabel.getAttribute('data-orca-prism-native-hidden'), '1');
+  assert.equal(emptySpacer.getAttribute('data-orca-prism-native-hidden'), '1');
+
+  // Verify varied star sizes exist (1.5px..3.2px)
+  const dots = slider.querySelectorAll('.ces-star__dot');
+  assert.equal(dots.length, 22);
+  const distinctSizes = new Set(dots.map((d) => d.style.getPropertyValue('--ces-size')));
+  assert.ok(distinctSizes.size > 10, `stars must have varied sizes, got ${distinctSizes.size} distinct sizes`);
+
+  // Verify clean teardown restores every attribute & removes owned nodes
+  ctl.dispose();
+  assert.equal(popover.hasAttribute('data-orca-prism-model-popover'), false);
+  assert.equal(effortRow.hasAttribute('data-orca-prism-effort-enhanced'), false);
+  assert.equal(shell.hasAttribute('data-orca-prism-effort-shell'), false);
+  assert.equal(rowParent.hasAttribute('data-orca-prism-effort-wrap'), false);
+  assert.equal(skeLabel.hasAttribute('data-orca-prism-native-hidden'), false);
+  assert.equal(slider.querySelector('.ces-root'), null);
 });

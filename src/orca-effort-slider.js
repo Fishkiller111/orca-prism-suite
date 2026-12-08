@@ -27,7 +27,7 @@
     max: 3,
   };
 
-  var EFFORT_WORD_RE = /^(off|minimal|low|medium|high|xhigh|extra|max|关闭|极低|低|中|中等|高|极高|超高|最高)$/i;
+  var EFFORT_WORD_RE = /^(off|minimal|low|medium|high|xhigh|extra(?:\s*high)?|max|关闭|极低|低|中|中等|高|极高|超高|最高)$/i;
   var MODEL_KEYWORD_RE = /gemini|claude|sonnet|opus|haiku|gpt|codex|orchestrator|deepseek|grok|\bo[134]\b/i;
 
   function isZhLocale(doc, win, popoverEl) {
@@ -46,7 +46,7 @@
     if (s === '低') return 'low';
     if (s === '中' || s === '中等') return 'medium';
     if (s === '高') return 'high';
-    if (s === '极高' || s === '超高') return 'xhigh';
+    if (s === '极高' || s === '超高' || s === 'extra high' || s === 'extrahigh') return 'xhigh';
     if (s === '最高') return 'max';
     return s;
   }
@@ -64,6 +64,17 @@
     if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
     var r = el.getBoundingClientRect?.();
     return Boolean(r && r.width > 4 && r.height > 4);
+  }
+
+  function isSliderVisible(el, win) {
+    if (!el || !el.isConnected) return false;
+    if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+    if (win && typeof win.getComputedStyle === 'function') {
+      var cs = safe(function () { return win.getComputedStyle(el); });
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+    }
+    var r = el.getBoundingClientRect?.();
+    return Boolean(r && r.width > 4 && r.height >= 1);
   }
 
   function createEffortSliderController(options) {
@@ -163,7 +174,7 @@
         );
         for (var i = 0; i < selectedItems.length; i += 1) {
           var sel = selectedItems[i];
-          if (sel.closest('[data-option-id="effort"]')) continue;
+          if (sel.closest('[data-option-id="effort"], [data-orca-prism-effort-enhanced="1"]')) continue;
           var t = (sel.textContent || '').trim();
           if (t && MODEL_KEYWORD_RE.test(t)) return t;
         }
@@ -215,7 +226,10 @@
         var items = activePopoverEl.querySelectorAll('[role="option"], [role="menuitem"], [cmdk-item], button, [data-option-id]');
         for (var m = 0; m < items.length; m += 1) {
           var item = items[m];
-          if (item.getAttribute('data-option-id') === 'effort' || item.closest('[data-option-id="effort"]')) continue;
+          if (
+            item.getAttribute('data-option-id') === 'effort' ||
+            item.closest('[data-option-id="effort"], [data-orca-prism-effort-enhanced="1"]')
+          ) continue;
           if (item.closest('[data-orca-prism-owned="1"]')) continue;
           var itemTxt = (item.textContent || '').trim();
           var itemSpans = item.querySelectorAll('span');
@@ -362,21 +376,22 @@
       if (isClaude && claudeCanvasEl && claudeCtx && energy > 0.01) {
         var rect = cesRootEl.getBoundingClientRect();
         var trackW = rect && rect.width > 20 ? rect.width : 240;
-        var fillPx = Math.max(14, Math.round(visuals.KNOB_RADIUS + (trackW - visuals.KNOB_RADIUS * 2) * pct));
+        var trackH = 30;
+        var fillPx = Math.max(visuals.KNOB_RADIUS, Math.round(visuals.KNOB_RADIUS + (trackW - visuals.KNOB_RADIUS * 2) * pct));
         var dpr = Math.min(win.devicePixelRatio || 1, 2);
         var targetW = Math.max(1, Math.round(fillPx * dpr));
-        var targetH = Math.max(1, Math.round(28 * dpr));
+        var targetH = Math.max(1, Math.round(trackH * dpr));
         if (claudeCanvasEl.width !== targetW || claudeCanvasEl.height !== targetH) {
           claudeCanvasEl.width = targetW;
           claudeCanvasEl.height = targetH;
         }
         claudeCanvasEl.style.width = fillPx + 'px';
-        claudeCanvasEl.style.height = '28px';
+        claudeCanvasEl.style.height = trackH + 'px';
         claudeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         var sweepProg = reduced ? 1 : Math.min(1, Math.max(0.2, (performance.now() - claudeSweepStart) / visuals.CLAUDE_SWEEP_MS));
         var intensity = visuals.claudeIntensityFor(pct, 0);
         var speedMul = visuals.claudeSpeedFor(pct, 0);
-        visuals.paintDither(claudeCtx, fillPx, 28, isDarkTheme(), sweepProg, timeSec * speedMul, intensity);
+        visuals.paintDither(claudeCtx, fillPx, trackH, isDarkTheme(), sweepProg, timeSec * speedMul, intensity);
       }
     }
 
@@ -469,6 +484,14 @@
 
       updateValueLabel(metrics, isClaude, changed);
       applySliderVisuals(phys.x, metrics, isClaude, performance.now() / 1000);
+      if (changed) {
+        syncEffortTinting();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(function () {
+            if (!destroyed) syncEffortTinting();
+          });
+        }
+      }
       scheduleFrame();
     }
 
@@ -550,16 +573,21 @@
 
         // Expand real Orca switcher fixed-height h-[38px] container cleanly
         var shellEl = effortRowEl.closest('[class*="h-[38px]"]');
-        if (shellEl && popoverEl.contains(shellEl)) {
+        if (!shellEl || !popoverEl.contains(shellEl) || shellEl === popoverEl) {
+          var borderShell = effortRowEl.closest('[class*="border-t"]');
+          if (borderShell && borderShell !== popoverEl && popoverEl.contains(borderShell)) {
+            shellEl = borderShell;
+          }
+        }
+        if (shellEl && shellEl !== popoverEl && popoverEl.contains(shellEl)) {
           shellEl.setAttribute('data-orca-prism-effort-shell', '1');
           activeEffortShellEl = shellEl;
         }
 
         // Handle sibling .grid.shrink-0 Fast/Ultracode chip spacer inside effortRowEl.parentElement
         var rowParent = effortRowEl.parentElement;
-        if (rowParent && popoverEl.contains(rowParent)) {
+        if (rowParent && rowParent !== popoverEl && popoverEl.contains(rowParent)) {
           var siblings = Array.from(rowParent.children);
-          var hasVisibleChipSpacer = false;
           for (var sb = 0; sb < siblings.length; sb += 1) {
             var sib = siblings[sb];
             if (sib === effortRowEl) continue;
@@ -569,15 +597,11 @@
               if (!hasChips) {
                 sib.setAttribute('data-orca-prism-native-hidden', '1');
                 hiddenNativeEls.push(sib);
-              } else {
-                hasVisibleChipSpacer = true;
               }
             }
           }
-          if (hasVisibleChipSpacer) {
-            rowParent.setAttribute('data-orca-prism-effort-wrap', '1');
-            activeEffortWrapEl = rowParent;
-          }
+          rowParent.setAttribute('data-orca-prism-effort-wrap', '1');
+          activeEffortWrapEl = rowParent;
         }
 
         // Hide Orca's entire SKe `span.relative.grid` sizer+label wrapper so it doesn't reserve ~70px beside the slider
@@ -657,9 +681,15 @@
           starEl.style.animationDuration = dur.toFixed(3) + 's';
           starEl.style.animationDelay = delay.toFixed(3) + 's';
 
+          var sizePx = typeof p.size === 'number' ? p.size : 1.5 + 1.7 * visuals.starHash01(s, 79);
+          var haloPx = typeof p.halo === 'number' ? p.halo : 3.5 + 4.5 * visuals.starHash01(s, 83);
           var dotEl = doc.createElement('span');
-          dotEl.className = 'ces-star__dot';
+          dotEl.className = sizePx >= 2.65 ? 'ces-star__dot is-bright' : 'ces-star__dot';
           dotEl.style.setProperty('--ces-b', String(p.brightness));
+          dotEl.style.setProperty('--ces-size', sizePx.toFixed(2) + 'px');
+          dotEl.style.setProperty('--ces-halo', haloPx.toFixed(1) + 'px');
+          dotEl.style.setProperty('--ces-twinkle-dur', (1.4 + 1.8 * visuals.starHash01(s, 97)).toFixed(2) + 's');
+          dotEl.style.setProperty('--ces-twinkle-delay', (-visuals.starHash01(s, 103) * 2.6).toFixed(2) + 's');
           starEl.appendChild(dotEl);
           stars.appendChild(starEl);
           builtStars.push(starEl);
@@ -669,7 +699,7 @@
         var cCanvas = doc.createElement('canvas');
         cCanvas.className = 'ces-claude-canvas';
         cCanvas.width = 240;
-        cCanvas.height = 28;
+        cCanvas.height = 30;
         var cCtx = safe(function () { return cCanvas.getContext('2d'); }) || null;
 
         // Tick dots aligned to native stops
@@ -725,21 +755,62 @@
       }
 
       syncActiveSlider(true);
+      syncEffortTinting();
     }
 
     function findOpenEffortPopover() {
-      var popovers = doc.querySelectorAll('[data-slot="popover-content"][data-state="open"]');
-      for (var i = 0; i < popovers.length; i += 1) {
-        var p = popovers[i];
+      var candidates = [];
+      var seen = new Set();
+      var primaryPopovers = doc.querySelectorAll('[data-slot="popover-content"][data-state="open"]');
+      for (var i = 0; i < primaryPopovers.length; i += 1) {
+        seen.add(primaryPopovers[i]);
+        candidates.push(primaryPopovers[i]);
+      }
+      var dialogPopovers = doc.querySelectorAll('[role="dialog"][data-state="open"]');
+      for (var d = 0; d < dialogPopovers.length; d += 1) {
+        var dp = dialogPopovers[d];
+        if (seen.has(dp)) continue;
+        if (!dp.querySelector('[cmdk-root], [role="slider"]')) continue;
+        seen.add(dp);
+        candidates.push(dp);
+      }
+
+      var sliderSelectors = [
+        '[data-option-id="effort"] [role="slider"]',
+        '[data-option-id] [role="slider"]',
+        '[role="slider"]',
+      ];
+
+      for (var c = 0; c < candidates.length; c += 1) {
+        var p = candidates[c];
+        if (p.getAttribute('data-orca-prism-context-popover') === '1') continue;
         if (!isElementVisible(p)) continue;
-        var effortRow = p.querySelector('[data-option-id="effort"]');
-        if (!effortRow || !isElementVisible(effortRow)) continue;
-        var slider = effortRow.querySelector('[role="slider"]');
+
+        var slider = null;
+        for (var s = 0; s < sliderSelectors.length; s += 1) {
+          var matches = p.querySelectorAll(sliderSelectors[s]);
+          for (var m = 0; m < matches.length; m += 1) {
+            var cand = matches[m];
+            // Check visibility on [role="slider"] itself — NEVER on a `display: contents` wrapper (0x0 rect)!
+            if (!isSliderVisible(cand, win)) continue;
+            if (cand.getAttribute('aria-disabled') === 'true' || cand.hasAttribute('disabled')) continue;
+            var min = Number(cand.getAttribute('aria-valuemin'));
+            var max = Number(cand.getAttribute('aria-valuemax'));
+            if (Number.isFinite(min) && Number.isFinite(max) && max <= min) continue;
+            slider = cand;
+            break;
+          }
+          if (slider) break;
+        }
+
         if (!slider) continue;
-        if (slider.getAttribute('aria-disabled') === 'true' || slider.hasAttribute('disabled')) continue;
-        var min = Number(slider.getAttribute('aria-valuemin'));
-        var max = Number(slider.getAttribute('aria-valuemax'));
-        if (Number.isFinite(min) && Number.isFinite(max) && max <= min) continue;
+
+        var effortRow =
+          slider.closest('[data-option-id]') ||
+          slider.closest('.flex-1') ||
+          slider.parentElement;
+        if (!effortRow || !p.contains(effortRow)) continue;
+
         return { popover: p, effortRow: effortRow, slider: slider };
       }
       return null;

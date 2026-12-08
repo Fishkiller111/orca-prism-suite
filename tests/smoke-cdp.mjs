@@ -164,8 +164,19 @@ function buildOrcaFixtureHtml() {
       left: 340px; bottom: 132px; width: 280px;
     }
     #model-popover {
-      left: 340px; bottom: 132px; width: 320px;
-      display: flex; flex-direction: column; gap: 4px; padding: 10px;
+      left: 340px; bottom: 132px; width: 324px;
+      display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden;
+    }
+    [cmdk-input-wrapper] {
+      display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    [cmdk-input] {
+      width: 100%; border: none; outline: none; background: transparent;
+      color: #f2f2f5; font-size: 13px;
+    }
+    [cmdk-list] {
+      max-height: 196px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px;
     }
     .model-hdr { font-size: 11px; color: #8a8a98; padding: 4px 8px; }
     .model-opt {
@@ -173,24 +184,36 @@ function buildOrcaFixtureHtml() {
       padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
     }
     .model-opt-left { display: inline-flex; align-items: center; gap: 8px; }
-    .model-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 6px 4px; }
-    .effort-shell-native { height: 38px; overflow: hidden; display: flex; align-items: center; }
-    .effort-flex-row { display: flex; align-items: center; width: 100%; gap: 8px; }
+    .model-opt-effort { font-size: 11.5px; color: #94a3b8; }
+    .effort-shell-native {
+      display: flex; height: 38px; flex-shrink: 0; flex-direction: column;
+      justify-content: center; border-top: 1px solid rgba(255,255,255,0.08); padding: 0 10px;
+    }
+    .effort-clip {
+      height: var(--option-rows-height, 30px); flex-shrink: 0; overflow: clip;
+    }
+    .flex { display: flex; }
+    .flex-1 { flex: 1 1 0%; }
+    .min-w-0 { min-width: 0; }
+    .gap-2 { gap: 8px; }
+    .gap-2\\.5 { gap: 10px; }
     .grid { display: grid; }
     .shrink-0 { flex-shrink: 0; }
     .relative { position: relative; }
     .invisible { visibility: hidden; }
-    .ske-wrap { display: flex; align-items: center; gap: 10px; width: 100%; }
-    [data-option-id="effort"] {
-      display: flex; align-items: center; gap: 10px; padding: 6px 8px; flex: 1; min-width: 0;
-    }
+    /* Real Orca App-CZD--eR2.js trap: display: contents makes effortRow.getBoundingClientRect() return 0x0! */
+    .contents { display: contents; }
     .ctx-svg-btn {
       width: 26px; height: 26px; padding: 0; border-radius: 999px;
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
       color: #5cc6fc; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
+    #effort-slider {
+      position: relative; flex: 1 1 0%; min-width: 0; height: 20px;
+      display: flex; align-items: center; cursor: pointer;
+    }
     .native-slider-track {
-      position: relative; width: 100%; height: 4px; border-radius: 999px;
+      position: relative; display: block; width: 100%; height: 4px; border-radius: 999px;
       background: rgba(255,255,255,0.15);
     }
     [data-effort-thumb] {
@@ -512,43 +535,72 @@ function buildOrcaFixtureHtml() {
     </div>
   </div>
 
-  <!-- Native Radix Model & Effort Popover Portal (faithful real-Orca cmdk + h-[38px] + SKe structure) -->
+  <!-- Native Radix Model & Effort Popover Portal (faithful real-Orca App-CZD--eR2.js cmdk + h-[38px] + display:contents + SKe structure) -->
   <div id="model-popover" data-slot="popover-content" data-state="closed">
     <div cmdk-root="">
-      <div class="model-hdr">模型</div>
-      <div class="model-opt" cmdk-item="" role="option" data-model-name="Gemini 4 Neon" aria-selected="true">
-        <span class="model-opt-left"><span>✦</span><span>Gemini 4 Neon</span><span>High</span></span>
-        <span>✓</span>
+      <div cmdk-input-wrapper="">
+        <span style="color:#64748b;font-size:12px;">⌕</span>
+        <input cmdk-input="" type="text" placeholder="搜索模型..." />
       </div>
-      <div class="model-opt" cmdk-item="" role="option" data-model-name="Gemini 4 Carbon" aria-selected="false">
-        <span class="model-opt-left"><span>✦</span><span>Gemini 4 Carbon</span><span>Medium</span></span>
-        <span></span>
+      <div cmdk-list="">
+        <div class="model-hdr">Antigravity</div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="Gemini 4 Neon" aria-selected="true">
+          <span class="model-opt-left"><span>✦</span><span>Gemini 4 Neon</span><span class="model-opt-effort">High</span></span>
+          <span>✓</span>
+        </div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="Gemini 4 Hydrogen" aria-selected="false">
+          <span class="model-opt-left"><span>✦</span><span>Gemini 4 Hydrogen</span><span class="model-opt-effort">XHigh</span></span>
+          <span></span>
+        </div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="Gemini 4 Carbon" aria-selected="false">
+          <span class="model-opt-left"><span>✦</span><span>Gemini 4 Carbon</span><span class="model-opt-effort">Medium</span></span>
+          <span></span>
+        </div>
+        <div class="model-hdr">Anthropic</div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="Claude Opus 5.5" aria-selected="false">
+          <span class="model-opt-left"><span>✳</span><span>Claude Opus 5.5</span><span class="model-opt-effort">High</span></span>
+          <span></span>
+        </div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="Claude Sonnet 4.6" aria-selected="false">
+          <span class="model-opt-left"><span>✳</span><span>Claude Sonnet 4.6</span><span class="model-opt-effort">Medium</span></span>
+          <span></span>
+        </div>
+        <div class="model-hdr">OpenAI</div>
+        <div class="model-opt" cmdk-item="" role="option" data-model-name="GPT-5.3 Codex" aria-selected="false">
+          <span class="model-opt-left"><span>◎</span><span>GPT-5.3 Codex</span><span class="model-opt-effort">High</span></span>
+          <span></span>
+        </div>
       </div>
-      <div class="model-opt" cmdk-item="" role="option" data-model-name="Claude Opus 5.5" aria-selected="false">
-        <span class="model-opt-left"><span>✳</span><span>Claude Opus 5.5</span><span>Medium</span></span>
-        <span></span>
-      </div>
-      <div class="model-divider"></div>
-      <div id="effort-shell" class="effort-shell-native h-[38px]">
-        <div class="effort-flex-row">
-          <div data-option-id="effort">
-            <div class="ske-wrap">
-              <span id="ske-grid-label" aria-hidden="true" class="relative grid shrink-0">
-                <span class="invisible">Extra high</span>
-                <span id="native-effort-val">High</span>
-              </span>
-              <div id="effort-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-valuetext="High" data-dragging="false">
-                <span class="native-slider-track">
-                  <span data-effort-stop="0" data-on="true"></span>
-                  <span data-effort-stop="1" data-on="true"></span>
-                  <span data-effort-stop="2" data-on="true"></span>
-                  <span data-effort-stop="3" data-on="false"></span>
-                  <span data-effort-thumb="true"></span>
-                </span>
+      <div id="effort-shell" class="effort-shell-native flex h-[38px] shrink-0 flex-col justify-center border-t border-border px-2.5">
+        <div class="flex min-w-0 items-center">
+          <div class="min-w-0 flex-1">
+            <div id="effort-clip" class="effort-clip h-(--option-rows-height) shrink-0 overflow-clip">
+              <div id="effort-resize-target">
+                <div class="flex items-center gap-2.5">
+                  <div data-option-id="effort" class="contents">
+                    <div class="flex min-w-0 flex-1">
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span id="ske-grid-label" aria-hidden="true" class="relative grid shrink-0">
+                          <span class="invisible">Extra high</span>
+                          <span id="native-effort-val">High</span>
+                        </span>
+                        <div id="effort-slider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-valuetext="High" data-dragging="false">
+                          <span class="native-slider-track">
+                            <span data-effort-stop="0" data-on="true"></span>
+                            <span data-effort-stop="1" data-on="true"></span>
+                            <span data-effort-stop="2" data-on="true"></span>
+                            <span data-effort-stop="3" data-on="false"></span>
+                            <span data-effort-thumb="true"></span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="empty-chip-spacer" class="grid shrink-0"><div></div></div>
+                </div>
               </div>
             </div>
           </div>
-          <div id="empty-chip-spacer" class="grid shrink-0"><div></div></div>
         </div>
       </div>
     </div>
@@ -660,6 +712,16 @@ function buildOrcaFixtureHtml() {
         });
       });
 
+      // Mirror Orca's native ResizeObserver driving --option-rows-height
+      var effortClip = document.getElementById('effort-clip');
+      var effortResizeTarget = document.getElementById('effort-resize-target');
+      if (typeof ResizeObserver === 'function' && effortClip && effortResizeTarget) {
+        new ResizeObserver(function () {
+          var h = Math.round(effortResizeTarget.getBoundingClientRect().height);
+          if (h > 0) effortClip.style.setProperty('--option-rows-height', h + 'px');
+        }).observe(effortResizeTarget);
+      }
+
       // Wire Usage Roster Dropdown toggle
       var usageTrigger = document.getElementById('usage-trigger-btn');
       var usageMenu = document.getElementById('usage-menu');
@@ -770,9 +832,14 @@ async function main() {
     console.log(`[smoke] Injected build ${injectRes.buildHash}`);
     await sleep(300);
 
-    // 2. Verify ZERO fabricated TPS before any streaming turn & unified native context button (no duplicate ring)
+    // 2. Verify ZERO fabricated TPS before any streaming turn, 5h quota progress bar, & unified native context button
     const preStream = await monitorSession.evaluate(`(() => {
       const ctxBtn = document.getElementById('ctx-btn');
+      const quotaBtn = document.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+      const qBar = quotaBtn?.querySelector('.orca-pb-qbar');
+      const qFill = quotaBtn?.querySelector('.orca-pb-qfill');
+      const qBarRect = qBar?.getBoundingClientRect?.();
+      const qFillRect = qFill?.getBoundingClientRect?.();
       return {
         pulseBar: Boolean(document.getElementById('orca-prism-pulse-bar')),
         tpsNum: document.querySelector('#orca-prism-pulse-bar .orca-pb-tps-num')?.textContent,
@@ -784,8 +851,15 @@ async function main() {
         nativeCtxStyled: ctxBtn?.getAttribute('data-orca-prism-ctx-styled'),
         nativeCtxEmpty: ctxBtn?.getAttribute('data-orca-ctx-empty'),
         nativeCtxAfter: ctxBtn ? getComputedStyle(ctxBtn, '::after').content : '',
-        quotaText: document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.textContent,
-        quotaHidden: document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.hidden,
+        quotaHidden: quotaBtn?.hidden,
+        quotaWindow: quotaBtn?.getAttribute('data-window'),
+        quotaWarn: quotaBtn?.getAttribute('data-warn'),
+        quotaLbl: quotaBtn?.querySelector('.orca-pb-qlbl')?.textContent || '',
+        quotaPct: quotaBtn?.querySelector('.orca-pb-qpct')?.textContent || '',
+        quotaTitle: quotaBtn?.title || '',
+        qBarRect: qBarRect ? { width: Math.round(qBarRect.width), height: Math.round(qBarRect.height) } : null,
+        qFillWidthStyle: qFill?.style?.width || '',
+        qFillRectWidth: qFillRect ? Math.round(qFillRect.width) : 0,
         modelEffortColor: document.getElementById('model-effort-span')?.style?.color || '',
       };
     })()`);
@@ -797,8 +871,14 @@ async function main() {
     assert.equal(preStream.nativeCtxStyled, '1', 'Native Orca context button must be styled inline');
     assert.equal(preStream.nativeCtxEmpty, '1', 'Native SVG-only context button must get empty-text flag for ::after %');
     assert.ok(preStream.nativeCtxAfter.includes('31%'), `Native ctxBtn ::after should display 31%, got ${preStream.nativeCtxAfter}`);
-    assert.equal(preStream.quotaHidden, false, 'Real mocked weekly quota pill should be visible');
-    assert.equal(preStream.quotaText, '周 65%');
+    assert.equal(preStream.quotaHidden, false, 'Real mocked 5h quota capsule should be visible');
+    assert.equal(preStream.quotaWindow, '5h', 'Composer footer must prefer 5h window over weekly');
+    assert.equal(preStream.quotaLbl, '5h', 'Composer footer quota label must show 5h');
+    assert.equal(preStream.quotaPct, '85%', 'Composer footer quota percentage must show live 5h 85% (not weekly 65%)');
+    assert.equal(preStream.qFillWidthStyle, '85%', 'Progress fill inline width must match 85%');
+    assert.ok(preStream.qBarRect && preStream.qBarRect.width >= 34 && preStream.qBarRect.height >= 4, `Expected non-zero .orca-pb-qbar rect, got ${JSON.stringify(preStream.qBarRect)}`);
+    assert.ok(preStream.qFillRectWidth > 20, `Expected non-zero .orca-pb-qfill width, got ${preStream.qFillRectWidth}`);
+    assert.ok(preStream.quotaTitle.includes('85%') && preStream.quotaTitle.includes('65%'), `Tooltip must show both 5h and weekly details: ${preStream.quotaTitle}`);
     assert.ok(preStream.modelEffortColor.length > 0, 'Composer effort badge should be tinted');
 
     // 3. Simulate real streaming turn to verify honest TPS & TTFT measurement
@@ -947,17 +1027,26 @@ async function main() {
       const shell = document.getElementById('effort-shell');
       const row = pop?.querySelector('[data-option-id="effort"]');
       const slider = document.getElementById('effort-slider');
+      const skeGrid = document.getElementById('ske-grid-label');
       const root = row?.querySelector('.ces-root');
       const valEl = row?.querySelector('.ces-ag-effort-value');
       const titleEl = row?.querySelector('.ces-ag-effort-title');
+      const sliderRect = slider?.getBoundingClientRect?.();
+      const skeRect = skeGrid?.getBoundingClientRect?.();
       return {
         modelPopAttr: pop?.getAttribute('data-orca-prism-model-popover'),
         effortShellAttr: shell?.getAttribute('data-orca-prism-effort-shell'),
-        effortShellHeight: shell?.getBoundingClientRect?.().height || 0,
+        effortShellHeight: Math.round(shell?.getBoundingClientRect?.().height || 0),
         spacerHidden: document.getElementById('empty-chip-spacer')?.getAttribute('data-orca-prism-native-hidden'),
-        skeGridHidden: document.getElementById('ske-grid-label')?.getAttribute('data-orca-prism-native-hidden'),
-        sliderWidth: slider?.getBoundingClientRect?.().width || 0,
+        skeGridHidden: skeGrid?.getAttribute('data-orca-prism-native-hidden'),
+        skeGridDisplay: skeGrid ? getComputedStyle(skeGrid).display : '',
+        skeGridWidth: Math.round(skeRect?.width || 0),
+        effortRowHasContentsClass: Boolean(row?.classList?.contains('contents')),
+        effortRowDisplay: row ? getComputedStyle(row).display : '',
+        sliderWidth: Math.round(sliderRect?.width || 0),
+        sliderHeight: Math.round(sliderRect?.height || 0),
         effortEnhanced: row?.getAttribute('data-orca-prism-effort-enhanced'),
+        debugState: window.__orcaPrism?.state?.effortSlider || null,
         theme: root?.getAttribute('data-theme'),
         energy: root?.getAttribute('data-energy'),
         starCount: row?.querySelectorAll('.ces-star').length || 0,
@@ -971,11 +1060,18 @@ async function main() {
     })()`);
     console.log('[smoke] Effort slider report:', JSON.stringify(effortReport, null, 2));
     assert.equal(effortReport.modelPopAttr, '1');
+    assert.equal(effortReport.debugState?.popoverEnhanced, true, 'effortSlider debugState.popoverEnhanced must be true');
+    assert.equal(effortReport.debugState?.sliderMounted, true, 'effortSlider debugState.sliderMounted must be true');
+    assert.equal(effortReport.effortRowHasContentsClass, true, 'Fixture must test real Orca class="contents"');
+    assert.equal(effortReport.effortRowDisplay, 'flex', 'Enhanced effortRow must override display: contents to flex');
     assert.equal(effortReport.effortShellAttr, '1', 'h-[38px] switcher wrapper must get effort-shell attribute');
-    assert.ok(effortReport.effortShellHeight >= 54, `Effort shell must expand beyond 38px, got ${effortReport.effortShellHeight}`);
+    assert.ok(effortReport.effortShellHeight >= 68, `Effort shell must expand cleanly beyond 38px, got ${effortReport.effortShellHeight}`);
     assert.equal(effortReport.spacerHidden, '1', 'Empty .grid.shrink-0 chip spacer must be hidden');
     assert.equal(effortReport.skeGridHidden, '1', 'Native SKe span.relative.grid wrapper must be hidden');
+    assert.equal(effortReport.skeGridDisplay, 'none', 'Native SKe span.relative.grid computed display must be none');
+    assert.equal(effortReport.skeGridWidth, 0, 'Hidden native SKe sizer must reserve 0px width');
     assert.ok(effortReport.sliderWidth >= 240, `Capsule slider must span full width, got ${effortReport.sliderWidth}`);
+    assert.ok(effortReport.sliderHeight >= 28, `Capsule slider height must be >= 28px, got ${effortReport.sliderHeight}`);
     assert.equal(effortReport.effortEnhanced, '1');
     assert.equal(effortReport.theme, 'codex');
     assert.equal(effortReport.energy, '1');
@@ -1221,6 +1317,7 @@ async function main() {
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,
       ctxPopoverAttrCount: document.querySelectorAll('[data-orca-prism-context-popover]').length,
+      modelPopoverAttrCount: document.querySelectorAll('[data-orca-prism-model-popover]').length,
       ctxStyledAttrCount: document.querySelectorAll('[data-orca-prism-ctx-styled], [data-orca-ctx-warn], [data-orca-ctx-empty]').length,
       effortAttrCount: document.querySelectorAll('[data-orca-prism-effort-enhanced], [data-orca-prism-effort-shell], [data-orca-prism-effort-wrap]').length,
       tintedCount: document.querySelectorAll('[data-orca-prism-effort-tinted]').length,
@@ -1244,6 +1341,7 @@ async function main() {
     assert.equal(afterRemove.ownedCount, 0);
     assert.equal(afterRemove.nativeHiddenCount, 0);
     assert.equal(afterRemove.ctxPopoverAttrCount, 0);
+    assert.equal(afterRemove.modelPopoverAttrCount, 0);
     assert.equal(afterRemove.ctxStyledAttrCount, 0);
     assert.equal(afterRemove.effortAttrCount, 0);
     assert.equal(afterRemove.tintedCount, 0);

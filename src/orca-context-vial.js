@@ -55,6 +55,7 @@
         fiveQuota: '5h 配额',
         weekQuota: '周配额',
         throughput: '吞吐速率',
+        fiveShort: '5h',
         weekShort: '周',
         fiveWin: '5h窗口',
         weekWin: '周额度',
@@ -80,6 +81,7 @@
       fiveQuota: '5h Quota',
       weekQuota: 'Weekly',
       throughput: 'Throughput',
+      fiveShort: '5h',
       weekShort: 'Wk',
       fiveWin: '5h Win',
       weekWin: 'Weekly',
@@ -175,6 +177,10 @@
     var pulseBarEl = null;
     var pulseHostEl = null;
     var pulseQuotaEl = null;
+    var pulseQuotaLblEl = null;
+    var pulseQuotaBarEl = null;
+    var pulseQuotaFillEl = null;
+    var pulseQuotaPctEl = null;
     var pulseSep1El = null;
     var pulseTpsEl = null;
     var pulseTpsNumEl = null;
@@ -359,6 +365,10 @@
       }
       pulseHostEl = null;
       pulseQuotaEl = null;
+      pulseQuotaLblEl = null;
+      pulseQuotaBarEl = null;
+      pulseQuotaFillEl = null;
+      pulseQuotaPctEl = null;
       pulseSep1El = null;
       pulseTpsEl = null;
       pulseTpsNumEl = null;
@@ -393,11 +403,19 @@
           'aria-label': 'Prism Telemetry',
         });
 
-        // Optional weekly quota button (hidden unless real quota exists)
-        var quotaBtn = el('button', 'orca-pb-quota', '', {
+        // Optional 5h (or weekly fallback) quota capsule with progress bar (hidden unless real quota exists)
+        var quotaBtn = el('button', 'orca-pb-quota', null, {
           type: 'button',
           'data-orca-pb-part': 'quota',
         });
+        var quotaLbl = el('span', 'orca-pb-qlbl', '5h');
+        var quotaBar = el('span', 'orca-pb-qbar', null, { 'aria-hidden': 'true' });
+        var quotaFill = el('span', 'orca-pb-qfill');
+        quotaBar.appendChild(quotaFill);
+        var quotaPct = el('strong', 'orca-pb-qpct', '');
+        quotaBtn.appendChild(quotaLbl);
+        quotaBtn.appendChild(quotaBar);
+        quotaBtn.appendChild(quotaPct);
         quotaBtn.hidden = true;
         quotaBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
@@ -458,6 +476,10 @@
         pulseBarEl = bar;
         pulseHostEl = targetHost;
         pulseQuotaEl = quotaBtn;
+        pulseQuotaLblEl = quotaLbl;
+        pulseQuotaBarEl = quotaBar;
+        pulseQuotaFillEl = quotaFill;
+        pulseQuotaPctEl = quotaPct;
         pulseSep1El = sep1;
         pulseTpsEl = tpsPill;
         pulseTpsNumEl = tpsNum;
@@ -473,18 +495,45 @@
       var zh = isZhLocale(doc, win);
       var str = getStrings(zh);
 
-      // 1. Real weekly quota pill (ONLY if live IPC data exists)
+      // 1. Real 5h quota capsule with progress bar (falls back to weekly ONLY when 5h is unavailable)
       var activeGroup = telemetryApi.chooseQuotaGroup(quotaGroups, state.modelDisplay, selectedQuotaGroupId);
+      var fiveWin = activeGroup && activeGroup.windows && activeGroup.windows['5h'];
       var weeklyWin = activeGroup && activeGroup.windows && activeGroup.windows.weekly;
-      if (weeklyWin && typeof weeklyWin.remaining === 'number') {
-        var wkPct = Math.round(clamp(weeklyWin.remaining * 100, 0, 100));
+      var hasFive = Boolean(fiveWin && typeof fiveWin.remaining === 'number' && Number.isFinite(fiveWin.remaining));
+      var hasWeekly = Boolean(weeklyWin && typeof weeklyWin.remaining === 'number' && Number.isFinite(weeklyWin.remaining));
+      var primaryWin = hasFive ? fiveWin : hasWeekly ? weeklyWin : null;
+      var primaryType = hasFive ? '5h' : hasWeekly ? 'weekly' : '';
+
+      if (primaryWin) {
+        var qPct = Math.round(clamp(primaryWin.remaining * 100, 0, 100));
+        var qWarn = qPct <= 15 ? '2' : qPct <= 35 ? '1' : '0';
         pulseQuotaEl.hidden = false;
         pulseSep1El.hidden = false;
-        pulseQuotaEl.textContent = str.weekShort + ' ' + wkPct + '%';
-        pulseQuotaEl.setAttribute('data-warn', wkPct <= 15 ? '2' : wkPct <= 35 ? '1' : '0');
+        pulseQuotaLblEl.textContent = primaryType === '5h' ? str.fiveShort : str.weekShort;
+        pulseQuotaFillEl.style.width = qPct + '%';
+        pulseQuotaPctEl.textContent = qPct + '%';
+        pulseQuotaEl.setAttribute('data-window', primaryType);
+        pulseQuotaEl.setAttribute('data-warn', qWarn);
+
+        var tipParts = [];
+        if (activeGroup && activeGroup.label) tipParts.push(activeGroup.label);
+        if (hasFive) {
+          var p5 = Math.round(clamp(fiveWin.remaining * 100, 0, 100));
+          var cd5 = telemetryApi.formatDurationCompact(fiveWin.resetInMs);
+          tipParts.push(str.fiveQuota + ' ' + p5 + '%' + (cd5 ? ' · ' + cd5 : ''));
+        }
+        if (hasWeekly) {
+          var pw = Math.round(clamp(weeklyWin.remaining * 100, 0, 100));
+          var cdw = telemetryApi.formatDurationCompact(weeklyWin.resetInMs);
+          tipParts.push(str.weekQuota + ' ' + pw + '%' + (cdw ? ' · ' + cdw : ''));
+        }
+        pulseQuotaEl.title = tipParts.join(' · ');
       } else {
         pulseQuotaEl.hidden = true;
         pulseSep1El.hidden = true;
+        pulseQuotaEl.removeAttribute('data-window');
+        pulseQuotaEl.removeAttribute('data-warn');
+        pulseQuotaEl.title = '';
       }
 
       // 2. Live / latest tok/s readout (zero fabrication)
