@@ -591,10 +591,29 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-a
   justify-content: center;
   padding-bottom: 6px;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
   touch-action: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   outline: 0;
+  z-index: 24;
+}
+
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is(:active, [data-direct="1"]) {
+  transition: none !important;
   will-change: transform;
+}
+
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is(:active, [data-dragging="1"]) {
+  cursor: grabbing !important;
+  transition: none !important;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor::after {
@@ -609,6 +628,11 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-a
   background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.48), rgba(0, 0, 0, 0.18) 58%, transparent);
   pointer-events: none;
   z-index: 0;
+  transition: opacity 120ms ease;
+}
+
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is([data-dragging="1"], [data-stacked="1"], [data-direct="1"])::after {
+  opacity: 0;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-canvas {
@@ -619,6 +643,9 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-c
   display: block;
   image-rendering: pixelated;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-sprite,
@@ -627,8 +654,15 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-s
   z-index: 1;
   display: block;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
   background-repeat: no-repeat;
   transition: filter 180ms ease;
+}
+
+html[data-orca-prism="on"][data-ag-cs-motion="off"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor {
+  transition: none !important;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor[data-streaming="1"] .orca-custom-mascot-sprite,

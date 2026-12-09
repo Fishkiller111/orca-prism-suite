@@ -347,6 +347,7 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-theme");
   document.documentElement?.removeAttribute("data-orca-prism-theme");
   document.documentElement?.removeAttribute("data-orca-prism-fx");
+  document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
   return { removed: true, hadInstance };
 })();`;
 }

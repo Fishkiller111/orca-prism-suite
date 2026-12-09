@@ -35,6 +35,7 @@ const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-
 const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/orca-prism-smoke-usage-menu.png';
 const SCREENSHOT_SETTINGS_THEMES = process.env.ORCA_PRISM_SMOKE_SETTINGS_THEMES || '/tmp/orca-prism-smoke-settings-themes.png';
 const SCREENSHOT_VAMPIRE = process.env.ORCA_PRISM_SMOKE_VAMPIRE || '/tmp/orca-prism-smoke-vampire.png';
+const SCREENSHOT_VAMPIRE_STACKED = process.env.ORCA_PRISM_SMOKE_VAMPIRE_STACKED || '/tmp/orca-prism-smoke-vampire-stacked.png';
 const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
 const SCREENSHOT_FX_VAMPIRE = process.env.ORCA_PRISM_SMOKE_FX_VAMPIRE || '/tmp/orca-prism-smoke-fx-vampire.png';
 const SCREENSHOT_FX_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_FX_CYBER_JADE || '/tmp/orca-prism-smoke-fx-cyber-jade.png';
@@ -2699,6 +2700,176 @@ async function main() {
     const jadeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_CYBER_JADE, Buffer.from(jadeShot.data, 'base64'));
     console.log(`[smoke] Saved cyber-jade theme screenshot to ${SCREENSHOT_CYBER_JADE}`);
+
+    // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
+    async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: Math.round(fromX),
+        y: Math.round(fromY),
+        button: 'none',
+        buttons: 0,
+      }, 3000);
+      await sleep(25);
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: Math.round(fromX),
+        y: Math.round(fromY),
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      }, 3000);
+      await sleep(30);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        await monitorSession.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: Math.round(fromX + (toX - fromX) * t),
+          y: Math.round(fromY + (toY - fromY) * t),
+          button: 'left',
+          buttons: 1,
+        }, 3000);
+        await sleep(16);
+      }
+      await sleep(75);
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: Math.round(toX),
+        y: Math.round(toY),
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      }, 3000);
+      await sleep(240);
+    }
+
+    async function readMascotDomActors() {
+      return monitorSession.evaluate(`(() => {
+        const list = Array.from(document.querySelectorAll('.ag-v2-mascot-actor, .orca-custom-mascot-actor'));
+        return {
+          debug: window.__orcaPrism?.state?.mascotDebug || null,
+          rootDragAttr: document.documentElement.getAttribute('data-ag-cs-mascot-drag'),
+          actors: list.map((el) => {
+            const r = el.getBoundingClientRect();
+            const img = el.querySelector('img.orca-custom-mascot-sprite');
+            return {
+              id: el.getAttribute('data-mascot-id'),
+              mode: el.getAttribute('data-mascot-mode') || 'pixel-rig',
+              stacked: el.getAttribute('data-stacked'),
+              stackedOn: el.getAttribute('data-stacked-on'),
+              dragging: el.getAttribute('data-dragging'),
+              cursor: getComputedStyle(el).cursor,
+              imgDraggable: img ? img.getAttribute('draggable') : null,
+              left: Math.round(r.left),
+              top: Math.round(r.top),
+              bottom: Math.round(r.bottom),
+              cx: Math.round(r.left + r.width / 2),
+              cy: Math.round(r.top + r.height / 2),
+            };
+          }),
+        };
+      })()`);
+    }
+
+    // (1) cyber-jade (L3 sprite-pack): real drag left without image-drag hijack
+    {
+      const beforeJade = await readMascotDomActors();
+      assert.equal(beforeJade.actors.length, 1);
+      const koi = beforeJade.actors[0];
+      assert.equal(koi.cursor, 'grab', 'cyber-jade actor must have cursor: grab');
+      assert.equal(koi.imgDraggable, 'false', 'cyber-jade <img> must set draggable="false"');
+      await performRealMouseDrag(koi.cx, koi.cy + 14, koi.cx - 120, koi.cy + 14);
+      const afterJade = await readMascotDomActors();
+      const koiAfter = afterJade.actors[0];
+      console.log('[smoke] Cyber-Jade real drag result:', JSON.stringify({ beforeX: koi.cx, afterX: koiAfter.cx, dbg: afterJade.debug?.actors?.[0] }));
+      assert.ok(koiAfter.cx <= koi.cx - 80, `cyber-jade must drag left cleanly (before=${koi.cx}, after=${koiAfter.cx})`);
+      assert.equal(koiAfter.dragging, null);
+      assert.equal(afterJade.rootDragAttr, null);
+      assert.equal(afterJade.debug?.actors?.[0]?.y, 0, 'cyber-jade must land cleanly on composer rail');
+    }
+
+    // (2) sakura-noir (L2 single pixel-custom): real drag left
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('sakura-noir')`);
+    await sleep(220);
+    {
+      const beforeSakura = await readMascotDomActors();
+      assert.equal(beforeSakura.actors.length, 1);
+      const fox = beforeSakura.actors[0];
+      assert.equal(fox.id, 'sakura-fox');
+      assert.equal(fox.cursor, 'grab', 'sakura-noir actor must have cursor: grab');
+      await performRealMouseDrag(fox.cx, fox.cy + 14, fox.cx - 120, fox.cy + 14);
+      const afterSakura = await readMascotDomActors();
+      const foxAfter = afterSakura.actors[0];
+      console.log('[smoke] Sakura-Noir real drag result:', JSON.stringify({ beforeX: fox.cx, afterX: foxAfter.cx, dbg: afterSakura.debug?.actors?.[0] }));
+      assert.ok(foxAfter.cx <= fox.cx - 80, `sakura-fox must drag left cleanly (before=${fox.cx}, after=${foxAfter.cx})`);
+      assert.equal(foxAfter.dragging, null);
+      assert.equal(afterSakura.debug?.actors?.[0]?.y, 0, 'sakura-fox must land cleanly on composer rail');
+    }
+
+    // (3) ember (L1 pixel-rig: clawd + dragon): real drag & piggyback stack + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('ember')`);
+    await sleep(260);
+    {
+      const beforeEmber = await readMascotDomActors();
+      const clawd = beforeEmber.actors.find((a) => a.id === 'clawd');
+      const dragon = beforeEmber.actors.find((a) => a.id === 'dragon');
+      assert.ok(clawd && dragon, 'ember must mount both clawd and dragon');
+      assert.equal(clawd.cursor, 'grab');
+      assert.equal(dragon.cursor, 'grab');
+
+      await performRealMouseDrag(dragon.cx, dragon.cy + 14, clawd.cx, clawd.cy - 10);
+      const stackedEmber = await readMascotDomActors();
+      const dragonStacked = stackedEmber.actors.find((a) => a.id === 'dragon');
+      const clawdStacked = stackedEmber.actors.find((a) => a.id === 'clawd');
+      const dragonDbg = stackedEmber.debug?.actors?.find((a) => a.id === 'dragon');
+      console.log('[smoke] Ember real drag+stack result:', JSON.stringify({ dragonStacked, clawdStacked, dragonDbg }));
+      assert.equal(dragonDbg?.stackedOn, 'clawd', 'ember dragon must stack onto clawd via real CDP drag');
+      assert.equal(dragonStacked?.stacked, '1');
+      assert.ok(dragonStacked.top < clawdStacked.top, 'ember dragon must be visibly elevated above clawd');
+
+      await performRealMouseDrag(dragonStacked.cx, dragonStacked.cy + 14, clawdStacked.cx - 120, clawdStacked.cy + 14);
+      const unstackedEmber = await readMascotDomActors();
+      const dragonUnstackedDbg = unstackedEmber.debug?.actors?.find((a) => a.id === 'dragon');
+      assert.equal(dragonUnstackedDbg?.stackedOn, null, 'ember dragon must unstack cleanly when dragged off');
+    }
+
+    // (4) vampire (L2 dual pixel-custom: vampire-count + vampire-bat): real drag & piggyback stack + screenshot + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('vampire')`);
+    await sleep(260);
+    {
+      const beforeVamp = await readMascotDomActors();
+      const count = beforeVamp.actors.find((a) => a.id === 'vampire-count');
+      const bat = beforeVamp.actors.find((a) => a.id === 'vampire-bat');
+      assert.ok(count && bat, 'vampire must mount both vampire-count and vampire-bat');
+      assert.equal(count.cursor, 'grab');
+      assert.equal(bat.cursor, 'grab');
+
+      await performRealMouseDrag(bat.cx, bat.cy + 14, count.cx, count.cy - 12);
+      const stackedVamp = await readMascotDomActors();
+      const batStacked = stackedVamp.actors.find((a) => a.id === 'vampire-bat');
+      const countStacked = stackedVamp.actors.find((a) => a.id === 'vampire-count');
+      const batDbg = stackedVamp.debug?.actors?.find((a) => a.id === 'vampire-bat');
+      console.log('[smoke] Vampire real drag+stack result:', JSON.stringify({ batStacked, countStacked, batDbg }));
+      assert.equal(batStacked?.stacked, '1', 'vampire-bat must get data-stacked="1"');
+      assert.equal(batStacked?.stackedOn, 'vampire-count');
+      assert.equal(batDbg?.stackedOn, 'vampire-count');
+      assert.ok(batStacked.top < countStacked.top - 15, `vampire-bat must perch above vampire-count (bat.top=${batStacked.top}, count.top=${countStacked.top})`);
+      assert.ok(Math.abs(batStacked.cx - countStacked.cx) <= 8, 'vampire-bat must align horizontally over vampire-count');
+
+      const vampStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(SCREENSHOT_VAMPIRE_STACKED, Buffer.from(vampStackedShot.data, 'base64'));
+      console.log(`[smoke] Saved vampire stacked screenshot to ${SCREENSHOT_VAMPIRE_STACKED}`);
+
+      await performRealMouseDrag(batStacked.cx, batStacked.cy + 14, countStacked.cx - 125, countStacked.cy + 14);
+      const unstackedVamp = await readMascotDomActors();
+      const batUnstacked = unstackedVamp.actors.find((a) => a.id === 'vampire-bat');
+      const countUnstacked = unstackedVamp.actors.find((a) => a.id === 'vampire-count');
+      const batUnstackedDbg = unstackedVamp.debug?.actors?.find((a) => a.id === 'vampire-bat');
+      console.log('[smoke] Vampire unstack result:', JSON.stringify({ batUnstacked, countUnstacked, batUnstackedDbg }));
+      assert.equal(batUnstacked?.stacked, null, 'vampire-bat must clear data-stacked after dragging off');
+      assert.equal(batUnstackedDbg?.stackedOn, null);
+      assert.ok(Math.abs(batUnstacked.bottom - countUnstacked.bottom) <= 6, 'unstacked bat must return to composer rail');
+    }
 
     // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 5 themes
     const fxThemesSpec = [

@@ -1271,7 +1271,7 @@
   function mountDualMascotStage(hostEl, options = {}) {
     if (!hostEl) return null;
     const doc = hostEl.ownerDocument;
-    const win = (doc?.defaultView) || (typeof window !== 'undefined' ? window : null);
+    const win = options.win || (doc?.defaultView) || (typeof window !== 'undefined' ? window : null);
     let hostSleep = false;
     let inspectState = null;
     let wb = false;
@@ -2308,6 +2308,11 @@
       }
       const direct = syncDirectMotionDomAttr(actor, actor.el);
       const depth = actor.stackedOn ? getStackDepth(actor.id) : 0;
+      if (actor.lastDomStacked !== (depth > 0)) {
+        actor.lastDomStacked = depth > 0;
+        if (depth > 0) actor.el.setAttribute?.('data-stacked', '1');
+        else actor.el.removeAttribute?.('data-stacked');
+      }
       const tx = snapCoord(actor.x, direct);
       const ty = snapCoord(yPx + (now < actor.nodUntil ? actor.nodY : 0), direct);
       const tz = yieldMode === 'peek' ? '8' : actor.dragging ? '38' : depth > 0 ? String(24 + depth * 2) : '24';
@@ -3261,8 +3266,9 @@
     };
     scheduleTheater(3800);
 
-    const trySnapOntoTower = (mover, now = nowMs()) => {
+    const trySnapOntoTower = (mover, now = nowMs(), snapOpts = {}) => {
       if (!mover || mover.dragging) return false;
+      const allowGroundOverlap = Boolean(snapOpts && snapOpts.allowGroundOverlap);
       const moverChain = getTowerMembers(mover.id), maxDepth = maxTowerDepthAllowed(), moverCx = entCx(mover), moverFootY = mover.y || 0, seenRoots = new Set(moverChain);
       for (const cand of allActiveEnts()) {
         const root = getTowerRoot(cand.id);
@@ -3275,7 +3281,10 @@
         const top = getEnt(baseChain[baseChain.length - 1]);
         if (!top || top.dragging || top.ballisticActive || top.leap || ((top.y || 0) < -2 && !top.stackedOn)) continue;
         const perchY = footYOf(top) - mountStepH(top.id, mover);
-        if (abs(moverCx - entCx(top)) <= 28 && moverFootY >= perchY - 24 && moverFootY <= perchY + 20) {
+        const maxHoriz = allowGroundOverlap ? 36 : 28;
+        const minFootY = perchY - (allowGroundOverlap ? 32 : 24);
+        const maxFootY = allowGroundOverlap ? (top.y || 0) + 8 : perchY + 20;
+        if (abs(moverCx - entCx(top)) <= maxHoriz && moverFootY >= minFootY && moverFootY <= maxFootY) {
           rstEnt(mover, { keepFly: true });
           mover.stackedOn = top.id; mover.y = mover.perchUntil = 0;
           if (!isMiniEnt(mover)) { mover.overridePose = 'happy'; mover.overrideUntil = now + 950; mover.sym = 'heart'; mover.symUntil = now + 1100; playSeq(mover, [['happy', 1, 2, -1]]); }
@@ -3491,7 +3500,7 @@
       if (reducedMotion) {
         rstEnt(ent, { keepPose: !mini && ent.overridePose !== 'dangle' });
         if (!mini && typeof bopts.reboundTargetX === 'number' && isFin(bopts.reboundTargetX)) ent.x = clampActorX(bopts.reboundTargetX);
-        if (bopts.noSnap || !trySnapOntoTower(ent, nowMs())) {
+        if (bopts.noSnap || !trySnapOntoTower(ent, nowMs(), { allowGroundOverlap: bopts.allowGroundOverlap })) {
           ent.y = 0; enforceGroundSeparation();
           if (!mini) applyActorTransform(ent); else syncTower(ent);
           renderAllFrames();
@@ -3547,11 +3556,36 @@
       const mini = isMiniEnt(ent), domNode = mini ? ent.canvas : ent.el, dragThreshold = mini ? 2.5 : 7;
       let downX = 0, downY = 0, startX = 0, startY = 0, cachedA = 720, cachedB = 680;
       let lastMoveX = 0, lastMoveY = 0, lastMoveT = 0, moved = false, petTimer = 0, petTriggered = false;
+      let activePtrId = null, winMoveBound = false;
+      const seenPtrEvs = typeof WeakSet === 'function' ? new WeakSet() : null;
+      const markSeen = (evt) => {
+        if (!seenPtrEvs || !evt || typeof evt !== 'object') return false;
+        if (seenPtrEvs.has(evt)) return true;
+        seenPtrEvs.add(evt);
+        return false;
+      };
+      const matchesPtr = (evt) => activePtrId === null || evt?.pointerId === undefined || evt.pointerId === activePtrId;
+      const bindWinPtr = () => {
+        if (winMoveBound || !win || !isFn(win.addEventListener)) return;
+        winMoveBound = true;
+        win.addEventListener('pointermove', onMove, { capture: true });
+        win.addEventListener('pointerup', onUp, { capture: true });
+        win.addEventListener('pointercancel', onUp, { capture: true });
+      };
+      const unbindWinPtr = () => {
+        if (!winMoveBound || !win || !isFn(win.removeEventListener)) return;
+        winMoveBound = false;
+        win.removeEventListener('pointermove', onMove, { capture: true });
+        win.removeEventListener('pointerup', onUp, { capture: true });
+        win.removeEventListener('pointercancel', onUp, { capture: true });
+      };
       const onDown = (evt) => {
         if (yieldMode === 'peek' || evt.button !== 0 || (mini && !miniPileEnabled)) return;
         evt.preventDefault(); evt.stopPropagation();
         if (!mini && evt.altKey) { feedActor(ent, 'coffee'); return; }
+        activePtrId = evt.pointerId !== undefined ? evt.pointerId : null;
         try { ent.el.setPointerCapture?.(evt.pointerId); } catch {}
+        bindWinPtr();
         const downNow = nowMs();
         if (ent.glideUntil && downNow < ent.glideUntil) {
           ent.glideSeq = (ent.glideSeq || 0) + 1; ent.glideUntil = 0;
@@ -3597,13 +3631,14 @@
         }
       };
       const onMove = (evt) => {
-        if (lastMoveT === 0) return;
+        if (lastMoveT === 0 || !matchesPtr(evt) || markSeen(evt)) return;
         const dxTotal = evt.clientX - downX, dyTotal = evt.clientY - downY;
         let justStarted = false;
         if (!moved && Math.hypot(dxTotal, dyTotal) > dragThreshold) {
-          moved = justStarted = true; clearTimeout(petTimer); detachWithGravitySettle(ent.id);
+          moved = justStarted = true; clearTimeout(petTimer);
           if (!mini) { ent.sideEdgeSnap = false; ent.sidePushOriginX = null; ent.sideEdgeDirectUntil = 0; }
           ent.ballisticActive = false; ent.dragging = true;
+          detachWithGravitySettle(ent.id);
           syncDirectMotionDomAttr(ent, domNode); syncMascotDragRootAttr();
         }
         if (!moved) return;
@@ -3643,25 +3678,28 @@
         }
       };
       const onUp = (evt) => {
-        if (lastMoveT === 0) return;
-        clearTimeout(petTimer); ent.el.releasePointerCapture?.(evt.pointerId);
+        if (lastMoveT === 0 || !matchesPtr(evt) || markSeen(evt)) return;
+        clearTimeout(petTimer);
+        unbindWinPtr();
+        activePtrId = null;
+        try { if (ent.el?.hasPointerCapture?.(evt.pointerId)) ent.el.releasePointerCapture(evt.pointerId); } catch {}
         const prevMoveT = lastMoveT; lastMoveT = 0;
         if (moved) {
           if (!mini) ent._wokeOnDown = false;
           ent.dragging = false; syncMascotDragRootAttr();
           const pNow = nowMs();
           if (pNow - prevMoveT > 35) ent.vx = ent.vy = 0;
-          if (Math.hypot(ent.vx, ent.vy) < 4.5 && trySnapOntoTower(ent, pNow)) { syncDirectMotionDomAttr(ent, domNode); moved = false; return; }
+          if (Math.hypot(ent.vx, ent.vy) < 4.5 && trySnapOntoTower(ent, pNow, { allowGroundOverlap: true })) { syncDirectMotionDomAttr(ent, domNode); moved = false; return; }
           if (!mini) { const wallNow = Date.now(); if (wallNow - ent.lastThrowAt > 8000) ent.throws = 0; ent.throws += 1; ent.lastThrowAt = wallNow; }
           const mul = mini ? 0.78 : 0.85;
-          startEntityBallistic(ent, ent.vx * mul, ent.vy * mul); moved = false; return;
+          startEntityBallistic(ent, ent.vx * mul, ent.vy * mul, { allowGroundOverlap: reducedMotion }); moved = false; return;
         }
         if (mini) { ent.bumpUntilTick = tickIdx + 6; ent.passHopUntilTick = tickIdx + 4; renderAllFrames(); }
         else if (!petTriggered) triggerPoke(ent, true);
       };
       const cancelDragOnBlur = () => {
         if (lastMoveT === 0 && !ent.dragging) return;
-        clearTimeout(petTimer); lastMoveT = 0;
+        clearTimeout(petTimer); unbindWinPtr(); activePtrId = null; lastMoveT = 0;
         if (moved || ent.dragging) {
           moved = ent.dragging = ent.ballisticActive = false; ent.vx = ent.vy = ent.rot = 0;
           syncMascotDragRootAttr(); syncDirectMotionDomAttr(ent, domNode);
@@ -3675,6 +3713,8 @@
       for (const [ev, fn] of ptrEvs) ent.el.addEventListener(ev, fn);
       const unbind = () => {
         clearTimeout(petTimer);
+        unbindWinPtr();
+        activePtrId = null;
         const idx = dragReleaseHooks.indexOf(cancelDragOnBlur);
         if (idx >= 0) dragReleaseHooks.splice(idx, 1);
         if (ent.el) for (const [ev, fn] of ptrEvs) ent.el.removeEventListener(ev, fn);
