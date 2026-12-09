@@ -16,11 +16,13 @@ import {
 import { syncExportedThemeIcons, syncWindowsShortcutIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
 import {
   buildApplyThemeScript,
+  buildAutoBridgeStateScript,
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
   buildUpdateStateScript,
 } from './bundle-builder.mjs';
+import { createColdLaunchGuard } from './cold-launch-guard.mjs';
 import { loadThemesCatalog, THEME_ID_RE } from './theme-resolver.mjs';
 import {
   applyUpdate,
@@ -228,6 +230,8 @@ export async function runStatusOnce(opts = {}) {
       daemonPid: daemonRunning ? daemonPid : null,
       configPath,
       appVersion,
+      autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
+      coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
       update: updateSummary,
       targets: [],
     };
@@ -246,6 +250,8 @@ export async function runStatusOnce(opts = {}) {
       daemonPid: daemonRunning ? daemonPid : null,
       configPath,
       appVersion,
+      autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
+      coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
       update: updateSummary,
       targets: [],
     };
@@ -271,6 +277,8 @@ export async function runStatusOnce(opts = {}) {
     daemonPid: daemonRunning ? daemonPid : null,
     configPath,
     appVersion,
+    autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
+    coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
     update: updateSummary,
     targets,
   };
@@ -291,6 +299,10 @@ export async function startWatchDaemon(opts = {}) {
   const releaseLock = acquireDaemonLock(opts.lockPath || getLockPath());
   const logger = createLogger(opts.logPath || getLogPath(), { silent: opts.silent === true });
   const pollIntervalMs = Math.max(500, Number(opts.pollIntervalMs) || 1500);
+  const coldLaunchGuard =
+    typeof opts.createColdLaunchGuardImpl === 'function'
+      ? opts.createColdLaunchGuardImpl({ logger, ...(opts.coldLaunchGuardOpts || {}) })
+      : createColdLaunchGuard({ logger, ...(opts.coldLaunchGuardOpts || {}) });
 
   let stopped = false;
   const appVersion = getInstalledAppVersion(appDir);
@@ -419,6 +431,23 @@ export async function startWatchDaemon(opts = {}) {
     await Promise.all(promises);
   }
 
+  async function pushAutoBridgeStateToAttached(enabled) {
+    currentBundle = buildCurrentBundle();
+    const script = buildAutoBridgeStateScript(enabled);
+    const promises = [];
+    for (const [targetId, entry] of [...attached.entries()]) {
+      if (stopped || !entry || entry.session.closed) continue;
+      promises.push(
+        entry.session.evaluate(script, { timeoutMs: 2000 }).catch((err) => {
+          if (!stopped && !entry.session.closed) {
+            logger.warn(`Failed to push auto-bridge state to ${targetId}: ${err?.message || err}`);
+          }
+        })
+      );
+    }
+    await Promise.all(promises);
+  }
+
   let activeUpdateOp = null;
 
   async function performUpdateCheck({ trigger = 'auto' } = {}) {
@@ -524,6 +553,9 @@ export async function startWatchDaemon(opts = {}) {
           entry.scriptId = added?.identifier || null;
           entry.buildHash = bundle.hash;
           await entry.session.evaluate(buildUpdateStateScript(currentUpdateState), { timeoutMs: 2000 }).catch(() => {});
+          await entry.session
+            .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
+            .catch(() => {});
           continue;
         } catch {}
       }
@@ -615,6 +647,16 @@ export async function startWatchDaemon(opts = {}) {
         } catch (err) {
           logger.error(`Failed to persist update-set-auto: ${err?.message || err}`);
         }
+      } else if (msg.type === 'cold-launch-set') {
+        const enabled = msg.enabled !== false;
+        try {
+          saveConfigPatch({ autoBridgeColdLaunch: enabled }, configPath);
+          await pushAutoBridgeStateToAttached(enabled);
+          await syncBundleAcrossAttached(currentBundle, null);
+          logger.info(`Persisted autoBridgeColdLaunch=${enabled} from ${pageId}`);
+        } catch (err) {
+          logger.error(`Failed to persist cold-launch-set: ${err?.message || err}`);
+        }
       }
     };
     session.on('Runtime.bindingCalled', onBindingCalled);
@@ -703,6 +745,9 @@ export async function startWatchDaemon(opts = {}) {
         existing.scriptId = added?.identifier || null;
         existing.buildHash = bundle.hash;
         await existing.session.evaluate(buildUpdateStateScript(currentUpdateState), { timeoutMs: 2000 }).catch(() => {});
+        await existing.session
+          .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
+          .catch(() => {});
         return;
       } catch {}
     }
@@ -798,6 +843,7 @@ export async function startWatchDaemon(opts = {}) {
         verifyPromise: null,
         cleanupListeners,
       });
+      coldLaunchGuard.noteBridgedSuccess();
       logger.info(
         `Injected ${page.id} (${redactText(page.url)}) -> ${evalRes?.status || 'ok'} [${bundle.hash}]`
       );
@@ -883,6 +929,10 @@ export async function startWatchDaemon(opts = {}) {
   async function tick() {
     if (stopped) return;
     maybeReloadConfig();
+    const cfgNow = loadConfig(configPath);
+    const isUpdating =
+      Boolean(activeUpdateOp) ||
+      ['downloading', 'verifying', 'installing', 'restarting'].includes(currentUpdateState?.status);
     const portInfo = resolveCdpPort(opts);
     if (!portInfo) {
       if (lastPort !== null) {
@@ -890,6 +940,12 @@ export async function startWatchDaemon(opts = {}) {
         lastPort = null;
         detachAll();
       }
+      await coldLaunchGuard.tick({
+        enabled: cfgNow.autoBridgeColdLaunch !== false,
+        hasActiveCdp: false,
+        isUpdating,
+        windowSeconds: cfgNow.coldLaunchWindowSeconds,
+      });
       return;
     }
 
@@ -907,6 +963,12 @@ export async function startWatchDaemon(opts = {}) {
         logger.warn(`Lost connection to Orca CDP on port ${portInfo.port}; will reconnect`);
         detachAll();
       }
+      await coldLaunchGuard.tick({
+        enabled: cfgNow.autoBridgeColdLaunch !== false,
+        hasActiveCdp: false,
+        isUpdating,
+        windowSeconds: cfgNow.coldLaunchWindowSeconds,
+      });
       return;
     }
 
@@ -922,6 +984,17 @@ export async function startWatchDaemon(opts = {}) {
       } catch (err) {
         logger.warn(`Failed to inject target ${page.id}: ${err?.message || err}`);
       }
+    }
+
+    if (attached.size > 0) {
+      coldLaunchGuard.noteBridgedSuccess();
+    } else {
+      await coldLaunchGuard.tick({
+        enabled: cfgNow.autoBridgeColdLaunch !== false,
+        hasActiveCdp: false,
+        isUpdating,
+        windowSeconds: cfgNow.coldLaunchWindowSeconds,
+      });
     }
   }
 
@@ -1023,5 +1096,8 @@ export async function startWatchDaemon(opts = {}) {
   await tick();
   scheduleNext();
 
-  return { stop };
+  return {
+    stop,
+    getColdLaunchState: () => coldLaunchGuard.getState(),
+  };
 }

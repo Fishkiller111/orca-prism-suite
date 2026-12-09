@@ -32,6 +32,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   updateFeedUrl: '',
   includePrereleases: false,
   orcaExePath: '',
+  autoBridgeColdLaunch: true,
+  coldLaunchWindowSeconds: 15,
 });
 
 function resolvePathLib(platform) {
@@ -197,6 +199,15 @@ export function normalizeUpdateIntervalHours(raw) {
   return Math.max(1, Math.min(168, Math.round(n)));
 }
 
+export function normalizeColdLaunchWindowSeconds(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return DEFAULT_CONFIG.coldLaunchWindowSeconds;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_CONFIG.coldLaunchWindowSeconds;
+  return Math.max(3, Math.min(60, Math.round(n)));
+}
+
 export function mergeConfig(userConfig = {}) {
   const src = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const themeOverrides =
@@ -213,6 +224,8 @@ export function mergeConfig(userConfig = {}) {
     updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
     includePrereleases: src.includePrereleases === true,
     orcaExePath: typeof src.orcaExePath === 'string' ? src.orcaExePath.trim() : '',
+    autoBridgeColdLaunch: src.autoBridgeColdLaunch !== false,
+    coldLaunchWindowSeconds: normalizeColdLaunchWindowSeconds(src.coldLaunchWindowSeconds),
   };
   return merged;
 }

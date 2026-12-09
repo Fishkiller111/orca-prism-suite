@@ -504,6 +504,9 @@ async function main() {
       process.stdout.write(`App Version: v${res.appVersion}\n`);
       process.stdout.write(`Daemon: ${res.daemonRunning ? `running (PID ${res.daemonPid})` : 'stopped'}\n`);
       process.stdout.write(`CDP Bridge: ${res.cdpConnected ? `connected (127.0.0.1:${res.port})` : 'disconnected'}\n`);
+      process.stdout.write(
+        `Auto-bridge: ${res.autoBridgeColdLaunch !== false ? `enabled (${res.coldLaunchWindowSeconds ?? 15}s window)` : 'disabled'}\n`
+      );
       process.stdout.write(`Config: ${res.configPath}\n`);
       if (res.update) {
         const up = res.update;

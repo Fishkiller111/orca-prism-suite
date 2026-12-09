@@ -41,6 +41,8 @@
     updateFeedUrl: '',
     includePrereleases: false,
     orcaExePath: '',
+    autoBridgeColdLaunch: true,
+    coldLaunchWindowSeconds: 15,
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -147,6 +149,14 @@
       updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
       includePrereleases: src.includePrereleases === true,
       orcaExePath: typeof src.orcaExePath === 'string' ? src.orcaExePath.trim() : '',
+      autoBridgeColdLaunch: src.autoBridgeColdLaunch !== false,
+      coldLaunchWindowSeconds:
+        src.coldLaunchWindowSeconds !== undefined &&
+        src.coldLaunchWindowSeconds !== null &&
+        src.coldLaunchWindowSeconds !== '' &&
+        Number.isFinite(Number(src.coldLaunchWindowSeconds))
+          ? clamp(Math.round(Number(src.coldLaunchWindowSeconds)), 3, 60)
+          : DEFAULT_CONFIG.coldLaunchWindowSeconds,
     };
   }
 
@@ -203,7 +213,7 @@
     const appVersion =
       typeof themePayload?.appVersion === 'string' && themePayload.appVersion.trim()
         ? themePayload.appVersion.trim()
-        : '1.2.0';
+        : '1.2.1';
     const themesDirDisplay =
       typeof themePayload?.themesDirDisplay === 'string' && themePayload.themesDirDisplay.trim()
         ? themePayload.themesDirDisplay.trim()
@@ -1612,6 +1622,25 @@
       return { ok: true, enabled: nextEnabled, dispatched: sent, state: getUpdateState() };
     }
 
+    function setAutoBridgeState(enabled) {
+      if (destroyed) return { updated: false, reason: 'destroyed' };
+      const nextEnabled = Boolean(enabled);
+      config = { ...config, autoBridgeColdLaunch: nextEnabled };
+      safe(() => settingsThemesCtl?.refreshAutoBridgeState?.(nextEnabled));
+      syncPhase2State();
+      return { updated: true, autoBridgeColdLaunch: nextEnabled };
+    }
+
+    function setAutoBridgeColdLaunch(enabled) {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const nextEnabled = Boolean(enabled);
+      config = { ...config, autoBridgeColdLaunch: nextEnabled };
+      safe(() => settingsThemesCtl?.refreshAutoBridgeState?.(nextEnabled));
+      syncPhase2State();
+      const sent = sendBridgeMessage({ type: 'cold-launch-set', enabled: nextEnabled });
+      return { ok: true, enabled: nextEnabled, dispatched: sent, autoBridgeColdLaunch: nextEnabled };
+    }
+
     if (contextVialApi && config.contextVial) {
       contextVialCtl = contextVialApi.createContextVialController({
         doc,
@@ -1665,10 +1694,12 @@
         themesDirDisplay,
         getThemeCatalog: getThemesCatalogInfo,
         getUpdateState,
+        getAutoBridgeColdLaunch: () => config.autoBridgeColdLaunch !== false,
         onSelectTheme: handleUiSelectTheme,
         onCheckUpdates: checkForUpdates,
         onInstallUpdate: installUpdate,
         onToggleAutoCheckUpdates: setAutoCheckUpdates,
+        onToggleAutoBridgeColdLaunch: setAutoBridgeColdLaunch,
         onStateChange: syncPhase2State,
         runGuardedMut,
       });
@@ -1937,6 +1968,8 @@
       checkForUpdates,
       installUpdate,
       setAutoCheckUpdates,
+      setAutoBridgeState,
+      setAutoBridgeColdLaunch,
       refresh() {
         if (destroyed) return;
         applyRootAttributes();

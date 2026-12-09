@@ -39,7 +39,7 @@ export function buildUnifiedManifest({
     try {
       return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
     } catch {
-      return '1.2.0';
+      return '1.2.1';
     }
   })();
 

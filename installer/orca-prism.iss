@@ -1,6 +1,6 @@
 #define MyAppName "Orca Prism"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.0"
+  #define MyAppVersion "1.2.1"
 #endif
 #define MyAppPublisher "Fishkiller111"
 #define MyAppURL "https://github.com/Fishkiller111/orca-prism-suite"

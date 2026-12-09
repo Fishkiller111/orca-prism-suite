@@ -2209,6 +2209,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-actions {
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto,
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-auto-bridge,
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-btn,
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-install-btn {
   position: relative;
@@ -2236,13 +2237,15 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-install-b
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto:disabled,
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-auto-bridge:disabled,
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-btn:disabled,
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-install-btn:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto-dot {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto-dot,
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-auto-bridge-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -2250,7 +2253,9 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto-dot 
   transition: background 140ms ease, box-shadow 140ms ease;
 }
 
-html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto[data-active="1"] .orca-st-update-auto-dot {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-update-auto[data-active="1"] .orca-st-update-auto-dot,
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-auto-bridge[data-enabled="1"] .orca-st-auto-bridge-dot,
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-auto-bridge[data-active="1"] .orca-st-auto-bridge-dot {
   background: var(--op-accent, #669DF6);
   box-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.7));
 }
@@ -4087,6 +4092,7 @@ html[data-orca-prism="on"] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4123,6 +4129,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4146,6 +4153,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4176,6 +4184,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4255,6 +4264,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4301,6 +4311,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4346,6 +4357,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4389,6 +4401,7 @@ html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4428,6 +4441,7 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   button.orca-st-update-btn,
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4459,6 +4473,7 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
     button.orca-st-update-btn,
     button.orca-st-update-install-btn,
     button.orca-st-update-auto,
+  button.orca-st-auto-bridge,
     [data-orca-prism-usage-chip],
     [data-orca-prism-usage-tab],
     [data-orca-prism-usage-toggle],

@@ -81,6 +81,8 @@
         updateRetryBtn: '重试检查',
         updateInstallBtn: '立即更新',
         updateAutoLabel: '自动检查更新',
+        autoBridgeLabel: '重开自动接管',
+        autoBridgeTitle: '当 Orca 冷启动未开启 CDP 桥接端口时自动温和重启并接管，绝不中断已运行的会话',
         updateLinkLabel: '查看 Release',
         statusIdle: '自动更新就绪',
         statusChecking: '检查中...',
@@ -113,6 +115,8 @@
       updateRetryBtn: 'Retry Check',
       updateInstallBtn: 'Update Now',
       updateAutoLabel: 'Auto-check',
+      autoBridgeLabel: 'Auto-bridge',
+      autoBridgeTitle: 'Automatically attach Prism when Orca cold-launches without CDP (never interrupts active sessions)',
       updateLinkLabel: 'Release Notes',
       statusIdle: 'Auto-update ready',
       statusChecking: 'Checking...',
@@ -194,13 +198,21 @@
       typeof opts.getUpdateState === 'function'
         ? opts.getUpdateState
         : function () {
-            return { status: 'idle', currentVersion: '1.2.0', hasUpdate: false, autoCheckUpdates: true };
+            return { status: 'idle', currentVersion: '1.2.1', hasUpdate: false, autoCheckUpdates: true };
+          };
+    var getAutoBridgeColdLaunch =
+      typeof opts.getAutoBridgeColdLaunch === 'function'
+        ? opts.getAutoBridgeColdLaunch
+        : function () {
+            return true;
           };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
     var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
     var onInstallUpdate = typeof opts.onInstallUpdate === 'function' ? opts.onInstallUpdate : null;
     var onToggleAutoCheckUpdates =
       typeof opts.onToggleAutoCheckUpdates === 'function' ? opts.onToggleAutoCheckUpdates : null;
+    var onToggleAutoBridgeColdLaunch =
+      typeof opts.onToggleAutoBridgeColdLaunch === 'function' ? opts.onToggleAutoBridgeColdLaunch : null;
     var onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
     var runGuardedMut =
       typeof opts.runGuardedMut === 'function'
@@ -214,6 +226,7 @@
         sync: function () {},
         refreshTheme: function () {},
         refreshUpdateState: function () {},
+        refreshAutoBridgeState: function () {},
         getDebugState: function () {
           return { mounted: false, cardCount: 0, activeThemeId: 'obsidian' };
         },
@@ -232,6 +245,7 @@
     var versionPillEl = null;
     var updateStatusEl = null;
     var updateAutoBtnEl = null;
+    var autoBridgeBtnEl = null;
     var updateCheckBtnEl = null;
     var updateInstallBtnEl = null;
     var updateProgressEl = null;
@@ -248,6 +262,7 @@
     var updateCheckHandler = null;
     var updateInstallHandler = null;
     var updateAutoHandler = null;
+    var autoBridgeHandler = null;
     var feedbackTimer = 0;
 
     var lastCatalogSig = '';
@@ -333,11 +348,17 @@
           updateAutoBtnEl.removeEventListener('click', updateAutoHandler);
         });
       }
+      if (autoBridgeBtnEl && autoBridgeHandler) {
+        safe(function () {
+          autoBridgeBtnEl.removeEventListener('click', autoBridgeHandler);
+        });
+      }
       gridClickHandler = null;
       iconBtnClickHandler = null;
       updateCheckHandler = null;
       updateInstallHandler = null;
       updateAutoHandler = null;
+      autoBridgeHandler = null;
       if (removeFromDom && cardEl) {
         runGuardedMut(function () {
           safe(function () {
@@ -355,6 +376,7 @@
       versionPillEl = null;
       updateStatusEl = null;
       updateAutoBtnEl = null;
+      autoBridgeBtnEl = null;
       updateCheckBtnEl = null;
       updateInstallBtnEl = null;
       updateProgressEl = null;
@@ -488,11 +510,26 @@
       return str.statusIdle;
     }
 
+    function updateAutoBridgeInPlace(str, overrideEnabled) {
+      if (!autoBridgeBtnEl) return;
+      var bridgeOn =
+        overrideEnabled !== undefined ? Boolean(overrideEnabled) : safe(getAutoBridgeColdLaunch) !== false;
+      var flag = bridgeOn ? '1' : '0';
+      setAttrIfChanged(autoBridgeBtnEl, 'aria-checked', bridgeOn ? 'true' : 'false');
+      setAttrIfChanged(autoBridgeBtnEl, 'data-active', flag);
+      setAttrIfChanged(autoBridgeBtnEl, 'data-enabled', flag);
+      setAttrIfChanged(autoBridgeBtnEl, 'title', str.autoBridgeTitle);
+      var dotNode = autoBridgeBtnEl.querySelector?.('.orca-st-auto-bridge-dot');
+      if (dotNode) setAttrIfChanged(dotNode, 'data-enabled', flag);
+      var bridgeLabelNode = autoBridgeBtnEl.querySelector?.('.orca-st-auto-bridge-lbl');
+      if (bridgeLabelNode) setTextIfChanged(bridgeLabelNode, str.autoBridgeLabel);
+    }
+
     function updateVersionBarInPlace(zh, str, overrideState) {
       if (!updateBoxEl) return;
       var st = overrideState || safe(getUpdateState) || {};
       var status = st.status || 'idle';
-      var curVer = st.currentVersion || '1.2.0';
+      var curVer = st.currentVersion || '1.2.1';
       var hasUpdate = Boolean(st.hasUpdate && st.latestVersion);
       var busy = status === 'checking' || status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
       var installing = status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
@@ -509,6 +546,8 @@
         var autoLabelNode = updateAutoBtnEl.querySelector?.('.orca-st-update-auto-lbl');
         if (autoLabelNode) setTextIfChanged(autoLabelNode, str.updateAutoLabel);
       }
+
+      updateAutoBridgeInPlace(str);
 
       if (updateCheckBtnEl) {
         setTextIfChanged(updateCheckBtnEl, status === 'error' ? str.updateRetryBtn : str.updateCheckBtn);
@@ -701,6 +740,18 @@
         updateAutoBtn.appendChild(el('span', 'orca-st-update-auto-dot', null, { 'aria-hidden': 'true' }));
         updateAutoBtn.appendChild(el('span', 'orca-st-update-auto-lbl', str.updateAutoLabel));
 
+        var autoBridgeBtn = el('button', 'orca-st-auto-bridge', null, {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': 'true',
+          'data-active': '1',
+          'data-enabled': '1',
+          'data-orca-prism-auto-bridge': '1',
+          title: str.autoBridgeTitle,
+        });
+        autoBridgeBtn.appendChild(el('span', 'orca-st-auto-bridge-dot', null, { 'aria-hidden': 'true', 'data-enabled': '1' }));
+        autoBridgeBtn.appendChild(el('span', 'orca-st-auto-bridge-lbl', str.autoBridgeLabel));
+
         var updateCheckBtn = el('button', 'orca-st-update-btn', str.updateCheckBtn, {
           type: 'button',
           'data-orca-prism-update-check': '1',
@@ -713,6 +764,7 @@
         updateInstallBtn.hidden = true;
 
         updateActions.appendChild(updateAutoBtn);
+        updateActions.appendChild(autoBridgeBtn);
         updateActions.appendChild(updateCheckBtn);
         updateActions.appendChild(updateInstallBtn);
 
@@ -809,6 +861,21 @@
         };
         updateAutoBtn.addEventListener('click', updateAutoHandler);
 
+        autoBridgeHandler = function (ev) {
+          if (destroyed) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          var nextEnabled = !(safe(getAutoBridgeColdLaunch) !== false);
+          if (onToggleAutoBridgeColdLaunch) {
+            safe(function () {
+              onToggleAutoBridgeColdLaunch(nextEnabled);
+            });
+          }
+          refreshAutoBridgeState(nextEnabled);
+          notifyStateChange();
+        };
+        autoBridgeBtn.addEventListener('click', autoBridgeHandler);
+
         // Single event-delegated click handler on .orca-st-grid
         gridClickHandler = function (ev) {
           if (destroyed) return;
@@ -893,6 +960,7 @@
         versionPillEl = versionPill;
         updateStatusEl = updateStatus;
         updateAutoBtnEl = updateAutoBtn;
+        autoBridgeBtnEl = autoBridgeBtn;
         updateCheckBtnEl = updateCheckBtn;
         updateInstallBtnEl = updateInstallBtn;
         updateProgressEl = updateProgress;
@@ -948,6 +1016,15 @@
       });
     }
 
+    function refreshAutoBridgeState(overrideEnabled) {
+      if (destroyed || !cardEl || !cardEl.isConnected || !autoBridgeBtnEl) return;
+      var zh = isZhLocale(doc, win, hostSectionEl);
+      var str = getStrings(zh, themesDirDisplay, isWin);
+      runGuardedMut(function () {
+        updateAutoBridgeInPlace(str, overrideEnabled);
+      });
+    }
+
     function getDebugState() {
       var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
       var mounted = Boolean(cardEl && cardEl.isConnected);
@@ -970,6 +1047,7 @@
       sync: sync,
       refreshTheme: refreshTheme,
       refreshUpdateState: refreshUpdateState,
+      refreshAutoBridgeState: refreshAutoBridgeState,
       getDebugState: getDebugState,
       dispose: dispose,
     };

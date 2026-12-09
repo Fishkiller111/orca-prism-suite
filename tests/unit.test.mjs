@@ -97,9 +97,18 @@ import {
   getOrcaUserDataCandidates,
   loadConfig,
   mergeConfig,
+  normalizeColdLaunchWindowSeconds,
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
+import {
+  classifyOrcaProcesses,
+  createColdLaunchGuard,
+  parseMacElapsedTime,
+  parseMacPsOutput,
+  parseWinCreationDate,
+  parseWinProcessListJson,
+} from '../src/cold-launch-guard.mjs';
 import {
   buildIcoFromPngBuffer,
   encodePngToIcoBuffer,
@@ -110,7 +119,7 @@ import {
   syncWindowsShortcutIcons,
   syncWrapperAppIcon,
 } from '../src/app-icon-sync.mjs';
-import { acquireDaemonLock, startWatchDaemon } from '../src/daemon.mjs';
+import { acquireDaemonLock, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
   buildWindowsAutostartCommand,
   discoverOrcaExe,
@@ -5130,6 +5139,391 @@ test('detectExtractedWindowsAppLayout handles flat root, single subfolder, and n
     makeLayout(path.join(nestedRoot, 'outer', 'Orca-Prism-Windows'));
     const nestedRes = detectExtractedWindowsAppLayout(nestedRoot);
     assert.equal(nestedRes?.extractedWinAppDir, path.join(nestedRoot, 'outer', 'Orca-Prism-Windows'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cold-launch config defaults, clamping, bundle wiring, and remove script cleanup', () => {
+  assert.equal(DEFAULT_CONFIG.autoBridgeColdLaunch, true);
+  assert.equal(DEFAULT_CONFIG.coldLaunchWindowSeconds, 15);
+
+  assert.equal(normalizeColdLaunchWindowSeconds(undefined), 15);
+  assert.equal(normalizeColdLaunchWindowSeconds(null), 15);
+  assert.equal(normalizeColdLaunchWindowSeconds(''), 15);
+  assert.equal(normalizeColdLaunchWindowSeconds(1), 3);
+  assert.equal(normalizeColdLaunchWindowSeconds(120), 60);
+  assert.equal(normalizeColdLaunchWindowSeconds(18.6), 19);
+
+  const mergedOff = mergeConfig({ autoBridgeColdLaunch: false, coldLaunchWindowSeconds: 45, theme: 'ember' });
+  assert.equal(mergedOff.autoBridgeColdLaunch, false);
+  assert.equal(mergedOff.coldLaunchWindowSeconds, 45);
+  assert.equal(mergedOff.theme, 'ember');
+
+  const bundle = buildInjectBundle({ autoBridgeColdLaunch: true });
+  assert.doesNotThrow(() => new vm.Script(bundle.script));
+  assert.ok(bundle.script.includes('data-orca-prism-auto-bridge'));
+  assert.ok(bundle.script.includes('setAutoBridgeColdLaunch'));
+  assert.ok(bundle.script.includes('cold-launch-set'));
+
+  const removeScript = buildRemoveScript();
+  assert.doesNotThrow(() => new vm.Script(removeScript));
+  assert.ok(removeScript.includes('data-orca-prism-auto-bridge'));
+});
+
+test('parseMacPsOutput distinguishes main Orca.app from helpers, sidecars, Prism wrapper, and daemon', () => {
+  assert.equal(parseMacElapsedTime('00:03'), 3);
+  assert.equal(parseMacElapsedTime('02:00'), 120);
+  assert.equal(parseMacElapsedTime('01:02:03'), 3723);
+  assert.equal(parseMacElapsedTime('2-00:00:05'), 2 * 86400 + 5);
+  assert.equal(parseMacElapsedTime('15'), 15);
+
+  const psOut = [
+    '  101 00:03 /Applications/Orca.app/Contents/MacOS/Orca',
+    '  102 00:45 /Users/alice/Applications/Orca.app/Contents/MacOS/Orca --remote-debugging-port=0',
+    '  103 00:02 /Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper --type=renderer --lang=en-US',
+    '  104 00:02 /Applications/Orca.app/Contents/Frameworks/Orca Helper (GPU).app/Contents/MacOS/Orca Helper (GPU) --type=gpu-process',
+    '  105 00:02 /Applications/Orca.app/Contents/Resources/Orca Agents',
+    '  106 00:02 /Applications/Orca.app/Contents/MacOS/orca-sidecar --port 4444',
+    '  107 00:02 /Applications/Orca.app/Contents/MacOS/Orca Menu Bar',
+    '  108 00:02 /Applications/Orca.app/Contents/MacOS/chrome_crashpad_handler --database=/tmp',
+    '  109 00:01 /Applications/Orca Prism.app/Contents/MacOS/launch',
+    '  110 00:01 /Applications/Orca.app/Contents/MacOS/Orca /Users/alice/Library/Application Support/orca-prism/bin/orca-prism.mjs watch',
+    '  111 00:01 /Applications/Orca.app/Contents/MacOS/Orca --type=utility --utility-sub-type=network.mojom.NetworkService',
+  ].join('\n');
+
+  const parsed = parseMacPsOutput(psOut);
+  assert.equal(parsed.length, 11);
+
+  const byPid = new Map(parsed.map((p) => [p.pid, p]));
+  assert.equal(byPid.get(101).isMainOrca, true);
+  assert.equal(byPid.get(101).hasRemoteDebugPort, false);
+  assert.equal(byPid.get(101).elapsedSeconds, 3);
+  assert.equal(byPid.get(101).appBundlePath, '/Applications/Orca.app');
+
+  assert.equal(byPid.get(102).isMainOrca, true);
+  assert.equal(byPid.get(102).hasRemoteDebugPort, true);
+  assert.equal(byPid.get(102).elapsedSeconds, 45);
+  assert.equal(byPid.get(102).appBundlePath, '/Users/alice/Applications/Orca.app');
+
+  for (const excludedPid of [103, 104, 105, 106, 107, 108, 109, 110, 111]) {
+    assert.equal(byPid.get(excludedPid).isMainOrca, false, `PID ${excludedPid} must not be classified as main Orca`);
+  }
+});
+
+test('parseWinProcessListJson handles single/array JSON, CreationDate formats, and excludes helpers/daemon', () => {
+  const nowMs = Date.UTC(2026, 11, 10, 1, 0, 0);
+  assert.equal(parseWinCreationDate(`/Date(${nowMs - 4000})/`), nowMs - 4000);
+  assert.equal(parseWinCreationDate(`/Date(${nowMs - 120000}+0800)/`), nowMs - 120000);
+  assert.equal(parseWinCreationDate(new Date(nowMs - 5000).toISOString()), nowMs - 5000);
+
+  assert.deepEqual(parseWinProcessListJson('', nowMs), []);
+  assert.deepEqual(parseWinProcessListJson('null', nowMs), []);
+
+  // Single JSON object (PowerShell ConvertTo-Json omits array brackets when count == 1)
+  const singleJson = JSON.stringify({
+    ProcessId: 2001,
+    ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+    CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe"',
+    CreationDate: `/Date(${nowMs - 3000})/`,
+  });
+  const singleParsed = parseWinProcessListJson(singleJson, nowMs, { ownPid: 99991, ownPpid: 99992 });
+  assert.equal(singleParsed.length, 1);
+  assert.equal(singleParsed[0].pid, 2001);
+  assert.equal(singleParsed[0].isMainOrca, true);
+  assert.equal(singleParsed[0].hasRemoteDebugPort, false);
+  assert.equal(singleParsed[0].elapsedSeconds, 3);
+
+  // Array JSON with bridged main, renderer/gpu helpers, ELECTRON_RUN_AS_NODE daemon, win-launch, and ownPid
+  const arrayJson = JSON.stringify([
+    {
+      ProcessId: 2002,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe" --remote-debugging-port=0',
+      CreationDate: new Date(nowMs - 80000).toISOString(),
+    },
+    {
+      ProcessId: 2003,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe" --type=renderer --lang=en-US',
+      CreationDate: `/Date(${nowMs - 2000})/`,
+    },
+    {
+      ProcessId: 2004,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe" --type=gpu-process',
+      CreationDate: `/Date(${nowMs - 2000})/`,
+    },
+    {
+      ProcessId: 2005,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe" "C:\\Users\\Alice\\AppData\\Roaming\\orca-prism\\bin\\orca-prism.mjs" watch',
+      CreationDate: `/Date(${nowMs - 2000})/`,
+    },
+    {
+      ProcessId: 2006,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe" win-launch',
+      CreationDate: `/Date(${nowMs - 2000})/`,
+    },
+    {
+      ProcessId: 2007,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Orca Prism\\OrcaPrism.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Orca Prism\\OrcaPrism.exe" --daemon-only',
+      CreationDate: `/Date(${nowMs - 2000})/`,
+    },
+    {
+      ProcessId: 99991,
+      ExecutablePath: 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe',
+      CommandLine: '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca\\Orca.exe"',
+      CreationDate: `/Date(${nowMs - 1000})/`,
+    },
+  ]);
+
+  const multi = parseWinProcessListJson(arrayJson, nowMs, { ownPid: 99991, ownPpid: 99992 });
+  const byPid = new Map(multi.map((p) => [p.pid, p]));
+  assert.equal(byPid.get(2002).isMainOrca, true);
+  assert.equal(byPid.get(2002).hasRemoteDebugPort, true);
+  assert.equal(byPid.get(2002).elapsedSeconds, 80);
+
+  for (const excludedPid of [2003, 2004, 2005, 2006, 2007, 99991]) {
+    assert.equal(byPid.get(excludedPid).isMainOrca, false, `Windows PID ${excludedPid} must be excluded`);
+  }
+});
+
+test('createColdLaunchGuard relaunches cold unbridged Orca, skips long-running/bridged sessions, and enforces backoff & circuit-breaker', async () => {
+  // 1. Cold unbridged Orca (elapsedSeconds: 3) -> gentle quit -> launches bridged Orca
+  {
+    let clock = 100_000;
+    const quitCalls = [];
+    const launchCalls = [];
+    const logs = [];
+    const guard = createColdLaunchGuard({
+      platform: 'darwin',
+      logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
+      listProcesses: async () =>
+        parseMacPsOutput('301 00:03 /Applications/Orca.app/Contents/MacOS/Orca'),
+      requestGentleQuit: async (proc) => {
+        quitCalls.push(proc.pid);
+        return true;
+      },
+      launchBridgedOrca: async (proc) => {
+        launchCalls.push(proc.appBundlePath);
+      },
+      nowFn: () => clock,
+      checkIntervalMs: 1500,
+      cooldownMs: 20000,
+    });
+
+    const r1 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(r1.action, 'relaunched');
+    assert.equal(r1.pid, 301);
+    assert.deepEqual(quitCalls, [301]);
+    assert.deepEqual(launchCalls, ['/Applications/Orca.app']);
+    assert.equal(guard.getState().relaunchCount, 1);
+
+    // Immediate next tick within 20s cooldown must be noop without re-probing
+    clock += 2000;
+    const r2 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(r2.action, 'noop');
+    assert.equal(r2.reason, 'cooldown');
+  }
+
+  // 2. Long-running unbridged Orca (elapsedSeconds: 120 > 15) -> NEVER touched, logged once per PID
+  {
+    let clock = 200_000;
+    let quitCalled = false;
+    let launchCalled = false;
+    const logs = [];
+    const guard = createColdLaunchGuard({
+      platform: 'darwin',
+      logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
+      listProcesses: async () =>
+        parseMacPsOutput('401 02:00 /Applications/Orca.app/Contents/MacOS/Orca'),
+      requestGentleQuit: async () => {
+        quitCalled = true;
+        return true;
+      },
+      launchBridgedOrca: async () => {
+        launchCalled = true;
+      },
+      nowFn: () => clock,
+      checkIntervalMs: 1000,
+    });
+
+    const r1 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(r1.action, 'noop');
+    assert.equal(r1.reason, 'long-running-only');
+    assert.equal(quitCalled, false);
+    assert.equal(launchCalled, false);
+    assert.equal(logs.filter((l) => l.includes('401')).length, 1);
+
+    clock += 2000;
+    const r2 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(r2.action, 'noop');
+    assert.equal(logs.filter((l) => l.includes('401')).length, 1, 'long-running skip must log once per PID');
+  }
+
+  // 3. Already bridged Orca (--remote-debugging-port=0) -> NEVER touched, resets cooldown & failure count
+  {
+    let clock = 300_000;
+    let quitCalled = false;
+    let mode = 'fail';
+    const guard = createColdLaunchGuard({
+      platform: 'darwin',
+      listProcesses: async () => {
+        if (mode === 'fail') {
+          return parseMacPsOutput('501 00:02 /Applications/Orca.app/Contents/MacOS/Orca');
+        }
+        return parseMacPsOutput(
+          '502 00:04 /Applications/Orca.app/Contents/MacOS/Orca --remote-debugging-port=0\n503 00:02 /Applications/Orca.app/Contents/MacOS/Orca'
+        );
+      },
+      requestGentleQuit: async () => {
+        quitCalled = true;
+        return false; // Refuse gentle quit -> enters failure cooldown
+      },
+      launchBridgedOrca: async () => {},
+      nowFn: () => clock,
+      checkIntervalMs: 1000,
+      cooldownMs: 20000,
+    });
+
+    const rFail = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(rFail.action, 'quit-aborted');
+    assert.equal(guard.getState().consecutiveFailures, 1);
+    assert.ok(guard.getState().cooldownUntil > clock);
+
+    // Observing bridged Orca resets failure count & cooldown once cooldown elapses or via hasActiveCdp
+    mode = 'bridged';
+    quitCalled = false;
+    clock += 25000;
+    const rBridged = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(rBridged.action, 'noop');
+    assert.equal(rBridged.reason, 'bridged-present');
+    assert.equal(quitCalled, false);
+    assert.equal(guard.getState().consecutiveFailures, 0);
+    assert.equal(guard.getState().cooldownUntil, null);
+  }
+
+  // 4. Gentle quit timeout aborts WITHOUT force-kill, triggers exponential backoff (20s -> 60s -> 300s) & circuit-breaker cap
+  {
+    let clock = 400_000;
+    let pidCounter = 600;
+    let launchCount = 0;
+    const guard = createColdLaunchGuard({
+      platform: 'win32',
+      listProcesses: async () => {
+        pidCounter += 1;
+        return [
+          {
+            pid: pidCounter,
+            elapsedSeconds: 4,
+            command: '"C:\\Orca\\Orca.exe"',
+            executablePath: 'C:\\Orca\\Orca.exe',
+            isMainOrca: true,
+            hasRemoteDebugPort: false,
+            appBundlePath: null,
+          },
+        ];
+      },
+      requestGentleQuit: async () => false, // Refuses gentle quit
+      launchBridgedOrca: async () => {
+        launchCount += 1;
+      },
+      nowFn: () => clock,
+      checkIntervalMs: 0,
+      cooldownMs: 20000,
+      maxConsecutiveFailures: 3, // Exercise all 3 backoff steps: 20s -> 60s -> 300s
+    });
+
+    const f1 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(f1.action, 'quit-aborted');
+    assert.equal(guard.getState().cooldownUntil, clock + 20_000);
+    assert.equal(launchCount, 0);
+
+    clock += 20_000;
+    const f2 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(f2.action, 'quit-aborted');
+    assert.equal(guard.getState().cooldownUntil, clock + 60_000);
+
+    clock += 60_000;
+    const f3 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(f3.action, 'quit-aborted');
+    assert.equal(guard.getState().cooldownUntil, clock + 300_000);
+    assert.equal(guard.getState().halted, true);
+
+    clock += 400_000;
+    const f4 = await guard.tick({ enabled: true, hasActiveCdp: false, isUpdating: false, windowSeconds: 15 });
+    assert.equal(f4.action, 'noop');
+    assert.equal(f4.reason, 'circuit-open');
+
+    // Default maxConsecutiveFailures=2 hard-caps after 2 failures and resets on hasActiveCdp: true
+    let defaultPid = 700;
+    const defaultGuard = createColdLaunchGuard({
+      platform: 'darwin',
+      listProcesses: async () => {
+        defaultPid += 1;
+        return parseMacPsOutput(`${defaultPid} 00:02 /Applications/Orca.app/Contents/MacOS/Orca`);
+      },
+      requestGentleQuit: async () => false,
+      launchBridgedOrca: async () => {},
+      nowFn: () => clock,
+      checkIntervalMs: 0,
+      cooldownMs: 20000,
+    });
+    await defaultGuard.tick({ enabled: true });
+    assert.equal(defaultGuard.getState().halted, false);
+    clock += 20_000;
+    await defaultGuard.tick({ enabled: true });
+    assert.equal(defaultGuard.getState().consecutiveFailures, 2);
+    assert.equal(defaultGuard.getState().halted, true);
+    clock += 100_000;
+    const capped = await defaultGuard.tick({ enabled: true });
+    assert.equal(capped.reason, 'circuit-open');
+
+    // Active CDP resets circuit-breaker & cooldown immediately
+    const resetRes = await defaultGuard.tick({ enabled: true, hasActiveCdp: true });
+    assert.equal(resetRes.reason, 'cdp-active');
+    assert.equal(defaultGuard.getState().halted, false);
+    assert.equal(defaultGuard.getState().consecutiveFailures, 0);
+    assert.equal(defaultGuard.getState().cooldownUntil, null);
+  }
+
+  // 5. enabled=false, isUpdating=true, hasActiveCdp=true -> strictly noop without scanning processes
+  {
+    let listCalls = 0;
+    const guard = createColdLaunchGuard({
+      platform: 'darwin',
+      listProcesses: async () => {
+        listCalls += 1;
+        return [];
+      },
+      checkIntervalMs: 0,
+    });
+    assert.equal((await guard.tick({ enabled: false })).reason, 'disabled');
+    assert.equal((await guard.tick({ enabled: true, isUpdating: true })).reason, 'updating');
+    assert.equal((await guard.tick({ enabled: true, hasActiveCdp: true })).reason, 'cdp-active');
+    assert.equal(listCalls, 0);
+  }
+});
+
+test('daemon runStatusOnce exposes autoBridgeColdLaunch & coldLaunchWindowSeconds', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-status-bridge-'));
+  try {
+    const cfgPath = path.join(tmpDir, 'config.json');
+    const lockPath = path.join(tmpDir, 'daemon.lock');
+    const portFile = path.join(tmpDir, 'DevToolsActivePort');
+    saveConfigPatch({ autoBridgeColdLaunch: false, coldLaunchWindowSeconds: 25 }, cfgPath);
+
+    const status = await runStatusOnce({
+      configPath: cfgPath,
+      lockPath,
+      portFile,
+      appSupportDir: tmpDir,
+    });
+    assert.equal(status.autoBridgeColdLaunch, false);
+    assert.equal(status.coldLaunchWindowSeconds, 25);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -38,6 +38,7 @@
 - **终端用户零 Node.js 环境依赖**：macOS 通用包 `Orca Prism.app` 与 Windows 无黑框 GUI 启动器 `OrcaPrism.exe` 均内置无感回退机制——未安装 Node.js &gt;= 22 时自动复用 Orca 自带的 Electron Node 运行时（`ELECTRON_RUN_AS_NODE=1`）。
 - **实时 WebGL2 光学渲染**：交互式 ASCII 字符矩阵波纹场、底部自下而上渐变主题极光、300 Hz 棱镜描边高光、丝滑光标、流式羽毛柔化与前景点击光环。
 - **内置 SHA-256 自动更新器**：支持在 **Settings → Appearance（外观）** 或 CLI 中一键检查更新、预览 Release 说明、SHA-256 校验与原子备份回滚。
+- **冷启动自动接管守护**：默认开启 `autoBridgeColdLaunch`（可在外观设置栏切换 **重开自动接管**），当用户直接重开原版 `Orca.app` / `Orca.exe` 或官方自动更新重启时，守护进程自动无损附加 Prism，且绝不中断已运行的活跃会话。
 
 ---
 
@@ -254,7 +255,9 @@ node bin/orca-prism.mjs theme icon [--json]
   "updateRepo": "Fishkiller111/orca-prism-suite",
   "updateFeedUrl": "",
   "includePrereleases": false,
-  "orcaExePath": ""
+  "orcaExePath": "",
+  "autoBridgeColdLaunch": true,
+  "coldLaunchWindowSeconds": 15
 }
 ```
 

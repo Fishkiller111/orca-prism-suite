@@ -234,6 +234,20 @@ export function buildUpdateStateScript(updateState) {
 })();`;
 }
 
+export function buildAutoBridgeStateScript(enabled) {
+  return `(function () {
+  "use strict";
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { updated: false, reason: "no-dom" };
+  }
+  const api = window.__orcaPrism;
+  if (!api || typeof api.setAutoBridgeState !== "function" || document.documentElement?.getAttribute("data-orca-prism") !== "on") {
+    return { updated: false, reason: "not-mounted" };
+  }
+  return api.setAutoBridgeState(${JSON.stringify(Boolean(enabled))});
+})();`;
+}
+
 export function buildApplyThemeScript(payload) {
   return `(function () {
   "use strict";
@@ -281,6 +295,7 @@ export function buildRemoveScript() {
   document.querySelectorAll('[data-orca-prism-update-check]').forEach((n) => n.removeAttribute("data-orca-prism-update-check"));
   document.querySelectorAll('[data-orca-prism-update-install]').forEach((n) => n.removeAttribute("data-orca-prism-update-install"));
   document.querySelectorAll('[data-orca-prism-update-auto]').forEach((n) => n.removeAttribute("data-orca-prism-update-auto"));
+  document.querySelectorAll('[data-orca-prism-auto-bridge]').forEach((n) => n.removeAttribute("data-orca-prism-auto-bridge"));
   document.querySelectorAll('[data-orca-pb-open]').forEach((n) => n.removeAttribute("data-orca-pb-open"));
   document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());

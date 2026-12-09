@@ -38,6 +38,7 @@
     'button.orca-st-update-btn',
     'button.orca-st-update-install-btn',
     'button.orca-st-update-auto',
+    'button.orca-st-auto-bridge',
     '[data-orca-prism-usage-chip]',
     '[data-orca-prism-usage-tab]',
     '[data-orca-prism-usage-toggle]',

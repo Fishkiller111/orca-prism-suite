@@ -2191,6 +2191,7 @@ async function main() {
       const updateCheckBtn = card?.querySelector('button.orca-st-update-btn[data-orca-prism-update-check="1"]') || null;
       const updateInstallBtn = card?.querySelector('button.orca-st-update-install-btn[data-orca-prism-update-install="1"]') || null;
       const updateAutoBtn = card?.querySelector('button.orca-st-update-auto[data-orca-prism-update-auto="1"]') || null;
+      const autoBridgeBtn = card?.querySelector('button.orca-st-auto-bridge[data-orca-prism-auto-bridge="1"]') || null;
       const versionPillText = card?.querySelector('.orca-st-version-pill')?.textContent || '';
       window.__smokeIconBtnBefore = iconBtn;
       window.__orcaPrism?.refresh?.();
@@ -2198,6 +2199,7 @@ async function main() {
       const updateCheckBtnAfter = card?.querySelector('button.orca-st-update-btn') || null;
       const updateInstallBtnAfter = card?.querySelector('button.orca-st-update-install-btn') || null;
       const updateAutoBtnAfter = card?.querySelector('button.orca-st-update-auto') || null;
+      const autoBridgeBtnAfter = card?.querySelector('button.orca-st-auto-bridge') || null;
       return {
         sectionExists: Boolean(sec),
         cardMountedInSection: Boolean(sec && card && card.parentNode === sec),
@@ -2212,13 +2214,18 @@ async function main() {
         hasUpdateBox: Boolean(updateBox),
         versionPillText,
         installBtnInitiallyHidden: Boolean(updateInstallBtn && updateInstallBtn.hidden === true),
+        hasAutoBridgeBtn: Boolean(autoBridgeBtn),
+        autoBridgeInitialEnabled: autoBridgeBtn?.getAttribute('data-enabled') || null,
+        autoBridgeHasTooltip: Boolean(autoBridgeBtn?.getAttribute('title')),
         updateBtnsSameNodeAcrossSync: Boolean(
           updateCheckBtn &&
             updateCheckBtn === updateCheckBtnAfter &&
             updateInstallBtn &&
             updateInstallBtn === updateInstallBtnAfter &&
             updateAutoBtn &&
-            updateAutoBtn === updateAutoBtnAfter
+            updateAutoBtn === updateAutoBtnAfter &&
+            autoBridgeBtn &&
+            autoBridgeBtn === autoBridgeBtnAfter
         ),
         appVersion: window.__orcaPrism?.appVersion || null,
         stateSettingsThemes: window.__orcaPrism?.state?.settingsThemes || null,
@@ -2241,6 +2248,9 @@ async function main() {
     assert.equal(settingsMountReport.hasUpdateBox, true, '.orca-st-update must render inside #orca-prism-settings-themes');
     assert.match(settingsMountReport.versionPillText, /v\d+\.\d+\.\d+/);
     assert.equal(settingsMountReport.installBtnInitiallyHidden, true, 'install button must be hidden when no update is available');
+    assert.equal(settingsMountReport.hasAutoBridgeBtn, true, 'auto-bridge toggle must render inside .orca-st-update-actions');
+    assert.equal(settingsMountReport.autoBridgeInitialEnabled, '1', 'auto-bridge toggle must default to data-enabled="1"');
+    assert.equal(settingsMountReport.autoBridgeHasTooltip, true, 'auto-bridge toggle must expose descriptive tooltip');
     assert.equal(settingsMountReport.updateBtnsSameNodeAcrossSync, true, 'update buttons must preserve DOM node identity across sync()');
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
@@ -2316,9 +2326,12 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_SETTINGS_THEMES, Buffer.from(settingsShot.data, 'base64'));
     console.log(`[smoke] Saved Settings → Appearance theme switcher screenshot to ${SCREENSHOT_SETTINGS_THEMES}`);
 
-    // Click auto-check toggle, check-updates, and install-update buttons & verify bridge events
-    await monitorSession.evaluate(`(() => {
+    // Click auto-check toggle, auto-bridge toggle, check-updates, and install-update buttons & verify bridge events
+    const autoBridgeToggleRes = await monitorSession.evaluate(`(() => {
       document.querySelector('#orca-prism-settings-themes button.orca-st-update-auto')?.click();
+      const bridgeBtn = document.querySelector('#orca-prism-settings-themes button.orca-st-auto-bridge');
+      bridgeBtn?.click();
+      const afterClickEnabled = bridgeBtn?.getAttribute('data-enabled') || null;
       document.querySelector('#orca-prism-settings-themes button.orca-st-update-btn')?.click();
       window.__orcaPrism.setUpdateState({
         status: 'available',
@@ -2328,11 +2341,24 @@ async function main() {
         autoCheckUpdates: false,
       });
       document.querySelector('#orca-prism-settings-themes button.orca-st-update-install-btn')?.click();
+      window.__orcaPrism.setAutoBridgeColdLaunch(true);
+      const afterApiEnabled = bridgeBtn?.getAttribute('data-enabled') || null;
+      return { afterClickEnabled, afterApiEnabled };
     })()`);
     await new Promise((r) => setTimeout(r, 80));
+    assert.equal(autoBridgeToggleRes.afterClickEnabled, '0', 'clicking auto-bridge toggle must flip data-enabled to 0');
+    assert.equal(autoBridgeToggleRes.afterApiEnabled, '1', 'setAutoBridgeColdLaunch(true) must restore data-enabled to 1');
     assert.ok(
       bridgeEvents.some((e) => e.type === 'update-set-auto' && e.enabled === false),
       'clicking auto-check toggle must emit update-set-auto over __orcaPrismBridge'
+    );
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'cold-launch-set' && e.enabled === false),
+      'clicking auto-bridge toggle must emit cold-launch-set (false) over __orcaPrismBridge'
+    );
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'cold-launch-set' && e.enabled === true),
+      'setAutoBridgeColdLaunch(true) must emit cold-launch-set (true) over __orcaPrismBridge'
     );
     assert.ok(
       bridgeEvents.some((e) => e.type === 'update-check'),
@@ -3089,7 +3115,7 @@ async function main() {
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
       settingsThemesEl: Boolean(document.getElementById('orca-prism-settings-themes')),
-      settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes], [data-orca-prism-update-check], [data-orca-prism-update-install], [data-orca-prism-update-auto]').length,
+      settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes], [data-orca-prism-update-check], [data-orca-prism-update-install], [data-orca-prism-update-auto], [data-orca-prism-auto-bridge]').length,
       pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,

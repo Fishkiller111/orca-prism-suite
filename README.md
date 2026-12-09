@@ -38,6 +38,7 @@
 - **Zero Node.js Prerequisite on End-User Machines**: Both the Universal macOS `Orca Prism.app` and the windowless Win32 `OrcaPrism.exe` automatically fall back to Orca's built-in Electron runtime (`ELECTRON_RUN_AS_NODE=1`) if Node.js &gt;= 22 is not installed.
 - **Real-Time WebGL2 Optics**: Interactive ASCII matrix ripple field, bottom-up theme horizon aurora, 300 Hz prism rim highlights, smooth caret, velvet stream feathering, and foreground click-ripple bursts.
 - **Built-in SHA-256 Auto-Updater**: Check, preview release notes, verify checksums, and apply updates with atomic backup/rollback directly from **Settings → Appearance** or the CLI.
+- **Persistent Cold-Launch Auto-Bridge**: When `autoBridgeColdLaunch` is enabled (default `true`, toggleable via **Auto-bridge** in Settings), the background daemon automatically attaches Prism if native `Orca.app` / `Orca.exe` is freshly opened or restarted after an official update, without ever interrupting active sessions.
 
 ---
 
@@ -254,7 +255,9 @@ Stored at `~/Library/Application Support/orca-prism/config.json` (macOS) or `%AP
   "updateRepo": "Fishkiller111/orca-prism-suite",
   "updateFeedUrl": "",
   "includePrereleases": false,
-  "orcaExePath": ""
+  "orcaExePath": "",
+  "autoBridgeColdLaunch": true,
+  "coldLaunchWindowSeconds": 15
 }
 ```
 
