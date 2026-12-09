@@ -66,8 +66,11 @@ RUNTIME_DIR="$RESOURCES_DIR/runtime"
 
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$REPO_ROOT/launcher/Info.plist" "$CONTENTS_DIR/Info.plist"
+BUNDLE_VERSION_NUM="${VERSION_STR%%[-+]*}"
+[ -n "$BUNDLE_VERSION_NUM" ] || BUNDLE_VERSION_NUM="$VERSION_STR"
 if command -v plutil >/dev/null 2>&1; then
   plutil -replace CFBundleShortVersionString -string "$VERSION_STR" "$CONTENTS_DIR/Info.plist"
+  plutil -replace CFBundleVersion -string "$BUNDLE_VERSION_NUM" "$CONTENTS_DIR/Info.plist"
   plutil -lint "$CONTENTS_DIR/Info.plist" >/dev/null
 fi
 

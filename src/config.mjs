@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+export const DEFAULT_UPDATE_REPO = 'Fishkiller111/orca-prism-suite';
+export const UPDATE_REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
 export const DEFAULT_CONFIG = Object.freeze({
   theme: 'obsidian',
   themeOverrides: Object.freeze({}),
@@ -23,6 +26,11 @@ export const DEFAULT_CONFIG = Object.freeze({
   streamTelemetry: true,
   clickRipple: true,
   usageComponent: true,
+  autoCheckUpdates: true,
+  updateCheckIntervalHours: 6,
+  updateRepo: DEFAULT_UPDATE_REPO,
+  updateFeedUrl: '',
+  includePrereleases: false,
 });
 
 export function getAppSupportDir(homeDir = os.homedir()) {
@@ -49,6 +57,16 @@ export function getConfigPath(homeDir = os.homedir()) {
     : path.join(getAppSupportDir(homeDir), 'config.json');
 }
 
+export function getUpdateStatePath(homeDir = os.homedir()) {
+  return process.env.ORCA_PRISM_UPDATE_STATE
+    ? path.resolve(process.env.ORCA_PRISM_UPDATE_STATE)
+    : path.join(getAppSupportDir(homeDir), 'update-state.json');
+}
+
+export function getBackupsDir(homeDir = os.homedir()) {
+  return path.join(getAppSupportDir(homeDir), 'backups');
+}
+
 export function getLogPath(homeDir = os.homedir()) {
   return path.join(getAppSupportDir(homeDir), 'daemon.log');
 }
@@ -63,17 +81,34 @@ export function getOrcaDevToolsPortPath(homeDir = os.homedir()) {
     : path.join(homeDir, 'Library', 'Application Support', 'orca', 'DevToolsActivePort');
 }
 
+export function normalizeUpdateRepo(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  return UPDATE_REPO_RE.test(s) ? s : DEFAULT_UPDATE_REPO;
+}
+
+export function normalizeUpdateIntervalHours(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_CONFIG.updateCheckIntervalHours;
+  return Math.max(1, Math.min(168, Math.round(n)));
+}
+
 export function mergeConfig(userConfig = {}) {
   const src = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const themeOverrides =
     src.themeOverrides && typeof src.themeOverrides === 'object' && !Array.isArray(src.themeOverrides)
       ? { ...src.themeOverrides }
       : {};
-  return {
+  const merged = {
     ...DEFAULT_CONFIG,
     ...src,
     themeOverrides,
+    autoCheckUpdates: src.autoCheckUpdates !== false,
+    updateCheckIntervalHours: normalizeUpdateIntervalHours(src.updateCheckIntervalHours),
+    updateRepo: normalizeUpdateRepo(src.updateRepo),
+    updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
+    includePrereleases: src.includePrereleases === true,
   };
+  return merged;
 }
 
 export function loadConfig(configPath = getConfigPath()) {

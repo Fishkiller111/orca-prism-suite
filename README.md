@@ -82,10 +82,15 @@ On the target Mac:
 ## CLI Usage
 
 ```bash
-node bin/orca-prism.mjs status
+node bin/orca-prism.mjs version [--json]
+node bin/orca-prism.mjs status [--json]
 node bin/orca-prism.mjs inject
 node bin/orca-prism.mjs remove
 node bin/orca-prism.mjs watch
+
+# Auto-update commands
+node bin/orca-prism.mjs update --check [--json]
+node bin/orca-prism.mjs update [--yes] [--force] [--feed <url>] [--no-restart] [--json]
 
 # Theme & App Icon commands
 node bin/orca-prism.mjs theme list [--json]
@@ -93,6 +98,19 @@ node bin/orca-prism.mjs theme set <id> [--json]
 node bin/orca-prism.mjs theme validate <file> [--json]
 node bin/orca-prism.mjs theme icon [--json]
 ```
+
+## Auto-Update & Release Packaging
+
+- **Settings UI**: Open **Settings → Appearance → Orca Prism** to view the installed version (`v1.1.0`), toggle **自动检查更新**, click **检查更新**, preview release notes, and apply updates in one click with live SHA-256 verification, atomic backup/rollback, and zero loss of `config.json` or custom `themes/`.
+- **Default Feed**: Public GitHub Releases (`Fishkiller111/orca-prism-suite`, token-free) via `latest.json` with automatic GitHub Releases API fallback and macOS system proxy (`scutil --proxy` + `curl`) support.
+- **One-Command Release Builder**:
+  ```bash
+  npm run build:release
+  # Builds dist/{Orca-Prism-macOS.dmg,Orca-Prism-macOS-app.zip,orca-prism-runtime.tar.gz,SHA256SUMS.txt,latest.json}
+
+  # Publish to GitHub Releases via `gh`:
+  bash scripts/release.sh --publish --notes "Release notes..."
+  ```
 
 ## Configuration
 
@@ -118,7 +136,12 @@ Stored at `~/Library/Application Support/orca-prism/config.json`:
   "effortSlider": true,
   "streamTelemetry": true,
   "clickRipple": true,
-  "usageComponent": true
+  "usageComponent": true,
+  "autoCheckUpdates": true,
+  "updateCheckIntervalHours": 6,
+  "updateRepo": "Fishkiller111/orca-prism-suite",
+  "updateFeedUrl": "",
+  "includePrereleases": false
 }
 ```
 

@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
 import vm from 'node:vm';
+
+const execFileAsync = promisify(execFile);
 
 function loadUmdModule(relPath) {
   const fullPath = path.join(REPO_ROOT, relPath);
@@ -47,8 +50,24 @@ import {
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
+  buildUpdateStateScript,
   REPO_ROOT,
 } from '../src/bundle-builder.mjs';
+import {
+  applyUpdate,
+  checkForUpdates,
+  compareSemver,
+  fetchManifest,
+  getInstalledAppVersion,
+  isNewerVersion,
+  parseManifestPayload,
+  parseScutilProxyOutput,
+  readUpdateState,
+  resolveFeedUrls,
+  resolveTargetAppBundles,
+  validateArchiveEntryPaths,
+  validateFeedUrl,
+} from '../src/updater.mjs';
 import { CdpSession, isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
 import {
   buildThemeCssVars,
@@ -3672,4 +3691,414 @@ esac
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('updater semver comparison, URL validation, proxy parsing, and manifest/GitHub API fallback', async () => {
+  assert.equal(compareSemver('1.2.0', '1.1.0'), 1);
+  assert.equal(compareSemver('v1.2.0', '1.2.0'), 0);
+  assert.equal(compareSemver('1.2.0-beta.2', '1.2.0-beta.1'), 1);
+  assert.equal(compareSemver('1.2.0', '1.2.0-beta.1'), 1);
+  assert.equal(isNewerVersion('1.1.1', '1.1.0'), true);
+  assert.equal(isNewerVersion('1.1.0', '1.1.0'), false);
+
+  assert.throws(() => validateFeedUrl('file:///etc/passwd'));
+  assert.throws(() => validateFeedUrl('javascript:alert(1)'));
+  assert.throws(() => validateFeedUrl('data:text/plain,hi'));
+  assert.throws(() => validateFeedUrl('http://example.com/latest.json'));
+  assert.equal(validateFeedUrl('https://github.com/Fishkiller111/orca-prism-suite/releases/latest/download/latest.json').startsWith('https://'), true);
+  assert.equal(validateFeedUrl('http://127.0.0.1:8080/latest.json'), 'http://127.0.0.1:8080/latest.json');
+
+  const defaultFeeds = resolveFeedUrls({});
+  assert.equal(defaultFeeds[0].url, 'https://github.com/Fishkiller111/orca-prism-suite/releases/latest/download/latest.json');
+  assert.equal(defaultFeeds[1].url, 'https://api.github.com/repos/Fishkiller111/orca-prism-suite/releases/latest');
+
+  const scutilSample = `<dictionary> {
+  HTTPEnable : 1
+  HTTPProxy : 127.0.0.1
+  HTTPPort : 7890
+  HTTPSEnable : 1
+  HTTPSProxy : 127.0.0.1
+  HTTPSPort : 7890
+  ExceptionsList : <array> {
+    0 : *.local
+    1 : 127.0.0.1
+  }
+}`;
+  assert.equal(parseScutilProxyOutput(scutilSample, 'https://github.com/foo'), 'http://127.0.0.1:7890');
+  assert.equal(parseScutilProxyOutput(scutilSample, 'http://127.0.0.1:8080/latest.json'), null);
+
+  // Fallback from 404 latest.json to GitHub Releases API + SHA256SUMS.txt
+  const fakeSha = 'a'.repeat(64);
+  const fetchedUrls = [];
+  const mockFetch = async (url) => {
+    fetchedUrls.push(url);
+    if (url.endsWith('/latest.json')) {
+      return { ok: false, status: 404, url, text: async () => 'Not Found' };
+    }
+    if (url.includes('api.github.com/repos/')) {
+      return {
+        ok: true,
+        status: 200,
+        url,
+        text: async () =>
+          JSON.stringify({
+            tag_name: 'v2.3.4',
+            body: 'Fallback API notes',
+            html_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v2.3.4',
+            published_at: '2026-12-09T00:00:00Z',
+            assets: [
+              {
+                name: 'Orca-Prism-macOS-app.zip',
+                browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v2.3.4/Orca-Prism-macOS-app.zip',
+                size: 12345,
+              },
+              {
+                name: 'SHA256SUMS.txt',
+                browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v2.3.4/SHA256SUMS.txt',
+                size: 100,
+              },
+            ],
+          }),
+      };
+    }
+    if (url.endsWith('/SHA256SUMS.txt')) {
+      return {
+        ok: true,
+        status: 200,
+        url,
+        text: async () => `${fakeSha}  Orca-Prism-macOS-app.zip\n`,
+      };
+    }
+    return { ok: false, status: 404, url, text: async () => '' };
+  };
+
+  const { manifest, feedKind } = await fetchManifest({}, { fetchImpl: mockFetch });
+  assert.equal(feedKind, 'github-api');
+  assert.equal(manifest.version, '2.3.4');
+  assert.equal(manifest.assets.macosAppZip.sha256, fakeSha);
+  assert.equal(fetchedUrls.length, 3);
+
+  assert.throws(() => parseManifestPayload({ version: 'bad' }));
+  assert.throws(() => validateArchiveEntryPaths(['Orca Prism.app/Contents/MacOS/launch', '../evil']));
+  assert.throws(() => validateArchiveEntryPaths(['/etc/passwd']));
+  assert.throws(() => resolveTargetAppBundles(['/Applications/Orca.app']));
+});
+
+test('updater rejects SHA-256 mismatch and path-traversal archive without modifying installed files', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-upd-sec-'));
+  let server = null;
+  try {
+    const appSupportDir = path.join(tmpDir, 'support');
+    fs.mkdirSync(appSupportDir, { recursive: true });
+    fs.writeFileSync(path.join(appSupportDir, 'package.json'), JSON.stringify({ name: 'orca-prism-suite', version: '1.1.0' }), 'utf8');
+    fs.writeFileSync(path.join(appSupportDir, 'config.json'), JSON.stringify({ theme: 'vampire' }), 'utf8');
+
+    const badZipPath = path.join(tmpDir, 'bad-payload.zip');
+    fs.writeFileSync(badZipPath, Buffer.from('not-a-real-zip-for-sha-test'));
+    const realSha = crypto.createHash('sha256').update(fs.readFileSync(badZipPath)).digest('hex');
+
+    // Create a real zip with a traversal-like entry via python3 zipfile
+    const travZipPath = path.join(tmpDir, 'traversal.zip');
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        `import zipfile, sys; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('../escape.txt', 'pwn'); z.close()`,
+        travZipPath,
+      ],
+      { stdio: 'pipe' }
+    );
+    const travSha = crypto.createHash('sha256').update(fs.readFileSync(travZipPath)).digest('hex');
+
+    let mode = 'mismatch';
+    server = http.createServer((req, res) => {
+      if (req.url === '/latest.json') {
+        const useTrav = mode === 'traversal';
+        const sha = useTrav ? travSha : '0'.repeat(64);
+        const fileName = useTrav ? 'traversal.zip' : 'bad-payload.zip';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            schemaVersion: 1,
+            version: '9.9.9',
+            tag: 'v9.9.9',
+            notes: 'test',
+            releaseUrl: `http://127.0.0.1:${server.address().port}/release`,
+            assets: {
+              macosAppZip: {
+                name: fileName,
+                url: `http://127.0.0.1:${server.address().port}/${fileName}`,
+                sha256: sha,
+                size: 100,
+              },
+            },
+          })
+        );
+        return;
+      }
+      if (req.url === '/bad-payload.zip') {
+        res.writeHead(200);
+        res.end(fs.readFileSync(badZipPath));
+        return;
+      }
+      if (req.url === '/traversal.zip') {
+        res.writeHead(200);
+        res.end(fs.readFileSync(travZipPath));
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const feedUrl = `http://127.0.0.1:${server.address().port}/latest.json`;
+
+    await assert.rejects(
+      () =>
+        applyUpdate({
+          config: { updateFeedUrl: feedUrl },
+          appSupportDir,
+          appBundlePaths: [],
+          noRestart: true,
+        }),
+      /SHA-256 checksum mismatch/i
+    );
+    assert.equal(getInstalledAppVersion(appSupportDir), '1.1.0');
+    assert.notEqual(realSha, '0'.repeat(64));
+
+    mode = 'traversal';
+    await assert.rejects(
+      () =>
+        applyUpdate({
+          config: { updateFeedUrl: feedUrl },
+          appSupportDir,
+          appBundlePaths: [],
+          noRestart: true,
+        }),
+      /Path traversal/i
+    );
+    assert.equal(getInstalledAppVersion(appSupportDir), '1.1.0');
+  } finally {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('release.sh --build-only, end-to-end HTTP update, user-data preservation, and automatic rollback', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-e2e-upd-'));
+  let server = null;
+  try {
+    const releaseOut = path.join(tmpDir, 'dist-release');
+    execFileSync(
+      'bash',
+      [
+        path.join(REPO_ROOT, 'scripts', 'release.sh'),
+        '--build-only',
+        '--version',
+        '9.9.9',
+        '--notes',
+        'Automated E2E release v9.9.9',
+        '--out-dir',
+        releaseOut,
+      ],
+      { stdio: 'pipe', timeout: 120000 }
+    );
+
+    const manifestPath = path.join(releaseOut, 'latest.json');
+    const sumsPath = path.join(releaseOut, 'SHA256SUMS.txt');
+    const dmgPath = path.join(releaseOut, 'Orca-Prism-macOS.dmg');
+    const zipPath = path.join(releaseOut, 'Orca-Prism-macOS-app.zip');
+    const tarPath = path.join(releaseOut, 'orca-prism-runtime.tar.gz');
+
+    assert.equal(fs.existsSync(manifestPath), true);
+    assert.equal(fs.existsSync(sumsPath), true);
+    assert.equal(fs.existsSync(dmgPath), true);
+    assert.equal(fs.existsSync(zipPath), true);
+    assert.equal(fs.existsSync(tarPath), true);
+
+    const builtManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(builtManifest.schemaVersion, 1);
+    assert.equal(builtManifest.version, '9.9.9');
+    assert.equal(builtManifest.tag, 'v9.9.9');
+    assert.equal(builtManifest.notes, 'Automated E2E release v9.9.9');
+    const zipShaActual = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
+    const tarShaActual = crypto.createHash('sha256').update(fs.readFileSync(tarPath)).digest('hex');
+    const dmgShaActual = crypto.createHash('sha256').update(fs.readFileSync(dmgPath)).digest('hex');
+    assert.equal(builtManifest.assets.macosAppZip.sha256, zipShaActual);
+    assert.equal(builtManifest.assets.runtimeTarball.sha256, tarShaActual);
+    assert.equal(builtManifest.assets.macosDmg.sha256, dmgShaActual);
+
+    // Prepare isolated installation at v1.1.0 with user config & custom theme
+    const appSupportDir = path.join(tmpDir, 'support');
+    const appsDir = path.join(tmpDir, 'Applications');
+    const launchAgentsDir = path.join(tmpDir, 'LaunchAgents');
+    execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'install.sh'), '--no-launchctl'], {
+      env: {
+        ...process.env,
+        ORCA_PRISM_APP_SUPPORT: appSupportDir,
+        ORCA_PRISM_APP_DIR: appsDir,
+        ORCA_PRISM_LAUNCH_AGENTS_DIR: launchAgentsDir,
+      },
+      stdio: 'pipe',
+      timeout: 60000,
+    });
+
+    const appBundle = path.join(appsDir, 'Orca Prism.app');
+    const userConfigPath = path.join(appSupportDir, 'config.json');
+    saveConfigPatch({ theme: 'vampire', customUserField: 'keep-me-intact' }, userConfigPath);
+    const customThemeFile = path.join(appSupportDir, 'themes', 'my-custom', 'theme.json');
+    fs.mkdirSync(path.dirname(customThemeFile), { recursive: true });
+    fs.writeFileSync(customThemeFile, JSON.stringify({ id: 'my-custom', name: 'My Custom', mode: 'dark' }), 'utf8');
+
+    // Serve v9.9.9 artifacts over local HTTP
+    server = http.createServer((req, res) => {
+      const port = server.address().port;
+      if (req.url === '/latest.json') {
+        const localManifest = {
+          ...builtManifest,
+          releaseUrl: `http://127.0.0.1:${port}/releases/v9.9.9`,
+          assets: {
+            macosAppZip: { ...builtManifest.assets.macosAppZip, url: `http://127.0.0.1:${port}/Orca-Prism-macOS-app.zip` },
+            runtimeTarball: { ...builtManifest.assets.runtimeTarball, url: `http://127.0.0.1:${port}/orca-prism-runtime.tar.gz` },
+            macosDmg: { ...builtManifest.assets.macosDmg, url: `http://127.0.0.1:${port}/Orca-Prism-macOS.dmg` },
+          },
+        };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(localManifest));
+        return;
+      }
+      if (req.url === '/Orca-Prism-macOS-app.zip') {
+        res.writeHead(200, { 'Content-Length': fs.statSync(zipPath).size });
+        fs.createReadStream(zipPath).pipe(res);
+        return;
+      }
+      if (req.url === '/orca-prism-runtime.tar.gz') {
+        res.writeHead(200, { 'Content-Length': fs.statSync(tarPath).size });
+        fs.createReadStream(tarPath).pipe(res);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const feedUrl = `http://127.0.0.1:${server.address().port}/latest.json`;
+
+    // CLI version & update --check --json
+    const verOut = JSON.parse(
+      execFileSync('node', [path.join(REPO_ROOT, 'bin', 'orca-prism.mjs'), 'version', '--config', userConfigPath, '--json'], {
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(verOut.appVersion, '1.1.0');
+    assert.equal(verOut.runtimeVersion, '2.0.0');
+
+    const { stdout: cliChkStdout } = await execFileAsync(
+      'node',
+      [
+        path.join(REPO_ROOT, 'bin', 'orca-prism.mjs'),
+        'update',
+        '--check',
+        '--feed',
+        feedUrl,
+        '--config',
+        userConfigPath,
+        '--json',
+      ],
+      { encoding: 'utf8', timeout: 15000 }
+    );
+    const cliChk = JSON.parse(cliChkStdout);
+    assert.equal(cliChk.ok, true);
+    assert.equal(cliChk.hasUpdate, true);
+    assert.equal(cliChk.latestVersion, '9.9.9');
+
+    // 1. Test automatic rollback on simulated mid-install failure
+    await assert.rejects(
+      () =>
+        applyUpdate({
+          configPath: userConfigPath,
+          config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
+          appSupportDir,
+          appBundlePaths: [appBundle],
+          noRestart: true,
+          failHookForTest: (phase) => {
+            if (phase === 'after-runtime-swap') {
+              throw new Error('simulated mid-swap disk error');
+            }
+          },
+        }),
+      /simulated mid-swap disk error.*rolled back/i
+    );
+    assert.equal(getInstalledAppVersion(appSupportDir), '1.1.0', 'rollback must restore previous runtime version 1.1.0');
+    assert.equal(readUpdateState(appSupportDir).status, 'error');
+    assert.match(readUpdateState(appSupportDir).error, /rolled back/i);
+
+    // 2. Perform full E2E update 1.1.0 -> 9.9.9
+    const seenStatuses = [];
+    const applyRes = await applyUpdate({
+      configPath: userConfigPath,
+      config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
+      appSupportDir,
+      appBundlePaths: [appBundle],
+      noRestart: true,
+      onProgress: (st) => seenStatuses.push(st.status),
+    });
+
+    assert.equal(applyRes.ok, true);
+    assert.equal(applyRes.updated, true);
+    assert.equal(applyRes.previousVersion, '1.1.0');
+    assert.equal(applyRes.currentVersion, '9.9.9');
+    assert.ok(seenStatuses.includes('downloading'));
+    assert.ok(seenStatuses.includes('verifying'));
+    assert.ok(seenStatuses.includes('installing'));
+    assert.ok(seenStatuses.includes('updated'));
+
+    assert.equal(getInstalledAppVersion(appSupportDir), '9.9.9');
+    const plistVer = execFileSync(
+      'plutil',
+      ['-extract', 'CFBundleShortVersionString', 'raw', path.join(appBundle, 'Contents', 'Info.plist')],
+      { encoding: 'utf8' }
+    ).trim();
+    assert.equal(plistVer, '9.9.9');
+    execFileSync('codesign', ['--verify', '--deep', '--strict', appBundle], { stdio: 'pipe' });
+    const xattrs = execFileSync('xattr', ['-r', appBundle], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    assert.equal(xattrs.includes('com.apple.quarantine'), false, 'updated bundle must have zero quarantine xattr');
+
+    // User config & custom themes 100% preserved
+    const cfgAfter = JSON.parse(fs.readFileSync(userConfigPath, 'utf8'));
+    assert.equal(cfgAfter.theme, 'vampire');
+    assert.equal(cfgAfter.customUserField, 'keep-me-intact');
+    assert.equal(JSON.parse(fs.readFileSync(customThemeFile, 'utf8')).id, 'my-custom');
+    assert.equal(fs.existsSync(applyRes.backupDir), true);
+
+    const statusOut = JSON.parse(
+      execFileSync(
+        'node',
+        [path.join(REPO_ROOT, 'bin', 'orca-prism.mjs'), 'status', '--config', userConfigPath, '--json'],
+        { encoding: 'utf8' }
+      )
+    );
+    assert.equal(statusOut.appVersion, '9.9.9');
+    assert.equal(statusOut.update.status, 'updated');
+  } finally {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('bundle-builder & runtime expose appVersion, updateState, and Settings Appearance update controls', () => {
+  const bundle = buildInjectBundle({}, { appVersion: '1.1.0' });
+  assert.doesNotThrow(() => new vm.Script(bundle.script));
+  assert.doesNotThrow(() => new vm.Script(buildUpdateStateScript({ status: 'available', latestVersion: '1.2.0', hasUpdate: true })));
+  assert.doesNotThrow(() => new vm.Script(buildStatusScript()));
+  assert.doesNotThrow(() => new vm.Script(buildRemoveScript()));
+  assert.ok(bundle.script.includes('data-orca-prism-update-check'));
+  assert.ok(bundle.script.includes('data-orca-prism-update-install'));
+  assert.ok(bundle.script.includes('data-orca-prism-update-auto'));
 });

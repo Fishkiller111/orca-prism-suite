@@ -35,6 +35,11 @@
     streamTelemetry: true,
     clickRipple: true,
     usageComponent: true,
+    autoCheckUpdates: true,
+    updateCheckIntervalHours: 6,
+    updateRepo: 'Fishkiller111/orca-prism-suite',
+    updateFeedUrl: '',
+    includePrereleases: false,
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -130,6 +135,16 @@
       streamTelemetry: src.streamTelemetry !== false,
       clickRipple: src.clickRipple !== false,
       usageComponent: src.usageComponent !== false,
+      autoCheckUpdates: src.autoCheckUpdates !== false,
+      updateCheckIntervalHours: Number.isFinite(Number(src.updateCheckIntervalHours))
+        ? clamp(Math.round(Number(src.updateCheckIntervalHours)), 1, 168)
+        : DEFAULT_CONFIG.updateCheckIntervalHours,
+      updateRepo:
+        typeof src.updateRepo === 'string' && src.updateRepo.trim()
+          ? src.updateRepo.trim()
+          : DEFAULT_CONFIG.updateRepo,
+      updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
+      includePrereleases: src.includePrereleases === true,
     };
   }
 
@@ -183,6 +198,37 @@
     let themeCssById = themePayload?.themeCssById && typeof themePayload.themeCssById === 'object' ? { ...themePayload.themeCssById } : null;
     let currentCodeHash = typeof themePayload?.codeHash === 'string' ? themePayload.codeHash : null;
     let currentThemeHash = typeof themePayload?.themeHash === 'string' ? themePayload.themeHash : null;
+    const appVersion =
+      typeof themePayload?.appVersion === 'string' && themePayload.appVersion.trim()
+        ? themePayload.appVersion.trim()
+        : '1.1.0';
+    function normalizeUpdateState(raw) {
+      const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      return {
+        schemaVersion: 1,
+        status: typeof s.status === 'string' && s.status ? s.status : 'idle',
+        currentVersion:
+          typeof s.currentVersion === 'string' && s.currentVersion.trim()
+            ? s.currentVersion.trim()
+            : appVersion,
+        latestVersion:
+          typeof s.latestVersion === 'string' && s.latestVersion.trim()
+            ? s.latestVersion.trim()
+            : null,
+        hasUpdate: s.hasUpdate === true,
+        notes: typeof s.notes === 'string' ? s.notes : '',
+        releaseUrl: typeof s.releaseUrl === 'string' ? s.releaseUrl : '',
+        publishedAt: typeof s.publishedAt === 'string' ? s.publishedAt : null,
+        asset: s.asset && typeof s.asset === 'object' ? { ...s.asset } : null,
+        checkedAt: typeof s.checkedAt === 'string' ? s.checkedAt : null,
+        lastUpdatedAt: typeof s.lastUpdatedAt === 'string' ? s.lastUpdatedAt : null,
+        progress: s.progress && typeof s.progress === 'object' ? { ...s.progress } : null,
+        error: typeof s.error === 'string' && s.error ? s.error : null,
+        autoCheckUpdates:
+          s.autoCheckUpdates !== undefined ? s.autoCheckUpdates !== false : config.autoCheckUpdates !== false,
+      };
+    }
+    let updateState = normalizeUpdateState(themePayload?.updateState);
     let destroyed = false;
     let guardedDepth = 0;
     let windowBlurred = false;
@@ -352,6 +398,7 @@
     // Runtime telemetry state
     const runtimeState = {
       version: RUNTIME_VERSION,
+      appVersion,
       mountedAt: Date.now(),
       activeThemeId: activeTheme?.id || config.theme || 'obsidian',
       interactionFx: resolveInteractionFx(),
@@ -376,6 +423,7 @@
       effortSlider: null,
       usagePanel: null,
       settingsThemes: null,
+      updateState,
     };
 
     // 2. Orca Activity / Streaming Detection
@@ -1307,6 +1355,8 @@
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
       runtimeState.usagePanel = usagePanelCtl?.getState?.() || null;
       runtimeState.settingsThemes = settingsThemesCtl?.getDebugState?.() || null;
+      runtimeState.appVersion = appVersion;
+      runtimeState.updateState = { ...updateState };
     }
 
     // Boot optical controllers
@@ -1504,6 +1554,55 @@
       return res;
     }
 
+    function getUpdateState() {
+      return { ...updateState };
+    }
+
+    function setUpdateState(nextState) {
+      if (destroyed) return { updated: false, reason: 'destroyed' };
+      updateState = normalizeUpdateState(nextState);
+      config = { ...config, autoCheckUpdates: updateState.autoCheckUpdates !== false };
+      safe(() => settingsThemesCtl?.refreshUpdateState?.(getUpdateState()));
+      syncPhase2State();
+      return { updated: true, state: getUpdateState() };
+    }
+
+    function sendBridgeMessage(payload) {
+      if (destroyed) return false;
+      if (typeof win.__orcaPrismBridge !== 'function') return false;
+      safe(() => {
+        win.__orcaPrismBridge(JSON.stringify(payload));
+      });
+      return true;
+    }
+
+    function checkForUpdates() {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const sent = sendBridgeMessage({ type: 'update-check' });
+      if (sent) {
+        setUpdateState({ ...updateState, status: 'checking', error: null });
+      }
+      return { ok: sent, reason: sent ? 'dispatched' : 'no-bridge', state: getUpdateState() };
+    }
+
+    function installUpdate() {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const sent = sendBridgeMessage({ type: 'update-install' });
+      if (sent) {
+        setUpdateState({ ...updateState, status: 'downloading', error: null });
+      }
+      return { ok: sent, reason: sent ? 'dispatched' : 'no-bridge', state: getUpdateState() };
+    }
+
+    function setAutoCheckUpdates(enabled) {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const nextEnabled = Boolean(enabled);
+      config = { ...config, autoCheckUpdates: nextEnabled };
+      setUpdateState({ ...updateState, autoCheckUpdates: nextEnabled });
+      const sent = sendBridgeMessage({ type: 'update-set-auto', enabled: nextEnabled });
+      return { ok: true, enabled: nextEnabled, dispatched: sent, state: getUpdateState() };
+    }
+
     if (contextVialApi && config.contextVial) {
       contextVialCtl = contextVialApi.createContextVialController({
         doc,
@@ -1555,7 +1654,11 @@
         doc,
         win,
         getThemeCatalog: getThemesCatalogInfo,
+        getUpdateState,
         onSelectTheme: handleUiSelectTheme,
+        onCheckUpdates: checkForUpdates,
+        onInstallUpdate: installUpdate,
+        onToggleAutoCheckUpdates: setAutoCheckUpdates,
         onStateChange: syncPhase2State,
         runGuardedMut,
       });
@@ -1799,6 +1902,7 @@
 
     const api = {
       version: RUNTIME_VERSION,
+      appVersion,
       get config() {
         return { ...config };
       },
@@ -1811,10 +1915,17 @@
         return {
           active: !destroyed,
           version: RUNTIME_VERSION,
+          appVersion,
           config: { ...config },
           state: { ...runtimeState },
+          updateState: getUpdateState(),
         };
       },
+      getUpdateState,
+      setUpdateState,
+      checkForUpdates,
+      installUpdate,
+      setAutoCheckUpdates,
       refresh() {
         if (destroyed) return;
         applyRootAttributes();

@@ -2186,9 +2186,17 @@ async function main() {
         };
       });
       const iconBtn = card?.querySelector('button.orca-st-icon-btn') || null;
+      const updateBox = card?.querySelector('.orca-st-update') || null;
+      const updateCheckBtn = card?.querySelector('button.orca-st-update-btn[data-orca-prism-update-check="1"]') || null;
+      const updateInstallBtn = card?.querySelector('button.orca-st-update-install-btn[data-orca-prism-update-install="1"]') || null;
+      const updateAutoBtn = card?.querySelector('button.orca-st-update-auto[data-orca-prism-update-auto="1"]') || null;
+      const versionPillText = card?.querySelector('.orca-st-version-pill')?.textContent || '';
       window.__smokeIconBtnBefore = iconBtn;
       window.__orcaPrism?.refresh?.();
       const iconBtnAfter = card?.querySelector('button.orca-st-icon-btn') || null;
+      const updateCheckBtnAfter = card?.querySelector('button.orca-st-update-btn') || null;
+      const updateInstallBtnAfter = card?.querySelector('button.orca-st-update-install-btn') || null;
+      const updateAutoBtnAfter = card?.querySelector('button.orca-st-update-auto') || null;
       return {
         sectionExists: Boolean(sec),
         cardMountedInSection: Boolean(sec && card && card.parentNode === sec),
@@ -2200,6 +2208,18 @@ async function main() {
         activeId: items.find((i) => i.active === '1')?.id || null,
         hasIconBtn: Boolean(iconBtn),
         iconBtnSameNodeAcrossSync: Boolean(iconBtn && iconBtnAfter && iconBtn === iconBtnAfter),
+        hasUpdateBox: Boolean(updateBox),
+        versionPillText,
+        installBtnInitiallyHidden: Boolean(updateInstallBtn && updateInstallBtn.hidden === true),
+        updateBtnsSameNodeAcrossSync: Boolean(
+          updateCheckBtn &&
+            updateCheckBtn === updateCheckBtnAfter &&
+            updateInstallBtn &&
+            updateInstallBtn === updateInstallBtnAfter &&
+            updateAutoBtn &&
+            updateAutoBtn === updateAutoBtnAfter
+        ),
+        appVersion: window.__orcaPrism?.appVersion || null,
         stateSettingsThemes: window.__orcaPrism?.state?.settingsThemes || null,
       };
     })()`);
@@ -2217,12 +2237,51 @@ async function main() {
     }
     assert.equal(settingsMountReport.hasIconBtn, true, '.orca-st-icon-btn must render');
     assert.equal(settingsMountReport.iconBtnSameNodeAcrossSync, true, '.orca-st-icon-btn must stay identical across sync()');
+    assert.equal(settingsMountReport.hasUpdateBox, true, '.orca-st-update must render inside #orca-prism-settings-themes');
+    assert.match(settingsMountReport.versionPillText, /v\d+\.\d+\.\d+/);
+    assert.equal(settingsMountReport.installBtnInitiallyHidden, true, 'install button must be hidden when no update is available');
+    assert.equal(settingsMountReport.updateBtnsSameNodeAcrossSync, true, 'update buttons must preserve DOM node identity across sync()');
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
       cardCount: 5,
       activeThemeId: 'obsidian',
     });
+
+    // Test Settings → Appearance Version & Updates live push + actions
+    await monitorSession.evaluate(`window.__orcaPrism.setUpdateState({
+      status: 'available',
+      currentVersion: '1.1.0',
+      latestVersion: '9.9.9',
+      hasUpdate: true,
+      notes: 'v9.9.9: Auto-update system with SHA-256 verification and atomic rollback.',
+      releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v9.9.9',
+      autoCheckUpdates: true,
+    })`);
+    await new Promise((r) => setTimeout(r, 80));
+
+    const updateAvailableUi = await monitorSession.evaluate(`(() => {
+      const box = document.querySelector('#orca-prism-settings-themes .orca-st-update');
+      const installBtn = box?.querySelector('button.orca-st-update-install-btn');
+      const statusText = box?.querySelector('.orca-st-update-status')?.textContent || '';
+      const notesText = box?.querySelector('.orca-st-update-notes')?.textContent || '';
+      const linkHref = box?.querySelector('.orca-st-update-link')?.getAttribute('href') || '';
+      return {
+        hasUpdateAttr: box?.getAttribute('data-has-update') || null,
+        statusAttr: box?.getAttribute('data-update-status') || null,
+        installVisible: Boolean(installBtn && !installBtn.hidden && installBtn.getAttribute('data-visible') === '1'),
+        statusText,
+        notesText,
+        linkHref,
+      };
+    })()`);
+    console.log('[smoke] Settings update available UI:', JSON.stringify(updateAvailableUi));
+    assert.equal(updateAvailableUi.hasUpdateAttr, '1');
+    assert.equal(updateAvailableUi.statusAttr, 'available');
+    assert.equal(updateAvailableUi.installVisible, true);
+    assert.ok(updateAvailableUi.statusText.includes('9.9.9'));
+    assert.ok(updateAvailableUi.notesText.includes('SHA-256'));
+    assert.equal(updateAvailableUi.linkHref, 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v9.9.9');
 
     // Hover a Settings theme card via real CDP mouseMoved to verify/showcase Settings card hover FX too
     const hoverSettingsCardPos = await monitorSession.evaluate(`(() => {
@@ -2251,10 +2310,44 @@ async function main() {
     assert.match(settingsHoverCheck.mx, /%$/);
     assert.match(settingsHoverCheck.my, /%$/);
 
-    // Save Settings → Appearance theme selector screenshot (showing active + hovered cards cleanly)
+    // Save Settings → Appearance theme selector screenshot (showing active + hovered cards + update banner cleanly)
     const settingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_SETTINGS_THEMES, Buffer.from(settingsShot.data, 'base64'));
     console.log(`[smoke] Saved Settings → Appearance theme switcher screenshot to ${SCREENSHOT_SETTINGS_THEMES}`);
+
+    // Click auto-check toggle, check-updates, and install-update buttons & verify bridge events
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-settings-themes button.orca-st-update-auto')?.click();
+      document.querySelector('#orca-prism-settings-themes button.orca-st-update-btn')?.click();
+      window.__orcaPrism.setUpdateState({
+        status: 'available',
+        currentVersion: '1.1.0',
+        latestVersion: '9.9.9',
+        hasUpdate: true,
+        autoCheckUpdates: false,
+      });
+      document.querySelector('#orca-prism-settings-themes button.orca-st-update-install-btn')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'update-set-auto' && e.enabled === false),
+      'clicking auto-check toggle must emit update-set-auto over __orcaPrismBridge'
+    );
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'update-check'),
+      'clicking 检查更新 must emit update-check over __orcaPrismBridge'
+    );
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'update-install'),
+      'clicking 立即更新 must emit update-install over __orcaPrismBridge'
+    );
+    await monitorSession.evaluate(`window.__orcaPrism.setUpdateState({
+      status: 'up-to-date',
+      currentVersion: '1.1.0',
+      latestVersion: '1.1.0',
+      hasUpdate: false,
+      autoCheckUpdates: true,
+    })`);
 
     // Helper for REAL HUMAN CDP CLICK with 140ms hold + mid-click DOM mutations & sync()
     async function performHumanHoldClickOnThemeCard(themeId) {
@@ -2825,7 +2918,7 @@ async function main() {
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
       settingsThemesEl: Boolean(document.getElementById('orca-prism-settings-themes')),
-      settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes]').length,
+      settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes], [data-orca-prism-update-check], [data-orca-prism-update-install], [data-orca-prism-update-auto]').length,
       pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,

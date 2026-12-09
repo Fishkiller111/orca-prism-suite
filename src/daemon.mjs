@@ -19,8 +19,17 @@ import {
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
+  buildUpdateStateScript,
 } from './bundle-builder.mjs';
 import { loadThemesCatalog, THEME_ID_RE } from './theme-resolver.mjs';
+import {
+  applyUpdate,
+  checkForUpdates,
+  getInstalledAppVersion,
+  readUpdateState,
+  triggerDetachedDaemonRestart,
+  writeUpdateState,
+} from './updater.mjs';
 import {
   CdpSession,
   inspectTarget,
@@ -179,6 +188,28 @@ export async function runStatusOnce(opts = {}) {
   const portInfo = resolveCdpPort(opts);
   const configPath = opts.configPath || getConfigPath();
   const lockPath = opts.lockPath || getLockPath();
+  const appSupportDir = opts.appSupportDir
+    ? path.resolve(opts.appSupportDir)
+    : opts.configPath
+      ? path.dirname(path.resolve(opts.configPath))
+      : getAppSupportDir();
+  const cfg = loadConfig(configPath);
+  const appVersion = getInstalledAppVersion(appSupportDir);
+  const updateState = readUpdateState(appSupportDir, {
+    currentVersion: appVersion,
+    autoCheckUpdates: cfg.autoCheckUpdates,
+  });
+  const updateSummary = {
+    status: updateState.status,
+    currentVersion: updateState.currentVersion,
+    latestVersion: updateState.latestVersion,
+    hasUpdate: updateState.hasUpdate,
+    checkedAt: updateState.checkedAt,
+    lastUpdatedAt: updateState.lastUpdatedAt,
+    autoCheckUpdates: updateState.autoCheckUpdates,
+    error: updateState.error,
+  };
+
   let daemonPid = null;
   let daemonRunning = false;
   try {
@@ -196,6 +227,8 @@ export async function runStatusOnce(opts = {}) {
       daemonRunning,
       daemonPid: daemonRunning ? daemonPid : null,
       configPath,
+      appVersion,
+      update: updateSummary,
       targets: [],
     };
   }
@@ -212,6 +245,8 @@ export async function runStatusOnce(opts = {}) {
       daemonRunning,
       daemonPid: daemonRunning ? daemonPid : null,
       configPath,
+      appVersion,
+      update: updateSummary,
       targets: [],
     };
   }
@@ -235,12 +270,18 @@ export async function runStatusOnce(opts = {}) {
     daemonRunning,
     daemonPid: daemonRunning ? daemonPid : null,
     configPath,
+    appVersion,
+    update: updateSummary,
     targets,
   };
 }
 
 export async function startWatchDaemon(opts = {}) {
-  const appDir = getAppSupportDir();
+  const appDir = opts.appSupportDir
+    ? path.resolve(opts.appSupportDir)
+    : opts.configPath
+      ? path.dirname(path.resolve(opts.configPath))
+      : getAppSupportDir();
   fs.mkdirSync(appDir, { recursive: true });
   const configPath = opts.configPath || getConfigPath();
   const themesDir = opts.themesDir !== undefined ? opts.themesDir : getThemesDir();
@@ -252,8 +293,33 @@ export async function startWatchDaemon(opts = {}) {
   const pollIntervalMs = Math.max(500, Number(opts.pollIntervalMs) || 1500);
 
   let stopped = false;
+  const appVersion = getInstalledAppVersion(appDir);
+  let currentUpdateState = readUpdateState(appDir, {
+    currentVersion: appVersion,
+    autoCheckUpdates: loadConfig(configPath).autoCheckUpdates,
+  });
+  let justFinishedRestart = false;
+  if (currentUpdateState.status === 'restarting') {
+    justFinishedRestart = true;
+    currentUpdateState = writeUpdateState(appDir, {
+      ...currentUpdateState,
+      status: 'updated',
+      currentVersion: appVersion,
+      latestVersion: appVersion,
+      hasUpdate: false,
+      progress: null,
+      error: null,
+    });
+  }
+
   const buildCurrentBundle = () =>
-    buildInjectBundle(loadConfig(configPath), { rootDir: opts.rootDir, themesDir, iconsDir });
+    buildInjectBundle(loadConfig(configPath), {
+      rootDir: opts.rootDir,
+      themesDir,
+      iconsDir,
+      appVersion,
+      updateState: currentUpdateState,
+    });
   let currentBundle = buildCurrentBundle();
   let lastPort = null;
   // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string, needsVerify: boolean, reloadEpoch: number, verifyPromise: Promise<void> | null, cleanupListeners: () => void }>
@@ -320,10 +386,132 @@ export async function startWatchDaemon(opts = {}) {
     for (const id of [...attached.keys()]) detachTarget(id);
   };
 
+  async function pushUpdateStateToAttached(nextState) {
+    currentUpdateState = nextState;
+    currentBundle = buildCurrentBundle();
+    const script = buildUpdateStateScript(nextState);
+    const promises = [];
+    for (const [targetId, entry] of [...attached.entries()]) {
+      if (stopped || !entry || entry.session.closed) continue;
+      promises.push(
+        entry.session.evaluate(script, { timeoutMs: 2000 }).catch((err) => {
+          if (!stopped && !entry.session.closed) {
+            logger.warn(`Failed to push update state to ${targetId}: ${err?.message || err}`);
+          }
+        })
+      );
+    }
+    await Promise.all(promises);
+  }
+
+  let activeUpdateOp = null;
+
+  async function performUpdateCheck({ trigger = 'auto' } = {}) {
+    if (stopped) return null;
+    if (activeUpdateOp) return activeUpdateOp;
+    const checkFn = typeof opts.checkForUpdatesImpl === 'function' ? opts.checkForUpdatesImpl : checkForUpdates;
+    const run = (async () => {
+      try {
+        const res = await checkFn({
+          configPath,
+          appSupportDir: appDir,
+          currentVersion: appVersion,
+          fetchImpl: opts.fetchImpl,
+          onStateChange: (st) => {
+            pushUpdateStateToAttached(st).catch(() => {});
+          },
+        });
+        if (res) {
+          currentUpdateState = res;
+          await pushUpdateStateToAttached(res);
+          if (res.ok) {
+            logger.info(
+              `Update check (${trigger}): ${res.hasUpdate ? `available v${res.latestVersion}` : `up to date (v${res.currentVersion})`}`
+            );
+          } else if (res.error) {
+            logger.warn(`Update check (${trigger}) failed: ${res.error}`);
+          }
+        }
+        return res;
+      } catch (err) {
+        logger.warn(`Update check (${trigger}) error: ${err?.message || err}`);
+        return null;
+      } finally {
+        if (activeUpdateOp === run) activeUpdateOp = null;
+      }
+    })();
+    activeUpdateOp = run;
+    return run;
+  }
+
+  async function performUpdateInstall() {
+    if (stopped) return null;
+    if (activeUpdateOp) return activeUpdateOp;
+    const applyFn = typeof opts.applyUpdateImpl === 'function' ? opts.applyUpdateImpl : applyUpdate;
+    const run = (async () => {
+      try {
+        const res = await applyFn({
+          configPath,
+          appSupportDir: appDir,
+          appBundlePaths: opts.appBundlePaths,
+          currentVersion: appVersion,
+          fetchImpl: opts.fetchImpl,
+          noRestart: opts.noRestart === true,
+          onProgress: (st) => {
+            pushUpdateStateToAttached(st).catch(() => {});
+          },
+          restartDaemon: async () => {
+            await pushUpdateStateToAttached(currentUpdateState);
+            if (typeof opts.restartDaemon === 'function') {
+              await opts.restartDaemon();
+            } else {
+              triggerDetachedDaemonRestart();
+            }
+          },
+        });
+        if (res?.state) {
+          await pushUpdateStateToAttached(res.state);
+        }
+        logger.info(`Auto-update completed: v${res?.previousVersion || appVersion} -> v${res?.currentVersion || '?'}`);
+        return res;
+      } catch (err) {
+        const latestErrState = readUpdateState(appDir, {
+          currentVersion: appVersion,
+          autoCheckUpdates: loadConfig(configPath).autoCheckUpdates,
+        });
+        await pushUpdateStateToAttached(latestErrState);
+        logger.error(`Auto-update install failed: ${err?.message || err}`);
+        return null;
+      } finally {
+        if (activeUpdateOp === run) activeUpdateOp = null;
+      }
+    })();
+    activeUpdateOp = run;
+    return run;
+  }
+
   async function syncBundleAcrossAttached(bundle, excludeTargetId = null) {
     for (const [targetId, entry] of [...attached.entries()]) {
       if (stopped || !entry || entry.session.closed) continue;
       if (entry.buildHash === bundle.hash) continue;
+      if (entry.codeHash === bundle.codeHash && entry.themeHash === bundle.themeHash) {
+        try {
+          if (entry.scriptId) {
+            await entry.session
+              .send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.scriptId }, 2000)
+              .catch(() => {});
+          }
+          const added = await entry.session.send(
+            'Page.addScriptToEvaluateOnNewDocument',
+            { source: bundle.script },
+            5000
+          );
+          entry.scriptId = added?.identifier || null;
+          entry.buildHash = bundle.hash;
+          await entry.session.evaluate(buildUpdateStateScript(currentUpdateState), { timeoutMs: 2000 }).catch(() => {});
+          continue;
+        } catch {}
+      }
       if (entry.codeHash === bundle.codeHash && entry.themeHash !== bundle.themeHash) {
         try {
           if (entry.scriptId) {
@@ -359,6 +547,8 @@ export async function startWatchDaemon(opts = {}) {
     }
   }
 
+  let schedulePeriodicUpdate = () => {};
+
   function bindRuntimeBridge(pageId, session) {
     const onBindingCalled = async (params) => {
       if (stopped || params?.name !== '__orcaPrismBridge') return;
@@ -389,6 +579,26 @@ export async function startWatchDaemon(opts = {}) {
           await syncBundleAcrossAttached(nextBundle, pageId);
         } catch (err) {
           logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
+        }
+      } else if (msg.type === 'update-check') {
+        performUpdateCheck({ trigger: 'ui' }).catch(() => {});
+      } else if (msg.type === 'update-install') {
+        performUpdateInstall().catch(() => {});
+      } else if (msg.type === 'update-set-auto') {
+        const enabled = msg.enabled !== false;
+        try {
+          saveConfigPatch({ autoCheckUpdates: enabled }, configPath);
+          const nextState = writeUpdateState(appDir, {
+            ...currentUpdateState,
+            autoCheckUpdates: enabled,
+          });
+          await pushUpdateStateToAttached(nextState);
+          currentBundle = buildCurrentBundle();
+          await syncBundleAcrossAttached(currentBundle, null);
+          schedulePeriodicUpdate();
+          logger.info(`Persisted autoCheckUpdates=${enabled} from ${pageId}`);
+        } catch (err) {
+          logger.error(`Failed to persist update-set-auto: ${err?.message || err}`);
         }
       }
     };
@@ -460,6 +670,26 @@ export async function startWatchDaemon(opts = {}) {
         await verifyAndReinjectIfNeeded(page.id, existing, bundle);
       }
       return;
+    }
+
+    // Lightweight config hot-sync when codeHash and themeHash are both unchanged
+    if (existing && !existing.session.closed && existing.codeHash === bundle.codeHash && existing.themeHash === bundle.themeHash) {
+      try {
+        if (existing.scriptId) {
+          await existing.session
+            .send('Page.removeScriptToEvaluateOnNewDocument', { identifier: existing.scriptId }, 2000)
+            .catch(() => {});
+        }
+        const added = await existing.session.send(
+          'Page.addScriptToEvaluateOnNewDocument',
+          { source: bundle.script },
+          5000
+        );
+        existing.scriptId = added?.identifier || null;
+        existing.buildHash = bundle.hash;
+        await existing.session.evaluate(buildUpdateStateScript(currentUpdateState), { timeoutMs: 2000 }).catch(() => {});
+        return;
+      } catch {}
     }
 
     // Zero-flash theme hot-swap when codeHash matches and only themeHash changed
@@ -681,6 +911,45 @@ export async function startWatchDaemon(opts = {}) {
   }
 
   let timer = null;
+  let initialUpdateTimer = null;
+  let periodicUpdateTimer = null;
+
+  schedulePeriodicUpdate = () => {
+    if (periodicUpdateTimer) {
+      clearTimeout(periodicUpdateTimer);
+      periodicUpdateTimer = null;
+    }
+    if (stopped || opts.disableAutoUpdateCheck === true) return;
+    const cfgNow = loadConfig(configPath);
+    if (cfgNow.autoCheckUpdates === false) return;
+    const intervalMs = Math.max(1, Number(cfgNow.updateCheckIntervalHours) || 6) * 3600 * 1000;
+    periodicUpdateTimer = setTimeout(async () => {
+      periodicUpdateTimer = null;
+      if (stopped) return;
+      const latestCfg = loadConfig(configPath);
+      if (latestCfg.autoCheckUpdates !== false) {
+        await performUpdateCheck({ trigger: 'periodic' });
+      }
+      schedulePeriodicUpdate();
+    }, intervalMs);
+    periodicUpdateTimer.unref?.();
+  };
+
+  if (opts.disableAutoUpdateCheck !== true && !justFinishedRestart && loadConfig(configPath).autoCheckUpdates !== false) {
+    const initialDelayMs = Number.isFinite(Number(opts.initialUpdateCheckDelayMs))
+      ? Math.max(0, Number(opts.initialUpdateCheckDelayMs))
+      : 8000;
+    initialUpdateTimer = setTimeout(() => {
+      initialUpdateTimer = null;
+      if (stopped) return;
+      if (loadConfig(configPath).autoCheckUpdates !== false) {
+        performUpdateCheck({ trigger: 'startup' }).catch(() => {});
+      }
+    }, initialDelayMs);
+    initialUpdateTimer.unref?.();
+  }
+  schedulePeriodicUpdate();
+
   const scheduleNext = () => {
     if (stopped) return;
     timer = setTimeout(async () => {
@@ -702,6 +971,14 @@ export async function startWatchDaemon(opts = {}) {
     if (watchDebounce) {
       clearTimeout(watchDebounce);
       watchDebounce = null;
+    }
+    if (initialUpdateTimer) {
+      clearTimeout(initialUpdateTimer);
+      initialUpdateTimer = null;
+    }
+    if (periodicUpdateTimer) {
+      clearTimeout(periodicUpdateTimer);
+      periodicUpdateTimer = null;
     }
     while (fsWatchers.length) {
       try {

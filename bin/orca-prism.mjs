@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { getConfigPath, getIconsDir, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
+import readline from 'node:readline/promises';
+import { getAppSupportDir, getConfigPath, getIconsDir, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
 import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
 import { runInjectOnce, runRemoveOnce, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
@@ -11,6 +12,7 @@ import {
   THEME_ID_RE,
   validateThemeObject,
 } from '../src/theme-resolver.mjs';
+import { applyUpdate, checkForUpdates, getInstalledAppVersion, validateFeedUrl } from '../src/updater.mjs';
 
 function parseArgs(argv) {
   const args = argv.slice(2);
@@ -23,15 +25,33 @@ function parseArgs(argv) {
     iconsDir: null,
     json: false,
     help: false,
+    versionFlag: false,
     pollIntervalMs: null,
+    check: false,
+    yes: false,
+    force: false,
+    feed: null,
+    noRestart: false,
   };
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '-h' || a === '--help' || (a === 'help' && positionals.length === 0)) {
       flags.help = true;
+    } else if (a === '-v' || a === '--version') {
+      flags.versionFlag = true;
     } else if (a === '--json') {
       flags.json = true;
+    } else if (a === '--check') {
+      flags.check = true;
+    } else if (a === '-y' || a === '--yes') {
+      flags.yes = true;
+    } else if (a === '--force') {
+      flags.force = true;
+    } else if (a === '--no-restart') {
+      flags.noRestart = true;
+    } else if (a === '--feed' && args[i + 1]) {
+      flags.feed = args[++i];
     } else if (a === '--watch') {
       positionals.unshift('watch');
     } else if (a === '--port' && args[i + 1]) {
@@ -50,7 +70,7 @@ function parseArgs(argv) {
       positionals.push(a);
     }
   }
-  const command = positionals[0] || 'status';
+  const command = flags.versionFlag && positionals.length === 0 ? 'version' : positionals[0] || 'status';
   return { command, positionals: positionals.slice(1), flags };
 }
 
@@ -63,12 +83,21 @@ Usage:
 Commands:
   inject                 Inject Obsidian Prism optical UI & motion suite into running Orca pages
   remove                 Cleanly remove Orca Prism from all running Orca pages (lossless restore)
-  status                 Show CDP bridge, daemon, and per-window injection status
+  status                 Show CDP bridge, daemon, version, update summary, and per-window status
   watch                  Run persistent background daemon watching DevToolsActivePort & new windows
+  version                Print installed Orca Prism app & runtime version
+  update                 Check for or install Orca Prism updates from GitHub Releases / custom feed
   theme list             List all built-in and custom themes with active marker and mascot tier
   theme set <id>         Validate and set active theme in config.json (live hot-swaps via daemon)
   theme validate <file>  Validate a custom theme JSON file, asset paths, and SVG safety
   theme icon             Print (and sync) the active theme's exported PNG app icon path
+
+Update Options:
+  --check                Check for updates without downloading or installing
+  --yes, -y              Apply available update without interactive confirmation
+  --force                Re-install latest release even if current version is up to date
+  --feed <url>           Override update manifest URL (HTTPS or localhost HTTP only)
+  --no-restart           Do not restart LaunchAgent daemon after installing update
 
 Options:
   --port <num>           Override CDP port (default: auto-read Orca DevToolsActivePort)
@@ -78,6 +107,7 @@ Options:
   --icons-dir <path>     Override exported app icons directory (default: ${getIconsDir()})
   --poll-ms <ms>         Poll interval in watch mode (default: 1500)
   --json                 Output machine-readable JSON
+  -v, --version          Show version
   -h, --help             Show this help message
 `);
 }
@@ -338,20 +368,145 @@ async function main() {
     return;
   }
 
+  if (command === 'version') {
+    const appSupportDir = flags.configPath ? path.dirname(path.resolve(flags.configPath)) : getAppSupportDir();
+    const appVersion = getInstalledAppVersion(appSupportDir);
+    const runtimeVersion = '2.0.0';
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ appVersion, runtimeVersion, nodeVersion: process.version }, null, 2) + '\n'
+      );
+    } else {
+      process.stdout.write(`Orca Prism v${appVersion} (runtime ${runtimeVersion})\n`);
+    }
+    return;
+  }
+
+  if (command === 'update') {
+    const configPath = flags.configPath || getConfigPath();
+    const appSupportDir = flags.configPath ? path.dirname(path.resolve(configPath)) : getAppSupportDir();
+    const cfg = loadConfig(configPath);
+    if (flags.feed) {
+      cfg.updateFeedUrl = validateFeedUrl(flags.feed);
+    }
+    const currentVersion = getInstalledAppVersion(appSupportDir);
+    const checkRes = await checkForUpdates({
+      config: cfg,
+      configPath,
+      appSupportDir,
+      currentVersion,
+    });
+    if (!checkRes.ok) {
+      if (flags.json) {
+        process.stdout.write(JSON.stringify(checkRes, null, 2) + '\n');
+      } else {
+        process.stderr.write(`Update check failed: ${checkRes.error}\n`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    if (flags.check) {
+      if (flags.json) {
+        process.stdout.write(JSON.stringify(checkRes, null, 2) + '\n');
+      } else {
+        process.stdout.write(`Current: v${checkRes.currentVersion}\n`);
+        process.stdout.write(`Latest:  v${checkRes.latestVersion || checkRes.currentVersion}\n`);
+        process.stdout.write(
+          checkRes.hasUpdate ? `Status:  Update available!\n` : `Status:  Up to date.\n`
+        );
+        if (checkRes.releaseUrl) process.stdout.write(`Release: ${checkRes.releaseUrl}\n`);
+        if (checkRes.notes) process.stdout.write(`\n${checkRes.notes.trim()}\n`);
+      }
+      return;
+    }
+
+    if (!checkRes.hasUpdate && !flags.force) {
+      if (flags.json) {
+        process.stdout.write(
+          JSON.stringify(
+            { ok: true, updated: false, reason: 'up-to-date', currentVersion: checkRes.currentVersion, latestVersion: checkRes.latestVersion },
+            null,
+            2
+          ) + '\n'
+        );
+      } else {
+        process.stdout.write(`Orca Prism v${checkRes.currentVersion} is already up to date.\n`);
+      }
+      return;
+    }
+
+    if (!flags.yes) {
+      if (!process.stdin.isTTY) {
+        const msg = 'Update available. Pass --yes to apply non-interactively.';
+        if (flags.json) {
+          process.stdout.write(JSON.stringify({ ok: false, error: msg, check: checkRes }, null, 2) + '\n');
+        } else {
+          process.stderr.write(`${msg}\n`);
+        }
+        process.exitCode = 1;
+        return;
+      }
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const ans = await rl.question(`Install Orca Prism v${checkRes.latestVersion}? [y/N] `);
+      rl.close();
+      if (!/^y(es)?$/i.test(String(ans || '').trim())) {
+        process.stdout.write('Update cancelled.\n');
+        return;
+      }
+    }
+
+    const applyRes = await applyUpdate({
+      config: cfg,
+      configPath,
+      appSupportDir,
+      currentVersion,
+      checkResult: checkRes,
+      force: flags.force,
+      noRestart: flags.noRestart,
+      onProgress: (st) => {
+        if (!flags.json) {
+          const pct = st.progress?.percent !== null && st.progress?.percent !== undefined ? ` ${st.progress.percent}%` : '';
+          process.stderr.write(`==> ${st.status}${pct}\n`);
+        }
+      },
+    });
+    if (flags.json) {
+      process.stdout.write(JSON.stringify(applyRes, null, 2) + '\n');
+    } else {
+      process.stdout.write(
+        `Updated Orca Prism: v${applyRes.previousVersion} -> v${applyRes.currentVersion}\n`
+      );
+      if (applyRes.backupDir) {
+        process.stdout.write(`Backup: ${applyRes.backupDir}\n`);
+      }
+    }
+    return;
+  }
+
   if (command === 'status') {
     const res = await runStatusOnce(commonOpts);
     if (flags.json) {
       process.stdout.write(JSON.stringify(res, null, 2) + '\n');
     } else {
+      process.stdout.write(`App Version: v${res.appVersion}\n`);
       process.stdout.write(`Daemon: ${res.daemonRunning ? `running (PID ${res.daemonPid})` : 'stopped'}\n`);
       process.stdout.write(`CDP Bridge: ${res.cdpConnected ? `connected (127.0.0.1:${res.port})` : 'disconnected'}\n`);
       process.stdout.write(`Config: ${res.configPath}\n`);
+      if (res.update) {
+        const up = res.update;
+        const summary = up.hasUpdate
+          ? `update available (v${up.latestVersion})`
+          : up.status === 'error'
+            ? `error (${up.error || 'unknown'})`
+            : `${up.status}${up.latestVersion ? ` (latest v${up.latestVersion})` : ''}`;
+        process.stdout.write(`Updates: ${summary}\n`);
+      }
       if (res.targets.length) {
         process.stdout.write(`Orca Pages (${res.targets.length}):\n`);
         for (const t of res.targets) {
           const st = t.status;
           process.stdout.write(
-            `  - ${t.title || t.targetId}: ${st?.active ? `active (v${st.version}, ${st.buildHash})` : 'inactive'}\n`
+            `  - ${t.title || t.targetId}: ${st?.active ? `active (v${st.version}, app v${st.appVersion || res.appVersion}, ${st.buildHash})` : 'inactive'}\n`
           );
         }
       }

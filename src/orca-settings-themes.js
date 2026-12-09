@@ -65,6 +65,21 @@
         importIconCopiedSuffix: '，在弹窗按 ⌘⇧G 粘贴选择即可',
         importIconApplied: '已导入并应用当前主题 Orca 图标',
         importIconMissing: '当前主题未配置可导出的 PNG 应用图标',
+        updateCheckBtn: '检查更新',
+        updateRetryBtn: '重试检查',
+        updateInstallBtn: '立即更新',
+        updateAutoLabel: '自动检查更新',
+        updateLinkLabel: '查看 Release',
+        statusIdle: '自动更新就绪',
+        statusChecking: '检查中...',
+        statusUpToDate: '已是最新',
+        statusAvailablePrefix: '发现新版本 v',
+        statusDownloading: '下载中',
+        statusVerifying: '校验 SHA-256...',
+        statusInstalling: '备份并安装中...',
+        statusRestarting: '重启守护进程中...',
+        statusUpdatedPrefix: '已更新至 v',
+        statusErrorPrefix: '更新异常：',
       };
     }
     return {
@@ -82,6 +97,21 @@
       importIconCopiedSuffix: ' — press ⌘⇧G in the dialog to paste',
       importIconApplied: 'Custom Orca Dock icon imported and applied',
       importIconMissing: 'Active theme does not define an exportable PNG app icon',
+      updateCheckBtn: 'Check Updates',
+      updateRetryBtn: 'Retry Check',
+      updateInstallBtn: 'Update Now',
+      updateAutoLabel: 'Auto-check',
+      updateLinkLabel: 'Release Notes',
+      statusIdle: 'Auto-update ready',
+      statusChecking: 'Checking...',
+      statusUpToDate: 'Up to date',
+      statusAvailablePrefix: 'Update available: v',
+      statusDownloading: 'Downloading',
+      statusVerifying: 'Verifying SHA-256...',
+      statusInstalling: 'Backing up & installing...',
+      statusRestarting: 'Restarting daemon...',
+      statusUpdatedPrefix: 'Updated to v',
+      statusErrorPrefix: 'Update error: ',
     };
   }
 
@@ -146,7 +176,17 @@
         : function () {
             return { activeThemeId: 'obsidian', catalog: [] };
           };
+    var getUpdateState =
+      typeof opts.getUpdateState === 'function'
+        ? opts.getUpdateState
+        : function () {
+            return { status: 'idle', currentVersion: '1.1.0', hasUpdate: false, autoCheckUpdates: true };
+          };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
+    var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
+    var onInstallUpdate = typeof opts.onInstallUpdate === 'function' ? opts.onInstallUpdate : null;
+    var onToggleAutoCheckUpdates =
+      typeof opts.onToggleAutoCheckUpdates === 'function' ? opts.onToggleAutoCheckUpdates : null;
     var onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
     var runGuardedMut =
       typeof opts.runGuardedMut === 'function'
@@ -159,6 +199,7 @@
       return {
         sync: function () {},
         refreshTheme: function () {},
+        refreshUpdateState: function () {},
         getDebugState: function () {
           return { mounted: false, cardCount: 0, activeThemeId: 'obsidian' };
         },
@@ -173,12 +214,26 @@
     var descEl = null;
     var activePillEl = null;
     var countPillEl = null;
+    var updateBoxEl = null;
+    var versionPillEl = null;
+    var updateStatusEl = null;
+    var updateAutoBtnEl = null;
+    var updateCheckBtnEl = null;
+    var updateInstallBtnEl = null;
+    var updateProgressEl = null;
+    var updateProgressFillEl = null;
+    var updateReleaseEl = null;
+    var updateNotesEl = null;
+    var updateLinkEl = null;
     var gridEl = null;
     var hintEl = null;
     var iconBtnEl = null;
     var feedbackEl = null;
     var gridClickHandler = null;
     var iconBtnClickHandler = null;
+    var updateCheckHandler = null;
+    var updateInstallHandler = null;
+    var updateAutoHandler = null;
     var feedbackTimer = 0;
 
     var lastCatalogSig = '';
@@ -249,8 +304,26 @@
           iconBtnEl.removeEventListener('click', iconBtnClickHandler);
         });
       }
+      if (updateCheckBtnEl && updateCheckHandler) {
+        safe(function () {
+          updateCheckBtnEl.removeEventListener('click', updateCheckHandler);
+        });
+      }
+      if (updateInstallBtnEl && updateInstallHandler) {
+        safe(function () {
+          updateInstallBtnEl.removeEventListener('click', updateInstallHandler);
+        });
+      }
+      if (updateAutoBtnEl && updateAutoHandler) {
+        safe(function () {
+          updateAutoBtnEl.removeEventListener('click', updateAutoHandler);
+        });
+      }
       gridClickHandler = null;
       iconBtnClickHandler = null;
+      updateCheckHandler = null;
+      updateInstallHandler = null;
+      updateAutoHandler = null;
       if (removeFromDom && cardEl) {
         runGuardedMut(function () {
           safe(function () {
@@ -264,6 +337,17 @@
       descEl = null;
       activePillEl = null;
       countPillEl = null;
+      updateBoxEl = null;
+      versionPillEl = null;
+      updateStatusEl = null;
+      updateAutoBtnEl = null;
+      updateCheckBtnEl = null;
+      updateInstallBtnEl = null;
+      updateProgressEl = null;
+      updateProgressFillEl = null;
+      updateReleaseEl = null;
+      updateNotesEl = null;
+      updateLinkEl = null;
       gridEl = null;
       hintEl = null;
       iconBtnEl = null;
@@ -367,6 +451,99 @@
       return null;
     }
 
+    function isSafeExternalUrl(url) {
+      if (typeof url !== 'string') return false;
+      var trimmed = url.trim();
+      return /^https:\/\//i.test(trimmed) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(trimmed);
+    }
+
+    function formatUpdateStatusText(st, str) {
+      var status = (st && st.status) || 'idle';
+      if (status === 'checking') return str.statusChecking;
+      if (status === 'up-to-date') return str.statusUpToDate;
+      if (status === 'available') return str.statusAvailablePrefix + (st.latestVersion || '');
+      if (status === 'downloading') {
+        var pct = st.progress && typeof st.progress.percent === 'number' ? ' ' + st.progress.percent + '%' : '...';
+        return str.statusDownloading + pct;
+      }
+      if (status === 'verifying') return str.statusVerifying;
+      if (status === 'installing') return str.statusInstalling;
+      if (status === 'restarting') return str.statusRestarting;
+      if (status === 'updated') return str.statusUpdatedPrefix + (st.currentVersion || '');
+      if (status === 'error') return str.statusErrorPrefix + (st.error || 'Unknown error');
+      return str.statusIdle;
+    }
+
+    function updateVersionBarInPlace(zh, str, overrideState) {
+      if (!updateBoxEl) return;
+      var st = overrideState || safe(getUpdateState) || {};
+      var status = st.status || 'idle';
+      var curVer = st.currentVersion || '1.1.0';
+      var hasUpdate = Boolean(st.hasUpdate && st.latestVersion);
+      var busy = status === 'checking' || status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
+      var installing = status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
+      var autoOn = st.autoCheckUpdates !== false;
+
+      setAttrIfChanged(updateBoxEl, 'data-update-status', status);
+      setAttrIfChanged(updateBoxEl, 'data-has-update', hasUpdate ? '1' : '0');
+      setTextIfChanged(versionPillEl, 'Orca Prism v' + curVer);
+      setTextIfChanged(updateStatusEl, formatUpdateStatusText(st, str));
+
+      if (updateAutoBtnEl) {
+        setAttrIfChanged(updateAutoBtnEl, 'aria-checked', autoOn ? 'true' : 'false');
+        setAttrIfChanged(updateAutoBtnEl, 'data-active', autoOn ? '1' : '0');
+        var autoLabelNode = updateAutoBtnEl.querySelector?.('.orca-st-update-auto-lbl');
+        if (autoLabelNode) setTextIfChanged(autoLabelNode, str.updateAutoLabel);
+      }
+
+      if (updateCheckBtnEl) {
+        setTextIfChanged(updateCheckBtnEl, status === 'error' ? str.updateRetryBtn : str.updateCheckBtn);
+        updateCheckBtnEl.disabled = busy;
+      }
+
+      if (updateInstallBtnEl) {
+        var showInstall = hasUpdate || installing;
+        setTextIfChanged(updateInstallBtnEl, str.updateInstallBtn);
+        setAttrIfChanged(updateInstallBtnEl, 'data-visible', showInstall ? '1' : '0');
+        updateInstallBtnEl.hidden = !showInstall;
+        updateInstallBtnEl.disabled = installing;
+      }
+
+      if (updateProgressEl && updateProgressFillEl) {
+        setAttrIfChanged(updateProgressEl, 'data-visible', installing ? '1' : '0');
+        setAttrIfChanged(updateProgressEl, 'data-phase', status);
+        var pctVal = st.progress && typeof st.progress.percent === 'number'
+          ? Math.max(4, Math.min(100, st.progress.percent))
+          : status === 'verifying'
+            ? 85
+            : status === 'installing'
+              ? 94
+              : status === 'restarting'
+                ? 100
+                : 35;
+        updateProgressFillEl.style.width = installing ? pctVal + '%' : '0%';
+      }
+
+      if (updateReleaseEl) {
+        var notesText = typeof st.notes === 'string' ? st.notes.trim() : '';
+        var safeUrl = isSafeExternalUrl(st.releaseUrl) ? st.releaseUrl.trim() : '';
+        var showRelease = Boolean(hasUpdate && (notesText || safeUrl));
+        setAttrIfChanged(updateReleaseEl, 'data-visible', showRelease ? '1' : '0');
+        if (updateNotesEl) {
+          setTextIfChanged(updateNotesEl, notesText);
+        }
+        if (updateLinkEl) {
+          if (safeUrl) {
+            setAttrIfChanged(updateLinkEl, 'href', safeUrl);
+            setTextIfChanged(updateLinkEl, str.updateLinkLabel);
+            updateLinkEl.hidden = false;
+          } else {
+            updateLinkEl.hidden = true;
+          }
+        }
+      }
+    }
+
     function updateHeaderAndActiveState(list, activeId, zh, str) {
       lastActiveThemeId = activeId;
       var activeItem = findActiveCatalogItem(list, activeId);
@@ -383,6 +560,7 @@
       setTextIfChanged(descEl, str.desc);
       setTextIfChanged(activePillEl, str.activePrefix + activeName);
       setTextIfChanged(countPillEl, String(list.length) + str.countSuffix);
+      updateVersionBarInPlace(zh, str);
       setAttrIfChanged(gridEl, 'aria-label', str.gridLabel);
       setTextIfChanged(hintEl, str.hint);
       if (iconBtnEl) {
@@ -487,6 +665,64 @@
         head.appendChild(headCopy);
         head.appendChild(headPills);
 
+        var updateBox = el('div', 'orca-st-update', null, {
+          'data-update-status': 'idle',
+          'data-has-update': '0',
+        });
+        var updateRow = el('div', 'orca-st-update-row');
+        var updateInfo = el('div', 'orca-st-update-info');
+        var versionPill = el('span', 'orca-st-version-pill', 'Orca Prism');
+        var updateStatus = el('span', 'orca-st-update-status', str.statusIdle);
+        updateInfo.appendChild(versionPill);
+        updateInfo.appendChild(updateStatus);
+
+        var updateActions = el('div', 'orca-st-update-actions');
+        var updateAutoBtn = el('button', 'orca-st-update-auto', null, {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': 'true',
+          'data-active': '1',
+          'data-orca-prism-update-auto': '1',
+        });
+        updateAutoBtn.appendChild(el('span', 'orca-st-update-auto-dot', null, { 'aria-hidden': 'true' }));
+        updateAutoBtn.appendChild(el('span', 'orca-st-update-auto-lbl', str.updateAutoLabel));
+
+        var updateCheckBtn = el('button', 'orca-st-update-btn', str.updateCheckBtn, {
+          type: 'button',
+          'data-orca-prism-update-check': '1',
+        });
+        var updateInstallBtn = el('button', 'orca-st-update-install-btn', str.updateInstallBtn, {
+          type: 'button',
+          'data-orca-prism-update-install': '1',
+          'data-visible': '0',
+        });
+        updateInstallBtn.hidden = true;
+
+        updateActions.appendChild(updateAutoBtn);
+        updateActions.appendChild(updateCheckBtn);
+        updateActions.appendChild(updateInstallBtn);
+
+        updateRow.appendChild(updateInfo);
+        updateRow.appendChild(updateActions);
+
+        var updateProgress = el('div', 'orca-st-update-progress', null, { 'data-visible': '0' });
+        var updateProgressFill = el('div', 'orca-st-update-progress-fill');
+        updateProgress.appendChild(updateProgressFill);
+
+        var updateRelease = el('div', 'orca-st-update-release', null, { 'data-visible': '0' });
+        var updateNotes = el('div', 'orca-st-update-notes', '');
+        var updateLink = el('a', 'orca-st-update-link', str.updateLinkLabel, {
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        });
+        updateLink.hidden = true;
+        updateRelease.appendChild(updateNotes);
+        updateRelease.appendChild(updateLink);
+
+        updateBox.appendChild(updateRow);
+        updateBox.appendChild(updateProgress);
+        updateBox.appendChild(updateRelease);
+
         var grid = el('div', 'orca-st-grid', null, {
           role: 'group',
           'aria-label': str.gridLabel,
@@ -511,8 +747,53 @@
         footer.appendChild(feedback);
 
         rootCard.appendChild(head);
+        rootCard.appendChild(updateBox);
         rootCard.appendChild(grid);
         rootCard.appendChild(footer);
+
+        updateCheckHandler = function (ev) {
+          if (destroyed) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          if (onCheckUpdates) {
+            safe(function () {
+              onCheckUpdates();
+            });
+          }
+          refreshUpdateState();
+          notifyStateChange();
+        };
+        updateCheckBtn.addEventListener('click', updateCheckHandler);
+
+        updateInstallHandler = function (ev) {
+          if (destroyed) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          if (onInstallUpdate) {
+            safe(function () {
+              onInstallUpdate();
+            });
+          }
+          refreshUpdateState();
+          notifyStateChange();
+        };
+        updateInstallBtn.addEventListener('click', updateInstallHandler);
+
+        updateAutoHandler = function (ev) {
+          if (destroyed) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          var cur = safe(getUpdateState) || {};
+          var nextEnabled = !(cur.autoCheckUpdates !== false);
+          if (onToggleAutoCheckUpdates) {
+            safe(function () {
+              onToggleAutoCheckUpdates(nextEnabled);
+            });
+          }
+          refreshUpdateState({ ...cur, autoCheckUpdates: nextEnabled });
+          notifyStateChange();
+        };
+        updateAutoBtn.addEventListener('click', updateAutoHandler);
 
         // Single event-delegated click handler on .orca-st-grid
         gridClickHandler = function (ev) {
@@ -594,6 +875,17 @@
         descEl = desc;
         activePillEl = activePill;
         countPillEl = countPill;
+        updateBoxEl = updateBox;
+        versionPillEl = versionPill;
+        updateStatusEl = updateStatus;
+        updateAutoBtnEl = updateAutoBtn;
+        updateCheckBtnEl = updateCheckBtn;
+        updateInstallBtnEl = updateInstallBtn;
+        updateProgressEl = updateProgress;
+        updateProgressFillEl = updateProgressFill;
+        updateReleaseEl = updateRelease;
+        updateNotesEl = updateNotes;
+        updateLinkEl = updateLink;
         gridEl = grid;
         hintEl = hint;
         iconBtnEl = iconBtn;
@@ -633,6 +925,15 @@
       }
     }
 
+    function refreshUpdateState(overrideState) {
+      if (destroyed || !cardEl || !cardEl.isConnected || !updateBoxEl) return;
+      var zh = isZhLocale(doc, win, hostSectionEl);
+      var str = getStrings(zh);
+      runGuardedMut(function () {
+        updateVersionBarInPlace(zh, str, overrideState);
+      });
+    }
+
     function getDebugState() {
       var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
       var mounted = Boolean(cardEl && cardEl.isConnected);
@@ -654,6 +955,7 @@
     return {
       sync: sync,
       refreshTheme: refreshTheme,
+      refreshUpdateState: refreshUpdateState,
       getDebugState: getDebugState,
       dispose: dispose,
     };

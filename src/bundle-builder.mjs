@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig } from './config.mjs';
 import { buildThemeCssVars, resolveActiveTheme } from './theme-resolver.mjs';
+import { getRepoAppVersion } from './updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '..');
@@ -50,6 +51,29 @@ export function readSourceFiles(rootDir = REPO_ROOT) {
 export function buildInjectBundle(userConfig = {}, opts = {}) {
   const rootDir = opts.rootDir || REPO_ROOT;
   const config = mergeConfig(userConfig);
+  const appVersion =
+    typeof opts.appVersion === 'string' && opts.appVersion.trim()
+      ? opts.appVersion.trim()
+      : getRepoAppVersion(rootDir);
+  const initialUpdateState =
+    opts.updateState && typeof opts.updateState === 'object'
+      ? opts.updateState
+      : {
+          schemaVersion: 1,
+          status: 'idle',
+          currentVersion: appVersion,
+          latestVersion: null,
+          hasUpdate: false,
+          notes: '',
+          releaseUrl: '',
+          publishedAt: null,
+          asset: null,
+          checkedAt: null,
+          lastUpdatedAt: null,
+          progress: null,
+          error: null,
+          autoCheckUpdates: config.autoCheckUpdates !== false,
+        };
   const { vendorSources, runtimeSources, css } = readSourceFiles(rootDir);
   const resolved = resolveActiveTheme(config, {
     rootDir,
@@ -67,6 +91,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     .update(css)
     .update(runtimeSources.map((r) => r.code).join('\n'))
     .update(vendorSources.map((v) => v.code).join('\n'))
+    .update(appVersion)
     .digest('hex')
     .slice(0, 16);
 
@@ -95,13 +120,15 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
 
   const parts = [
     '/* Orca Prism Suite — Self-Contained CDP Optical Bundle */',
-    `/* Build Hash: ${hash} (code=${codeHash} theme=${themeHash}) */`,
+    `/* Build Hash: ${hash} (code=${codeHash} theme=${themeHash} app=${appVersion}) */`,
     '(function (globalRoot) {',
     '  "use strict";',
     '  if (typeof window === "undefined" || typeof document === "undefined") return { skipped: "no-dom" };',
     `  const __ORCA_PRISM_BUILD_HASH__ = ${JSON.stringify(hash)};`,
     `  const __ORCA_PRISM_CODE_HASH__ = ${JSON.stringify(codeHash)};`,
     `  const __ORCA_PRISM_THEME_HASH__ = ${JSON.stringify(themeHash)};`,
+    `  const __ORCA_PRISM_APP_VERSION__ = ${JSON.stringify(appVersion)};`,
+    `  const __ORCA_PRISM_UPDATE_STATE__ = ${JSON.stringify(initialUpdateState)};`,
     `  const __ORCA_PRISM_CONFIG__ = ${JSON.stringify(config)};`,
     `  const __ORCA_PRISM_CSS__ = ${JSON.stringify(css)};`,
     `  const __ORCA_PRISM_THEME__ = ${JSON.stringify(resolved.theme)};`,
@@ -139,6 +166,8 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('      themeCssById: __ORCA_PRISM_THEME_CSS_MAP__,');
   parts.push('      codeHash: __ORCA_PRISM_CODE_HASH__,');
   parts.push('      themeHash: __ORCA_PRISM_THEME_HASH__,');
+  parts.push('      appVersion: __ORCA_PRISM_APP_VERSION__,');
+  parts.push('      updateState: __ORCA_PRISM_UPDATE_STATE__,');
   parts.push('    });');
   parts.push('    if (api) {');
   parts.push('      api.__buildHash = __ORCA_PRISM_BUILD_HASH__;');
@@ -170,6 +199,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     hash,
     codeHash,
     themeHash,
+    appVersion,
     config,
     theme: resolved.theme,
     themeCss,
@@ -181,6 +211,20 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     warnings: resolved.warnings,
     script: parts.join('\n'),
   };
+}
+
+export function buildUpdateStateScript(updateState) {
+  return `(function () {
+  "use strict";
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { updated: false, reason: "no-dom" };
+  }
+  const api = window.__orcaPrism;
+  if (!api || typeof api.setUpdateState !== "function" || document.documentElement?.getAttribute("data-orca-prism") !== "on") {
+    return { updated: false, reason: "not-mounted" };
+  }
+  return api.setUpdateState(${JSON.stringify(updateState || null)});
+})();`;
 }
 
 export function buildApplyThemeScript(payload) {
@@ -227,6 +271,9 @@ export function buildRemoveScript() {
   const settingsThemes = document.getElementById("orca-prism-settings-themes");
   if (settingsThemes) settingsThemes.remove();
   document.querySelectorAll('[data-orca-prism-settings-themes]').forEach((n) => n.removeAttribute("data-orca-prism-settings-themes"));
+  document.querySelectorAll('[data-orca-prism-update-check]').forEach((n) => n.removeAttribute("data-orca-prism-update-check"));
+  document.querySelectorAll('[data-orca-prism-update-install]').forEach((n) => n.removeAttribute("data-orca-prism-update-install"));
+  document.querySelectorAll('[data-orca-prism-update-auto]').forEach((n) => n.removeAttribute("data-orca-prism-update-auto"));
   document.querySelectorAll('[data-orca-pb-open]').forEach((n) => n.removeAttribute("data-orca-pb-open"));
   document.querySelectorAll('[id^="orca-prism-usage-"]').forEach((n) => n.remove());
   document.querySelectorAll('[data-orca-prism-owned="1"]').forEach((n) => n.remove());
@@ -306,9 +353,11 @@ export function buildStatusScript() {
   return {
     active,
     version: api?.version || null,
+    appVersion: api?.appVersion || null,
     buildHash: api?.__buildHash || null,
     config: api?.config || null,
     state: api?.state || null,
+    updateState: typeof api?.getUpdateState === "function" ? api.getUpdateState() : null,
   };
 })();`;
 }
