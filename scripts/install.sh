@@ -112,39 +112,29 @@ else
   ICON_SRC="$REPO_ROOT/assets/icon.png"
 fi
 
-echo "==> Building lossless wrapper app: $APP_BUNDLE (icon: $(basename "$ICON_SRC"))"
-mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-cp "$REPO_ROOT/launcher/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
-cp "$REPO_ROOT/launcher/launch.sh" "$APP_BUNDLE/Contents/MacOS/launch"
-chmod +x "$APP_BUNDLE/Contents/MacOS/launch"
-plutil -lint "$APP_BUNDLE/Contents/Info.plist" >/dev/null
+echo "==> Building self-contained wrapper app: $APP_BUNDLE (icon: $(basename "$ICON_SRC"))"
+bash "$SCRIPT_DIR/build-app-bundle.sh" \
+  --dest "$APP_BUNDLE" \
+  --icon "$ICON_SRC" \
+  --repo-root "$REPO_ROOT"
 
-if [ -f "$ICON_SRC" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
-  TMP_ICON_DIR="$(mktemp -d)"
-  trap 'rm -rf "$TMP_ICON_DIR"' EXIT
-  ICONSET="$TMP_ICON_DIR/AppIcon.iconset"
-  mkdir -p "$ICONSET"
-  for sz in 16 32 128 256 512; do
-    sips -z "$sz" "$sz" "$ICON_SRC" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
-    sz2=$((sz * 2))
-    sips -z "$sz2" "$sz2" "$ICON_SRC" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
-  done
-  iconutil -c icns "$ICONSET" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
-  rm -rf "$TMP_ICON_DIR"
-  trap - EXIT
+if [ -f "$APP_BUNDLE/Contents/Resources/runtime/VERSION" ]; then
+  cp "$APP_BUNDLE/Contents/Resources/runtime/VERSION" "$APP_SUPPORT_DIR/.runtime-version"
 fi
 
 echo "==> Generating LaunchAgent plist: $PLIST_DEST"
 mkdir -p "$LAUNCH_AGENTS_DIR"
 "$NODE_BIN" -e '
 const fs = require("fs");
-const [tpl, dest, nodeBin, appDir] = process.argv.slice(1);
+const [tpl, dest, nodeBin, appDir, appBundle] = process.argv.slice(1);
 const xmlEsc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const content = fs.readFileSync(tpl, "utf8")
+  .replace(/^[ \t]*<!-- __ELECTRON_RUN_AS_NODE_ENV__ -->\r?\n?/m, "")
   .replaceAll("__NODE_BIN__", xmlEsc(nodeBin))
-  .replaceAll("__APP_SUPPORT_DIR__", xmlEsc(appDir));
+  .replaceAll("__APP_SUPPORT_DIR__", xmlEsc(appDir))
+  .replaceAll("__APP_BUNDLE_PATH__", xmlEsc(appBundle));
 fs.writeFileSync(dest, content, "utf8");
-' "$REPO_ROOT/launcher/$PLIST_LABEL.plist" "$PLIST_DEST" "$NODE_BIN" "$APP_SUPPORT_DIR"
+' "$REPO_ROOT/launcher/$PLIST_LABEL.plist" "$PLIST_DEST" "$NODE_BIN" "$APP_SUPPORT_DIR" "$APP_BUNDLE"
 
 plutil -lint "$PLIST_DEST" >/dev/null
 

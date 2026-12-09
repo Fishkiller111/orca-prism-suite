@@ -100,11 +100,40 @@ export function syncExportedThemeIcons({ catalogEntries = [], activeThemeId = 'o
   };
 }
 
-function getDefaultWrapperBundlePath() {
-  const appsDir = process.env.ORCA_PRISM_APP_DIR
-    ? path.resolve(process.env.ORCA_PRISM_APP_DIR)
-    : path.join(os.homedir(), 'Applications');
-  return path.join(appsDir, 'Orca Prism.app');
+function isDirWritable(dirPath) {
+  try {
+    if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) return false;
+    fs.accessSync(dirPath, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getDefaultWrapperBundlePath({
+  env = process.env,
+  homeDir = os.homedir(),
+  systemApplicationsDir = '/Applications',
+} = {}) {
+  const explicitBundle = typeof env?.ORCA_PRISM_APP_BUNDLE === 'string' ? env.ORCA_PRISM_APP_BUNDLE.trim() : '';
+  if (explicitBundle) {
+    const resolvedBundle = path.resolve(explicitBundle);
+    if (isDirWritable(path.join(resolvedBundle, 'Contents', 'Resources'))) {
+      return resolvedBundle;
+    }
+  }
+
+  const explicitDir = typeof env?.ORCA_PRISM_APP_DIR === 'string' ? env.ORCA_PRISM_APP_DIR.trim() : '';
+  if (explicitDir) {
+    return path.join(path.resolve(explicitDir), 'Orca Prism.app');
+  }
+
+  const systemBundle = path.join(systemApplicationsDir, 'Orca Prism.app');
+  if (isDirWritable(path.join(systemBundle, 'Contents', 'Resources'))) {
+    return systemBundle;
+  }
+
+  return path.join(homeDir, 'Applications', 'Orca Prism.app');
 }
 
 export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
@@ -160,6 +189,14 @@ export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
 
       fs.copyFileSync(builtIcns, tmpResourcesIcns);
       fs.renameSync(tmpResourcesIcns, icnsPath);
+
+      if (fs.existsSync(path.join(targetBundle, 'Contents', '_CodeSignature'))) {
+        try {
+          await execFileAsync('codesign', ['--force', '--deep', '--sign', '-', targetBundle], {
+            timeout: 10000,
+          });
+        } catch {}
+      }
 
       try {
         const now = new Date();

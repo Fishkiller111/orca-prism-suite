@@ -69,7 +69,11 @@ import {
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
-import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
+import {
+  getDefaultWrapperBundlePath,
+  syncExportedThemeIcons,
+  syncWrapperAppIcon,
+} from '../src/app-icon-sync.mjs';
 import { acquireDaemonLock, startWatchDaemon } from '../src/daemon.mjs';
 
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
@@ -229,7 +233,23 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     assert.equal(fs.existsSync(path.join(appBundle, 'Contents', 'MacOS', 'launch')), true);
     assert.equal(fs.existsSync(path.join(appBundle, 'Contents', 'Info.plist')), true);
     assert.equal(fs.existsSync(path.join(appBundle, 'Contents', 'Resources', 'AppIcon.icns')), true);
+    const embeddedRuntime = path.join(appBundle, 'Contents', 'Resources', 'runtime');
+    for (const rel of [
+      'VERSION',
+      'bin/orca-prism.mjs',
+      'src/themes/vampire.json',
+      'src/themes/assets/icons/vampire.png',
+      'vendor/obsidian-prism/vial-core.js',
+      'launcher/io.fishkiller.orca-prism.plist',
+      'assets/icon.png',
+      'package.json',
+      'LICENSE',
+      'NOTICE',
+    ]) {
+      assert.equal(fs.existsSync(path.join(embeddedRuntime, rel)), true, `install.sh bundle runtime must include ${rel}`);
+    }
     assert.equal(fs.existsSync(plistPath), true);
+    assert.ok(fs.readFileSync(plistPath, 'utf8').includes('ORCA_PRISM_APP_BUNDLE'), 'plist must pass ORCA_PRISM_APP_BUNDLE');
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true, 'install.sh must copy built-in vampire.json');
     assert.equal(
@@ -3104,4 +3124,300 @@ test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveSc
   assert.equal(testBtn.getAttribute('data-orca-fx-hover'), null);
   assert.equal(testBtn.style.getPropertyValue('--orca-mx'), '');
   assert.equal(testBtn.style.getPropertyValue('--orca-my'), '');
+});
+
+test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves config.json & themes/ across version bump', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-bootstrap-'));
+  try {
+    const fakeHome = path.join(tmpDir, 'home');
+    const appsDir = path.join(tmpDir, 'dist-apps');
+    const mockOrcaApp = path.join(tmpDir, 'MockOrca.app');
+    fs.mkdirSync(fakeHome, { recursive: true });
+    fs.mkdirSync(appsDir, { recursive: true });
+    fs.mkdirSync(path.join(mockOrcaApp, 'Contents', 'MacOS'), { recursive: true });
+
+    // Build standalone self-contained Orca Prism.app via build-dmg.sh --app-only
+    execFileSync(
+      'bash',
+      [path.join(REPO_ROOT, 'scripts', 'build-dmg.sh'), '--app-only', '--out', path.join(appsDir, 'unused.dmg')],
+      { stdio: 'pipe' }
+    );
+
+    const appBundle = path.join(appsDir, 'Orca Prism.app');
+    const launchBin = path.join(appBundle, 'Contents', 'MacOS', 'launch');
+    const embeddedVersionFile = path.join(appBundle, 'Contents', 'Resources', 'runtime', 'VERSION');
+    const embeddedVersion = fs.readFileSync(embeddedVersionFile, 'utf8').trim();
+    assert.ok(embeddedVersion.length > 0, 'embedded VERSION must be non-empty');
+
+    const bootEnv = {
+      ...process.env,
+      HOME: fakeHome,
+      ORCA_PRISM_TARGET_APP: mockOrcaApp,
+      ORCA_PRISM_NODE_BIN: process.execPath,
+      ORCA_PRISM_BOOTSTRAP_ONLY: '1',
+      ORCA_PRISM_NO_LAUNCHCTL: '1',
+    };
+    delete bootEnv.ORCA_PRISM_APP_SUPPORT;
+    delete bootEnv.ORCA_PRISM_LAUNCH_AGENTS_DIR;
+    delete bootEnv.ORCA_PRISM_APP_DIR;
+    delete bootEnv.ORCA_PRISM_APP_BUNDLE;
+
+    // 1. First cold boot against fresh isolated HOME
+    execFileSync('/bin/sh', [launchBin], { env: bootEnv, stdio: 'pipe' });
+
+    const appSupport = path.join(fakeHome, 'Library', 'Application Support', 'orca-prism');
+    const plistPath = path.join(fakeHome, 'Library', 'LaunchAgents', 'io.fishkiller.orca-prism.plist');
+    const configPath = path.join(appSupport, 'config.json');
+
+    assert.equal(fs.existsSync(path.join(appSupport, 'bin', 'orca-prism.mjs')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'vendor', 'obsidian-prism', 'vial-core.js')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true);
+    assert.equal(fs.existsSync(configPath), true);
+    assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), embeddedVersion);
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+      assert.equal(fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)), true);
+    }
+    assert.equal(
+      fs.readFileSync(path.join(appSupport, 'icons', 'current.png')).equals(
+        fs.readFileSync(path.join(appSupport, 'icons', 'obsidian.png'))
+      ),
+      true
+    );
+
+    // Verify plutil -lint and plist contents
+    execFileSync('plutil', ['-lint', plistPath], { stdio: 'pipe' });
+    const plistXml1 = fs.readFileSync(plistPath, 'utf8');
+    assert.ok(plistXml1.includes(appSupport), 'plist must point to isolated HOME appSupport');
+    assert.ok(plistXml1.includes(appBundle), 'plist must include ORCA_PRISM_APP_BUNDLE');
+    assert.equal(plistXml1.includes('ELECTRON_RUN_AS_NODE'), false, 'default node mode must omit ELECTRON_RUN_AS_NODE');
+
+    // 2. Customize config.json and themes/, bump embedded VERSION, and re-run launch.sh
+    fs.writeFileSync(configPath, JSON.stringify({ theme: 'vampire', mascot: 'dual' }, null, 2), 'utf8');
+    const customThemePath = path.join(appSupport, 'themes', 'user-neon.json');
+    fs.writeFileSync(customThemePath, JSON.stringify({ id: 'user-neon', mode: 'dark' }), 'utf8');
+    const bumpedVersion = `${embeddedVersion}-upgrade-test`;
+    fs.writeFileSync(embeddedVersionFile, `${bumpedVersion}\n`, 'utf8');
+
+    execFileSync('/bin/sh', [launchBin], { env: bootEnv, stdio: 'pipe' });
+
+    assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), bumpedVersion);
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).theme, 'vampire', 'upgrade must preserve config.json');
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).mascot, 'dual', 'upgrade must preserve user keys');
+    assert.equal(fs.existsSync(customThemePath), true, 'upgrade must preserve user themes/');
+    assert.equal(
+      fs.readFileSync(path.join(appSupport, 'icons', 'current.png')).equals(
+        fs.readFileSync(path.join(appSupport, 'icons', 'vampire.png'))
+      ),
+      true,
+      'upgrade must keep current.png synced with configured theme'
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('launch.sh falls back to Orca.app ELECTRON_RUN_AS_NODE=1 when system node is unavailable', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-electron-fallback-'));
+  try {
+    const fakeHome = path.join(tmpDir, 'home');
+    const appsDir = path.join(tmpDir, 'apps');
+    const mockOrcaApp = path.join(tmpDir, 'Orca.app');
+    const mockOrcaExec = path.join(mockOrcaApp, 'Contents', 'MacOS', 'Orca');
+    fs.mkdirSync(fakeHome, { recursive: true });
+    fs.mkdirSync(appsDir, { recursive: true });
+    fs.mkdirSync(path.dirname(mockOrcaExec), { recursive: true });
+
+    // Mock Orca binary that only acts as Node when ELECTRON_RUN_AS_NODE=1
+    fs.writeFileSync(
+      mockOrcaExec,
+      `#!/bin/sh
+if [ "\${ELECTRON_RUN_AS_NODE:-0}" = "1" ]; then
+  exec ${JSON.stringify(process.execPath)} "$@"
+fi
+exit 1
+`,
+      'utf8'
+    );
+    fs.chmodSync(mockOrcaExec, 0o755);
+
+    const appBundle = path.join(appsDir, 'Orca Prism.app');
+    execFileSync(
+      'bash',
+      [path.join(REPO_ROOT, 'scripts', 'build-app-bundle.sh'), '--dest', appBundle],
+      { stdio: 'pipe' }
+    );
+
+    const env = {
+      ...process.env,
+      HOME: fakeHome,
+      ORCA_PRISM_TARGET_APP: mockOrcaApp,
+      ORCA_PRISM_SKIP_SYSTEM_NODE: '1',
+      ORCA_PRISM_BOOTSTRAP_ONLY: '1',
+      ORCA_PRISM_NO_LAUNCHCTL: '1',
+    };
+    delete env.ORCA_PRISM_NODE_BIN;
+    delete env.ORCA_PRISM_APP_SUPPORT;
+    delete env.ORCA_PRISM_LAUNCH_AGENTS_DIR;
+
+    execFileSync('/bin/sh', [path.join(appBundle, 'Contents', 'MacOS', 'launch')], { env, stdio: 'pipe' });
+
+    const plistPath = path.join(fakeHome, 'Library', 'LaunchAgents', 'io.fishkiller.orca-prism.plist');
+    execFileSync('plutil', ['-lint', plistPath], { stdio: 'pipe' });
+    const plistXml = fs.readFileSync(plistPath, 'utf8');
+    assert.ok(plistXml.includes(`<string>${mockOrcaExec}</string>`), 'ProgramArguments[0] must use Orca executable');
+    assert.ok(
+      /<key>ELECTRON_RUN_AS_NODE<\/key>\s*<string>1<\/string>/.test(plistXml),
+      'plist must inject ELECTRON_RUN_AS_NODE=1 in fallback mode'
+    );
+    assert.ok(plistXml.includes(`<string>${appBundle}</string>`), 'plist must pass ORCA_PRISM_APP_BUNDLE');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('scripts/build-dmg.sh builds a valid mountable .dmg with self-contained app, Applications symlink, uninstaller, and guide', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-dmg-'));
+  const dmgPath = path.join(tmpDir, 'test-orca-prism.dmg');
+  const mountDir = path.join(tmpDir, 'mnt');
+  let attached = false;
+  try {
+    fs.mkdirSync(mountDir, { recursive: true });
+    execFileSync(
+      'bash',
+      [path.join(REPO_ROOT, 'scripts', 'build-dmg.sh'), '--out', dmgPath, '--version', '1.2.3'],
+      { stdio: 'pipe' }
+    );
+    assert.equal(fs.existsSync(dmgPath), true, 'build-dmg.sh must produce output .dmg');
+
+    execFileSync('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mountDir, dmgPath], {
+      stdio: 'pipe',
+    });
+    attached = true;
+
+    const dmgApp = path.join(mountDir, 'Orca Prism.app');
+    const appsLink = path.join(mountDir, 'Applications');
+    const uninstaller = path.join(mountDir, '卸载 Orca Prism.command');
+    const guideTxt = path.join(mountDir, '使用说明.txt');
+
+    assert.equal(fs.existsSync(path.join(dmgApp, 'Contents', 'Resources', 'runtime', 'bin', 'orca-prism.mjs')), true);
+    assert.equal(fs.existsSync(path.join(dmgApp, 'Contents', 'Resources', 'runtime', 'VERSION')), true);
+    assert.equal(fs.existsSync(path.join(dmgApp, 'Contents', 'Resources', 'AppIcon.icns')), true);
+    execFileSync('plutil', ['-lint', path.join(dmgApp, 'Contents', 'Info.plist')], { stdio: 'pipe' });
+    assert.equal(fs.lstatSync(appsLink).isSymbolicLink(), true, 'Applications entry must be a symlink');
+    assert.equal(fs.readlinkSync(appsLink), '/Applications');
+    assert.equal(fs.existsSync(uninstaller), true);
+    assert.ok((fs.statSync(uninstaller).mode & 0o111) !== 0, '卸载 Orca Prism.command must be executable');
+    assert.equal(fs.existsSync(guideTxt), true);
+    assert.ok(fs.readFileSync(guideTxt, 'utf8').includes('Settings → 外观'));
+
+    // Also verify the packaged uninstaller cleanly removes isolated artifacts when invoked with --yes
+    const uninstallHome = path.join(tmpDir, 'u-home');
+    const uninstallApps = path.join(tmpDir, 'u-apps');
+    const uninstallSupport = path.join(uninstallHome, 'Library', 'Application Support', 'orca-prism');
+    const uninstallAgents = path.join(uninstallHome, 'Library', 'LaunchAgents');
+    fs.mkdirSync(uninstallSupport, { recursive: true });
+    fs.mkdirSync(uninstallAgents, { recursive: true });
+    fs.mkdirSync(path.join(uninstallApps, 'Orca Prism.app'), { recursive: true });
+    fs.writeFileSync(path.join(uninstallAgents, 'io.fishkiller.orca-prism.plist'), '<plist/>', 'utf8');
+
+    execFileSync('bash', [uninstaller, '--yes'], {
+      env: {
+        ...process.env,
+        HOME: uninstallHome,
+        ORCA_PRISM_APP_SUPPORT: uninstallSupport,
+        ORCA_PRISM_LAUNCH_AGENTS_DIR: uninstallAgents,
+        ORCA_PRISM_APP_DIR: uninstallApps,
+        ORCA_PRISM_NO_LAUNCHCTL: '1',
+      },
+      stdio: 'pipe',
+    });
+    assert.equal(fs.existsSync(uninstallSupport), false);
+    assert.equal(fs.existsSync(path.join(uninstallAgents, 'io.fishkiller.orca-prism.plist')), false);
+    assert.equal(fs.existsSync(path.join(uninstallApps, 'Orca Prism.app')), false);
+  } finally {
+    if (attached) {
+      try {
+        execFileSync('hdiutil', ['detach', mountDir, '-force'], { stdio: 'pipe' });
+      } catch {}
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIcon.icns via env var', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-bundle-res-'));
+  try {
+    const fakeHome = path.join(tmpDir, 'home');
+    const sysApps = path.join(tmpDir, 'sysApps');
+    const explicitDir = path.join(tmpDir, 'explicitDir');
+    const explicitBundle = path.join(tmpDir, 'customPlace', 'Orca Prism.app');
+    const readonlyBundle = path.join(tmpDir, 'readonlyPlace', 'Orca Prism.app');
+
+    fs.mkdirSync(path.join(explicitBundle, 'Contents', 'Resources'), { recursive: true });
+    fs.mkdirSync(path.join(readonlyBundle, 'Contents', 'Resources'), { recursive: true });
+    fs.mkdirSync(path.join(sysApps, 'Orca Prism.app', 'Contents', 'Resources'), { recursive: true });
+    fs.chmodSync(path.join(readonlyBundle, 'Contents', 'Resources'), 0o555);
+
+    // 1. Writable ORCA_PRISM_APP_BUNDLE wins first
+    assert.equal(
+      getDefaultWrapperBundlePath({
+        env: { ORCA_PRISM_APP_BUNDLE: explicitBundle, ORCA_PRISM_APP_DIR: explicitDir },
+        homeDir: fakeHome,
+        systemApplicationsDir: sysApps,
+      }),
+      explicitBundle
+    );
+
+    // 2. Non-writable ORCA_PRISM_APP_BUNDLE falls back to ORCA_PRISM_APP_DIR
+    assert.equal(
+      getDefaultWrapperBundlePath({
+        env: { ORCA_PRISM_APP_BUNDLE: readonlyBundle, ORCA_PRISM_APP_DIR: explicitDir },
+        homeDir: fakeHome,
+        systemApplicationsDir: sysApps,
+      }),
+      path.join(explicitDir, 'Orca Prism.app')
+    );
+
+    // 3. Writable /Applications/Orca Prism.app wins over $HOME/Applications
+    assert.equal(
+      getDefaultWrapperBundlePath({
+        env: {},
+        homeDir: fakeHome,
+        systemApplicationsDir: sysApps,
+      }),
+      path.join(sysApps, 'Orca Prism.app')
+    );
+
+    // 4. Default fallback to $HOME/Applications/Orca Prism.app
+    assert.equal(
+      getDefaultWrapperBundlePath({
+        env: {},
+        homeDir: fakeHome,
+        systemApplicationsDir: path.join(tmpDir, 'nonexistentSysApps'),
+      }),
+      path.join(fakeHome, 'Applications', 'Orca Prism.app')
+    );
+
+    // End-to-end syncWrapperAppIcon honoring process.env.ORCA_PRISM_APP_BUNDLE
+    const prevBundleEnv = process.env.ORCA_PRISM_APP_BUNDLE;
+    process.env.ORCA_PRISM_APP_BUNDLE = explicitBundle;
+    try {
+      const iconRes = await syncWrapperAppIcon({
+        iconPngPath: path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'vampire.png'),
+      });
+      assert.equal(iconRes.ok, true);
+      assert.equal(iconRes.updated, true);
+      assert.equal(iconRes.icnsPath, path.join(explicitBundle, 'Contents', 'Resources', 'AppIcon.icns'));
+      assert.equal(fs.existsSync(iconRes.icnsPath), true);
+    } finally {
+      if (prevBundleEnv === undefined) delete process.env.ORCA_PRISM_APP_BUNDLE;
+      else process.env.ORCA_PRISM_APP_BUNDLE = prevBundleEnv;
+    }
+  } finally {
+    try {
+      fs.chmodSync(path.join(tmpDir, 'readonlyPlace', 'Orca Prism.app', 'Contents', 'Resources'), 0o755);
+    } catch {}
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

@@ -41,7 +41,28 @@ Requires **Node.js >= 22** and **Orca** installed at `/Applications/Orca.app`.
 
 Then open **`~/Applications/Orca Prism.app`** (or restart Orca with `--remote-debugging-port=0`).
 
-## Installing on Another Mac
+## Distributing to Another Mac (`.dmg` & Self-Contained `.app`)
+
+`Orca Prism.app` is a **fully self-contained macOS app bundle** with its runtime (`bin/`, `src/`, `vendor/`), theme assets, LaunchAgent template, and `VERSION` stamp embedded inside `Contents/Resources/runtime/`. It requires zero terminal commands on the target Mac and automatically falls back to Orca's built-in Electron Node 24 runtime (`ELECTRON_RUN_AS_NODE=1`) if Node.js >= 22 is not installed.
+
+Build a distributable `.dmg` installer (pure macOS `hdiutil`, `sips`, `iconutil`, `codesign`):
+
+```bash
+npm run build:dmg
+# Output: dist/Orca-Prism-macOS.dmg
+```
+
+Options:
+- `bash scripts/build-dmg.sh --out /path/to/Orca-Prism.dmg` — custom `.dmg` output path
+- `bash scripts/build-dmg.sh --app-only` — build standalone `dist/Orca Prism.app` without creating a `.dmg`
+
+On the target Mac:
+1. Open `Orca-Prism-macOS.dmg` and drag **`Orca Prism.app`** into **`Applications`** (or copy it to `~/Applications`).
+2. Double-click **`Orca Prism.app`**. On first launch it automatically syncs the runtime into `~/Library/Application Support/orca-prism/` (preserving any existing `config.json` and `themes/`), configures and loads the `io.fishkiller.orca-prism` LaunchAgent, and launches Orca with `--remote-debugging-port=0`.
+   - If macOS Gatekeeper warns about an unverified developer on a new Mac, right-click `Orca Prism.app` → **Open**, or run `xattr -cr "/Applications/Orca Prism.app"`.
+3. Use **`卸载 Orca Prism.command`** inside the `.dmg` anytime for clean bilingual uninstallation (`/Applications/Orca.app` is never modified).
+
+## Installing from Source on Another Mac
 
 1. Transfer the repository via git or tarball:
    ```bash

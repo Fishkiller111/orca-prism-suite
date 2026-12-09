@@ -14,6 +14,9 @@
   <dict>
     <key>ORCA_PRISM_HOME</key>
     <string>__APP_SUPPORT_DIR__</string>
+    <key>ORCA_PRISM_APP_BUNDLE</key>
+    <string>__APP_BUNDLE_PATH__</string>
+    <!-- __ELECTRON_RUN_AS_NODE_ENV__ -->
   </dict>
   <key>RunAtLoad</key>
   <true/>
