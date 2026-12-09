@@ -167,8 +167,6 @@ export function normalizeUpdateState(raw, defaults = {}) {
     'error',
   ]);
   return {
-    ...base,
-    ...src,
     schemaVersion: 1,
     status: validStatuses.has(src.status) ? src.status : base.status,
     currentVersion:
@@ -888,8 +886,8 @@ export async function checkForUpdates({
     if (persist) writeUpdateState(effectiveSupportDir, nextState);
     onStateChange?.(nextState);
     return {
-      ok: true,
       ...nextState,
+      ok: true,
       manifest,
     };
   } catch (err) {
@@ -909,8 +907,8 @@ export async function checkForUpdates({
     if (persist) writeUpdateState(effectiveSupportDir, errState);
     onStateChange?.(errState);
     return {
-      ok: false,
       ...errState,
+      ok: false,
       manifest: null,
     };
   }

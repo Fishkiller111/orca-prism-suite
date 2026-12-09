@@ -67,6 +67,7 @@ import {
   resolveTargetAppBundles,
   validateArchiveEntryPaths,
   validateFeedUrl,
+  writeUpdateState,
 } from '../src/updater.mjs';
 import { CdpSession, isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
 import {
@@ -4101,4 +4102,118 @@ test('bundle-builder & runtime expose appVersion, updateState, and Settings Appe
   assert.ok(bundle.script.includes('data-orca-prism-update-check'));
   assert.ok(bundle.script.includes('data-orca-prism-update-install'));
   assert.ok(bundle.script.includes('data-orca-prism-update-auto'));
+});
+
+test('updater state normalization strips transient ok/manifest keys so failed checks never poison subsequent checks', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-upd-state-'));
+  try {
+    const appSupportDir = path.join(tmpDir, 'support');
+    fs.mkdirSync(appSupportDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(appSupportDir, 'package.json'),
+      JSON.stringify({ name: 'orca-prism-suite', version: '1.1.0' }),
+      'utf8'
+    );
+
+    const feedUrl = 'https://example.invalid/releases/latest.json';
+    const offlineFetch = async () => ({
+      ok: false,
+      status: 404,
+      url: feedUrl,
+      text: async () => 'Not Found',
+    });
+
+    const failResult = await checkForUpdates({
+      config: { updateFeedUrl: feedUrl, autoCheckUpdates: true },
+      appSupportDir,
+      currentVersion: '1.1.0',
+      fetchImpl: offlineFetch,
+    });
+    assert.equal(failResult.ok, false);
+    assert.equal(failResult.status, 'error');
+    assert.equal(failResult.manifest, null);
+
+    const stateFilePath = path.join(appSupportDir, 'update-state.json');
+    const persistedAfterFail = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+    assert.equal('ok' in persistedAfterFail, false, 'update-state.json must not persist transient ok key');
+    assert.equal('manifest' in persistedAfterFail, false, 'update-state.json must not persist transient manifest key');
+
+    // Even if daemon/caller spreads failResult directly into writeUpdateState(), transient keys must be stripped
+    const writtenState = writeUpdateState(appSupportDir, { ...failResult, extraJunk: 'should-not-persist' });
+    assert.equal('ok' in writtenState, false);
+    assert.equal('manifest' in writtenState, false);
+    assert.equal('extraJunk' in writtenState, false);
+
+    const persistedAfterSpread = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+    assert.equal('ok' in persistedAfterSpread, false);
+    assert.equal('manifest' in persistedAfterSpread, false);
+    assert.equal('extraJunk' in persistedAfterSpread, false);
+
+    // Subsequent up-to-date check must return ok: true, status: 'up-to-date', error: null
+    const upToDateFetch = async () => ({
+      ok: true,
+      status: 200,
+      url: feedUrl,
+      text: async () =>
+        JSON.stringify({
+          schemaVersion: 1,
+          version: '1.1.0',
+          tag: 'v1.1.0',
+          notes: 'Up to date',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.1.0',
+          assets: {},
+        }),
+    });
+    const upToDateResult = await checkForUpdates({
+      config: { updateFeedUrl: feedUrl, autoCheckUpdates: true },
+      appSupportDir,
+      currentVersion: '1.1.0',
+      fetchImpl: upToDateFetch,
+    });
+    assert.equal(upToDateResult.ok, true);
+    assert.equal(upToDateResult.status, 'up-to-date');
+    assert.equal(upToDateResult.hasUpdate, false);
+    assert.equal(upToDateResult.error, null);
+    assert.equal(upToDateResult.manifest?.version, '1.1.0');
+
+    // Subsequent check finding a newer version must return ok: true, status: 'available', error: null
+    const availableFetch = async () => ({
+      ok: true,
+      status: 200,
+      url: feedUrl,
+      text: async () =>
+        JSON.stringify({
+          schemaVersion: 1,
+          version: '1.2.0',
+          tag: 'v1.2.0',
+          notes: 'New release',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.2.0',
+          assets: {
+            macosAppZip: {
+              name: 'Orca-Prism-macOS-app.zip',
+              url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v1.2.0/Orca-Prism-macOS-app.zip',
+              sha256: 'b'.repeat(64),
+              size: 1234,
+            },
+          },
+        }),
+    });
+    const availableResult = await checkForUpdates({
+      config: { updateFeedUrl: feedUrl, autoCheckUpdates: true },
+      appSupportDir,
+      currentVersion: '1.1.0',
+      fetchImpl: availableFetch,
+    });
+    assert.equal(availableResult.ok, true);
+    assert.equal(availableResult.status, 'available');
+    assert.equal(availableResult.hasUpdate, true);
+    assert.equal(availableResult.error, null);
+    assert.equal(availableResult.manifest?.version, '1.2.0');
+
+    const persistedAfterSuccess = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+    assert.equal('ok' in persistedAfterSuccess, false);
+    assert.equal('manifest' in persistedAfterSuccess, false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
