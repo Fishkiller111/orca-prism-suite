@@ -141,9 +141,67 @@ function samplePngRegionRgb(pngObj, x0Frac, y0Frac, x1Frac, y1Frac) {
   };
 }
 
+function measurePngLocalContrast(pngObj, x0Frac, y0Frac, x1Frac, y1Frac) {
+  const { width, height, rgba } = pngObj;
+  const x0 = Math.max(0, Math.floor(width * x0Frac));
+  const x1 = Math.min(width - 3, Math.floor(width * x1Frac));
+  const y0 = Math.max(0, Math.floor(height * y0Frac));
+  const y1 = Math.min(height - 3, Math.floor(height * y1Frac));
+  let maxLocalStep = 0;
+  let contrastingEdges = 0;
+  let minLuma = 255;
+  let maxLuma = 0;
+  let samples = 0;
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = x0; x <= x1; x += 2) {
+      const i0 = (y * width + x) * 4;
+      const iR = (y * width + (x + 2)) * 4;
+      const iD = ((y + 2) * width + x) * 4;
+      const l0 = 0.2126 * rgba[i0] + 0.7152 * rgba[i0 + 1] + 0.0722 * rgba[i0 + 2];
+      const lR = 0.2126 * rgba[iR] + 0.7152 * rgba[iR + 1] + 0.0722 * rgba[iR + 2];
+      const lD = 0.2126 * rgba[iD] + 0.7152 * rgba[iD + 1] + 0.0722 * rgba[iD + 2];
+      const step = Math.max(Math.abs(l0 - lR), Math.abs(l0 - lD));
+      if (step > maxLocalStep) maxLocalStep = step;
+      if (step >= 2.0) contrastingEdges += 1;
+      if (l0 < minLuma) minLuma = l0;
+      if (l0 > maxLuma) maxLuma = l0;
+      samples += 1;
+    }
+  }
+  return { maxLocalStep, contrastingEdges, lumaRange: maxLuma - minLuma, samples };
+}
+
+function diffPngRegion(pngA, pngB, x0Frac, y0Frac, x1Frac, y1Frac) {
+  const width = Math.min(pngA.width, pngB.width);
+  const height = Math.min(pngA.height, pngB.height);
+  const x0 = Math.max(0, Math.floor(width * x0Frac));
+  const x1 = Math.min(width - 1, Math.floor(width * x1Frac));
+  const y0 = Math.max(0, Math.floor(height * y0Frac));
+  const y1 = Math.min(height - 1, Math.floor(height * y1Frac));
+  let changedPixels = 0;
+  let maxChannelDiff = 0;
+  let sumDiff = 0;
+  let samples = 0;
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = x0; x <= x1; x += 2) {
+      const idx = (y * width + x) * 4;
+      const dr = Math.abs(pngA.rgba[idx] - pngB.rgba[idx]);
+      const dg = Math.abs(pngA.rgba[idx + 1] - pngB.rgba[idx + 1]);
+      const db = Math.abs(pngA.rgba[idx + 2] - pngB.rgba[idx + 2]);
+      const maxCh = Math.max(dr, dg, db);
+      const total = dr + dg + db;
+      if (maxCh > maxChannelDiff) maxChannelDiff = maxCh;
+      if (total >= 5) changedPixels += 1;
+      sumDiff += total;
+      samples += 1;
+    }
+  }
+  return { changedPixels, maxChannelDiff, meanDiff: sumDiff / Math.max(1, samples), samples };
+}
+
 function buildOrcaFixtureHtml() {
   return `<!doctype html>
-<html lang="zh-CN" class="native-shell dark" data-native-chat-scheme="dark" style="--background: #0B0B0E; --chat-pane: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-canvas: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-user-message: #171E2E;">
+<html lang="zh-CN" class="native-shell dark" data-native-chat-scheme="dark" data-plugin-app-theme="" style="--tab-bar: #0D0F14; --card: #12141A; --app-canvas: var(--tab-bar, var(--card)); --tab-active-base: var(--tab-bar, var(--card)); --background: #0B0B0E; --chat-pane: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-canvas: color-mix(in srgb, #F2F2F5 5%, #0B0B0E); --chat-user-message: #171E2E;">
 <head>
   <meta charset="UTF-8" />
   <title>Orca</title>
@@ -191,9 +249,21 @@ function buildOrcaFixtureHtml() {
     }
     .wt-name { font-weight: 600; font-size: 13px; color: #f2f2f5; }
     .wt-sub { font-size: 11px; color: #8a8a98; margin-top: 3px; }
-    [data-shell-card] {
+    [data-app-page-column] {
+      display: flex; flex-direction: column; min-width: 0; height: 100%;
+      background: #0D0F14;
+    }
+    [data-shell-card],
+    .app-shell-frame[data-shell-card] {
       display: flex; flex-direction: column; min-width: 0; height: 100%;
       background: #101116;
+    }
+    [data-workspace-shell-content] {
+      position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0;
+    }
+    [data-shell-card] [data-workspace-shell-content]::before {
+      content: ""; position: absolute; inset: 0; z-index: -1;
+      background-color: var(--background);
     }
     [data-tab-group-strip-id] {
       height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 16px;
@@ -216,10 +286,44 @@ function buildOrcaFixtureHtml() {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
       background: #101116; position: relative;
     }
+    .tab-group-canvas {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background-color: var(--app-canvas);
+    }
+    [data-shell-card] .tab-group-canvas {
+      background-color: var(--tab-active-base);
+    }
+    [data-workspace-surface-id],
+    [data-retained-pane-host],
+    [data-pane-card] {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background: #0D0F14;
+    }
     [data-terminal-workbench-container] {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
       background: #101116; position: relative;
     }
+    [data-terminal-chat-pane] {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+    }
+    [data-terminal-chat-pane]:is([data-pane-zoomed], :not(.has-multiple-panes)) {
+      background: #0B0B0E;
+    }
+    [data-terminal-chat-pane]:not([data-pane-zoomed]) .pane:has(> .native-chat-pane-shell) {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background: #0B0B0E;
+    }
+    [data-terminal-chat-pane] .native-chat-pane-shell {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background-color: #0B0B0E;
+    }
+    /* Native Orca transparency ONLY fires when [data-window-material] or [data-theme-background] is on :root */
+    :root:is([data-window-material], [data-theme-background]) .app-shell-frame[data-shell-card] { background-color: rgba(0, 0, 0, 0); }
+    :root:is([data-window-material], [data-theme-background]) [data-shell-card] [data-workspace-shell-content]::before { background-color: rgba(0, 0, 0, 0); }
+    :root:is([data-window-material], [data-theme-background]) .tab-group-canvas { background-color: rgba(0, 0, 0, 0); }
+    :root:is([data-theme-background], [data-window-material]) [data-terminal-chat-pane] .native-chat-pane-shell { background-color: rgba(0, 0, 0, 0); }
+    :root:is([data-theme-background], [data-window-material]) [data-terminal-chat-pane]:not([data-pane-zoomed]) .pane:has(> .native-chat-pane-shell) { background: 0px 0px; }
+    :root:is([data-theme-background], [data-window-material]) [data-terminal-chat-pane]:is([data-pane-zoomed], :not(.has-multiple-panes)) { background: 0px 0px; }
     .bg-chat-pane { background-color: var(--chat-pane); }
     .bg-chat-canvas { background-color: var(--chat-canvas); }
     .bg-chat-user-surface {
@@ -524,14 +628,23 @@ function buildOrcaFixtureHtml() {
         </div>
       </aside>
 
-      <main data-shell-card>
-        <div data-tab-group-strip-id="main">
-          <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="true">Native Chat — Orca Prism</button>
-          <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="false">Terminal</button>
-        </div>
-        <div data-tab-group-body-id="main">
-          <div data-terminal-workbench-container>
-            <section class="native-chat-appearance bg-chat-canvas" data-native-chat-root data-native-chat-working="false">
+      <div data-app-page-column>
+        <main class="app-shell-frame" data-shell-card>
+          <div data-workspace-shell-content>
+            <div data-tab-group-strip-id="main">
+              <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="true">Native Chat — Orca Prism</button>
+              <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="false">Terminal</button>
+            </div>
+            <div data-tab-group-body-id="main">
+              <div class="tab-group-canvas">
+                <div data-workspace-surface-id="ws-1" data-rendered-active-worktree-id="wt-1">
+                  <div data-retained-pane-host>
+                    <div data-pane-card>
+                      <div data-terminal-workbench-container>
+                        <div data-terminal-chat-pane>
+                          <div class="pane">
+                            <div class="native-chat-pane-shell">
+                              <section class="native-chat-appearance bg-chat-canvas" data-native-chat-root data-native-chat-working="false">
               <div class="native-chat-inner-pane bg-chat-pane">
                 <div class="chat-hero">
                   <div class="chat-heading">Orca Prism Optical Suite</div>
@@ -592,11 +705,20 @@ function buildOrcaFixtureHtml() {
                 </div>
               </div>
             </div>
+                              </div>
+                            </section>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </section>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       <aside data-right-sidebar-panel>
         <div class="right-tabs-row">
@@ -1105,6 +1227,31 @@ async function main() {
 
     const smokeIconsDir = path.join(tmpDir, 'icons');
     const smokeConfigPath = path.join(tmpDir, 'config.json');
+
+    // 0. Verify real-Orca opaque shell blockers exist BEFORE injection (without [data-window-material] / [data-theme-background])
+    const preInjectBlockers = await monitorSession.evaluate(`(() => {
+      const tgc = document.querySelector('.tab-group-canvas');
+      const wsc = document.querySelector('[data-workspace-shell-content]');
+      const wscBefore = wsc ? getComputedStyle(wsc, '::before') : null;
+      const pane = document.querySelector('[data-terminal-chat-pane] .pane');
+      const paneShell = document.querySelector('[data-terminal-chat-pane] .native-chat-pane-shell');
+      return {
+        hasPluginThemeAttr: document.documentElement.hasAttribute('data-plugin-app-theme'),
+        hasWindowMaterial: document.documentElement.hasAttribute('data-window-material'),
+        hasThemeBg: document.documentElement.hasAttribute('data-theme-background'),
+        tabGroupCanvasBg: tgc ? getComputedStyle(tgc).backgroundColor : null,
+        workspaceBeforeBg: wscBefore ? wscBefore.backgroundColor : null,
+        paneBg: pane ? getComputedStyle(pane).backgroundColor : null,
+        paneShellBg: paneShell ? getComputedStyle(paneShell).backgroundColor : null,
+      };
+    })()`);
+    console.log('[smoke] Pre-inject Orca shell blocker check:', JSON.stringify(preInjectBlockers));
+    assert.equal(preInjectBlockers.hasPluginThemeAttr, true);
+    assert.equal(preInjectBlockers.hasWindowMaterial, false);
+    assert.equal(preInjectBlockers.hasThemeBg, false);
+    assert.equal(preInjectBlockers.tabGroupCanvasBg, 'rgb(13, 15, 20)', 'Unmodified .tab-group-canvas must reproduce opaque #0D0F14');
+    assert.equal(preInjectBlockers.workspaceBeforeBg, 'rgb(11, 11, 14)', 'Unmodified [data-workspace-shell-content]::before must reproduce opaque #0B0B0E');
+
     // 1. Inject Orca Prism via real daemon/CDP pipeline (isolated from user's live config.json)
     const injectRes = await runInjectOnce({
       portFile,
@@ -1413,18 +1560,93 @@ async function main() {
     assert.equal(afterTokEsc.pbOpenCount, 0);
     assert.equal(afterTokEsc.tokPopoverOpen, false);
 
-    // 4. Verify Click Ripples (Foreground Optical Ripple + Background WebGL2 Wave Excitation)
+    // 4. Verify Backdrop Matrix Contrast, Hover Skimmer, Click Ripples, and Unoccluded Shell Layers
+    const chatVoidLayout = await monitorSession.evaluate(`(() => {
+      const reply = document.getElementById('reply-box')?.getBoundingClientRect();
+      const comp = document.querySelector('.native-chat-composer-card')?.getBoundingClientRect();
+      const inner = document.querySelector('.native-chat-inner-pane')?.getBoundingClientRect();
+      const voidTop = Math.round((reply?.bottom || 380) + 12);
+      const voidBottom = Math.round((comp?.top || 720) - 12);
+      // Use left-center above composer so it is completely clear of the right-aligned dual mascots
+      const voidX = Math.round((inner?.left || 360) + (inner?.width || 700) * 0.28);
+      const voidY = Math.round((voidTop + voidBottom) * 0.5);
+      const boxW = 160;
+      const boxH = Math.max(36, Math.min(64, voidBottom - voidTop - 8));
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      return {
+        voidX,
+        voidY,
+        voidHeight: voidBottom - voidTop,
+        frac: {
+          x0: Math.max(0, (voidX - boxW / 2) / vw),
+          y0: Math.max(0, (voidY - boxH / 2) / vh),
+          x1: Math.min(1, (voidX + boxW / 2) / vw),
+          y1: Math.min(1, (voidY + boxH / 2) / vh),
+        },
+      };
+    })()`);
+    assert.ok(chatVoidLayout.voidHeight >= 40, `Expected open chat void >= 40px, got ${chatVoidLayout.voidHeight}`);
+
+    // Capture baseline open chat void BEFORE hover/click ripple
+    const beforeRippleShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const beforeRipplePng = decodePngRgba(Buffer.from(beforeRippleShot.data, 'base64'));
+    const obsidianGlyphContrast = measurePngLocalContrast(
+      beforeRipplePng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Obsidian WebGL2 ASCII matrix contrast in open chat void:', JSON.stringify(obsidianGlyphContrast));
+    assert.ok(
+      obsidianGlyphContrast.maxLocalStep >= 2.0 && obsidianGlyphContrast.contrastingEdges >= 6,
+      `WebGL2 ASCII matrix glyphs must visibly shine through chat pane (got ${JSON.stringify(obsidianGlyphContrast)})`
+    );
+
+    // Sweep mouse across the chat void to excite WebGL2 pointerAura + waves.skimmer (no foreground click-ripple DOM element)
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX - 90,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(25);
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(60);
+    const afterHoverShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const afterHoverPng = decodePngRgba(Buffer.from(afterHoverShot.data, 'base64'));
+    const obsidianHoverDiff = diffPngRegion(
+      beforeRipplePng,
+      afterHoverPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Obsidian hover WebGL2 backdrop delta:', JSON.stringify(obsidianHoverDiff));
+    assert.ok(
+      obsidianHoverDiff.changedPixels >= 10 && obsidianHoverDiff.maxChannelDiff >= 3,
+      `Pointer hover must visibly modulate WebGL2 backdrop through chat pane (got ${JSON.stringify(obsidianHoverDiff)})`
+    );
+
+    // Click inside the open chat void to verify foreground optical ripple + WebGL2 wave shockwave
     await monitorSession.send('Input.dispatchMouseEvent', {
       type: 'mousePressed',
-      x: 560,
-      y: 340,
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
       button: 'left',
       clickCount: 1,
     });
     await monitorSession.send('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
-      x: 560,
-      y: 340,
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
       button: 'left',
       clickCount: 1,
     });
@@ -1447,39 +1669,95 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_PREVIEW, previewBuf);
     console.log(`[smoke] Saved preview screenshot to ${SCREENSHOT_PREVIEW}`);
 
-    // 4b. Verify real-Orca opaque blockers are transparent and bottom-up gradient renders cleanly on obsidian
-    const obsidianBackdropReport = await monitorSession.evaluate(`(() => {
-      const wb = document.querySelector('[data-terminal-workbench-container]');
-      const tb = document.querySelector('[data-tab-group-body-id]');
+    const obsidianPng = decodePngRgba(previewBuf);
+    const obsidianClickDiff = diffPngRegion(
+      beforeRipplePng,
+      obsidianPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Obsidian click ripple pixel delta:', JSON.stringify(obsidianClickDiff));
+    assert.ok(
+      obsidianClickDiff.changedPixels >= 20 && obsidianClickDiff.maxChannelDiff >= 6,
+      `Pointer click ripple must visibly change chat viewport pixels (got ${JSON.stringify(obsidianClickDiff)})`
+    );
+
+    // 4b. Verify real-Orca opaque blockers are transparent and ZERO elements covering chat void above #orca-prism-backdrop are opaque
+    const obsidianBackdropReport = await monitorSession.evaluate(`((voidX, voidY) => {
+      const selBg = (sel, pseudo) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el, pseudo).backgroundColor : null;
+      };
       const root = document.querySelector('[data-native-chat-root]');
-      const pane = document.querySelector('[data-native-chat-root] .bg-chat-pane');
-      const field = document.querySelector('[data-composer-field]');
-      const userBubble = document.querySelector('[data-native-chat-root] .bg-chat-user-surface');
       const beforeCs = root ? getComputedStyle(root, '::before') : null;
+      const wsc = document.querySelector('[data-workspace-shell-content]');
+      const wscBefore = wsc ? getComputedStyle(wsc, '::before') : null;
+      const stack = document.elementsFromPoint(voidX, voidY)
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+        .map((el) => {
+          const cs = getComputedStyle(el);
+          return {
+            tag: el.tagName.toLowerCase(),
+            id: el.id || null,
+            cls: typeof el.className === 'string' ? el.className : null,
+            bgColor: cs.backgroundColor,
+            bgImage: cs.backgroundImage,
+          };
+        });
+      const opaqueInStack = stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent');
       return {
-        workbenchBg: wb ? getComputedStyle(wb).backgroundColor : null,
-        tabBodyBg: tb ? getComputedStyle(tb).backgroundColor : null,
-        rootBg: root ? getComputedStyle(root).backgroundColor : null,
-        paneBg: pane ? getComputedStyle(pane).backgroundColor : null,
-        fieldBg: field ? getComputedStyle(field).backgroundColor : null,
-        userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : null,
+        pageColBg: selBg('[data-app-page-column]'),
+        shellCardBg: selBg('.app-shell-frame[data-shell-card]'),
+        workspaceContentBg: selBg('[data-workspace-shell-content]'),
+        workspaceBeforeBg: wscBefore ? wscBefore.backgroundColor : null,
+        workspaceBeforeBgImg: wscBefore ? wscBefore.backgroundImage : null,
+        tabBodyBg: selBg('[data-tab-group-body-id]'),
+        tabGroupCanvasBg: selBg('.tab-group-canvas'),
+        surfaceIdBg: selBg('[data-workspace-surface-id]'),
+        retainedHostBg: selBg('[data-retained-pane-host]'),
+        paneCardBg: selBg('[data-pane-card]'),
+        workbenchBg: selBg('[data-terminal-workbench-container]'),
+        chatPaneWrapperBg: selBg('[data-terminal-chat-pane]'),
+        paneBg: selBg('[data-terminal-chat-pane] .pane'),
+        paneShellBg: selBg('[data-terminal-chat-pane] .native-chat-pane-shell'),
+        rootBg: selBg('[data-native-chat-root]'),
+        paneBgClass: selBg('[data-native-chat-root] .bg-chat-pane'),
+        fieldBg: selBg('[data-composer-field]'),
+        userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface'),
         beforeBgImage: beforeCs ? beforeCs.backgroundImage : null,
         beforePointerEvents: beforeCs ? beforeCs.pointerEvents : null,
+        stackCount: stack.length,
+        opaqueInStack,
       };
-    })()`);
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
     console.log('[smoke] Obsidian chat backdrop transparency & gradient report:', JSON.stringify(obsidianBackdropReport, null, 2));
-    assert.equal(obsidianBackdropReport.workbenchBg, 'rgba(0, 0, 0, 0)', '[data-terminal-workbench-container] must be transparent');
+    assert.equal(obsidianBackdropReport.pageColBg, 'rgba(0, 0, 0, 0)', '[data-app-page-column] must be transparent');
+    assert.equal(obsidianBackdropReport.shellCardBg, 'rgba(0, 0, 0, 0)', '.app-shell-frame[data-shell-card] must be transparent');
+    assert.equal(obsidianBackdropReport.workspaceContentBg, 'rgba(0, 0, 0, 0)', '[data-workspace-shell-content] must be transparent');
+    assert.equal(obsidianBackdropReport.workspaceBeforeBg, 'rgba(0, 0, 0, 0)', '[data-workspace-shell-content]::before must be transparent');
+    assert.equal(obsidianBackdropReport.workspaceBeforeBgImg, 'none', '[data-workspace-shell-content]::before must have no background-image');
     assert.equal(obsidianBackdropReport.tabBodyBg, 'rgba(0, 0, 0, 0)', '[data-tab-group-body-id] must be transparent');
+    assert.equal(obsidianBackdropReport.tabGroupCanvasBg, 'rgba(0, 0, 0, 0)', '.tab-group-canvas must be transparent');
+    assert.equal(obsidianBackdropReport.surfaceIdBg, 'rgba(0, 0, 0, 0)', '[data-workspace-surface-id] must be transparent');
+    assert.equal(obsidianBackdropReport.retainedHostBg, 'rgba(0, 0, 0, 0)', '[data-retained-pane-host] must be transparent');
+    assert.equal(obsidianBackdropReport.paneCardBg, 'rgba(0, 0, 0, 0)', '[data-pane-card] must be transparent');
+    assert.equal(obsidianBackdropReport.workbenchBg, 'rgba(0, 0, 0, 0)', '[data-terminal-workbench-container] must be transparent');
+    assert.equal(obsidianBackdropReport.chatPaneWrapperBg, 'rgba(0, 0, 0, 0)', '[data-terminal-chat-pane] must be transparent');
+    assert.equal(obsidianBackdropReport.paneBg, 'rgba(0, 0, 0, 0)', '[data-terminal-chat-pane] .pane must be transparent');
+    assert.equal(obsidianBackdropReport.paneShellBg, 'rgba(0, 0, 0, 0)', '.native-chat-pane-shell must be transparent');
     assert.equal(obsidianBackdropReport.rootBg, 'rgba(0, 0, 0, 0)', '[data-native-chat-root] must be transparent');
-    assert.equal(obsidianBackdropReport.paneBg, 'rgba(0, 0, 0, 0)', '.bg-chat-pane must be transparent');
+    assert.equal(obsidianBackdropReport.paneBgClass, 'rgba(0, 0, 0, 0)', '.bg-chat-pane must be transparent');
     assert.equal(obsidianBackdropReport.fieldBg, 'rgba(0, 0, 0, 0)', '[data-composer-field] must be transparent');
+    assert.ok(obsidianBackdropReport.stackCount >= 10, 'elementsFromPoint must inspect full shell ancestor chain');
+    assert.deepEqual(obsidianBackdropReport.opaqueInStack, [], 'NO element covering chat void above #orca-prism-backdrop may be opaque');
     assert.ok(
       obsidianBackdropReport.beforeBgImage && obsidianBackdropReport.beforeBgImage.includes('radial-gradient') && obsidianBackdropReport.beforeBgImage.includes('linear-gradient'),
       `[data-native-chat-root]::before must have bottom-up radial+linear gradient, got ${obsidianBackdropReport.beforeBgImage}`
     );
     assert.equal(obsidianBackdropReport.beforePointerEvents, 'none');
 
-    const obsidianPng = decodePngRgba(previewBuf);
     // Sample dark upper margin of chat pane (top-right inside chat column, clear of headings) vs bottom glow band behind/above composer
     const obsidianTopSample = samplePngRegionRgb(obsidianPng, 0.62, 0.08, 0.76, 0.14);
     const obsidianBottomSample = samplePngRegionRgb(obsidianPng, 0.24, 0.66, 0.76, 0.78);
@@ -2082,9 +2360,10 @@ async function main() {
     })()`);
     await new Promise((r) => setTimeout(r, 340));
 
-    const vampireReport = await monitorSession.evaluate(`(() => {
+    const vampireReport = await monitorSession.evaluate(`((voidX, voidY) => {
       const html = document.documentElement;
-      const accent = getComputedStyle(html).getPropertyValue('--op-accent').trim();
+      const htmlCs = getComputedStyle(html);
+      const accent = htmlCs.getPropertyValue('--op-accent').trim();
       const stage = document.querySelector('.orca-prism-custom-mascot-stage');
       const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
       const actorMetrics = canvases.map((cv) => {
@@ -2108,18 +2387,21 @@ async function main() {
         const gl = cv.getContext('webgl2');
         return gl ? gl.getError() : 0;
       };
-      const userBubble = document.querySelector('[data-native-chat-root] .bg-chat-user-surface');
-      const userBubbleBg = userBubble ? getComputedStyle(userBubble).backgroundColor : '';
-      const wb = document.querySelector('[data-terminal-workbench-container]');
-      const tb = document.querySelector('[data-tab-group-body-id]');
-      const root = document.querySelector('[data-native-chat-root]');
-      const pane = document.querySelector('[data-native-chat-root] .bg-chat-pane');
-      const field = document.querySelector('[data-composer-field]');
+      const selBg = (sel, pseudo) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el, pseudo).backgroundColor : null;
+      };
+      const stack = document.elementsFromPoint(voidX, voidY)
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+        .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
+      const opaqueInStack = stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent');
       return {
         activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
         mascotMode: window.__orcaPrism?.state?.mascotMode || null,
         dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
         accent,
+        htmlBackgroundVar: htmlCs.getPropertyValue('--background').trim(),
+        htmlAppCanvasVar: htmlCs.getPropertyValue('--app-canvas').trim(),
         webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
         turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
         hasThemeBtn: Boolean(document.querySelector('#orca-prism-pulse-bar .orca-pb-theme')),
@@ -2128,19 +2410,26 @@ async function main() {
         quotaVialOpen: Boolean(qPop),
         vial5hGlError: glErr(cv5h),
         vialWkGlError: glErr(cvWk),
-        userBubbleBg,
-        workbenchBg: wb ? getComputedStyle(wb).backgroundColor : null,
-        tabBodyBg: tb ? getComputedStyle(tb).backgroundColor : null,
-        rootBg: root ? getComputedStyle(root).backgroundColor : null,
-        paneBg: pane ? getComputedStyle(pane).backgroundColor : null,
-        fieldBg: field ? getComputedStyle(field).backgroundColor : null,
+        userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface') || '',
+        tabGroupCanvasBg: selBg('.tab-group-canvas'),
+        workspaceBeforeBg: selBg('[data-workspace-shell-content]', '::before'),
+        workbenchBg: selBg('[data-terminal-workbench-container]'),
+        tabBodyBg: selBg('[data-tab-group-body-id]'),
+        paneBg: selBg('[data-terminal-chat-pane] .pane'),
+        paneShellBg: selBg('[data-terminal-chat-pane] .native-chat-pane-shell'),
+        rootBg: selBg('[data-native-chat-root]'),
+        paneBgClass: selBg('[data-native-chat-root] .bg-chat-pane'),
+        fieldBg: selBg('[data-composer-field]'),
+        opaqueInStack,
       };
-    })()`);
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
     console.log('[smoke] Vampire theme hot-swap report:', JSON.stringify(vampireReport, null, 2));
     assert.equal(vampireReport.activeThemeId, 'vampire');
     assert.equal(vampireReport.dataOrcaTheme, 'vampire');
     assert.equal(vampireReport.mascotMode, 'pixel-custom');
     assert.equal(vampireReport.accent.toUpperCase(), '#E11D48');
+    assert.equal(vampireReport.htmlBackgroundVar.toUpperCase(), '#0E080D', '--background must override html[style] for vampire theme');
+    assert.equal(vampireReport.htmlAppCanvasVar.toUpperCase(), '#0E080D', '--app-canvas must override html[style] for vampire theme');
     assert.equal(vampireReport.webgl2Ripple, true, 'WebGL2 ripple must remain active after hot-swap');
     assert.equal(vampireReport.turnHistoryCount, preThemeTurns, 'streamTelemetry turnHistory must survive hot-swap with zero loss');
     assert.equal(vampireReport.hasThemeBtn, false, 'composer footer must remain clean with no .orca-pb-theme button');
@@ -2150,11 +2439,16 @@ async function main() {
     assert.equal(vampireReport.quotaVialOpen, true);
     assert.equal(vampireReport.vial5hGlError, 0);
     assert.equal(vampireReport.vialWkGlError, 0);
+    assert.equal(vampireReport.tabGroupCanvasBg, 'rgba(0, 0, 0, 0)', 'vampire .tab-group-canvas must be transparent');
+    assert.equal(vampireReport.workspaceBeforeBg, 'rgba(0, 0, 0, 0)', 'vampire [data-workspace-shell-content]::before must be transparent');
     assert.equal(vampireReport.workbenchBg, 'rgba(0, 0, 0, 0)');
     assert.equal(vampireReport.tabBodyBg, 'rgba(0, 0, 0, 0)');
-    assert.equal(vampireReport.rootBg, 'rgba(0, 0, 0, 0)');
     assert.equal(vampireReport.paneBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.paneShellBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.rootBg, 'rgba(0, 0, 0, 0)');
+    assert.equal(vampireReport.paneBgClass, 'rgba(0, 0, 0, 0)');
     assert.equal(vampireReport.fieldBg, 'rgba(0, 0, 0, 0)');
+    assert.deepEqual(vampireReport.opaqueInStack, [], 'vampire chat void must have zero opaque wrappers above #orca-prism-backdrop');
     {
       const bgStr = String(vampireReport.userBubbleBg || '');
       const rgbMatch = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(bgStr);
@@ -2190,9 +2484,68 @@ async function main() {
       `Vampire bottom glow must fade upward from warm crimson bottom to darker top (bottom R=${vampireBottomSample.r.toFixed(2)} luma=${vampireBottomSample.luma.toFixed(2)} vs top R=${vampireTopSample.r.toFixed(2)} luma=${vampireTopSample.luma.toFixed(2)})`
     );
 
-    // Close quota vial, re-open Settings (tests clean re-mount!), and REAL HUMAN CLICK #2 -> cyber-jade (L3 animated SVG Jade Koi!)
+    // Close quota vial, verify Vampire WebGL2 ASCII matrix & ripple visibility in chat void, then re-open Settings -> cyber-jade
     await monitorSession.evaluate(`(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 140));
+
+    const vampireBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const vampireBeforePng = decodePngRgba(Buffer.from(vampireBeforeShot.data, 'base64'));
+    const vampireGlyphContrast = measurePngLocalContrast(
+      vampireBeforePng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Vampire WebGL2 ASCII matrix contrast in open chat void:', JSON.stringify(vampireGlyphContrast));
+    assert.ok(
+      vampireGlyphContrast.maxLocalStep >= 2.0 && vampireGlyphContrast.contrastingEdges >= 6,
+      `Vampire WebGL2 ASCII matrix must shine through chat pane (got ${JSON.stringify(vampireGlyphContrast)})`
+    );
+
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX - 80,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(25);
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(90);
+    const vampireWavesActive = await monitorSession.evaluate(`Boolean(window.__orcaPrism?.state?.wavesActive)`);
+    assert.equal(vampireWavesActive, true, 'Vampire WebGL2 wave field must excite on chat pointer click');
+    const vampireAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const vampireAfterPng = decodePngRgba(Buffer.from(vampireAfterShot.data, 'base64'));
+    const vampireRippleDiff = diffPngRegion(
+      vampireBeforePng,
+      vampireAfterPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Vampire chat void click ripple pixel delta:', JSON.stringify(vampireRippleDiff));
+    assert.ok(
+      vampireRippleDiff.changedPixels >= 20 && vampireRippleDiff.maxChannelDiff >= 6,
+      `Vampire click ripple must visibly change chat viewport pixels (got ${JSON.stringify(vampireRippleDiff)})`
+    );
+
+    await monitorSession.evaluate(`(() => {
       window.__setSettingsOpen(true);
     })()`);
     await new Promise((r) => setTimeout(r, 220));
@@ -2488,6 +2841,14 @@ async function main() {
       usageHudEl: Boolean(document.getElementById('orca-prism-usage-hud')),
       usageAttrCount: document.querySelectorAll('[data-orca-prism-usage-area], [data-orca-prism-usage-trigger], [data-orca-prism-usage-unit], [data-orca-prism-usage-chip], [data-orca-prism-usage-more], [data-orca-prism-usage-refresh], [data-orca-prism-usage-bar], [data-orca-prism-usage-fill], [data-orca-prism-usage-warn], [data-orca-prism-usage-menu], [data-orca-prism-usage-sub], [data-orca-prism-usage-tooltip], [data-orca-prism-usage-dialog], [data-orca-prism-usage-card], [data-orca-prism-usage-card-head], [data-orca-prism-usage-card-title], [data-orca-prism-usage-tabs], [data-orca-prism-usage-tab], [data-orca-prism-usage-tab-active], [data-orca-prism-usage-toggle], [data-orca-prism-usage-footer-item], [data-orca-prism-pace], [data-orca-prism-pace-label], [data-orca-prism-provider], [data-orca-prism-status-bar]').length,
       modelEffortRestoredColor: document.getElementById('model-effort-span')?.style?.color || '',
+      restoredTabGroupCanvasBg: (() => {
+        const el = document.querySelector('.tab-group-canvas');
+        return el ? getComputedStyle(el).backgroundColor : null;
+      })(),
+      restoredWorkspaceBeforeBg: (() => {
+        const el = document.querySelector('[data-workspace-shell-content]');
+        return el ? getComputedStyle(el, '::before').backgroundColor : null;
+      })(),
     }))()`);
 
     console.log('[smoke] Post-remove inspection:', JSON.stringify(afterRemove, null, 2));
@@ -2523,6 +2884,8 @@ async function main() {
     assert.equal(afterRemove.usageHudEl, false, 'Usage HUD portal must be removed on destroy');
     assert.equal(afterRemove.usageAttrCount, 0, 'All usage & pace data attributes must be stripped on destroy');
     assert.equal(afterRemove.modelEffortRestoredColor, '');
+    assert.equal(afterRemove.restoredTabGroupCanvasBg, 'rgb(13, 15, 20)', 'Teardown must cleanly restore opaque .tab-group-canvas');
+    assert.equal(afterRemove.restoredWorkspaceBeforeBg, 'rgb(11, 11, 14)', 'Teardown must cleanly restore opaque [data-workspace-shell-content]::before');
 
     // Verify idempotent second remove
     const removeRes2 = await runRemoveOnce({ portFile });

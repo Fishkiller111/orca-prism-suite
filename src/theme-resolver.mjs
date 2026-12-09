@@ -889,26 +889,38 @@ export function buildThemeCssVars(theme) {
     ['--ag-cs-accent', c.accent],
     ['--ag-cs-ripple-ink', c.rippleInk],
     ['--ag-cs-ripple-wave', c.rippleWave],
+  ];
+
+  const orcaOverrideEntries = [
     ['--background', c.bg1],
     ['--app-canvas', c.bg1],
     ['--shell-frame', c.bg0],
     ['--sidebar', c.sidebar],
     ['--worktree-sidebar', c.sidebar],
     ['--color-worktree-sidebar', c.sidebar],
+    ['--activity-bar-surface', c.sidebar],
     ['--card', c.panel],
     ['--popover', c.popover],
     ['--dialog-surface', c.popover],
     ['--floating-surface', c.popover],
+    ['--secondary', c.bg4],
+    ['--muted', c.bg3],
     ['--border', c.hairline],
     ['--floating-border', c.hairlineStrong],
+    ['--sidebar-border', c.hairline],
+    ['--worktree-sidebar-border', c.hairline],
     ['--foreground', c.text],
     ['--card-foreground', c.text],
     ['--popover-foreground', c.text],
     ['--muted-foreground', c.textMuted],
     ['--primary', c.accent],
     ['--ring', c.accentGlow],
+    ['--chat-canvas', 'transparent'],
+    ['--chat-pane', 'transparent'],
     ['--chat-composer-surface', c.glass],
     ['--chat-composer-border', c.hairlineStrong],
+    ['--chat-user-surface', c.panel],
+    ['--chat-user-border', c.hairline],
     ['--chat-foreground', c.text],
     ['--chat-foreground-strong', c.textStrong],
   ];
@@ -917,6 +929,11 @@ export function buildThemeCssVars(theme) {
   for (const [prop, val] of entries) {
     if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
       lines.push(`  ${prop}: ${String(val).trim()};`);
+    }
+  }
+  for (const [prop, val] of orcaOverrideEntries) {
+    if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
+      lines.push(`  ${prop}: ${String(val).trim()} !important;`);
     }
   }
 

@@ -1350,7 +1350,25 @@
         ['--op-click-primary', c.clickPrimary || c.tok0 || c.accent], ['--op-click-secondary', c.clickSecondary || c.accent2],
         ['--ag-cs-accent', c.accent], ['--ag-cs-ripple-ink', c.rippleInk], ['--ag-cs-ripple-wave', c.rippleWave],
       ];
-      const lines = pairs.filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `  ${k}: ${v.trim()};`);
+      const orcaOverridePairs = [
+        ['--background', c.bg1], ['--app-canvas', c.bg1], ['--shell-frame', c.bg0],
+        ['--sidebar', c.sidebar], ['--worktree-sidebar', c.sidebar], ['--color-worktree-sidebar', c.sidebar],
+        ['--activity-bar-surface', c.sidebar], ['--card', c.panel], ['--popover', c.popover],
+        ['--dialog-surface', c.popover], ['--floating-surface', c.popover],
+        ['--secondary', c.bg4], ['--muted', c.bg3],
+        ['--border', c.hairline], ['--floating-border', c.hairlineStrong],
+        ['--sidebar-border', c.hairline], ['--worktree-sidebar-border', c.hairline],
+        ['--foreground', c.text], ['--card-foreground', c.text], ['--popover-foreground', c.text],
+        ['--muted-foreground', c.textMuted], ['--primary', c.accent], ['--ring', c.accentGlow],
+        ['--chat-canvas', 'transparent'], ['--chat-pane', 'transparent'],
+        ['--chat-composer-surface', c.glass], ['--chat-composer-border', c.hairlineStrong],
+        ['--chat-user-surface', c.panel], ['--chat-user-border', c.hairline],
+        ['--chat-foreground', c.text], ['--chat-foreground-strong', c.textStrong],
+      ];
+      const lines = [
+        ...pairs.filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `  ${k}: ${v.trim()};`),
+        ...orcaOverridePairs.filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `  ${k}: ${v.trim()} !important;`),
+      ];
       return `/* Orca Prism Active Theme Variables: ${theme.id || 'obsidian'} */\nhtml[data-orca-prism="on"] {\n${lines.join('\n')}\n}\n`;
     }
 

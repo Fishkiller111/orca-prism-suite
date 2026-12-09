@@ -2617,6 +2617,53 @@ test('orca-prism.css forces real-Orca chat containers transparent, themes user b
   );
 });
 
+test('orca-prism.css and buildThemeCssVars clear Orca 1.4.299 shell occlusion layers and beat html[style] inline plugin vars', () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+
+  for (const snippet of [
+    'html[data-orca-prism="on"] .app-shell-frame[data-shell-card]',
+    'html[data-orca-prism="on"] [data-workspace-shell-content]',
+    'html[data-orca-prism="on"] .tab-group-canvas',
+    'html[data-orca-prism="on"] [data-shell-card] .tab-group-canvas',
+    'html[data-orca-prism="on"] [data-workspace-surface-id]',
+    'html[data-orca-prism="on"] [data-rendered-active-worktree-id]',
+    'html[data-orca-prism="on"] [data-app-page-column]',
+    'html[data-orca-prism="on"] [data-retained-pane-host]',
+    'html[data-orca-prism="on"] [data-pane-card]:not([data-right-sidebar-panel-card])',
+    'html[data-orca-prism="on"] [data-terminal-chat-pane] .native-chat-pane-shell',
+    'html[data-orca-prism="on"] [data-shell-card] [data-workspace-shell-content]::before',
+    'html[data-orca-prism="on"] [data-terminal-chat-pane]:not([data-pane-zoomed]) .pane:has(> .native-chat-pane-shell)',
+    'html[data-orca-prism="on"] [data-terminal-chat-pane]:is([data-pane-zoomed], :not(.has-multiple-panes))',
+    '--background: var(--op-bg-1) !important;',
+    '--app-canvas: var(--op-bg-1) !important;',
+  ]) {
+    assert.ok(css.includes(snippet), `src/orca-prism.css missing required Item 141 selector/override: ${snippet}`);
+  }
+
+  assert.match(
+    css,
+    /html\[data-orca-prism="on"\] \[data-shell-card\] \[data-workspace-shell-content\]::before\s*\{[^}]*background-color:\s*transparent\s*!important;[^}]*background-image:\s*none\s*!important;/,
+    '[data-shell-card] [data-workspace-shell-content]::before must clear both background-color and background-image'
+  );
+  assert.match(
+    css,
+    /html\[data-orca-prism="on"\] \.tab-group-canvas,\s*\nhtml\[data-orca-prism="on"\] \[data-shell-card\] \.tab-group-canvas\s*\{[^}]*background-color:\s*transparent\s*!important;/,
+    '.tab-group-canvas and [data-shell-card] .tab-group-canvas must force transparent background'
+  );
+
+  const resolvedVamp = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null });
+  const vampVars = buildThemeCssVars(resolvedVamp.theme);
+  for (const decl of [
+    '--background: #0E080D !important;',
+    '--app-canvas: #0E080D !important;',
+    '--chat-canvas: transparent !important;',
+    '--chat-pane: transparent !important;',
+    '--primary: #E11D48 !important;',
+  ]) {
+    assert.ok(vampVars.includes(decl), `buildThemeCssVars must emit !important Orca override: ${decl}`);
+  }
+});
+
 function createWsFrame(text) {
   const payload = Buffer.from(text, 'utf8');
   const len = payload.length;
