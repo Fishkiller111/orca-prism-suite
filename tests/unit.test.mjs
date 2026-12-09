@@ -3156,14 +3156,15 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
       ORCA_PRISM_NODE_BIN: process.execPath,
       ORCA_PRISM_BOOTSTRAP_ONLY: '1',
       ORCA_PRISM_NO_LAUNCHCTL: '1',
+      ELECTRON_RUN_AS_NODE: '1',
     };
     delete bootEnv.ORCA_PRISM_APP_SUPPORT;
     delete bootEnv.ORCA_PRISM_LAUNCH_AGENTS_DIR;
     delete bootEnv.ORCA_PRISM_APP_DIR;
     delete bootEnv.ORCA_PRISM_APP_BUNDLE;
 
-    // 1. First cold boot against fresh isolated HOME
-    execFileSync('/bin/sh', [launchBin], { env: bootEnv, stdio: 'pipe' });
+    // 1. First cold boot executing compiled Mach-O binary directly with Finder -psn_* arg
+    execFileSync(launchBin, ['-psn_0_12345'], { env: bootEnv, stdio: 'pipe' });
 
     const appSupport = path.join(fakeHome, 'Library', 'Application Support', 'orca-prism');
     const plistPath = path.join(fakeHome, 'Library', 'LaunchAgents', 'io.fishkiller.orca-prism.plist');
@@ -3199,7 +3200,7 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
     const bumpedVersion = `${embeddedVersion}-upgrade-test`;
     fs.writeFileSync(embeddedVersionFile, `${bumpedVersion}\n`, 'utf8');
 
-    execFileSync('/bin/sh', [launchBin], { env: bootEnv, stdio: 'pipe' });
+    execFileSync(launchBin, [], { env: bootEnv, stdio: 'pipe' });
 
     assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), bumpedVersion);
     assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).theme, 'vampire', 'upgrade must preserve config.json');
@@ -3260,7 +3261,7 @@ exit 1
     delete env.ORCA_PRISM_APP_SUPPORT;
     delete env.ORCA_PRISM_LAUNCH_AGENTS_DIR;
 
-    execFileSync('/bin/sh', [path.join(appBundle, 'Contents', 'MacOS', 'launch')], { env, stdio: 'pipe' });
+    execFileSync(path.join(appBundle, 'Contents', 'MacOS', 'launch'), [], { env, stdio: 'pipe' });
 
     const plistPath = path.join(fakeHome, 'Library', 'LaunchAgents', 'io.fishkiller.orca-prism.plist');
     execFileSync('plutil', ['-lint', plistPath], { stdio: 'pipe' });
@@ -3270,7 +3271,10 @@ exit 1
       /<key>ELECTRON_RUN_AS_NODE<\/key>\s*<string>1<\/string>/.test(plistXml),
       'plist must inject ELECTRON_RUN_AS_NODE=1 in fallback mode'
     );
-    assert.ok(plistXml.includes(`<string>${appBundle}</string>`), 'plist must pass ORCA_PRISM_APP_BUNDLE');
+    assert.ok(
+      plistXml.includes(`<string>${fs.realpathSync(appBundle)}</string>`),
+      'plist must pass ORCA_PRISM_APP_BUNDLE'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -3299,6 +3303,20 @@ test('scripts/build-dmg.sh builds a valid mountable .dmg with self-contained app
     const appsLink = path.join(mountDir, 'Applications');
     const uninstaller = path.join(mountDir, '卸载 Orca Prism.command');
     const guideTxt = path.join(mountDir, '使用说明.txt');
+
+    const dmgLaunch = path.join(dmgApp, 'Contents', 'MacOS', 'launch');
+    const dmgLaunchSh = path.join(dmgApp, 'Contents', 'Resources', 'launch.sh');
+    const dmgIconSha = path.join(dmgApp, 'Contents', 'Resources', 'AppIcon.sha256');
+    assert.equal(fs.existsSync(dmgLaunch), true);
+    assert.equal(fs.existsSync(dmgLaunchSh), true);
+    assert.equal(fs.existsSync(dmgIconSha), true);
+    const dmgFileOut = execFileSync('file', [dmgLaunch], { encoding: 'utf8' });
+    assert.ok(dmgFileOut.includes('Mach-O'), `DMG launch must be Mach-O, got: ${dmgFileOut}`);
+    const dmgLipoOut = execFileSync('lipo', ['-info', dmgLaunch], { encoding: 'utf8' });
+    assert.ok(dmgLipoOut.includes('arm64') && dmgLipoOut.includes('x86_64'), `DMG launch must be universal arm64+x86_64, got: ${dmgLipoOut}`);
+    execFileSync('codesign', ['--verify', '--deep', '--strict', dmgApp], { stdio: 'pipe' });
+    const dmgXattrs = execFileSync('xattr', ['-lrs', dmgApp], { encoding: 'utf8' });
+    assert.equal(dmgXattrs.includes('com.apple.quarantine'), false, 'mounted DMG app must contain zero com.apple.quarantine');
 
     assert.equal(fs.existsSync(path.join(dmgApp, 'Contents', 'Resources', 'runtime', 'bin', 'orca-prism.mjs')), true);
     assert.equal(fs.existsSync(path.join(dmgApp, 'Contents', 'Resources', 'runtime', 'VERSION')), true);
@@ -3400,11 +3418,13 @@ test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIco
     );
 
     // End-to-end syncWrapperAppIcon honoring process.env.ORCA_PRISM_APP_BUNDLE
+    const tmpIconCopy = path.join(tmpDir, 'vampire.png');
+    fs.copyFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'vampire.png'), tmpIconCopy);
     const prevBundleEnv = process.env.ORCA_PRISM_APP_BUNDLE;
     process.env.ORCA_PRISM_APP_BUNDLE = explicitBundle;
     try {
       const iconRes = await syncWrapperAppIcon({
-        iconPngPath: path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'vampire.png'),
+        iconPngPath: tmpIconCopy,
       });
       assert.equal(iconRes.ok, true);
       assert.equal(iconRes.updated, true);
@@ -3418,6 +3438,191 @@ test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIco
     try {
       fs.chmodSync(path.join(tmpDir, 'readonlyPlace', 'Orca Prism.app', 'Contents', 'Resources'), 0o755);
     } catch {}
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('build-app-bundle.sh produces universal Mach-O launcher, strips com.apple.quarantine, writes AppIcon.sha256, and passes strict codesign', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-macho-bundle-'));
+  try {
+    const tmpRepo = path.join(tmpDir, 'repo');
+    fs.mkdirSync(tmpRepo, { recursive: true });
+    for (const rel of ['package.json', 'LICENSE', 'NOTICE', 'assets', 'bin', 'launcher', 'scripts', 'src', 'vendor']) {
+      fs.cpSync(path.join(REPO_ROOT, rel), path.join(tmpRepo, rel), { recursive: true });
+    }
+
+    // Inject com.apple.quarantine onto source files to ensure build-app-bundle.sh strips it
+    for (const qFile of [path.join(tmpRepo, 'LICENSE'), path.join(tmpRepo, 'launcher', 'launch.sh')]) {
+      execFileSync('xattr', ['-w', 'com.apple.quarantine', '0081;00000000;Safari;', qFile], { stdio: 'pipe' });
+    }
+
+    const appBundle = path.join(tmpDir, 'Orca Prism.app');
+    const iconSrc = path.join(tmpRepo, 'src', 'themes', 'assets', 'icons', 'obsidian.png');
+    execFileSync(
+      'bash',
+      [
+        path.join(REPO_ROOT, 'scripts', 'build-app-bundle.sh'),
+        '--dest',
+        appBundle,
+        '--icon',
+        iconSrc,
+        '--repo-root',
+        tmpRepo,
+      ],
+      { stdio: 'pipe' }
+    );
+
+    const launchBin = path.join(appBundle, 'Contents', 'MacOS', 'launch');
+    const launchSh = path.join(appBundle, 'Contents', 'Resources', 'launch.sh');
+    const shaPath = path.join(appBundle, 'Contents', 'Resources', 'AppIcon.sha256');
+    const plistPath = path.join(appBundle, 'Contents', 'Info.plist');
+
+    assert.equal(fs.existsSync(launchBin), true);
+    assert.equal(fs.existsSync(launchSh), true);
+    assert.ok((fs.statSync(launchSh).mode & 0o111) !== 0, 'Contents/Resources/launch.sh must be executable');
+    assert.equal(fs.existsSync(shaPath), true);
+
+    const expectedSha = crypto.createHash('sha256').update(fs.readFileSync(iconSrc)).digest('hex');
+    assert.equal(fs.readFileSync(shaPath, 'utf8'), `${expectedSha}\n`);
+
+    const fileOut = execFileSync('file', [launchBin], { encoding: 'utf8' });
+    assert.ok(fileOut.includes('Mach-O'), `launch binary must be Mach-O, got: ${fileOut}`);
+    const lipoOut = execFileSync('lipo', ['-info', launchBin], { encoding: 'utf8' });
+    assert.ok(lipoOut.includes('arm64') && lipoOut.includes('x86_64'), `launch binary must be universal arm64+x86_64, got: ${lipoOut}`);
+
+    const plistXml = fs.readFileSync(plistPath, 'utf8');
+    assert.ok(
+      /<key>CFBundleSignature<\/key>\s*<string>\?\?\?\?<\/string>/.test(plistXml),
+      'Info.plist must include CFBundleSignature=????'
+    );
+
+    const xattrOut = execFileSync('xattr', ['-lrs', appBundle], { encoding: 'utf8' });
+    assert.equal(xattrOut.includes('com.apple.quarantine'), false, 'built bundle must contain zero com.apple.quarantine xattrs');
+
+    execFileSync('codesign', ['--verify', '--deep', '--strict', appBundle], { stdio: 'pipe' });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('syncWrapperAppIcon is idempotent via AppIcon.sha256 and state file, and updates cleanly on PNG change', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-icon-idempotent-'));
+  try {
+    const appBundle = path.join(tmpDir, 'Orca Prism.app');
+    const iconsDir = path.join(tmpDir, 'icons');
+    fs.mkdirSync(iconsDir, { recursive: true });
+    const obsidianPng = path.join(iconsDir, 'obsidian.png');
+    const vampirePng = path.join(iconsDir, 'vampire.png');
+    fs.copyFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'obsidian.png'), obsidianPng);
+    fs.copyFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'vampire.png'), vampirePng);
+
+    execFileSync(
+      'bash',
+      [path.join(REPO_ROOT, 'scripts', 'build-app-bundle.sh'), '--dest', appBundle, '--icon', obsidianPng],
+      { stdio: 'pipe' }
+    );
+
+    const icnsPath = path.join(appBundle, 'Contents', 'Resources', 'AppIcon.icns');
+    const shaPath = path.join(appBundle, 'Contents', 'Resources', 'AppIcon.sha256');
+    const stat1 = fs.statSync(icnsPath);
+
+    // 1. Matching AppIcon.sha256 from build-app-bundle.sh skips rewrite & codesign
+    const skipRes1 = await syncWrapperAppIcon({ iconPngPath: obsidianPng, appBundlePath: appBundle });
+    assert.equal(skipRes1.ok, true);
+    assert.equal(skipRes1.updated, false);
+    assert.equal(skipRes1.skipped, true);
+    assert.equal(skipRes1.reason, 'up-to-date');
+    const stat2 = fs.statSync(icnsPath);
+    assert.equal(stat2.ino, stat1.ino);
+    assert.equal(stat2.mtimeMs, stat1.mtimeMs);
+    execFileSync('codesign', ['--verify', '--deep', '--strict', appBundle], { stdio: 'pipe' });
+
+    // 2. Different PNG triggers rebuild, updates AppIcon.sha256, and keeps strict codesign valid
+    const updateRes = await syncWrapperAppIcon({ iconPngPath: vampirePng, appBundlePath: appBundle });
+    assert.equal(updateRes.ok, true);
+    assert.equal(updateRes.updated, true);
+    const vampireSha = crypto.createHash('sha256').update(fs.readFileSync(vampirePng)).digest('hex');
+    assert.equal(fs.readFileSync(shaPath, 'utf8'), `${vampireSha}\n`);
+    execFileSync('codesign', ['--verify', '--deep', '--strict', appBundle], { stdio: 'pipe' });
+
+    const statAfterUpdate = fs.statSync(icnsPath);
+
+    // 3. Second call with same vampirePng skips via AppIcon.sha256
+    const skipRes2 = await syncWrapperAppIcon({ iconPngPath: vampirePng, appBundlePath: appBundle });
+    assert.equal(skipRes2.ok, true);
+    assert.equal(skipRes2.updated, false);
+    assert.equal(skipRes2.skipped, true);
+    assert.equal(skipRes2.reason, 'up-to-date');
+    assert.equal(fs.statSync(icnsPath).ino, statAfterUpdate.ino);
+    assert.equal(fs.statSync(icnsPath).mtimeMs, statAfterUpdate.mtimeMs);
+
+    // 4. Deleting AppIcon.sha256 still skips via .wrapper-icon-state.json fallback
+    fs.rmSync(shaPath, { force: true });
+    const skipRes3 = await syncWrapperAppIcon({ iconPngPath: vampirePng, appBundlePath: appBundle });
+    assert.equal(skipRes3.ok, true);
+    assert.equal(skipRes3.updated, false);
+    assert.equal(skipRes3.skipped, true);
+    assert.equal(skipRes3.reason, 'up-to-date');
+    assert.equal(fs.statSync(icnsPath).ino, statAfterUpdate.ino);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('launch.sh and install.sh avoid kickstart -k after bootstrap and honor ORCA_PRISM_NO_ACTIVATE', () => {
+  const launchShSrc = fs.readFileSync(path.join(REPO_ROOT, 'launcher', 'launch.sh'), 'utf8');
+  const installShSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'install.sh'), 'utf8');
+
+  assert.equal(launchShSrc.includes('kickstart -k'), false, 'launch.sh must never call launchctl kickstart -k');
+  assert.equal(installShSrc.includes('kickstart -k'), false, 'install.sh must never call launchctl kickstart -k');
+  assert.ok(launchShSrc.includes('ORCA_PRISM_NO_ACTIVATE'), 'launch.sh must support ORCA_PRISM_NO_ACTIVATE guard');
+  assert.ok(launchShSrc.includes('tell application id "com.stablyai.orca" to activate'), 'launch.sh must activate Orca in cdp mode');
+
+  // Behavioral check on install.sh with mocked launchctl in isolated temp dir
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-launchctl-mock-'));
+  try {
+    const mockBin = path.join(tmpDir, 'mock-bin');
+    const launchctlLog = path.join(tmpDir, 'launchctl.log');
+    const stateFile = path.join(tmpDir, 'loaded');
+    fs.mkdirSync(mockBin, { recursive: true });
+    fs.writeFileSync(
+      path.join(mockBin, 'launchctl'),
+      `#!/bin/sh
+echo "$*" >> ${JSON.stringify(launchctlLog)}
+case "$1" in
+  print)
+    [ -f ${JSON.stringify(stateFile)} ] && exit 0 || exit 1
+    ;;
+  bootstrap)
+    touch ${JSON.stringify(stateFile)}
+    exit 0
+    ;;
+  bootout)
+    rm -f ${JSON.stringify(stateFile)}
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+`,
+      'utf8'
+    );
+    fs.chmodSync(path.join(mockBin, 'launchctl'), 0o755);
+
+    const env = {
+      ...process.env,
+      PATH: `${mockBin}:${process.env.PATH}`,
+      ORCA_PRISM_APP_SUPPORT: path.join(tmpDir, 'support'),
+      ORCA_PRISM_APP_DIR: path.join(tmpDir, 'Applications'),
+      ORCA_PRISM_LAUNCH_AGENTS_DIR: path.join(tmpDir, 'LaunchAgents'),
+    };
+
+    execFileSync('bash', [path.join(REPO_ROOT, 'scripts', 'install.sh')], { env, stdio: 'pipe' });
+    const lines = fs.readFileSync(launchctlLog, 'utf8').trim().split('\n');
+    assert.ok(lines.some((l) => l.startsWith('bootstrap ')), 'install.sh must call launchctl bootstrap');
+    assert.equal(lines.some((l) => l.includes('kickstart')), false, 'install.sh must not call launchctl kickstart after bootstrap');
+  } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

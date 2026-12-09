@@ -56,8 +56,8 @@ if [ -z "$TARGET_APP" ]; then
 fi
 
 # 2. Locate Embedded Runtime inside Orca Prism.app
-APP_MACOS_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_CONTENTS="$(cd "$APP_MACOS_DIR/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APP_CONTENTS="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_BUNDLE="$(cd "$APP_CONTENTS/.." && pwd)"
 EMBEDDED_RUNTIME="$APP_CONTENTS/Resources/runtime"
 
@@ -330,31 +330,25 @@ trap - EXIT
 if [ "${ORCA_PRISM_NO_LAUNCHCTL:-0}" != "1" ] && command -v launchctl >/dev/null 2>&1; then
   UID_NUM="$(/usr/bin/id -u)"
   SERVICE_TARGET="gui/$UID_NUM/$PLIST_LABEL"
-  NEED_LAUNCHCTL=0
-  if [ "$PLIST_CHANGED" -eq 1 ] || [ "$RUNTIME_SYNCED" -eq 1 ]; then
-    NEED_LAUNCHCTL=1
-  else
-    PRINT_OUT="$(/bin/launchctl print "$SERVICE_TARGET" 2>/dev/null || true)"
-    if [ -z "$PRINT_OUT" ] || ! printf '%s\n' "$PRINT_OUT" | /usr/bin/grep -q 'state = running'; then
-      NEED_LAUNCHCTL=1
+  PRINT_OUT="$(/bin/launchctl print "$SERVICE_TARGET" 2>/dev/null || true)"
+  if [ "$PLIST_CHANGED" -eq 1 ] || [ "$RUNTIME_SYNCED" -eq 1 ] || [ -z "$PRINT_OUT" ]; then
+    if [ -n "$PRINT_OUT" ]; then
+      /bin/launchctl bootout "$SERVICE_TARGET" >/dev/null 2>&1 || true
+      BOOTOUT_WAIT=0
+      while [ "$BOOTOUT_WAIT" -lt 15 ]; do
+        if ! /bin/launchctl print "$SERVICE_TARGET" >/dev/null 2>&1; then
+          break
+        fi
+        /bin/sleep 0.2
+        BOOTOUT_WAIT=$((BOOTOUT_WAIT + 1))
+      done
     fi
-  fi
-
-  if [ "$NEED_LAUNCHCTL" -eq 1 ]; then
-    /bin/launchctl bootout "$SERVICE_TARGET" >/dev/null 2>&1 || true
-    BOOTOUT_WAIT=0
-    while [ "$BOOTOUT_WAIT" -lt 15 ]; do
-      if ! /bin/launchctl print "$SERVICE_TARGET" >/dev/null 2>&1; then
-        break
-      fi
-      /bin/sleep 0.2
-      BOOTOUT_WAIT=$((BOOTOUT_WAIT + 1))
-    done
     if ! /bin/launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST" >/dev/null 2>&1; then
-      /bin/sleep 1
+      /bin/sleep 0.5
       /bin/launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST" >/dev/null 2>&1 || true
     fi
-    /bin/launchctl kickstart -k "$SERVICE_TARGET" >/dev/null 2>&1 || true
+  elif ! printf '%s\n' "$PRINT_OUT" | /usr/bin/grep -q 'state = running'; then
+    /bin/launchctl kickstart "$SERVICE_TARGET" >/dev/null 2>&1 || true
   fi
 fi
 
@@ -434,7 +428,21 @@ HOST_STATE="${STATE_LINE%% *}"
 HOST_PID="${STATE_LINE#* }"
 
 if [ "$HOST_STATE" = "cdp" ]; then
-  exec /usr/bin/open -a "$TARGET_APP"
+  /usr/bin/open -a "$TARGET_APP" >/dev/null 2>&1 || true
+  if [ "${ORCA_PRISM_NO_ACTIVATE:-0}" != "1" ]; then
+    if [ "$TARGET_APP" = "/Applications/Orca.app" ] || [ "$(/usr/bin/basename "$TARGET_APP")" = "Orca.app" ]; then
+      /usr/bin/osascript -e 'tell application id "com.stablyai.orca" to activate' >/dev/null 2>&1 || \
+        /usr/bin/osascript -e 'tell application "Orca" to activate' >/dev/null 2>&1 || true
+    fi
+    if [ "$RUNTIME_SYNCED" -eq 1 ] || [ "$PLIST_CHANGED" -eq 1 ]; then
+      if is_zh_locale; then
+        /usr/bin/osascript -e 'display notification "Orca Prism 已就绪并已附加到 Orca。" with title "Orca Prism"' >/dev/null 2>&1 || true
+      else
+        /usr/bin/osascript -e 'display notification "Orca Prism is ready and attached to Orca." with title "Orca Prism"' >/dev/null 2>&1 || true
+      fi
+    fi
+  fi
+  exit 0
 fi
 
 if [ "$HOST_STATE" = "bare" ]; then

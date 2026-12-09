@@ -141,19 +141,20 @@ plutil -lint "$PLIST_DEST" >/dev/null
 if [ "$NO_LAUNCHCTL" -eq 0 ] && command -v launchctl >/dev/null 2>&1; then
   UID_NUM="$(id -u)"
   SERVICE_TARGET="gui/$UID_NUM/$PLIST_LABEL"
-  launchctl bootout "$SERVICE_TARGET" >/dev/null 2>&1 || true
-  # launchctl bootout releases the service slot asynchronously; wait up to ~3s
-  for _ in $(seq 1 15); do
-    if ! launchctl print "$SERVICE_TARGET" >/dev/null 2>&1; then
-      break
-    fi
-    sleep 0.2
-  done
+  if launchctl print "$SERVICE_TARGET" >/dev/null 2>&1; then
+    launchctl bootout "$SERVICE_TARGET" >/dev/null 2>&1 || true
+    # launchctl bootout releases the service slot asynchronously; wait up to ~3s
+    for _ in $(seq 1 15); do
+      if ! launchctl print "$SERVICE_TARGET" >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.2
+    done
+  fi
   if ! launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST" 2>/dev/null; then
-    sleep 1
+    sleep 0.5
     launchctl bootstrap "gui/$UID_NUM" "$PLIST_DEST"
   fi
-  launchctl kickstart -k "$SERVICE_TARGET" >/dev/null 2>&1 || true
   echo "==> LaunchAgent loaded: $PLIST_LABEL"
 else
   echo "==> Skipped launchctl registration (--no-launchctl)"

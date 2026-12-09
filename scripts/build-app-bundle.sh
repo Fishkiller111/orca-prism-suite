@@ -71,8 +71,18 @@ if command -v plutil >/dev/null 2>&1; then
   plutil -lint "$CONTENTS_DIR/Info.plist" >/dev/null
 fi
 
-cp "$REPO_ROOT/launcher/launch.sh" "$MACOS_DIR/launch"
-chmod +x "$MACOS_DIR/launch"
+cp "$REPO_ROOT/launcher/launch.sh" "$RESOURCES_DIR/launch.sh"
+chmod +x "$RESOURCES_DIR/launch.sh"
+
+if command -v clang >/dev/null 2>&1; then
+  if ! clang -O2 -Wall -Wextra -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 "$REPO_ROOT/launcher/launcher.c" -o "$MACOS_DIR/launch" 2>/dev/null; then
+    clang -O2 -Wall -Wextra "$REPO_ROOT/launcher/launcher.c" -o "$MACOS_DIR/launch"
+  fi
+  chmod +x "$MACOS_DIR/launch"
+else
+  cp "$REPO_ROOT/launcher/launch.sh" "$MACOS_DIR/launch"
+  chmod +x "$MACOS_DIR/launch"
+fi
 
 if [ -f "$ICON_SRC" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
   TMP_ICON_DIR="$(mktemp -d)"
@@ -85,6 +95,7 @@ if [ -f "$ICON_SRC" ] && command -v sips >/dev/null 2>&1 && command -v iconutil 
     sips -z "$sz2" "$sz2" "$ICON_SRC" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
   done
   iconutil -c icns "$ICONSET" -o "$RESOURCES_DIR/AppIcon.icns"
+  /usr/bin/shasum -a 256 "$ICON_SRC" | /usr/bin/awk '{print tolower($1)}' > "$RESOURCES_DIR/AppIcon.sha256"
   rm -rf "$TMP_ICON_DIR"
   trap - EXIT
 fi
@@ -112,6 +123,11 @@ CONTENT_HASH="$(
 )"
 printf '%s+%s\n' "$VERSION_STR" "$CONTENT_HASH" > "$RUNTIME_DIR/VERSION"
 
+if command -v xattr >/dev/null 2>&1; then
+  xattr -crs "$APP_BUNDLE" 2>/dev/null || true
+fi
+
 if command -v codesign >/dev/null 2>&1; then
-  codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1 || true
+  codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null
+  codesign --verify --deep --strict "$APP_BUNDLE" >/dev/null
 fi

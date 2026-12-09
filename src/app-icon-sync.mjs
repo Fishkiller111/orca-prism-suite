@@ -6,6 +6,7 @@
  * Licensed under GPL-3.0-only (see LICENSE and NOTICE).
  */
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -136,10 +137,29 @@ export function getDefaultWrapperBundlePath({
   return path.join(homeDir, 'Applications', 'Orca Prism.app');
 }
 
+function writeFileAtomic(destPath, content, encoding = 'utf8') {
+  const dir = path.dirname(destPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(
+    dir,
+    `.${path.basename(destPath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+  );
+  try {
+    fs.writeFileSync(tmpPath, content, encoding);
+    fs.renameSync(tmpPath, destPath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+    } catch {}
+    throw err;
+  }
+}
+
 export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
   const targetBundle = appBundlePath ? path.resolve(appBundlePath) : getDefaultWrapperBundlePath();
   const resourcesDir = path.join(targetBundle, 'Contents', 'Resources');
   const icnsPath = path.join(resourcesDir, 'AppIcon.icns');
+  const shaFilePath = path.join(resourcesDir, 'AppIcon.sha256');
 
   try {
     if (process.platform !== 'darwin') {
@@ -153,6 +173,50 @@ export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
     }
     if (!fs.existsSync(resourcesDir) || !fs.statSync(resourcesDir).isDirectory()) {
       return { ok: false, updated: false, icnsPath, reason: 'app-bundle-not-found' };
+    }
+
+    const pngHash = crypto.createHash('sha256').update(fs.readFileSync(iconPngPath)).digest('hex');
+    const statePath = path.join(path.dirname(path.resolve(iconPngPath)), '.wrapper-icon-state.json');
+
+    let icnsStat = null;
+    try {
+      const st = fs.statSync(icnsPath);
+      if (st.isFile() && st.size > 0) icnsStat = st;
+    } catch {}
+
+    let bundleSha = '';
+    try {
+      bundleSha = fs.readFileSync(shaFilePath, 'utf8').trim();
+    } catch {}
+
+    let stateMap = {};
+    try {
+      const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        stateMap = parsed;
+      }
+    } catch {}
+    const stateEntry = stateMap[targetBundle];
+
+    const shaMatches = Boolean(bundleSha && bundleSha === pngHash);
+    const stateMatches = Boolean(
+      !bundleSha &&
+      stateEntry &&
+      stateEntry.pngHash === pngHash &&
+      icnsStat &&
+      stateEntry.icnsSize === icnsStat.size &&
+      Math.abs(icnsStat.mtimeMs - Number(stateEntry.icnsMtimeMs)) < 2000
+    );
+
+    if (icnsStat && (shaMatches || stateMatches)) {
+      return {
+        ok: true,
+        updated: false,
+        skipped: true,
+        reason: 'up-to-date',
+        appBundlePath: targetBundle,
+        icnsPath,
+      };
     }
 
     try {
@@ -189,6 +253,7 @@ export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
 
       fs.copyFileSync(builtIcns, tmpResourcesIcns);
       fs.renameSync(tmpResourcesIcns, icnsPath);
+      writeFileAtomic(shaFilePath, `${pngHash}\n`, 'utf8');
 
       if (fs.existsSync(path.join(targetBundle, 'Contents', '_CodeSignature'))) {
         try {
@@ -203,7 +268,17 @@ export async function syncWrapperAppIcon({ iconPngPath, appBundlePath } = {}) {
         fs.utimesSync(targetBundle, now, now);
       } catch {}
 
-      return { ok: true, updated: true, icnsPath, reason: 'updated' };
+      try {
+        const nextIcnsStat = fs.statSync(icnsPath);
+        stateMap[targetBundle] = {
+          pngHash,
+          icnsSize: nextIcnsStat.size,
+          icnsMtimeMs: nextIcnsStat.mtimeMs,
+        };
+        writeFileAtomic(statePath, `${JSON.stringify(stateMap, null, 2)}\n`, 'utf8');
+      } catch {}
+
+      return { ok: true, updated: true, skipped: false, appBundlePath: targetBundle, icnsPath, reason: 'updated' };
     } finally {
       try {
         if (fs.existsSync(tmpResourcesIcns)) fs.rmSync(tmpResourcesIcns, { force: true });

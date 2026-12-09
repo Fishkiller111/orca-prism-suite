@@ -208,6 +208,10 @@ Orca Prism — macOS 快速使用指南 / Quick Start Guide
      双击本镜像中的「卸载 Orca Prism.command」按提示确认即可（绝不修改 /Applications/Orca.app）。
 README_TXT_EOF
 
+if command -v xattr >/dev/null 2>&1; then
+  xattr -crs "$STAGING_DIR" 2>/dev/null || true
+fi
+
 echo "==> Packing compressed UDZO disk image: $OUT_PATH_ABS"
 rm -f "$OUT_PATH_ABS"
 hdiutil create \
