@@ -47,42 +47,42 @@ All 5 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 | Theme ID | Name | Accent Palette | Mascot &amp; Tier | Exclusive Button FX Signature |
 | :--- | :--- | :--- | :--- | :--- |
-| `obsidian` | **Obsidian Prism** (`黑曜棱镜`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
-| `vampire` | **Crimson Nocturne** (`暗夜吸血鬼`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
-| `ember` | **Ember Amber** (`余烬暖珀`) | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` Forge Dragon × Pixel Crab (`pixel-rig` + campfire) | `forge-ember` — molten amber smolder &amp; warm rim |
-| `sakura-noir` | **Sakura Noir** (`樱夜灵狐`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
-| `cyber-jade` | **Cyber Jade** (`翡翠深海`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
+| `obsidian` | **Obsidian Prism** | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
+| `vampire` | **Crimson Nocturne** | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
+| `ember` | **Ember Amber** | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` Forge Dragon × Pixel Crab (`pixel-rig` + campfire) | `forge-ember` — molten amber smolder &amp; warm rim |
+| `sakura-noir` | **Sakura Noir** | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
+| `cyber-jade` | **Cyber Jade** | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/themes/obsidian.png" alt="Obsidian Prism Theme" width="100%" />
       <br />
-      <strong>Obsidian Prism (黑曜棱镜)</strong> — Cool cyan/iris smoked glass, Pixel Crab (<code>L1</code>), active WebGL2 ASCII ripple &amp; horizon aura
+      <strong>Obsidian Prism</strong> — Cool cyan/iris smoked glass, Pixel Crab (<code>L1</code>), active WebGL2 ASCII ripple &amp; horizon aura
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/vampire.png" alt="Crimson Nocturne Theme" width="100%" />
       <br />
-      <strong>Crimson Nocturne (暗夜吸血鬼)</strong> — Blood-moon bottom-up glow, Vampire Count × Night Bat (<code>L2</code>)
+      <strong>Crimson Nocturne</strong> — Blood-moon bottom-up glow, Vampire Count × Night Bat (<code>L2</code>)
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/themes/ember.png" alt="Ember Amber Theme" width="100%" />
       <br />
-      <strong>Ember Amber (余烬暖珀)</strong> — Warm molten amber forge glow, Forge Dragon × Pixel Crab (<code>L1</code>)
+      <strong>Ember Amber</strong> — Warm molten amber forge glow, Forge Dragon × Pixel Crab (<code>L1</code>)
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/sakura-noir.png" alt="Sakura Noir Theme" width="100%" />
       <br />
-      <strong>Sakura Noir (樱夜灵狐)</strong> — Nocturnal plum sakura glow, handcrafted Sakura Fox (<code>L2</code>)
+      <strong>Sakura Noir</strong> — Nocturnal plum sakura glow, handcrafted Sakura Fox (<code>L2</code>)
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
       <img src="docs/assets/themes/cyber-jade.png" alt="Cyber Jade Theme" width="72%" />
       <br />
-      <strong>Cyber Jade (翡翠深海)</strong> — Abyssal bioluminescent teal glow, animated Cyber Koi SVG sprite pack (<code>L3</code>)
+      <strong>Cyber Jade</strong> — Abyssal bioluminescent teal glow, animated Cyber Koi SVG sprite pack (<code>L3</code>)
     </td>
   </tr>
 </table>
@@ -270,7 +270,7 @@ Stored at `~/Library/Application Support/orca-prism/config.json` (macOS) or `%AP
 - `launcher/` &amp; `installer/`: Universal macOS `.app` launcher, windowless Win32 `OrcaPrism.exe`, and Inno Setup script.
 
 **Clean Uninstall** (`Orca.app` and `Orca.exe` are never touched):
-- **macOS**: Run **`卸载 Orca Prism.command`** inside the `.dmg`, or `./scripts/uninstall.sh`.
+- **macOS**: Run the bundled uninstaller `.command` script inside the `.dmg`, or `./scripts/uninstall.sh`.
 - **Windows**: Use **Settings → Apps → Orca Prism → Uninstall**, or run `uninstall.bat` / `powershell -ExecutionPolicy Bypass -File scripts/uninstall-win.ps1` (pass `-KeepConfig` to preserve `config.json` and `themes\`).
 
 ---
