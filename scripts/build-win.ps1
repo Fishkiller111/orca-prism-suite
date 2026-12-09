@@ -113,7 +113,7 @@ $WindresCmd = Get-Command windres -ErrorAction SilentlyContinue
 if ($GccCmd -and $WindresCmd) {
   Write-Host "==> Compiling OrcaPrism.exe via MinGW gcc ($($GccCmd.Source))"
   $ResObj = Join-Path $BuildObjDir "launcher.res.o"
-  & $WindresCmd.Source (Join-Path $BuildObjDir "launcher.rc") -O coff -o $ResObj
+  & $WindresCmd.Source --include-dir $BuildObjDir (Join-Path $BuildObjDir "launcher.rc") -O coff -o $ResObj
   if ($LASTEXITCODE -ne 0) { throw "windres failed with exit code $LASTEXITCODE" }
   & $GccCmd.Source -O2 -Wall -Wextra -mwindows -DUNICODE -D_UNICODE $LauncherC $ResObj -o $LauncherExe -lcomdlg32 -lshell32 -ladvapi32 -luser32
   if ($LASTEXITCODE -ne 0) { throw "gcc failed with exit code $LASTEXITCODE" }
@@ -125,7 +125,7 @@ if ($GccCmd -and $WindresCmd) {
   }
   Write-Host "==> Compiling OrcaPrism.exe via MSVC cl.exe ($($ClCmd.Source))"
   $ResFile = Join-Path $BuildObjDir "launcher.res"
-  & $RcCmd.Source /fo $ResFile (Join-Path $BuildObjDir "launcher.rc")
+  & $RcCmd.Source /i $BuildObjDir /fo $ResFile (Join-Path $BuildObjDir "launcher.rc")
   if ($LASTEXITCODE -ne 0) { throw "rc.exe failed with exit code $LASTEXITCODE" }
   & $ClCmd.Source /nologo /O2 /W3 /DUNICODE /D_UNICODE $LauncherC $ResFile /Fe:$LauncherExe /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib advapi32.lib user32.lib
   if ($LASTEXITCODE -ne 0) { throw "cl.exe failed with exit code $LASTEXITCODE" }
@@ -218,16 +218,45 @@ if (Test-Path $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Write-Host "==> Packaging $ZipPath"
+function Add-DirToZipArchive {
+  param(
+    [System.IO.Compression.ZipArchive]$Zip,
+    [string]$DirPath,
+    [string]$Prefix
+  )
+  $items = Get-ChildItem -LiteralPath $DirPath -Force | Sort-Object Name
+  foreach ($item in $items) {
+    $entryPath = if ($Prefix) { "$Prefix/$($item.Name)" } else { $item.Name }
+    if ($item.PSIsContainer) {
+      Add-DirToZipArchive -Zip $Zip -DirPath $item.FullName -Prefix $entryPath
+    } else {
+      [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, $item.FullName, $entryPath, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+  }
+}
+
 $ZipArchive = [System.IO.Compression.ZipFile]::Open($ZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
-  $StageFiles = Get-ChildItem -LiteralPath $StageDir -Recurse -File | Sort-Object FullName
-  foreach ($sf in $StageFiles) {
-    $rel = $sf.FullName.Substring($StageDir.Length).TrimStart('\', '/').Replace('\', '/')
-    $entryName = "Orca-Prism-Windows/$rel"
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($ZipArchive, $sf.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
-  }
+  Add-DirToZipArchive -Zip $ZipArchive -DirPath $StageDir -Prefix "Orca-Prism-Windows"
 } finally {
   $ZipArchive.Dispose()
+}
+
+# Self-verify ZIP layout (forward slashes, top-level Orca-Prism-Windows/OrcaPrism.exe + runtime)
+$VerifyZip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+try {
+  $EntryNames = @($VerifyZip.Entries | ForEach-Object { $_.FullName })
+  if ($EntryNames | Where-Object { $_ -like '*\*' }) {
+    throw "ZIP contains backslash entry names"
+  }
+  if ($EntryNames -notcontains 'Orca-Prism-Windows/OrcaPrism.exe') {
+    throw "ZIP missing Orca-Prism-Windows/OrcaPrism.exe"
+  }
+  if ($EntryNames -notcontains 'Orca-Prism-Windows/runtime/bin/orca-prism.mjs') {
+    throw "ZIP missing Orca-Prism-Windows/runtime/bin/orca-prism.mjs"
+  }
+} finally {
+  $VerifyZip.Dispose()
 }
 
 # Build Inno Setup installer

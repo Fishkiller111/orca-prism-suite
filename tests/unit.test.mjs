@@ -57,6 +57,7 @@ import {
   applyUpdate,
   checkForUpdates,
   compareSemver,
+  detectExtractedWindowsAppLayout,
   fetchManifest,
   getInstalledAppVersion,
   isNewerVersion,
@@ -1787,7 +1788,17 @@ test('theme-resolver validates all 5 built-in themes and resolves cyber-jade SVG
     assert.ok(ent?.appIconPath && fs.existsSync(ent.appIconPath), `${tid} entry must resolve real local appIconPath`);
     assert.equal(resolved.resolvedThemesMap[tid].appIcon, undefined, 'resolvedThemesMap must not bloat CDP bundle with full-res base64 appIcon');
   }
-  assert.ok(getIconsDir('/Users/example').endsWith('/Library/Application Support/orca-prism/icons'));
+  assert.equal(
+    getIconsDir({ platform: 'darwin', env: {}, homeDir: '/Users/example' }),
+    '/Users/example/Library/Application Support/orca-prism/icons'
+  );
+  assert.equal(
+    getIconsDir({ platform: 'win32', env: { APPDATA: 'C:\\Users\\example\\AppData\\Roaming' }, homeDir: 'C:\\Users\\example' }),
+    'C:\\Users\\example\\AppData\\Roaming\\orca-prism\\icons'
+  );
+  const expectedIconsSuffix =
+    process.platform === 'darwin' ? '/Library/Application Support/orca-prism/icons' : '/orca-prism/icons';
+  assert.ok(getIconsDir('/Users/example').replace(/\\/g, '/').endsWith(expectedIconsSuffix));
 
   const idleFrames = resolved.theme.mascot.states.idle.frames;
   assert.equal(idleFrames.length, 3);
@@ -4968,14 +4979,22 @@ test('Windows end-to-end HTTP auto-update, config/themes preservation, and rollb
     const psBuildZip = `
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$src = '${path.join(tmpDir, 'zip-stage').replace(/'/g, "''")}'
+function Add-DirToZip {
+  param($Zip, [string]$DirPath, [string]$Prefix)
+  foreach ($item in (Get-ChildItem -LiteralPath $DirPath -Force | Sort-Object Name)) {
+    $entry = if ($Prefix) { "$Prefix/$($item.Name)" } else { $item.Name }
+    if ($item.PSIsContainer) {
+      Add-DirToZip -Zip $Zip -DirPath $item.FullName -Prefix $entry
+    } else {
+      [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, $item.FullName, $entry, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+  }
+}
+$src = '${stageZipRoot.replace(/'/g, "''")}'
 $dst = '${winZipPath.replace(/'/g, "''")}'
 $z = [System.IO.Compression.ZipFile]::Open($dst, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
-  Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object {
-    $rel = $_.FullName.Substring($src.Length).TrimStart('\\', '/').Replace('\\', '/')
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
-  }
+  Add-DirToZip -Zip $z -DirPath $src -Prefix 'Orca-Prism-Windows'
 } finally {
   $z.Dispose()
 }
@@ -4983,6 +5002,19 @@ try {
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psBuildZip], {
       stdio: 'pipe',
     });
+    const zipEntriesOut = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [System.IO.Compression.ZipFile]::OpenRead('${winZipPath.replace(/'/g, "''")}'); try { $z.Entries | ForEach-Object { $_.FullName } } finally { $z.Dispose() }`,
+      ],
+      { encoding: 'utf8' }
+    );
+    const zipEntries = zipEntriesOut.split(/\r?\n/).filter(Boolean);
+    assert.ok(zipEntries.includes('Orca-Prism-Windows/OrcaPrism.exe'));
+    assert.ok(zipEntries.includes('Orca-Prism-Windows/runtime/bin/orca-prism.mjs'));
     const zipSha = crypto.createHash('sha256').update(fs.readFileSync(winZipPath)).digest('hex');
 
     server = http.createServer((req, res) => {
@@ -5066,6 +5098,39 @@ try {
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('detectExtractedWindowsAppLayout handles flat root, single subfolder, and nested subfolder', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-win-layout-'));
+  try {
+    const makeLayout = (baseDir) => {
+      fs.mkdirSync(path.join(baseDir, 'runtime', 'bin'), { recursive: true });
+      fs.mkdirSync(path.join(baseDir, 'runtime', 'src'), { recursive: true });
+      fs.writeFileSync(path.join(baseDir, 'OrcaPrism.exe'), 'exe', 'utf8');
+      fs.writeFileSync(path.join(baseDir, 'runtime', 'bin', 'orca-prism.mjs'), '', 'utf8');
+      fs.writeFileSync(path.join(baseDir, 'runtime', 'src', 'daemon.mjs'), '', 'utf8');
+      fs.writeFileSync(path.join(baseDir, 'runtime', 'package.json'), '{}', 'utf8');
+    };
+
+    const flatDir = path.join(tmpDir, 'flat');
+    makeLayout(flatDir);
+    const flatRes = detectExtractedWindowsAppLayout(flatDir);
+    assert.equal(flatRes?.extractedWinAppDir, flatDir);
+    assert.equal(flatRes?.runtimeDir, path.join(flatDir, 'runtime'));
+
+    const subRoot = path.join(tmpDir, 'sub');
+    makeLayout(path.join(subRoot, 'Orca-Prism-Windows'));
+    const subRes = detectExtractedWindowsAppLayout(subRoot);
+    assert.equal(subRes?.extractedWinAppDir, path.join(subRoot, 'Orca-Prism-Windows'));
+    assert.equal(subRes?.runtimeDir, path.join(subRoot, 'Orca-Prism-Windows', 'runtime'));
+
+    const nestedRoot = path.join(tmpDir, 'nested');
+    makeLayout(path.join(nestedRoot, 'outer', 'Orca-Prism-Windows'));
+    const nestedRes = detectExtractedWindowsAppLayout(nestedRoot);
+    assert.equal(nestedRes?.extractedWinAppDir, path.join(nestedRoot, 'outer', 'Orca-Prism-Windows'));
+  } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

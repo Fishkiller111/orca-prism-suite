@@ -1121,12 +1121,22 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
   await execFileAsync('unzip', ['-q', archivePath, '-d', extractDir], { timeout: 60000 });
 }
 
-function detectExtractedWindowsAppLayout(extractDir) {
+export function detectExtractedWindowsAppLayout(extractDir) {
   const candidates = [extractDir];
+  const subDirs = [];
   try {
     for (const ent of fs.readdirSync(extractDir, { withFileTypes: true })) {
       if (ent.isDirectory() && !ent.name.startsWith('.')) {
-        candidates.push(path.join(extractDir, ent.name));
+        const sub = path.join(extractDir, ent.name);
+        candidates.push(sub);
+        subDirs.push(sub);
+      }
+    }
+    if (subDirs.length === 1) {
+      for (const ent of fs.readdirSync(subDirs[0], { withFileTypes: true })) {
+        if (ent.isDirectory() && !ent.name.startsWith('.')) {
+          candidates.push(path.join(subDirs[0], ent.name));
+        }
       }
     }
   } catch {}
@@ -1201,7 +1211,13 @@ async function inspectAndExtractArchive(archivePath, extractDir, assetName) {
       };
     }
 
-    throw new Error('Extracted zip does not contain Orca Prism.app or Windows OrcaPrism.exe runtime');
+    let topEntries = [];
+    try {
+      topEntries = fs.readdirSync(extractDir);
+    } catch {}
+    throw new Error(
+      `Extracted zip does not contain Orca Prism.app or Windows OrcaPrism.exe runtime (top-level: ${topEntries.join(', ') || 'empty'})`
+    );
   }
 
   if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
