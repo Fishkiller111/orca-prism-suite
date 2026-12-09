@@ -4964,13 +4964,15 @@ test('Windows end-to-end HTTP auto-update, config/themes preservation, and rollb
     fs.mkdirSync(appSupportDir, { recursive: true });
     fs.mkdirSync(winInstallDir, { recursive: true });
 
-    // Install initial v1.2.0 state
+    const repoVer = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
+
+    // Install initial repo version state
     for (const rel of ['bin', 'src', 'vendor', 'package.json', 'LICENSE', 'NOTICE']) {
       fs.cpSync(path.join(REPO_ROOT, rel), path.join(appSupportDir, rel), { recursive: true });
       fs.cpSync(path.join(REPO_ROOT, rel), path.join(stageZipRoot, 'runtime', rel), { recursive: true });
     }
-    fs.writeFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'v1.2.0-exe', 'utf8');
-    fs.writeFileSync(path.join(appSupportDir, '.runtime-version'), '1.2.0\n', 'utf8');
+    fs.writeFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), `v${repoVer}-exe`, 'utf8');
+    fs.writeFileSync(path.join(appSupportDir, '.runtime-version'), `${repoVer}\n`, 'utf8');
     const userConfigPath = path.join(appSupportDir, 'config.json');
     saveConfigPatch({ theme: 'vampire', customUserField: 'win-keep-me' }, userConfigPath);
     const customThemeFile = path.join(appSupportDir, 'themes', 'win-custom', 'theme.json');
@@ -5083,10 +5085,10 @@ try {
         }),
       /simulated windows mid-swap error.*rolled back/i
     );
-    assert.equal(getInstalledAppVersion(appSupportDir), '1.2.0');
-    assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), 'v1.2.0-exe');
+    assert.equal(getInstalledAppVersion(appSupportDir), repoVer);
+    assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), `v${repoVer}-exe`);
 
-    // 2. Full E2E Windows HTTP upgrade 1.2.0 -> 9.9.9
+    // 2. Full E2E Windows HTTP upgrade repoVer -> 9.9.9
     const applyRes = await applyUpdate({
       configPath: userConfigPath,
       config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
