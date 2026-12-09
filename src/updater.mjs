@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { syncExportedThemeIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
+import { syncExportedThemeIcons, syncWindowsShortcutIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
 import {
   getAppSupportDir,
   getConfigPath,
@@ -26,6 +26,7 @@ import {
   redactText,
 } from './config.mjs';
 import { resolveActiveTheme } from './theme-resolver.mjs';
+import { discoverOrcaExe, resolveWindowsNodeRuntime } from './win-launcher.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -280,6 +281,9 @@ function hostMatchesException(hostname, pattern) {
     const suffix = p.slice(1);
     return h.endsWith(suffix) || h === p.slice(2);
   }
+  if (p.endsWith('*') && p.length > 1) {
+    return h.startsWith(p.slice(0, -1));
+  }
   return h === p || h === p.replace(/\/.*$/, '');
 }
 
@@ -347,6 +351,98 @@ export async function detectMacOsSystemProxy(targetUrl) {
   }
 }
 
+function normalizeProxyEntry(rawVal, defaultScheme = 'http') {
+  if (typeof rawVal !== 'string') return null;
+  const trimmed = rawVal.trim().replace(/^"+|"+$/g, '');
+  if (!trimmed) return null;
+  if (/^[a-z0-9+.-]+:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const scheme = defaultScheme === 'socks' ? 'socks5h' : defaultScheme;
+  return `${scheme}://${trimmed}`;
+}
+
+export function parseWindowsRegProxyOutput(text, targetUrl) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(targetUrl);
+  } catch {
+    return null;
+  }
+  if (isLoopbackHostname(parsedUrl.hostname)) return null;
+
+  let proxyEnable = '';
+  let proxyServer = '';
+  let proxyOverride = '';
+  for (const rawLine of text.split(/\r?\n/)) {
+    const m = /^\s*(ProxyEnable|ProxyServer|ProxyOverride)\s+REG_[A-Z_]+\s+(.+?)\s*$/i.exec(rawLine);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (key === 'proxyenable') proxyEnable = val.toLowerCase();
+    else if (key === 'proxyserver') proxyServer = val;
+    else if (key === 'proxyoverride') proxyOverride = val;
+  }
+
+  if (proxyEnable !== '0x1' && proxyEnable !== '1') {
+    return null;
+  }
+  if (!proxyServer) return null;
+
+  if (proxyOverride) {
+    for (const pat of proxyOverride.split(';')) {
+      if (hostMatchesException(parsedUrl.hostname, pat)) {
+        return null;
+      }
+    }
+  }
+
+  if (proxyServer.includes('=')) {
+    const byProto = new Map();
+    for (const seg of proxyServer.split(';')) {
+      const eqIdx = seg.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const proto = seg.slice(0, eqIdx).trim().toLowerCase();
+      const addr = seg.slice(eqIdx + 1).trim();
+      if (proto && addr) byProto.set(proto, addr);
+    }
+    const isHttps = parsedUrl.protocol === 'https:';
+    if (isHttps && byProto.has('https')) {
+      return normalizeProxyEntry(byProto.get('https'), 'http');
+    }
+    if (byProto.has('http')) {
+      return normalizeProxyEntry(byProto.get('http'), 'http');
+    }
+    if (byProto.has('socks')) {
+      return normalizeProxyEntry(byProto.get('socks'), 'socks');
+    }
+    return null;
+  }
+
+  return normalizeProxyEntry(proxyServer, 'http');
+}
+
+export async function detectWindowsSystemProxy(targetUrl) {
+  if (process.platform !== 'win32') return null;
+  try {
+    const { stdout } = await execFileAsync(
+      'reg.exe',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'],
+      { timeout: 2500, windowsHide: true }
+    );
+    return parseWindowsRegProxyOutput(stdout, targetUrl);
+  } catch {
+    return null;
+  }
+}
+
+export async function detectSystemProxyUrl(targetUrl) {
+  if (process.platform === 'darwin') return detectMacOsSystemProxy(targetUrl);
+  if (process.platform === 'win32') return detectWindowsSystemProxy(targetUrl);
+  return null;
+}
+
 function hasEnvProxy() {
   return Boolean(
     process.env.HTTPS_PROXY ||
@@ -383,7 +479,7 @@ async function fetchViaCurl(url, { timeoutMs = 15000, headers = {}, destPath = n
     }
   }
   if (!hasEnvProxy()) {
-    const sysProxy = await detectMacOsSystemProxy(safeUrl);
+    const sysProxy = await detectSystemProxyUrl(safeUrl);
     if (sysProxy) {
       args.push('--proxy', sysProxy);
     }
@@ -392,10 +488,11 @@ async function fetchViaCurl(url, { timeoutMs = 15000, headers = {}, destPath = n
     args.push('--output', destPath);
   }
   args.push(safeUrl);
+  const curlBin = process.platform === 'win32' ? 'curl.exe' : '/usr/bin/curl';
 
   if (destPath && typeof onProgress === 'function') {
     return new Promise((resolve, reject) => {
-      const child = spawn('/usr/bin/curl', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(curlBin, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let stderr = '';
       child.stderr.on('data', (chunk) => {
         if (stderr.length < 4096) stderr += chunk.toString('utf8');
@@ -428,10 +525,11 @@ async function fetchViaCurl(url, { timeoutMs = 15000, headers = {}, destPath = n
   }
 
   try {
-    const { stdout } = await execFileAsync('/usr/bin/curl', args, {
+    const { stdout } = await execFileAsync(curlBin, args, {
       timeout: timeoutMs + 2000,
       maxBuffer: 8 * 1024 * 1024,
       encoding: 'buffer',
+      windowsHide: true,
     });
     return { status: 200, ok: true, buffer: stdout };
   } catch (err) {
@@ -467,8 +565,9 @@ export async function httpGetText(url, { timeoutMs = 15000, headers = {}, fetchI
   }
 
   const parsed = new URL(safeUrl);
+  const supportsCurl = process.platform === 'darwin' || process.platform === 'win32';
   const useCurlFirst =
-    process.platform === 'darwin' && !isLoopbackHostname(parsed.hostname) && hasEnvProxy();
+    supportsCurl && !isLoopbackHostname(parsed.hostname) && hasEnvProxy();
 
   if (!useCurlFirst && typeof fetch === 'function') {
     try {
@@ -489,7 +588,7 @@ export async function httpGetText(url, { timeoutMs = 15000, headers = {}, fetchI
       if (err?.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500) {
         throw err;
       }
-      if (process.platform !== 'darwin' || isLoopbackHostname(parsed.hostname)) {
+      if (!supportsCurl || isLoopbackHostname(parsed.hostname)) {
         throw err;
       }
     }
@@ -564,8 +663,9 @@ export async function downloadAssetToFile(
   }
 
   const parsed = new URL(safeUrl);
+  const supportsCurl = process.platform === 'darwin' || process.platform === 'win32';
   const useCurlFirst =
-    process.platform === 'darwin' && !isLoopbackHostname(parsed.hostname) && hasEnvProxy();
+    supportsCurl && !isLoopbackHostname(parsed.hostname) && hasEnvProxy();
 
   if (!useCurlFirst && typeof fetch === 'function') {
     try {
@@ -618,7 +718,7 @@ export async function downloadAssetToFile(
       if (err?.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500) {
         throw err;
       }
-      if (process.platform !== 'darwin' || isLoopbackHostname(parsed.hostname)) {
+      if (!supportsCurl || isLoopbackHostname(parsed.hostname)) {
         throw err;
       }
     }
@@ -677,6 +777,8 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
     const macosAppZip = normalizeAssetEntry(assetsObj.macosAppZip, 'macosAppZip');
     const runtimeTarball = normalizeAssetEntry(assetsObj.runtimeTarball, 'runtimeTarball');
     const macosDmg = normalizeAssetEntry(assetsObj.macosDmg, 'macosDmg');
+    const windowsZip = normalizeAssetEntry(assetsObj.windowsZip, 'windowsZip');
+    const windowsInstaller = normalizeAssetEntry(assetsObj.windowsInstaller, 'windowsInstaller');
     let releaseUrl = '';
     if (typeof payload.releaseUrl === 'string' && payload.releaseUrl.trim()) {
       try {
@@ -696,6 +798,8 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
         macosAppZip,
         runtimeTarball,
         macosDmg,
+        windowsZip,
+        windowsInstaller,
       },
     };
   }
@@ -728,11 +832,19 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
   let macosAppZip = null;
   let runtimeTarball = null;
   let macosDmg = null;
+  let windowsZip = null;
+  let windowsInstaller = null;
   for (const rawAsset of assetsList) {
     if (!rawAsset || typeof rawAsset !== 'object') continue;
     const name = String(rawAsset.name || '');
     const lower = name.toLowerCase();
-    if (!macosAppZip && lower.endsWith('.zip') && (lower.includes('app') || lower.includes('orca-prism'))) {
+    if (!windowsInstaller && lower.endsWith('.exe') && (lower.includes('win') || lower.includes('setup') || lower.includes('orca-prism'))) {
+      windowsInstaller = normalizeAssetEntry(rawAsset, 'windowsInstaller');
+      if (windowsInstaller) windowsInstaller.sha256 = lookupSha(windowsInstaller.name, windowsInstaller);
+    } else if (!windowsZip && lower.endsWith('.zip') && (lower.includes('win') || lower.includes('windows'))) {
+      windowsZip = normalizeAssetEntry(rawAsset, 'windowsZip');
+      if (windowsZip) windowsZip.sha256 = lookupSha(windowsZip.name, windowsZip);
+    } else if (!macosAppZip && lower.endsWith('.zip') && !lower.includes('win') && (lower.includes('macos') || lower.includes('darwin') || lower.includes('app') || lower.includes('orca-prism'))) {
       macosAppZip = normalizeAssetEntry(rawAsset, 'macosAppZip');
       if (macosAppZip) macosAppZip.sha256 = lookupSha(macosAppZip.name, macosAppZip);
     } else if (!runtimeTarball && (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) && lower.includes('runtime')) {
@@ -764,14 +876,19 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
       macosAppZip,
       runtimeTarball,
       macosDmg,
+      windowsZip,
+      windowsInstaller,
     },
   };
 }
 
 export function selectPreferredAsset(manifest, platform = process.platform) {
   if (!manifest || !manifest.assets) return null;
-  if (platform === 'darwin' && manifest.assets.macosAppZip) {
-    return manifest.assets.macosAppZip;
+  if (platform === 'darwin') {
+    return manifest.assets.macosAppZip || manifest.assets.runtimeTarball || null;
+  }
+  if (platform === 'win32') {
+    return manifest.assets.windowsZip || manifest.assets.runtimeTarball || null;
   }
   return manifest.assets.runtimeTarball || manifest.assets.macosAppZip || null;
 }
@@ -956,24 +1073,89 @@ function assertNoSymlinkEscapes(rootDir) {
   }
 }
 
+async function listZipEntries(archivePath) {
+  if (process.platform === 'win32') {
+    const psZip = path.resolve(archivePath).replace(/'/g, "''");
+    const psScript = `
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$z = [System.IO.Compression.ZipFile]::OpenRead('${psZip}')
+try {
+  foreach ($e in $z.Entries) { Write-Output $e.FullName }
+} finally {
+  $z.Dispose()
+}
+`.trim();
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      { timeout: 30000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }
+    );
+    return stdout.split(/\r?\n/).filter(Boolean);
+  }
+  const { stdout } = await execFileAsync('unzip', ['-Z1', archivePath], {
+    timeout: 30000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return stdout.split(/\r?\n/).filter(Boolean);
+}
+
+async function extractZipArchive(archivePath, extractDir) {
+  if (process.platform === 'win32') {
+    const psZip = path.resolve(archivePath).replace(/'/g, "''");
+    const psDst = path.resolve(extractDir).replace(/'/g, "''");
+    const psScript = `
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory('${psZip}', '${psDst}')
+`.trim();
+    await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      { timeout: 60000, windowsHide: true }
+    );
+    return;
+  }
+  if (process.platform === 'darwin') {
+    await execFileAsync('ditto', ['-x', '-k', archivePath, extractDir], { timeout: 60000 });
+    return;
+  }
+  await execFileAsync('unzip', ['-q', archivePath, '-d', extractDir], { timeout: 60000 });
+}
+
+function detectExtractedWindowsAppLayout(extractDir) {
+  const candidates = [extractDir];
+  try {
+    for (const ent of fs.readdirSync(extractDir, { withFileTypes: true })) {
+      if (ent.isDirectory() && !ent.name.startsWith('.')) {
+        candidates.push(path.join(extractDir, ent.name));
+      }
+    }
+  } catch {}
+  for (const cand of candidates) {
+    const exePath = path.join(cand, 'OrcaPrism.exe');
+    const rtDir = path.join(cand, 'runtime');
+    if (
+      fs.existsSync(exePath) &&
+      fs.statSync(exePath).isFile() &&
+      fs.existsSync(path.join(rtDir, 'bin', 'orca-prism.mjs')) &&
+      fs.existsSync(path.join(rtDir, 'src', 'daemon.mjs')) &&
+      fs.existsSync(path.join(rtDir, 'package.json'))
+    ) {
+      return { extractedWinAppDir: cand, runtimeDir: rtDir };
+    }
+  }
+  return null;
+}
+
 async function inspectAndExtractArchive(archivePath, extractDir, assetName) {
   fs.mkdirSync(extractDir, { recursive: true });
   const lower = String(assetName || archivePath).toLowerCase();
   if (lower.endsWith('.zip')) {
-    const { stdout } = await execFileAsync('unzip', ['-Z1', archivePath], {
-      timeout: 30000,
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    const entries = stdout.split(/\r?\n/).filter(Boolean);
+    const entries = await listZipEntries(archivePath);
     if (entries.length === 0) {
       throw new Error('Zip archive is empty');
     }
     validateArchiveEntryPaths(entries);
-    if (process.platform === 'darwin') {
-      await execFileAsync('ditto', ['-x', '-k', archivePath, extractDir], { timeout: 60000 });
-    } else {
-      await execFileAsync('unzip', ['-q', archivePath, '-d', extractDir], { timeout: 60000 });
-    }
+    await extractZipArchive(archivePath, extractDir);
     assertNoSymlinkEscapes(extractDir);
     if (process.platform === 'darwin') {
       await execFileAsync('xattr', ['-crs', extractDir], { timeout: 15000 }).catch(() => {});
@@ -994,21 +1176,32 @@ async function inspectAndExtractArchive(archivePath, extractDir, assetName) {
       }
     }
 
-    if (!extractedApp) {
-      throw new Error('Extracted zip does not contain Orca Prism.app');
+    if (extractedApp) {
+      const launchBin = path.join(extractedApp, 'Contents', 'MacOS', 'launch');
+      const runtimeDir = path.join(extractedApp, 'Contents', 'Resources', 'runtime');
+      if (!fs.existsSync(launchBin) || !fs.existsSync(path.join(runtimeDir, 'bin', 'orca-prism.mjs'))) {
+        throw new Error('Extracted Orca Prism.app is missing required runtime files');
+      }
+      if (!fs.existsSync(path.join(runtimeDir, 'src', 'daemon.mjs')) || !fs.existsSync(path.join(runtimeDir, 'package.json'))) {
+        throw new Error('Extracted Orca Prism.app runtime is incomplete');
+      }
+      if (process.platform === 'darwin') {
+        await execFileAsync('codesign', ['--verify', '--deep', '--strict', extractedApp], { timeout: 20000 });
+      }
+      return { kind: 'app-zip', extractedApp, extractedWinAppDir: null, runtimeDir };
     }
-    const launchBin = path.join(extractedApp, 'Contents', 'MacOS', 'launch');
-    const runtimeDir = path.join(extractedApp, 'Contents', 'Resources', 'runtime');
-    if (!fs.existsSync(launchBin) || !fs.existsSync(path.join(runtimeDir, 'bin', 'orca-prism.mjs'))) {
-      throw new Error('Extracted Orca Prism.app is missing required runtime files');
+
+    const winLayout = detectExtractedWindowsAppLayout(extractDir);
+    if (winLayout) {
+      return {
+        kind: 'win-zip',
+        extractedApp: null,
+        extractedWinAppDir: winLayout.extractedWinAppDir,
+        runtimeDir: winLayout.runtimeDir,
+      };
     }
-    if (!fs.existsSync(path.join(runtimeDir, 'src', 'daemon.mjs')) || !fs.existsSync(path.join(runtimeDir, 'package.json'))) {
-      throw new Error('Extracted Orca Prism.app runtime is incomplete');
-    }
-    if (process.platform === 'darwin') {
-      await execFileAsync('codesign', ['--verify', '--deep', '--strict', extractedApp], { timeout: 20000 });
-    }
-    return { kind: 'app-zip', extractedApp, runtimeDir };
+
+    throw new Error('Extracted zip does not contain Orca Prism.app or Windows OrcaPrism.exe runtime');
   }
 
   if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
@@ -1053,6 +1246,60 @@ async function inspectAndExtractArchive(archivePath, extractDir, assetName) {
 function isHostOrcaBundle(bundlePath) {
   const base = path.basename(path.resolve(bundlePath)).toLowerCase();
   return base === 'orca.app';
+}
+
+function isHostOrcaWindowsDir(dirPath) {
+  try {
+    const abs = path.resolve(dirPath);
+    if (!fs.existsSync(abs)) return false;
+    for (const ent of fs.readdirSync(abs)) {
+      if (ent.toLowerCase() === 'orca.exe') return true;
+    }
+  } catch {}
+  return false;
+}
+
+export function resolveTargetWindowsAppDirs(explicitWinAppDirs = undefined, { env = process.env, homeDir = os.homedir() } = {}) {
+  if (Array.isArray(explicitWinAppDirs)) {
+    const out = [];
+    const seen = new Set();
+    for (const p of explicitWinAppDirs) {
+      if (typeof p !== 'string' || !p.trim()) continue;
+      const abs = path.resolve(p.trim());
+      if (isHostOrcaWindowsDir(abs)) {
+        throw new Error(`Refusing to modify host Orca.exe directory: ${abs}`);
+      }
+      if (!seen.has(abs) && fs.existsSync(abs)) {
+        seen.add(abs);
+        out.push(abs);
+      }
+    }
+    return out;
+  }
+
+  const localAppData =
+    (typeof env?.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) ||
+    path.join(homeDir, 'AppData', 'Local');
+  const candidates = [
+    env?.ORCA_PRISM_WIN_APP_DIR,
+    path.join(localAppData, 'Orca Prism'),
+  ].filter((p) => typeof p === 'string' && p.trim());
+
+  const seenReal = new Set();
+  const resolved = [];
+  for (const cand of candidates) {
+    const abs = path.resolve(cand.trim());
+    if (isHostOrcaWindowsDir(abs)) continue;
+    if (!fs.existsSync(abs) || !isWritableDir(abs)) continue;
+    let real = abs;
+    try {
+      real = fs.realpathSync(abs);
+    } catch {}
+    if (seenReal.has(real)) continue;
+    seenReal.add(real);
+    resolved.push(abs);
+  }
+  return resolved;
 }
 
 function isWritableDir(dirPath) {
@@ -1165,23 +1412,110 @@ function pruneOldBackups(backupsRoot, keepCount = 3) {
   } catch {}
 }
 
-export function triggerDetachedDaemonRestart() {
-  if (process.platform !== 'darwin' || process.env.ORCA_PRISM_NO_LAUNCHCTL === '1') {
+export function triggerDetachedDaemonRestart(opts = {}) {
+  if (process.env.ORCA_PRISM_NO_LAUNCHCTL === '1' || process.env.ORCA_PRISM_NO_RESTART === '1') {
     return false;
   }
-  const uid = typeof process.getuid === 'function' ? process.getuid() : '';
-  const service = `gui/${uid}/${LAUNCH_AGENT_LABEL}`;
-  const cmd = `sleep 0.45; /bin/launchctl kickstart -k "${service}" >/dev/null 2>&1 || true`;
+  if (process.platform === 'darwin') {
+    const uid = typeof process.getuid === 'function' ? process.getuid() : '';
+    const service = `gui/${uid}/${LAUNCH_AGENT_LABEL}`;
+    const cmd = `sleep 0.45; /bin/launchctl kickstart -k "${service}" >/dev/null 2>&1 || true`;
+    try {
+      const child = spawn('/bin/sh', ['-c', cmd], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (process.platform === 'win32') {
+    const appSupportDir = path.resolve(opts.appSupportDir || getAppSupportDir({ platform: 'win32' }));
+    const configPath = path.resolve(opts.configPath || path.join(appSupportDir, 'config.json'));
+    const lockPath = path.join(appSupportDir, 'daemon.lock');
+    const cliEntry = path.join(appSupportDir, 'bin', 'orca-prism.mjs');
+    if (!fs.existsSync(cliEntry)) return false;
+
+    let runtime = null;
+    try {
+      const cfg = loadConfig(configPath);
+      const orcaExePath = discoverOrcaExe({ config: cfg, platform: 'win32' });
+      runtime = resolveWindowsNodeRuntime({ orcaExePath });
+    } catch {}
+    if (!runtime) return false;
+
+    const helperCode = `
+const fs = require('fs');
+const { spawn } = require('child_process');
+const lockPath = process.argv[1];
+const rtBin = process.argv[2];
+const cliEntry = process.argv[3];
+const cfgPath = process.argv[4];
+const appSupportDir = process.argv[5];
+const useElectron = process.argv[6] === '1';
+
+function isAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
+}
+
+setTimeout(() => {
   try {
-    const child = spawn('/bin/sh', ['-c', cmd], {
-      detached: true,
-      stdio: 'ignore',
-    });
-    child.unref();
-    return true;
-  } catch {
-    return false;
+    if (fs.existsSync(lockPath)) {
+      const data = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      const pid = Number(data && data.pid);
+      if (Number.isInteger(pid) && pid > 0 && isAlive(pid)) {
+        try { process.kill(pid, 'SIGTERM'); } catch {}
+        const deadline = Date.now() + 2500;
+        while (Date.now() < deadline && isAlive(pid)) {
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+        }
+      }
+    }
+  } catch {}
+  const childEnv = { ...process.env, ORCA_PRISM_APP_SUPPORT: appSupportDir, ORCA_PRISM_HOME: appSupportDir };
+  if (useElectron) childEnv.ELECTRON_RUN_AS_NODE = '1';
+  else delete childEnv.ELECTRON_RUN_AS_NODE;
+  const child = spawn(rtBin, [cliEntry, 'watch', '--config', cfgPath], {
+    env: childEnv,
+    detached: true,
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+}, 400);
+`;
+    try {
+      const childEnv = { ...process.env };
+      if (runtime.usingElectronFallback) childEnv.ELECTRON_RUN_AS_NODE = '1';
+      else delete childEnv.ELECTRON_RUN_AS_NODE;
+      const child = spawn(
+        runtime.command,
+        [
+          '-e',
+          helperCode,
+          lockPath,
+          runtime.command,
+          cliEntry,
+          configPath,
+          appSupportDir,
+          runtime.usingElectronFallback ? '1' : '0',
+        ],
+        {
+          env: childEnv,
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore',
+        }
+      );
+      child.unref();
+      return true;
+    } catch {
+      return false;
+    }
   }
+  return false;
 }
 
 export async function applyUpdate({
@@ -1189,6 +1523,7 @@ export async function applyUpdate({
   configPath = null,
   appSupportDir = null,
   appBundlePaths = undefined,
+  winAppDirs = undefined,
   currentVersion = null,
   checkResult = null,
   force = false,
@@ -1337,8 +1672,10 @@ export async function applyUpdate({
     const extractDir = path.join(tmpDir, 'extracted');
     const extracted = await inspectAndExtractArchive(archivePath, extractDir, asset.name);
 
-    // Determine target wrapper .app bundles (never Orca.app)
-    const targetBundles = resolveTargetAppBundles(appBundlePaths);
+    // Determine target wrapper .app bundles / Windows install dirs (never host Orca)
+    const targetBundles = extracted.extractedApp ? resolveTargetAppBundles(appBundlePaths) : [];
+    const targetWinDirs = extracted.extractedWinAppDir ? resolveTargetWindowsAppDirs(winAppDirs) : [];
+    const backedUpWinDirs = [];
 
     emitState({
       status: 'installing',
@@ -1374,10 +1711,19 @@ export async function applyUpdate({
       }
     }
 
+    for (let i = 0; i < targetWinDirs.length; i += 1) {
+      const winDir = targetWinDirs[i];
+      if (fs.existsSync(winDir)) {
+        const snapPath = path.join(backupAppsDir, `win-${i}-${path.basename(winDir)}`);
+        copyTree(winDir, snapPath);
+        backedUpWinDirs.push({ targetPath: winDir, snapPath });
+      }
+    }
+
     // Perform staged swap with automatic rollback on any failure
     try {
       if (typeof failHookForTest === 'function') {
-        await failHookForTest('before-swap', { backupDir, effectiveSupportDir, targetBundles });
+        await failHookForTest('before-swap', { backupDir, effectiveSupportDir, targetBundles, targetWinDirs });
       }
 
       fs.mkdirSync(effectiveSupportDir, { recursive: true });
@@ -1389,8 +1735,10 @@ export async function applyUpdate({
         }
       }
       const cliEntry = path.join(effectiveSupportDir, 'bin', 'orca-prism.mjs');
-      if (fs.existsSync(cliEntry)) {
-        fs.chmodSync(cliEntry, 0o755);
+      if (fs.existsSync(cliEntry) && process.platform !== 'win32') {
+        try {
+          fs.chmodSync(cliEntry, 0o755);
+        } catch {}
       }
       const verFile = path.join(extracted.runtimeDir, 'VERSION');
       if (fs.existsSync(verFile)) {
@@ -1398,7 +1746,7 @@ export async function applyUpdate({
       }
 
       if (typeof failHookForTest === 'function') {
-        await failHookForTest('after-runtime-swap', { backupDir, effectiveSupportDir, targetBundles });
+        await failHookForTest('after-runtime-swap', { backupDir, effectiveSupportDir, targetBundles, targetWinDirs });
       }
 
       if (extracted.extractedApp && targetBundles.length > 0) {
@@ -1443,8 +1791,32 @@ export async function applyUpdate({
         }
       }
 
+      if (extracted.extractedWinAppDir && targetWinDirs.length > 0) {
+        const winAppItems = [
+          'OrcaPrism.exe',
+          'runtime',
+          'install-win.ps1',
+          'uninstall-win.ps1',
+          'install.bat',
+          'uninstall.bat',
+          'README-Windows.txt',
+        ];
+        for (const winDir of targetWinDirs) {
+          if (isHostOrcaWindowsDir(winDir)) {
+            throw new Error(`Refusing to modify host Orca.exe directory: ${winDir}`);
+          }
+          fs.mkdirSync(winDir, { recursive: true });
+          for (const item of winAppItems) {
+            const srcItem = path.join(extracted.extractedWinAppDir, item);
+            if (fs.existsSync(srcItem)) {
+              swapItemAtomic(srcItem, path.join(winDir, item));
+            }
+          }
+        }
+      }
+
       if (typeof failHookForTest === 'function') {
-        await failHookForTest('after-app-swap', { backupDir, effectiveSupportDir, targetBundles });
+        await failHookForTest('after-app-swap', { backupDir, effectiveSupportDir, targetBundles, targetWinDirs });
       }
     } catch (swapErr) {
       // Automatic rollback from backup snapshot
@@ -1482,6 +1854,17 @@ export async function applyUpdate({
           rollbackErrors.push(`${path.basename(b.targetPath)}: ${rbErr?.message || rbErr}`);
         }
       }
+      for (const w of backedUpWinDirs) {
+        try {
+          if (fs.existsSync(w.snapPath)) {
+            for (const ent of fs.readdirSync(w.snapPath)) {
+              swapItemAtomic(path.join(w.snapPath, ent), path.join(w.targetPath, ent));
+            }
+          }
+        } catch (rbErr) {
+          rollbackErrors.push(`${path.basename(w.targetPath)}: ${rbErr?.message || rbErr}`);
+        }
+      }
 
       const baseMsg = redactText(swapErr?.message || String(swapErr));
       const fullErrMsg =
@@ -1511,8 +1894,15 @@ export async function applyUpdate({
         catalogEntries: resolved.catalogEntries,
         activeThemeId: resolved.theme.id,
         iconsDir,
+        exportIco: process.platform === 'win32',
       });
-      if (iconSync.activeIconPath) {
+      if (process.platform === 'win32' && (iconSync.activeIcoPath || iconSync.activeIconPath)) {
+        await syncWindowsShortcutIcons({
+          iconIcoPath: iconSync.activeIcoPath,
+          iconPngPath: iconSync.activeIconPath,
+          appSupportDir: effectiveSupportDir,
+        }).catch(() => {});
+      } else if (iconSync.activeIconPath) {
         for (const bundlePath of targetBundles) {
           await syncWrapperAppIcon({
             iconPngPath: iconSync.activeIconPath,
@@ -1541,7 +1931,10 @@ export async function applyUpdate({
       if (typeof restartDaemon === 'function') {
         await restartDaemon();
       } else {
-        triggerDetachedDaemonRestart();
+        triggerDetachedDaemonRestart({
+          appSupportDir: effectiveSupportDir,
+          configPath: effectiveConfigPath,
+        });
       }
     }
 
@@ -1552,6 +1945,7 @@ export async function applyUpdate({
       currentVersion: installedNewVersion,
       backupDir,
       updatedAppBundles: targetBundles,
+      updatedWinDirs: targetWinDirs,
       state: finalState,
     };
   } catch (err) {

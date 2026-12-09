@@ -13,7 +13,7 @@ import {
   redactText,
   saveConfigPatch,
 } from './config.mjs';
-import { syncExportedThemeIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
+import { syncExportedThemeIcons, syncWindowsShortcutIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
 import {
   buildApplyThemeScript,
   buildInjectBundle,
@@ -316,6 +316,7 @@ export async function startWatchDaemon(opts = {}) {
     buildInjectBundle(loadConfig(configPath), {
       rootDir: opts.rootDir,
       themesDir,
+      themesDirDisplay: opts.themesDirDisplay,
       iconsDir,
       appVersion,
       updateState: currentUpdateState,
@@ -335,6 +336,7 @@ export async function startWatchDaemon(opts = {}) {
     lastIconSyncKey = syncKey;
 
     let activeIconPath = null;
+    let activeIcoPath = null;
     try {
       const exp = syncExportedThemeIcons({
         catalogEntries: bundle.catalogEntries || [],
@@ -342,21 +344,34 @@ export async function startWatchDaemon(opts = {}) {
         iconsDir,
       });
       activeIconPath = exp.activeIconPath;
+      activeIcoPath = exp.activeIcoPath || null;
       logger.info(`Synced ${exp.exportedCount} theme icon(s) -> ${exp.iconsDir} (active=${activeThemeId})`);
     } catch (err) {
       logger.warn(`Theme icon export warning: ${err?.message || err}`);
     }
 
-    if (activeIconPath) {
+    if (activeIconPath || activeIcoPath) {
       iconSyncChain = iconSyncChain
         .then(async () => {
           if (stopped) return;
-          const res = await syncWrapperAppIcon({
-            iconPngPath: activeIconPath,
-            appBundlePath: opts.appBundlePath,
-          });
-          if (res.updated) {
-            logger.info(`Updated wrapper app icon (${activeThemeId}) -> ${res.icnsPath}`);
+          if (process.platform === 'win32') {
+            const res = await syncWindowsShortcutIcons({
+              iconIcoPath: activeIcoPath,
+              iconPngPath: activeIconPath,
+              shortcutPaths: opts.shortcutPaths,
+              appSupportDir: appDir,
+            });
+            if (res.updated) {
+              logger.info(`Updated Windows shortcut icon(s) (${activeThemeId}) -> ${res.icoPath}`);
+            }
+          } else if (activeIconPath) {
+            const res = await syncWrapperAppIcon({
+              iconPngPath: activeIconPath,
+              appBundlePath: opts.appBundlePath,
+            });
+            if (res.updated) {
+              logger.info(`Updated wrapper app icon (${activeThemeId}) -> ${res.icnsPath}`);
+            }
           }
         })
         .catch((err) => {
@@ -966,6 +981,7 @@ export async function startWatchDaemon(opts = {}) {
     if (onSig) {
       process.off('SIGINT', onSig);
       process.off('SIGTERM', onSig);
+      if (process.platform === 'win32') process.off('SIGBREAK', onSig);
       onSig = null;
     }
     if (watchDebounce) {
@@ -1000,6 +1016,9 @@ export async function startWatchDaemon(opts = {}) {
   };
   process.on('SIGINT', onSig);
   process.on('SIGTERM', onSig);
+  if (process.platform === 'win32') {
+    process.on('SIGBREAK', onSig);
+  }
 
   await tick();
   scheduleNext();

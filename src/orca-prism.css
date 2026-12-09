@@ -323,6 +323,16 @@ html[data-orca-prism="on"] [data-tab-group-strip-id] {
   box-shadow: var(--op-specular) !important;
 }
 
+/* Preserve Windows right-side titlebar window controls (--window-controls-width) & clickability */
+html[data-orca-prism="on"] [data-window-controls],
+html[data-orca-prism="on"] .window-controls,
+html[data-orca-prism="on"] [data-titlebar-window-controls] {
+  position: relative;
+  z-index: 30;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
 /* Left Sidebar & Worktree Cards */
 html[data-orca-prism="on"] [data-app-left-column],
 html[data-orca-prism="on"] [data-sidebar-content-shell],

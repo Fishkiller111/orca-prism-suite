@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test-macos:
+    name: Test & Build (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Lint shell scripts, plists, and JS modules
+        run: |
+          bash -n scripts/*.sh
+          sh -n launcher/launch.sh
+          plutil -lint launcher/*.plist
+          for f in bin/*.mjs src/*.mjs scripts/*.mjs tests/*.mjs src/*.js vendor/obsidian-prism/*.js vendor/obsidian-prism/runtime/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run unit test suite
+        run: npm test
+
+      - name: Build macOS release artifacts
+        run: bash scripts/release.sh --build-only
+
+      - name: Verify macOS build outputs
+        run: |
+          test -s dist/Orca-Prism-macOS.dmg
+          test -s dist/Orca-Prism-macOS-app.zip
+          test -s dist/orca-prism-runtime.tar.gz
+          test -s dist/latest.json
+          test -s dist/SHA256SUMS.txt
+
+  test-windows:
+    name: Test & Build (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Ensure MinGW gcc/windres and Inno Setup 6
+        shell: pwsh
+        run: |
+          $envPaths = @()
+          foreach ($dir in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\Strawberry\c\bin")) {
+            if (Test-Path (Join-Path $dir "gcc.exe")) {
+              $envPaths += $dir
+              break
+            }
+          }
+          if ($envPaths.Count -eq 0 -and -not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            choco install mingw -y --no-progress
+            if (Test-Path "C:\ProgramData\mingw64\mingw64\bin") {
+              $envPaths += "C:\ProgramData\mingw64\mingw64\bin"
+            }
+          }
+          $isccFound = $null -ne (Get-Command iscc.exe -ErrorAction SilentlyContinue)
+          foreach ($dir in @("${env:ProgramFiles(x86)}\Inno Setup 6", "$env:ProgramFiles\Inno Setup 6")) {
+            if (Test-Path (Join-Path $dir "ISCC.exe")) {
+              $envPaths += $dir
+              $isccFound = $true
+              break
+            }
+          }
+          if (-not $isccFound) {
+            choco install innosetup -y --no-progress
+            if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
+              $envPaths += "${env:ProgramFiles(x86)}\Inno Setup 6"
+            }
+          }
+          foreach ($p in $envPaths) {
+            Add-Content -Path $env:GITHUB_PATH -Value $p
+          }
+
+      - name: Run unit test suite (Windows)
+        run: npm test
+
+      - name: Build Windows portable ZIP & Setup.exe
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-win.ps1
+
+      - name: Verify Windows artifacts & PE GUI subsystem
+        run: |
+          node -e "
+            const fs = require('fs');
+            for (const f of ['dist/Orca-Prism-Windows.zip', 'dist/Orca-Prism-Windows-Setup.exe', 'dist/windows-manifest.json', 'dist/Orca-Prism-Windows/OrcaPrism.exe']) {
+              const st = fs.statSync(f);
+              if (!st.isFile() || st.size === 0) throw new Error('Missing or empty: ' + f);
+            }
+            const pe = fs.readFileSync('dist/Orca-Prism-Windows/OrcaPrism.exe');
+            if (pe.readUInt16LE(0) !== 0x5A4D) throw new Error('Invalid MZ header');
+            const peOff = pe.readUInt32LE(0x3C);
+            if (pe.toString('ascii', peOff, peOff + 4) !== 'PE\0\0') throw new Error('Invalid PE header');
+            const subsystem = pe.readUInt16LE(peOff + 24 + 68);
+            if (subsystem !== 2) throw new Error('Expected WINDOWS_GUI subsystem (2), got ' + subsystem);
+            console.log('Verified OrcaPrism.exe PE subsystem=2 (WINDOWS_GUI) and all Windows release artifacts.');
+          "

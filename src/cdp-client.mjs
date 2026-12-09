@@ -1,5 +1,7 @@
 import fs from 'node:fs';
-import { getOrcaDevToolsPortPath, redactText } from './config.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import { getOrcaDevToolsPortPath, getOrcaUserDataCandidates, redactText } from './config.mjs';
 
 const ORCA_RENDERER_PAGE_RE = /^file:\/\/.*\/out\/renderer\/(?:index|space|popout)\.html(?:[?#]|$)/i;
 
@@ -46,7 +48,30 @@ export function isEligibleOrcaTarget(target, opts = {}) {
   return ORCA_RENDERER_PAGE_RE.test(url);
 }
 
-export function readDevToolsActivePort(portFilePath = getOrcaDevToolsPortPath()) {
+export function findDefaultPortFile(opts = {}) {
+  const env = opts.env || process.env;
+  if (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) {
+    return path.resolve(env.ORCA_DEVTOOLS_PORT_FILE.trim());
+  }
+  const candidates = getOrcaUserDataCandidates({
+    platform: opts.platform || process.platform,
+    env,
+    homeDir: opts.homeDir || os.homedir(),
+  });
+  const existsFn = typeof opts.existsSync === 'function' ? opts.existsSync : fs.existsSync;
+  for (const cand of candidates) {
+    try {
+      if (existsFn(cand)) return cand;
+    } catch {}
+  }
+  return candidates[0] || getOrcaDevToolsPortPath(opts);
+}
+
+export function getDefaultPortFile(opts = {}) {
+  return findDefaultPortFile(opts);
+}
+
+export function readDevToolsActivePort(portFilePath = findDefaultPortFile()) {
   try {
     if (!fs.existsSync(portFilePath)) return null;
     const raw = fs.readFileSync(portFilePath, 'utf8').trim();

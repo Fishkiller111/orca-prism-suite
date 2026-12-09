@@ -48,7 +48,19 @@
     return false;
   }
 
-  function getStrings(zh) {
+  function isWindowsPlatform(win) {
+    var ua = String(win?.navigator?.userAgent || '');
+    var plat = String(win?.navigator?.platform || '');
+    return /win/i.test(plat) || /windows/i.test(ua);
+  }
+
+  function getStrings(zh, themesDirDisplay, isWin) {
+    var dirHint =
+      typeof themesDirDisplay === 'string' && themesDirDisplay.trim()
+        ? themesDirDisplay.trim()
+        : isWin
+          ? '%APPDATA%\\orca-prism\\themes\\'
+          : '~/Library/Application Support/orca-prism/themes/';
     if (zh) {
       return {
         regionLabel: 'Orca Prism 主题与萌宠',
@@ -59,10 +71,10 @@
         activeBadge: '当前',
         userBadge: '自定义',
         gridLabel: '可用主题列表',
-        hint: '自定义主题目录：~/Library/Application Support/orca-prism/themes/（支持 L1/L2/L3 与 PNG/SVG 宠物）',
+        hint: '自定义主题目录：' + dirHint + '（支持 L1/L2/L3 与 PNG/SVG 宠物）',
         importIconBtn: '设为 Orca 图标...',
         importIconCopiedPrefix: '已复制路径 ',
-        importIconCopiedSuffix: '，在弹窗按 ⌘⇧G 粘贴选择即可',
+        importIconCopiedSuffix: isWin ? '，在文件选择框按 Ctrl+V 粘贴选择即可' : '，在弹窗按 ⌘⇧G 粘贴选择即可',
         importIconApplied: '已导入并应用当前主题 Orca 图标',
         importIconMissing: '当前主题未配置可导出的 PNG 应用图标',
         updateCheckBtn: '检查更新',
@@ -91,11 +103,11 @@
       activeBadge: 'Active',
       userBadge: 'Custom',
       gridLabel: 'Available themes',
-      hint: 'Custom themes dir: ~/Library/Application Support/orca-prism/themes/ (supports L1/L2/L3 & PNG/SVG mascots)',
+      hint: 'Custom themes dir: ' + dirHint + ' (supports L1/L2/L3 & PNG/SVG mascots)',
       importIconBtn: 'Set as Orca Icon...',
       importIconCopiedPrefix: 'Copied path ',
-      importIconCopiedSuffix: ' — press ⌘⇧G in the dialog to paste',
-      importIconApplied: 'Custom Orca Dock icon imported and applied',
+      importIconCopiedSuffix: isWin ? ' — press Ctrl+V in the file dialog to paste' : ' — press ⌘⇧G in the dialog to paste',
+      importIconApplied: 'Custom Orca icon imported and applied',
       importIconMissing: 'Active theme does not define an exportable PNG app icon',
       updateCheckBtn: 'Check Updates',
       updateRetryBtn: 'Retry Check',
@@ -170,6 +182,8 @@
     var opts = options || {};
     var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
     var win = opts.win || (typeof window !== 'undefined' ? window : G);
+    var isWin = isWindowsPlatform(win);
+    var themesDirDisplay = typeof opts.themesDirDisplay === 'string' ? opts.themesDirDisplay : '';
     var getThemeCatalog =
       typeof opts.getThemeCatalog === 'function'
         ? opts.getThemeCatalog
@@ -180,7 +194,7 @@
       typeof opts.getUpdateState === 'function'
         ? opts.getUpdateState
         : function () {
-            return { status: 'idle', currentVersion: '1.1.0', hasUpdate: false, autoCheckUpdates: true };
+            return { status: 'idle', currentVersion: '1.2.0', hasUpdate: false, autoCheckUpdates: true };
           };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
     var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
@@ -478,7 +492,7 @@
       if (!updateBoxEl) return;
       var st = overrideState || safe(getUpdateState) || {};
       var status = st.status || 'idle';
-      var curVer = st.currentVersion || '1.1.0';
+      var curVer = st.currentVersion || '1.2.0';
       var hasUpdate = Boolean(st.hasUpdate && st.latestVersion);
       var busy = status === 'checking' || status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
       var installing = status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
@@ -592,7 +606,7 @@
       var list = Array.isArray(info.catalog) ? info.catalog : [];
       var activeId = info.activeThemeId || fallbackActiveId || 'obsidian';
       var zh = isZhLocale(doc, win, hostSectionEl);
-      var str = getStrings(zh);
+      var str = getStrings(zh, themesDirDisplay, isWin);
       var nextSig = computeCatalogSignature(list, zh);
 
       if (nextSig !== lastCatalogSig) {
@@ -638,7 +652,7 @@
       }
 
       var zh = isZhLocale(doc, win, section);
-      var str = getStrings(zh);
+      var str = getStrings(zh, themesDirDisplay, isWin);
 
       runGuardedMut(function () {
         var rootCard = el('div', 'orca-st-section', null, {
@@ -823,7 +837,7 @@
           ev.preventDefault?.();
           ev.stopPropagation?.();
           var zhNow = isZhLocale(doc, win, hostSectionEl);
-          var strNow = getStrings(zhNow);
+          var strNow = getStrings(zhNow, themesDirDisplay, isWin);
           var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
           var list = Array.isArray(info.catalog) ? info.catalog : [];
           var actId = info.activeThemeId || lastActiveThemeId || 'obsidian';
@@ -928,7 +942,7 @@
     function refreshUpdateState(overrideState) {
       if (destroyed || !cardEl || !cardEl.isConnected || !updateBoxEl) return;
       var zh = isZhLocale(doc, win, hostSectionEl);
-      var str = getStrings(zh);
+      var str = getStrings(zh, themesDirDisplay, isWin);
       runGuardedMut(function () {
         updateVersionBarInPlace(zh, str, overrideState);
       });

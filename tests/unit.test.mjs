@@ -62,14 +62,22 @@ import {
   isNewerVersion,
   parseManifestPayload,
   parseScutilProxyOutput,
+  parseWindowsRegProxyOutput,
   readUpdateState,
   resolveFeedUrls,
   resolveTargetAppBundles,
+  resolveTargetWindowsAppDirs,
+  selectPreferredAsset,
   validateArchiveEntryPaths,
   validateFeedUrl,
   writeUpdateState,
 } from '../src/updater.mjs';
-import { CdpSession, isEligibleOrcaTarget, readDevToolsActivePort } from '../src/cdp-client.mjs';
+import {
+  CdpSession,
+  findDefaultPortFile,
+  isEligibleOrcaTarget,
+  readDevToolsActivePort,
+} from '../src/cdp-client.mjs';
 import {
   buildThemeCssVars,
   listBuiltInThemes,
@@ -83,18 +91,33 @@ import {
 import {
   DEFAULT_CONFIG,
   ensureDefaultConfigFile,
+  getAppSupportDir,
   getIconsDir,
+  getOrcaUserDataCandidates,
   loadConfig,
   mergeConfig,
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
 import {
+  buildIcoFromPngBuffer,
+  encodePngToIcoBuffer,
+  getDefaultWindowsShortcutPaths,
   getDefaultWrapperBundlePath,
+  readPngDimensions,
   syncExportedThemeIcons,
+  syncWindowsShortcutIcons,
   syncWrapperAppIcon,
 } from '../src/app-icon-sync.mjs';
 import { acquireDaemonLock, startWatchDaemon } from '../src/daemon.mjs';
+import {
+  buildWindowsAutostartCommand,
+  discoverOrcaExe,
+  parseUninstallRegistryForOrca,
+  resolveWindowsNodeRuntime,
+  syncEmbeddedRuntimeWin,
+} from '../src/win-launcher.mjs';
+import { buildUnifiedManifest, writeUnifiedReleaseMetadata } from '../scripts/merge-release-manifests.mjs';
 
 const vialCore = loadUmdModule('vendor/obsidian-prism/vial-core.js');
 const effortVisuals = loadUmdModule('vendor/obsidian-prism/effort-visuals.js');
@@ -228,7 +251,7 @@ test('acquireDaemonLock prevents concurrent locks and releases cleanly', () => {
   }
 });
 
-test('isolated install.sh and uninstall.sh create valid app bundle, icns, and plist without touching real home', () => {
+test('isolated install.sh and uninstall.sh create valid app bundle, icns, and plist without touching real home', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-install-'));
   try {
     const appSupport = path.join(tmpDir, 'support');
@@ -3193,7 +3216,7 @@ test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveSc
   assert.equal(testBtn.style.getPropertyValue('--orca-my'), '');
 });
 
-test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves config.json & themes/ across version bump', () => {
+test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves config.json & themes/ across version bump', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-bootstrap-'));
   try {
     const fakeHome = path.join(tmpDir, 'home');
@@ -3285,7 +3308,7 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
   }
 });
 
-test('launch.sh falls back to Orca.app ELECTRON_RUN_AS_NODE=1 when system node is unavailable', () => {
+test('launch.sh falls back to Orca.app ELECTRON_RUN_AS_NODE=1 when system node is unavailable', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-electron-fallback-'));
   try {
     const fakeHome = path.join(tmpDir, 'home');
@@ -3347,7 +3370,7 @@ exit 1
   }
 });
 
-test('scripts/build-dmg.sh builds a valid mountable .dmg with self-contained app, Applications symlink, uninstaller, and guide', () => {
+test('scripts/build-dmg.sh builds a valid mountable .dmg with self-contained app, Applications symlink, uninstaller, and guide', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-dmg-'));
   const dmgPath = path.join(tmpDir, 'test-orca-prism.dmg');
   const mountDir = path.join(tmpDir, 'mnt');
@@ -3430,7 +3453,7 @@ test('scripts/build-dmg.sh builds a valid mountable .dmg with self-contained app
   }
 });
 
-test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIcon.icns via env var', async () => {
+test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIcon.icns via env var', { skip: process.platform !== 'darwin' }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-bundle-res-'));
   try {
     const fakeHome = path.join(tmpDir, 'home');
@@ -3509,7 +3532,7 @@ test('app-icon-sync resolves ORCA_PRISM_APP_BUNDLE precedence and updates AppIco
   }
 });
 
-test('build-app-bundle.sh produces universal Mach-O launcher, strips com.apple.quarantine, writes AppIcon.sha256, and passes strict codesign', () => {
+test('build-app-bundle.sh produces universal Mach-O launcher, strips com.apple.quarantine, writes AppIcon.sha256, and passes strict codesign', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-macho-bundle-'));
   try {
     const tmpRepo = path.join(tmpDir, 'repo');
@@ -3572,7 +3595,7 @@ test('build-app-bundle.sh produces universal Mach-O launcher, strips com.apple.q
   }
 });
 
-test('syncWrapperAppIcon is idempotent via AppIcon.sha256 and state file, and updates cleanly on PNG change', async () => {
+test('syncWrapperAppIcon is idempotent via AppIcon.sha256 and state file, and updates cleanly on PNG change', { skip: process.platform !== 'darwin' }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-icon-idempotent-'));
   try {
     const appBundle = path.join(tmpDir, 'Orca Prism.app');
@@ -3636,7 +3659,7 @@ test('syncWrapperAppIcon is idempotent via AppIcon.sha256 and state file, and up
   }
 });
 
-test('launch.sh and install.sh avoid kickstart -k after bootstrap and honor ORCA_PRISM_NO_ACTIVATE', () => {
+test('launch.sh and install.sh avoid kickstart -k after bootstrap and honor ORCA_PRISM_NO_ACTIVATE', { skip: process.platform !== 'darwin' }, () => {
   const launchShSrc = fs.readFileSync(path.join(REPO_ROOT, 'launcher', 'launch.sh'), 'utf8');
   const installShSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'install.sh'), 'utf8');
 
@@ -3798,17 +3821,48 @@ test('updater rejects SHA-256 mismatch and path-traversal archive without modify
     fs.writeFileSync(badZipPath, Buffer.from('not-a-real-zip-for-sha-test'));
     const realSha = crypto.createHash('sha256').update(fs.readFileSync(badZipPath)).digest('hex');
 
-    // Create a real zip with a traversal-like entry via python3 zipfile
+    // Create a real zip with a traversal-like entry (pure JS, zero external python3 dependency)
     const travZipPath = path.join(tmpDir, 'traversal.zip');
-    execFileSync(
-      'python3',
-      [
-        '-c',
-        `import zipfile, sys; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('../escape.txt', 'pwn'); z.close()`,
-        travZipPath,
-      ],
-      { stdio: 'pipe' }
-    );
+    const buildSingleEntryZip = (entryName, payload) => {
+      const nameBuf = Buffer.from(entryName, 'utf8');
+      const dataBuf = Buffer.from(payload, 'utf8');
+      let crc = 0xffffffff;
+      for (let i = 0; i < dataBuf.length; i += 1) {
+        crc ^= dataBuf[i];
+        for (let k = 0; k < 8; k += 1) crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+      }
+      crc = (crc ^ 0xffffffff) >>> 0;
+      const lfh = Buffer.alloc(30 + nameBuf.length);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(0, 8);
+      lfh.writeUInt32LE(crc, 14);
+      lfh.writeUInt32LE(dataBuf.length, 18);
+      lfh.writeUInt32LE(dataBuf.length, 22);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      nameBuf.copy(lfh, 30);
+
+      const cdh = Buffer.alloc(46 + nameBuf.length);
+      cdh.writeUInt32LE(0x02014b50, 0);
+      cdh.writeUInt16LE(20, 4);
+      cdh.writeUInt16LE(20, 6);
+      cdh.writeUInt32LE(crc, 16);
+      cdh.writeUInt32LE(dataBuf.length, 20);
+      cdh.writeUInt32LE(dataBuf.length, 24);
+      cdh.writeUInt16LE(nameBuf.length, 28);
+      cdh.writeUInt32LE(0, 42);
+      nameBuf.copy(cdh, 46);
+
+      const cdOffset = lfh.length + dataBuf.length;
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(1, 8);
+      eocd.writeUInt16LE(1, 10);
+      eocd.writeUInt32LE(cdh.length, 12);
+      eocd.writeUInt32LE(cdOffset, 16);
+      return Buffer.concat([lfh, dataBuf, cdh, eocd]);
+    };
+    fs.writeFileSync(travZipPath, buildSingleEntryZip('../escape.txt', 'pwn'));
     const travSha = crypto.createHash('sha256').update(fs.readFileSync(travZipPath)).digest('hex');
 
     let mode = 'mismatch';
@@ -3827,6 +3881,12 @@ test('updater rejects SHA-256 mismatch and path-traversal archive without modify
             releaseUrl: `http://127.0.0.1:${server.address().port}/release`,
             assets: {
               macosAppZip: {
+                name: fileName,
+                url: `http://127.0.0.1:${server.address().port}/${fileName}`,
+                sha256: sha,
+                size: 100,
+              },
+              windowsZip: {
                 name: fileName,
                 url: `http://127.0.0.1:${server.address().port}/${fileName}`,
                 sha256: sha,
@@ -3887,7 +3947,7 @@ test('updater rejects SHA-256 mismatch and path-traversal archive without modify
   }
 });
 
-test('release.sh --build-only, end-to-end HTTP update, user-data preservation, and automatic rollback', async () => {
+test('release.sh --build-only, end-to-end HTTP update, user-data preservation, and automatic rollback', { skip: process.platform !== 'darwin' }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-e2e-upd-'));
   let server = null;
   try {
@@ -3987,12 +4047,13 @@ test('release.sh --build-only, end-to-end HTTP update, user-data preservation, a
     const feedUrl = `http://127.0.0.1:${server.address().port}/latest.json`;
 
     // CLI version & update --check --json
+    const repoVer = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version;
     const verOut = JSON.parse(
       execFileSync('node', [path.join(REPO_ROOT, 'bin', 'orca-prism.mjs'), 'version', '--config', userConfigPath, '--json'], {
         encoding: 'utf8',
       })
     );
-    assert.equal(verOut.appVersion, '1.1.0');
+    assert.equal(verOut.appVersion, repoVer);
     assert.equal(verOut.runtimeVersion, '2.0.0');
 
     const { stdout: cliChkStdout } = await execFileAsync(
@@ -4031,7 +4092,7 @@ test('release.sh --build-only, end-to-end HTTP update, user-data preservation, a
         }),
       /simulated mid-swap disk error.*rolled back/i
     );
-    assert.equal(getInstalledAppVersion(appSupportDir), '1.1.0', 'rollback must restore previous runtime version 1.1.0');
+    assert.equal(getInstalledAppVersion(appSupportDir), repoVer, 'rollback must restore previous runtime version');
     assert.equal(readUpdateState(appSupportDir).status, 'error');
     assert.match(readUpdateState(appSupportDir).error, /rolled back/i);
 
@@ -4048,7 +4109,7 @@ test('release.sh --build-only, end-to-end HTTP update, user-data preservation, a
 
     assert.equal(applyRes.ok, true);
     assert.equal(applyRes.updated, true);
-    assert.equal(applyRes.previousVersion, '1.1.0');
+    assert.equal(applyRes.previousVersion, repoVer);
     assert.equal(applyRes.currentVersion, '9.9.9');
     assert.ok(seenStatuses.includes('downloading'));
     assert.ok(seenStatuses.includes('verifying'));
@@ -4214,6 +4275,533 @@ test('updater state normalization strips transient ok/manifest keys so failed ch
     assert.equal('ok' in persistedAfterSuccess, false);
     assert.equal('manifest' in persistedAfterSuccess, false);
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Windows platform paths, DevToolsActivePort discovery, and file:///C:/... CDP target matching', () => {
+  const winSupport = getAppSupportDir({
+    platform: 'win32',
+    env: { APPDATA: 'C:\\Users\\Alice\\AppData\\Roaming' },
+    homeDir: 'C:\\Users\\Alice',
+  });
+  assert.equal(winSupport, 'C:\\Users\\Alice\\AppData\\Roaming\\orca-prism');
+
+  const overrideSupport = getAppSupportDir({
+    platform: 'win32',
+    env: { ORCA_PRISM_APP_SUPPORT: 'D:\\Custom\\orca-prism', APPDATA: 'C:\\Users\\Alice\\AppData\\Roaming' },
+    homeDir: 'C:\\Users\\Alice',
+  });
+  assert.equal(overrideSupport, 'D:\\Custom\\orca-prism');
+
+  const darwinSupport = getAppSupportDir({
+    platform: 'darwin',
+    env: {},
+    homeDir: '/Users/alice',
+  });
+  assert.equal(darwinSupport, '/Users/alice/Library/Application Support/orca-prism');
+
+  const linuxSupport = getAppSupportDir({
+    platform: 'linux',
+    env: { XDG_CONFIG_HOME: '/home/alice/.xdg' },
+    homeDir: '/home/alice',
+  });
+  assert.equal(linuxSupport, '/home/alice/.xdg/orca-prism');
+
+  const cands = getOrcaUserDataCandidates({
+    platform: 'win32',
+    env: {
+      APPDATA: 'C:\\Users\\Alice\\AppData\\Roaming',
+      LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local',
+    },
+    homeDir: 'C:\\Users\\Alice',
+  });
+  assert.deepEqual(cands, [
+    'C:\\Users\\Alice\\AppData\\Roaming\\orca\\DevToolsActivePort',
+    'C:\\Users\\Alice\\AppData\\Roaming\\Orca\\DevToolsActivePort',
+    'C:\\Users\\Alice\\AppData\\Local\\orca\\DevToolsActivePort',
+    'C:\\Users\\Alice\\AppData\\Local\\Orca\\DevToolsActivePort',
+  ]);
+
+  // findDefaultPortFile picks the first existing candidate
+  const chosenPort = findDefaultPortFile({
+    platform: 'win32',
+    env: {
+      APPDATA: 'C:\\Users\\Alice\\AppData\\Roaming',
+      LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local',
+    },
+    homeDir: 'C:\\Users\\Alice',
+    existsSync: (p) => p === 'C:\\Users\\Alice\\AppData\\Local\\Orca\\DevToolsActivePort',
+  });
+  assert.equal(chosenPort, 'C:\\Users\\Alice\\AppData\\Local\\Orca\\DevToolsActivePort');
+
+  // Windows Electron file:// renderer URLs
+  const ws = 'ws://127.0.0.1:9222/devtools/page/WIN1';
+  assert.equal(
+    isEligibleOrcaTarget({
+      type: 'page',
+      url: 'file:///C:/Users/Alice/AppData/Local/Programs/Orca/resources/app.asar/out/renderer/index.html',
+      webSocketDebuggerUrl: ws,
+    }),
+    true
+  );
+  assert.equal(
+    isEligibleOrcaTarget({
+      type: 'page',
+      url: 'file:///C:/Program%20Files/Orca/resources/app/out/renderer/space.html?id=1',
+      webSocketDebuggerUrl: ws,
+    }),
+    true
+  );
+  assert.equal(
+    isEligibleOrcaTarget({
+      type: 'page',
+      url: 'file:///D:/Apps/Orca/resources/app/out/renderer/popout.html#view',
+      webSocketDebuggerUrl: ws,
+    }),
+    true
+  );
+  assert.equal(
+    isEligibleOrcaTarget({
+      type: 'page',
+      url: 'file:///C:/Users/Alice/Desktop/index.html',
+      webSocketDebuggerUrl: ws,
+    }),
+    false
+  );
+  assert.equal(
+    isEligibleOrcaTarget({
+      type: 'page',
+      url: 'chrome-extension://abcdef/out/renderer/index.html',
+      webSocketDebuggerUrl: ws,
+    }),
+    false
+  );
+});
+
+test('encodePngToIcoBuffer and buildIcoFromPngBuffer produce valid 256x256 .ico binaries and reject oversized raw PNGs', async () => {
+  const thumbPath = path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'obsidian-thumb.png');
+  const fullPath = path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'vampire.png');
+  const thumbBuf = fs.readFileSync(thumbPath);
+  const fullBuf = fs.readFileSync(fullPath);
+
+  assert.deepEqual(readPngDimensions(thumbBuf).width, 128);
+  assert.deepEqual(readPngDimensions(fullBuf).width, 512);
+
+  // Raw >256px PNG must be rejected by encodePngToIcoBuffer
+  assert.throws(() => encodePngToIcoBuffer(fullBuf), /exceed ICO maximum 256x256/);
+
+  // 128x128 PNG encodes directly
+  const ico128 = encodePngToIcoBuffer(thumbBuf);
+  assert.equal(ico128.readUInt16LE(0), 0); // reserved
+  assert.equal(ico128.readUInt16LE(2), 1); // type = ICO
+  assert.equal(ico128.readUInt16LE(4), 1); // count = 1
+  assert.equal(ico128[6], 128);
+  assert.equal(ico128[7], 128);
+  assert.equal(ico128.readUInt32LE(14), thumbBuf.length);
+  assert.equal(ico128.readUInt32LE(18), 22);
+  assert.equal(ico128.subarray(22).equals(thumbBuf), true);
+
+  // 512x512 PNG downsamples cleanly to 256x256 (stored as 0,0 in ICONDIRENTRY)
+  const ico256 = await buildIcoFromPngBuffer(fullBuf, { srcPath: fullPath });
+  assert.equal(ico256.readUInt16LE(0), 0);
+  assert.equal(ico256.readUInt16LE(2), 1);
+  assert.equal(ico256.readUInt16LE(4), 1);
+  assert.equal(ico256[6], 0); // 256 encoded as 0
+  assert.equal(ico256[7], 0);
+  const embeddedPng = ico256.subarray(22);
+  assert.equal(embeddedPng.length, ico256.readUInt32LE(14));
+  const dims256 = readPngDimensions(embeddedPng);
+  assert.equal(dims256.width, 256);
+  assert.equal(dims256.height, 256);
+});
+
+test('syncWindowsShortcutIcons is idempotent via .wrapper-icon-state.json and never updates Orca.exe', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-win-lnk-'));
+  try {
+    const iconsDir = path.join(tmpDir, 'icons');
+    fs.mkdirSync(iconsDir, { recursive: true });
+    const pngPath = path.join(iconsDir, 'obsidian.png');
+    fs.copyFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'obsidian.png'), pngPath);
+
+    const lnkPath = path.join(tmpDir, 'Orca Prism.lnk');
+    fs.writeFileSync(lnkPath, 'stub-lnk', 'utf8');
+
+    let psCalls = 0;
+    const mockExec = async () => {
+      psCalls += 1;
+      return { stdout: `${lnkPath}\n`, stderr: '' };
+    };
+
+    const res1 = await syncWindowsShortcutIcons({
+      iconPngPath: pngPath,
+      shortcutPaths: [lnkPath],
+      appSupportDir: tmpDir,
+      execFileImpl: mockExec,
+    });
+    assert.equal(res1.ok, true);
+    assert.equal(res1.updated, true);
+    assert.equal(psCalls, 1);
+    assert.equal(fs.existsSync(path.join(iconsDir, 'obsidian.ico')), true);
+
+    // Second run with unchanged icon & shortcut list skips PowerShell invocation
+    const res2 = await syncWindowsShortcutIcons({
+      iconIcoPath: path.join(iconsDir, 'obsidian.ico'),
+      shortcutPaths: [lnkPath],
+      appSupportDir: tmpDir,
+      execFileImpl: mockExec,
+    });
+    assert.equal(res2.ok, true);
+    assert.equal(res2.updated, false);
+    assert.equal(res2.skipped, true);
+    assert.equal(psCalls, 1);
+
+    const defShortcuts = getDefaultWindowsShortcutPaths({
+      env: { USERPROFILE: 'C:\\Users\\Alice', APPDATA: 'C:\\Users\\Alice\\AppData\\Roaming' },
+      homeDir: 'C:\\Users\\Alice',
+    });
+    assert.ok(defShortcuts.includes('C:\\Users\\Alice\\Desktop\\Orca Prism.lnk'));
+    assert.ok(defShortcuts.includes('C:\\Users\\Alice\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Orca Prism.lnk'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('parseWindowsRegProxyOutput parses WinINet registry proxy settings and exceptions', () => {
+  const disabledReg = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x0
+    ProxyServer    REG_SZ    127.0.0.1:7890
+`;
+  assert.equal(parseWindowsRegProxyOutput(disabledReg, 'https://github.com/test'), null);
+
+  const simpleReg = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    127.0.0.1:7890
+    ProxyOverride    REG_SZ    *.local;10.*;<local>
+`;
+  assert.equal(parseWindowsRegProxyOutput(simpleReg, 'https://github.com/test'), 'http://127.0.0.1:7890');
+  assert.equal(parseWindowsRegProxyOutput(simpleReg, 'http://127.0.0.1:8080/latest.json'), null);
+  assert.equal(parseWindowsRegProxyOutput(simpleReg, 'https://printer.local/feed'), null);
+  assert.equal(parseWindowsRegProxyOutput(simpleReg, 'https://10.0.0.5/feed'), null);
+  assert.equal(parseWindowsRegProxyOutput(simpleReg, 'http://intranet/feed'), null);
+
+  const protoMapReg = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    http=127.0.0.1:8080;https=127.0.0.1:8443;socks=127.0.0.1:1080
+`;
+  assert.equal(parseWindowsRegProxyOutput(protoMapReg, 'https://github.com/test'), 'http://127.0.0.1:8443');
+  assert.equal(parseWindowsRegProxyOutput(protoMapReg, 'http://example.com/test'), 'http://127.0.0.1:8080');
+
+  const socksOnlyReg = `
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    socks=127.0.0.1:1080
+`;
+  assert.equal(parseWindowsRegProxyOutput(socksOnlyReg, 'https://github.com/test'), 'socks5h://127.0.0.1:1080');
+});
+
+test('dual-platform manifest parsing, asset selection, and merge-release-manifests.mjs output', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-merge-'));
+  try {
+    const files = [
+      ['Orca-Prism-macOS.dmg', 'dmg-bytes'],
+      ['Orca-Prism-macOS-app.zip', 'mac-zip-bytes'],
+      ['orca-prism-runtime.tar.gz', 'tar-bytes'],
+      ['Orca-Prism-Windows.zip', 'win-zip-bytes'],
+      ['Orca-Prism-Windows-Setup.exe', 'win-exe-bytes'],
+    ];
+    for (const [name, content] of files) {
+      fs.writeFileSync(path.join(tmpDir, name), content, 'utf8');
+    }
+
+    const { manifest, sumsText, outManifest, outSums } = writeUnifiedReleaseMetadata({
+      version: '1.2.0',
+      repo: 'Fishkiller111/orca-prism-suite',
+      notes: 'Dual platform release',
+      distDir: tmpDir,
+      publishedAt: '2026-12-10T00:00:00Z',
+    });
+
+    assert.equal(fs.existsSync(outManifest), true);
+    assert.equal(fs.existsSync(outSums), true);
+    assert.equal(manifest.version, '1.2.0');
+    assert.equal(manifest.tag, 'v1.2.0');
+    assert.equal(manifest.assets.macosAppZip.name, 'Orca-Prism-macOS-app.zip');
+    assert.equal(manifest.assets.windowsZip.name, 'Orca-Prism-Windows.zip');
+    assert.equal(manifest.assets.windowsInstaller.name, 'Orca-Prism-Windows-Setup.exe');
+    assert.ok(sumsText.includes('Orca-Prism-Windows-Setup.exe'));
+    assert.ok(sumsText.includes('Orca-Prism-macOS.dmg'));
+
+    const parsedJsonManifest = parseManifestPayload(manifest);
+    assert.equal(selectPreferredAsset(parsedJsonManifest, 'darwin').name, 'Orca-Prism-macOS-app.zip');
+    assert.equal(selectPreferredAsset(parsedJsonManifest, 'win32').name, 'Orca-Prism-Windows.zip');
+    assert.equal(selectPreferredAsset(parsedJsonManifest, 'linux').name, 'orca-prism-runtime.tar.gz');
+
+    // GitHub Releases API fallback must not misclassify Windows zip as macOS zip even when listed first
+    const apiPayload = {
+      tag_name: 'v1.2.0',
+      body: 'API release',
+      html_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.2.0',
+      assets: [
+        {
+          name: 'Orca-Prism-Windows.zip',
+          browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v1.2.0/Orca-Prism-Windows.zip',
+          size: 13,
+        },
+        {
+          name: 'Orca-Prism-Windows-Setup.exe',
+          browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v1.2.0/Orca-Prism-Windows-Setup.exe',
+          size: 13,
+        },
+        {
+          name: 'Orca-Prism-macOS-app.zip',
+          browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v1.2.0/Orca-Prism-macOS-app.zip',
+          size: 13,
+        },
+      ],
+    };
+    const parsedApi = parseManifestPayload(apiPayload);
+    assert.equal(parsedApi.assets.windowsZip.name, 'Orca-Prism-Windows.zip');
+    assert.equal(parsedApi.assets.windowsInstaller.name, 'Orca-Prism-Windows-Setup.exe');
+    assert.equal(parsedApi.assets.macosAppZip.name, 'Orca-Prism-macOS-app.zip');
+
+    // windows-manifest.json mismatch must throw
+    fs.writeFileSync(
+      path.join(tmpDir, 'windows-manifest.json'),
+      JSON.stringify({ assets: { windowsZip: { sha256: 'f'.repeat(64) } } }),
+      'utf8'
+    );
+    assert.throws(() => buildUnifiedManifest({ version: '1.2.0', distDir: tmpDir }), /SHA-256 mismatch/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('win-launcher discovers Orca.exe, resolves ELECTRON_RUN_AS_NODE=1 fallback, and preserves user data on sync', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-win-launch-'));
+  try {
+    // 1. Orca.exe discovery precedence: env, config.orcaExePath, Squirrel app-*, registry Uninstall
+    const regOut = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Orca
+    DisplayName    REG_SZ    Orca
+    InstallLocation    REG_SZ    "C:\\Custom\\OrcaApp"
+`;
+    assert.deepEqual(parseUninstallRegistryForOrca(regOut), ['C:\\Custom\\OrcaApp\\Orca.exe']);
+
+    const sqExe = discoverOrcaExe({
+      platform: 'win32',
+      env: { LOCALAPPDATA: 'C:\\Users\\Alice\\AppData\\Local' },
+      existsSync: (p) => p === 'C:\\Users\\Alice\\AppData\\Local\\Orca' || p === 'C:\\Users\\Alice\\AppData\\Local\\Orca\\app-1.4.299\\Orca.exe',
+      readdirSync: () => [
+        { name: 'app-1.4.100', isDirectory: () => true },
+        { name: 'app-1.4.299', isDirectory: () => true },
+      ],
+    });
+    assert.equal(sqExe, 'C:\\Users\\Alice\\AppData\\Local\\Orca\\app-1.4.299\\Orca.exe');
+
+    const cfgExe = discoverOrcaExe({
+      platform: 'win32',
+      config: { orcaExePath: 'D:\\Portable\\Orca\\Orca.exe' },
+      env: {},
+      existsSync: (p) => p === 'D:\\Portable\\Orca\\Orca.exe',
+    });
+    assert.equal(cfgExe, 'D:\\Portable\\Orca\\Orca.exe');
+
+    const regExe = discoverOrcaExe({
+      platform: 'win32',
+      env: {},
+      existsSync: (p) => p === 'C:\\Custom\\OrcaApp\\Orca.exe',
+      regQuery: () => regOut,
+    });
+    assert.equal(regExe, 'C:\\Custom\\OrcaApp\\Orca.exe');
+
+    // 2. Zero-Node ELECTRON_RUN_AS_NODE=1 fallback
+    const fallbackRt = resolveWindowsNodeRuntime({
+      orcaExePath: 'C:\\Custom\\OrcaApp\\Orca.exe',
+      env: {},
+      existsSync: (p) => p === 'C:\\Custom\\OrcaApp\\Orca.exe',
+      whichNode: () => [],
+      checkRuntime: (bin, useElectron) => bin === 'C:\\Custom\\OrcaApp\\Orca.exe' && useElectron === true,
+    });
+    assert.deepEqual(fallbackRt, {
+      command: 'C:\\Custom\\OrcaApp\\Orca.exe',
+      envPatch: { ELECTRON_RUN_AS_NODE: '1' },
+      usingElectronFallback: true,
+    });
+
+    // 3. syncEmbeddedRuntimeWin cold-boot & version bump preserving config.json & themes/
+    const embeddedRt = path.join(tmpDir, 'embedded-runtime');
+    const appSupport = path.join(tmpDir, 'AppData', 'orca-prism');
+    fs.mkdirSync(embeddedRt, { recursive: true });
+    for (const rel of ['bin', 'src', 'vendor', 'package.json', 'LICENSE', 'NOTICE']) {
+      fs.cpSync(path.join(REPO_ROOT, rel), path.join(embeddedRt, rel), { recursive: true });
+    }
+    fs.writeFileSync(path.join(embeddedRt, 'VERSION'), '1.2.0+abc123\n', 'utf8');
+
+    const sync1 = syncEmbeddedRuntimeWin({ embeddedRuntimeDir: embeddedRt, appSupportDir: appSupport });
+    assert.equal(sync1.synced, true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'config.json')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'icons', 'current.ico')), true);
+    assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), '1.2.0+abc123');
+
+    // Customize config & user theme, bump VERSION, re-sync
+    saveConfigPatch({ theme: 'vampire', customFlag: 'keep-win' }, path.join(appSupport, 'config.json'));
+    const customTheme = path.join(appSupport, 'themes', 'my-win-theme.json');
+    fs.writeFileSync(customTheme, JSON.stringify({ id: 'my-win-theme', mode: 'dark' }), 'utf8');
+    fs.writeFileSync(path.join(embeddedRt, 'VERSION'), '1.2.1+def456\n', 'utf8');
+
+    const sync2 = syncEmbeddedRuntimeWin({ embeddedRuntimeDir: embeddedRt, appSupportDir: appSupport });
+    assert.equal(sync2.synced, true);
+    assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), '1.2.1+def456');
+    const cfgAfter = JSON.parse(fs.readFileSync(path.join(appSupport, 'config.json'), 'utf8'));
+    assert.equal(cfgAfter.theme, 'vampire');
+    assert.equal(cfgAfter.customFlag, 'keep-win');
+    assert.equal(fs.existsSync(customTheme), true);
+
+    const winDir = path.join(tmpDir, 'WinApp');
+    fs.mkdirSync(winDir, { recursive: true });
+    fs.writeFileSync(path.join(winDir, 'OrcaPrism.exe'), 'stub', 'utf8');
+    assert.equal(buildWindowsAutostartCommand({ appDir: winDir, appSupportDir: appSupport, runtimeCommand: 'node.exe' }), `"${path.join(winDir, 'OrcaPrism.exe')}" --daemon-only`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Windows end-to-end HTTP auto-update, config/themes preservation, and rollback', { skip: process.platform !== 'win32' }, async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-win-e2e-'));
+  let server = null;
+  try {
+    const appSupportDir = path.join(tmpDir, 'AppData', 'orca-prism');
+    const winInstallDir = path.join(tmpDir, 'LocalAppData', 'Orca Prism');
+    const stageZipRoot = path.join(tmpDir, 'zip-stage', 'Orca-Prism-Windows');
+    fs.mkdirSync(path.join(stageZipRoot, 'runtime'), { recursive: true });
+    fs.mkdirSync(appSupportDir, { recursive: true });
+    fs.mkdirSync(winInstallDir, { recursive: true });
+
+    // Install initial v1.2.0 state
+    for (const rel of ['bin', 'src', 'vendor', 'package.json', 'LICENSE', 'NOTICE']) {
+      fs.cpSync(path.join(REPO_ROOT, rel), path.join(appSupportDir, rel), { recursive: true });
+      fs.cpSync(path.join(REPO_ROOT, rel), path.join(stageZipRoot, 'runtime', rel), { recursive: true });
+    }
+    fs.writeFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'v1.2.0-exe', 'utf8');
+    fs.writeFileSync(path.join(appSupportDir, '.runtime-version'), '1.2.0\n', 'utf8');
+    const userConfigPath = path.join(appSupportDir, 'config.json');
+    saveConfigPatch({ theme: 'vampire', customUserField: 'win-keep-me' }, userConfigPath);
+    const customThemeFile = path.join(appSupportDir, 'themes', 'win-custom', 'theme.json');
+    fs.mkdirSync(path.dirname(customThemeFile), { recursive: true });
+    fs.writeFileSync(customThemeFile, JSON.stringify({ id: 'win-custom', name: 'Win Custom', mode: 'dark' }), 'utf8');
+
+    // Prepare v9.9.9 Windows zip payload
+    const pkg999 = JSON.parse(fs.readFileSync(path.join(stageZipRoot, 'runtime', 'package.json'), 'utf8'));
+    pkg999.version = '9.9.9';
+    fs.writeFileSync(path.join(stageZipRoot, 'runtime', 'package.json'), JSON.stringify(pkg999, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(path.join(stageZipRoot, 'runtime', 'VERSION'), '9.9.9+win999\n', 'utf8');
+    fs.writeFileSync(path.join(stageZipRoot, 'OrcaPrism.exe'), 'v9.9.9-exe', 'utf8');
+
+    const winZipPath = path.join(tmpDir, 'Orca-Prism-Windows.zip');
+    const psBuildZip = `
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$src = '${path.join(tmpDir, 'zip-stage').replace(/'/g, "''")}'
+$dst = '${winZipPath.replace(/'/g, "''")}'
+$z = [System.IO.Compression.ZipFile]::Open($dst, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+  Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object {
+    $rel = $_.FullName.Substring($src.Length).TrimStart('\\', '/').Replace('\\', '/')
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+  }
+} finally {
+  $z.Dispose()
+}
+`.trim();
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psBuildZip], {
+      stdio: 'pipe',
+    });
+    const zipSha = crypto.createHash('sha256').update(fs.readFileSync(winZipPath)).digest('hex');
+
+    server = http.createServer((req, res) => {
+      const port = server.address().port;
+      if (req.url === '/latest.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            schemaVersion: 1,
+            version: '9.9.9',
+            tag: 'v9.9.9',
+            notes: 'Windows E2E v9.9.9',
+            releaseUrl: `http://127.0.0.1:${port}/releases/v9.9.9`,
+            assets: {
+              windowsZip: {
+                name: 'Orca-Prism-Windows.zip',
+                url: `http://127.0.0.1:${port}/Orca-Prism-Windows.zip`,
+                sha256: zipSha,
+                size: fs.statSync(winZipPath).size,
+              },
+            },
+          })
+        );
+        return;
+      }
+      if (req.url === '/Orca-Prism-Windows.zip') {
+        res.writeHead(200, { 'Content-Length': fs.statSync(winZipPath).size });
+        fs.createReadStream(winZipPath).pipe(res);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const feedUrl = `http://127.0.0.1:${server.address().port}/latest.json`;
+
+    // Verify host Orca.exe directory refusal
+    const hostOrcaDir = path.join(tmpDir, 'HostOrca');
+    fs.mkdirSync(hostOrcaDir, { recursive: true });
+    fs.writeFileSync(path.join(hostOrcaDir, 'Orca.exe'), 'host', 'utf8');
+    assert.throws(() => resolveTargetWindowsAppDirs([hostOrcaDir]), /Refusing to modify host Orca\.exe/);
+
+    // 1. Automatic rollback on simulated mid-swap failure
+    await assert.rejects(
+      () =>
+        applyUpdate({
+          configPath: userConfigPath,
+          config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
+          appSupportDir,
+          winAppDirs: [winInstallDir],
+          noRestart: true,
+          failHookForTest: (phase) => {
+            if (phase === 'after-runtime-swap') {
+              throw new Error('simulated windows mid-swap error');
+            }
+          },
+        }),
+      /simulated windows mid-swap error.*rolled back/i
+    );
+    assert.equal(getInstalledAppVersion(appSupportDir), '1.2.0');
+    assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), 'v1.2.0-exe');
+
+    // 2. Full E2E Windows HTTP upgrade 1.2.0 -> 9.9.9
+    const applyRes = await applyUpdate({
+      configPath: userConfigPath,
+      config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
+      appSupportDir,
+      winAppDirs: [winInstallDir],
+      noRestart: true,
+    });
+    assert.equal(applyRes.ok, true);
+    assert.equal(applyRes.updated, true);
+    assert.equal(applyRes.currentVersion, '9.9.9');
+    assert.equal(getInstalledAppVersion(appSupportDir), '9.9.9');
+    assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), 'v9.9.9-exe');
+    const cfgAfter = JSON.parse(fs.readFileSync(userConfigPath, 'utf8'));
+    assert.equal(cfgAfter.theme, 'vampire');
+    assert.equal(cfgAfter.customUserField, 'win-keep-me');
+    assert.equal(JSON.parse(fs.readFileSync(customThemeFile, 'utf8')).id, 'win-custom');
+  } finally {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

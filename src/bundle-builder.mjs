@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergeConfig } from './config.mjs';
+import { getThemesDirDisplay, mergeConfig } from './config.mjs';
 import { buildThemeCssVars, resolveActiveTheme } from './theme-resolver.mjs';
 import { getRepoAppVersion } from './updater.mjs';
 
@@ -55,6 +55,10 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     typeof opts.appVersion === 'string' && opts.appVersion.trim()
       ? opts.appVersion.trim()
       : getRepoAppVersion(rootDir);
+  const themesDirDisplay =
+    typeof opts.themesDirDisplay === 'string' && opts.themesDirDisplay.trim()
+      ? opts.themesDirDisplay.trim()
+      : getThemesDirDisplay();
   const initialUpdateState =
     opts.updateState && typeof opts.updateState === 'object'
       ? opts.updateState
@@ -128,6 +132,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     `  const __ORCA_PRISM_CODE_HASH__ = ${JSON.stringify(codeHash)};`,
     `  const __ORCA_PRISM_THEME_HASH__ = ${JSON.stringify(themeHash)};`,
     `  const __ORCA_PRISM_APP_VERSION__ = ${JSON.stringify(appVersion)};`,
+    `  const __ORCA_PRISM_THEMES_DIR_DISPLAY__ = ${JSON.stringify(themesDirDisplay)};`,
     `  const __ORCA_PRISM_UPDATE_STATE__ = ${JSON.stringify(initialUpdateState)};`,
     `  const __ORCA_PRISM_CONFIG__ = ${JSON.stringify(config)};`,
     `  const __ORCA_PRISM_CSS__ = ${JSON.stringify(css)};`,
@@ -167,6 +172,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('      codeHash: __ORCA_PRISM_CODE_HASH__,');
   parts.push('      themeHash: __ORCA_PRISM_THEME_HASH__,');
   parts.push('      appVersion: __ORCA_PRISM_APP_VERSION__,');
+  parts.push('      themesDirDisplay: __ORCA_PRISM_THEMES_DIR_DISPLAY__,');
   parts.push('      updateState: __ORCA_PRISM_UPDATE_STATE__,');
   parts.push('    });');
   parts.push('    if (api) {');
@@ -192,6 +198,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     codeHash,
     themeHash,
     buildHash: hash,
+    themesDirDisplay,
     config: themeConfigSlice,
   };
 

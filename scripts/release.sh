@@ -170,72 +170,18 @@ bash "$SCRIPT_DIR/build-dmg.sh" \
   --version "$VERSION_STR"
 
 echo "==> Writing $SUMS_NAME and $MANIFEST_NAME"
-SHA_DMG="$(/usr/bin/shasum -a 256 "$DMG_PATH" | /usr/bin/awk '{print tolower($1)}')"
-SHA_ZIP="$(/usr/bin/shasum -a 256 "$ZIP_PATH" | /usr/bin/awk '{print tolower($1)}')"
-SHA_TAR="$(/usr/bin/shasum -a 256 "$TAR_PATH" | /usr/bin/awk '{print tolower($1)}')"
-
-SIZE_DMG="$(/usr/bin/stat -f '%z' "$DMG_PATH")"
-SIZE_ZIP="$(/usr/bin/stat -f '%z' "$ZIP_PATH")"
-SIZE_TAR="$(/usr/bin/stat -f '%z' "$TAR_PATH")"
-
-cat >"$SUMS_PATH" <<SUMS_EOF
-$SHA_DMG  $DMG_NAME
-$SHA_ZIP  $ZIP_NAME
-$SHA_TAR  $TAR_NAME
-SUMS_EOF
-
-TAG_NAME="v$VERSION_STR"
-PUBLISHED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-BASE_DL="https://github.com/$REPO_SLUG/releases/download/$TAG_NAME"
-RELEASE_URL="https://github.com/$REPO_SLUG/releases/tag/$TAG_NAME"
-
 if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
   echo "Error: node is required to generate $MANIFEST_NAME cleanly." >&2
   exit 1
 fi
 
-NOTES_TEXT="$NOTES_TEXT" \
-VERSION_STR="$VERSION_STR" \
-TAG_NAME="$TAG_NAME" \
-PUBLISHED_AT="$PUBLISHED_AT" \
-RELEASE_URL="$RELEASE_URL" \
-BASE_DL="$BASE_DL" \
-DMG_NAME="$DMG_NAME" SHA_DMG="$SHA_DMG" SIZE_DMG="$SIZE_DMG" \
-ZIP_NAME="$ZIP_NAME" SHA_ZIP="$SHA_ZIP" SIZE_ZIP="$SIZE_ZIP" \
-TAR_NAME="$TAR_NAME" SHA_TAR="$SHA_TAR" SIZE_TAR="$SIZE_TAR" \
-"$NODE_BIN" -e '
-const fs = require("fs");
-const e = process.env;
-const manifest = {
-  schemaVersion: 1,
-  version: e.VERSION_STR,
-  tag: e.TAG_NAME,
-  publishedAt: e.PUBLISHED_AT,
-  notes: e.NOTES_TEXT,
-  releaseUrl: e.RELEASE_URL,
-  assets: {
-    macosAppZip: {
-      name: e.ZIP_NAME,
-      url: `${e.BASE_DL}/${e.ZIP_NAME}`,
-      sha256: e.SHA_ZIP,
-      size: Number(e.SIZE_ZIP),
-    },
-    runtimeTarball: {
-      name: e.TAR_NAME,
-      url: `${e.BASE_DL}/${e.TAR_NAME}`,
-      sha256: e.SHA_TAR,
-      size: Number(e.SIZE_TAR),
-    },
-    macosDmg: {
-      name: e.DMG_NAME,
-      url: `${e.BASE_DL}/${e.DMG_NAME}`,
-      sha256: e.SHA_DMG,
-      size: Number(e.SIZE_DMG),
-    },
-  },
-};
-fs.writeFileSync(process.argv[1], JSON.stringify(manifest, null, 2) + "\n", "utf8");
-' "$MANIFEST_PATH"
+"$NODE_BIN" "$REPO_ROOT/scripts/merge-release-manifests.mjs" \
+  --version "$VERSION_STR" \
+  --repo "$REPO_SLUG" \
+  --notes "$NOTES_TEXT" \
+  --dist-dir "$OUT_DIR_ABS" \
+  --out-manifest "$MANIFEST_PATH" \
+  --out-sums "$SUMS_PATH"
 
 echo "==> Release artifacts built in $OUT_DIR_ABS:"
 ls -lh "$DMG_PATH" "$ZIP_PATH" "$TAR_PATH" "$SUMS_PATH" "$MANIFEST_PATH"
@@ -246,15 +192,23 @@ if [ "$MODE" = "publish" ]; then
     exit 1
   fi
   gh auth status >/dev/null
+  TAG_NAME="v$VERSION_STR"
+  RELEASE_URL="https://github.com/$REPO_SLUG/releases/tag/$TAG_NAME"
+  PUBLISH_FILES=("$DMG_PATH" "$ZIP_PATH" "$TAR_PATH" "$SUMS_PATH" "$MANIFEST_PATH")
+  if [ -f "$OUT_DIR_ABS/Orca-Prism-Windows.zip" ]; then
+    PUBLISH_FILES+=("$OUT_DIR_ABS/Orca-Prism-Windows.zip")
+  fi
+  if [ -f "$OUT_DIR_ABS/Orca-Prism-Windows-Setup.exe" ]; then
+    PUBLISH_FILES+=("$OUT_DIR_ABS/Orca-Prism-Windows-Setup.exe")
+  fi
   echo "==> Publishing GitHub Release $TAG_NAME to $REPO_SLUG"
   if gh release view "$TAG_NAME" --repo "$REPO_SLUG" >/dev/null 2>&1; then
-    gh release upload "$TAG_NAME" --repo "$REPO_SLUG" --clobber \
-      "$DMG_PATH" "$ZIP_PATH" "$TAR_PATH" "$SUMS_PATH" "$MANIFEST_PATH"
+    gh release upload "$TAG_NAME" --repo "$REPO_SLUG" --clobber "${PUBLISH_FILES[@]}"
   else
     gh release create "$TAG_NAME" --repo "$REPO_SLUG" \
       --title "Orca Prism $TAG_NAME" \
       --notes "$NOTES_TEXT" \
-      "$DMG_PATH" "$ZIP_PATH" "$TAR_PATH" "$SUMS_PATH" "$MANIFEST_PATH"
+      "${PUBLISH_FILES[@]}"
   fi
   echo "==> Published $RELEASE_URL"
 fi

@@ -31,54 +31,159 @@ export const DEFAULT_CONFIG = Object.freeze({
   updateRepo: DEFAULT_UPDATE_REPO,
   updateFeedUrl: '',
   includePrereleases: false,
+  orcaExePath: '',
 });
 
-export function getAppSupportDir(homeDir = os.homedir()) {
-  return process.env.ORCA_PRISM_HOME
-    ? path.resolve(process.env.ORCA_PRISM_HOME)
-    : path.join(homeDir, 'Library', 'Application Support', 'orca-prism');
+function resolvePathLib(platform) {
+  if (platform === 'win32') return path.win32;
+  if (platform === process.platform) return path;
+  return path.posix;
 }
 
-export function getThemesDir(homeDir = os.homedir()) {
-  return process.env.ORCA_PRISM_THEMES_DIR
-    ? path.resolve(process.env.ORCA_PRISM_THEMES_DIR)
-    : path.join(getAppSupportDir(homeDir), 'themes');
+function normalizePathOpts(arg) {
+  if (typeof arg === 'string') {
+    return {
+      platform: process.platform,
+      env: process.env,
+      homeDir: arg,
+    };
+  }
+  const opts = arg && typeof arg === 'object' ? arg : {};
+  return {
+    platform: opts.platform || process.platform,
+    env: opts.env || process.env,
+    homeDir: opts.homeDir || os.homedir(),
+  };
 }
 
-export function getIconsDir(homeDir = os.homedir()) {
-  return process.env.ORCA_PRISM_ICONS_DIR
-    ? path.resolve(process.env.ORCA_PRISM_ICONS_DIR)
-    : path.join(getAppSupportDir(homeDir), 'icons');
+export function getAppSupportDir(homeDirOrOpts = {}) {
+  const { platform, env, homeDir } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  const explicit =
+    (typeof env?.ORCA_PRISM_APP_SUPPORT === 'string' && env.ORCA_PRISM_APP_SUPPORT.trim()) ||
+    (typeof env?.ORCA_PRISM_HOME === 'string' && env.ORCA_PRISM_HOME.trim()) ||
+    '';
+  if (explicit) {
+    return p.resolve(explicit);
+  }
+  if (platform === 'win32') {
+    const appData = (typeof env?.APPDATA === 'string' && env.APPDATA.trim()) || p.join(homeDir, 'AppData', 'Roaming');
+    return p.join(appData, 'orca-prism');
+  }
+  if (platform === 'darwin') {
+    return p.join(homeDir, 'Library', 'Application Support', 'orca-prism');
+  }
+  const xdg = (typeof env?.XDG_CONFIG_HOME === 'string' && env.XDG_CONFIG_HOME.trim()) || p.join(homeDir, '.config');
+  return p.join(xdg, 'orca-prism');
 }
 
-export function getConfigPath(homeDir = os.homedir()) {
-  return process.env.ORCA_PRISM_CONFIG
-    ? path.resolve(process.env.ORCA_PRISM_CONFIG)
-    : path.join(getAppSupportDir(homeDir), 'config.json');
+export function getThemesDirDisplay({ platform = process.platform, env = process.env } = {}) {
+  if (typeof env?.ORCA_PRISM_THEMES_DIR === 'string' && env.ORCA_PRISM_THEMES_DIR.trim()) {
+    return env.ORCA_PRISM_THEMES_DIR.trim();
+  }
+  if (platform === 'win32') {
+    return '%APPDATA%\\orca-prism\\themes\\';
+  }
+  if (platform === 'darwin') {
+    return '~/Library/Application Support/orca-prism/themes/';
+  }
+  return '~/.config/orca-prism/themes/';
 }
 
-export function getUpdateStatePath(homeDir = os.homedir()) {
-  return process.env.ORCA_PRISM_UPDATE_STATE
-    ? path.resolve(process.env.ORCA_PRISM_UPDATE_STATE)
-    : path.join(getAppSupportDir(homeDir), 'update-state.json');
+export function getThemesDir(homeDirOrOpts = {}) {
+  const { platform, env } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return env?.ORCA_PRISM_THEMES_DIR
+    ? p.resolve(env.ORCA_PRISM_THEMES_DIR)
+    : p.join(getAppSupportDir(homeDirOrOpts), 'themes');
 }
 
-export function getBackupsDir(homeDir = os.homedir()) {
-  return path.join(getAppSupportDir(homeDir), 'backups');
+export function getIconsDir(homeDirOrOpts = {}) {
+  const { platform, env } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return env?.ORCA_PRISM_ICONS_DIR
+    ? p.resolve(env.ORCA_PRISM_ICONS_DIR)
+    : p.join(getAppSupportDir(homeDirOrOpts), 'icons');
 }
 
-export function getLogPath(homeDir = os.homedir()) {
-  return path.join(getAppSupportDir(homeDir), 'daemon.log');
+export function getConfigPath(homeDirOrOpts = {}) {
+  const { platform, env } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return env?.ORCA_PRISM_CONFIG
+    ? p.resolve(env.ORCA_PRISM_CONFIG)
+    : p.join(getAppSupportDir(homeDirOrOpts), 'config.json');
 }
 
-export function getLockPath(homeDir = os.homedir()) {
-  return path.join(getAppSupportDir(homeDir), 'daemon.lock');
+export function getUpdateStatePath(homeDirOrOpts = {}) {
+  const { platform, env } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return env?.ORCA_PRISM_UPDATE_STATE
+    ? p.resolve(env.ORCA_PRISM_UPDATE_STATE)
+    : p.join(getAppSupportDir(homeDirOrOpts), 'update-state.json');
 }
 
-export function getOrcaDevToolsPortPath(homeDir = os.homedir()) {
-  return process.env.ORCA_DEVTOOLS_PORT_FILE
-    ? path.resolve(process.env.ORCA_DEVTOOLS_PORT_FILE)
-    : path.join(homeDir, 'Library', 'Application Support', 'orca', 'DevToolsActivePort');
+export function getBackupsDir(homeDirOrOpts = {}) {
+  const { platform } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return p.join(getAppSupportDir(homeDirOrOpts), 'backups');
+}
+
+export function getLogPath(homeDirOrOpts = {}) {
+  const { platform } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return p.join(getAppSupportDir(homeDirOrOpts), 'daemon.log');
+}
+
+export function getLockPath(homeDirOrOpts = {}) {
+  const { platform } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  return p.join(getAppSupportDir(homeDirOrOpts), 'daemon.lock');
+}
+
+export function getOrcaUserDataCandidates(homeDirOrOpts = {}) {
+  const { platform, env, homeDir } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  const out = [];
+  const seen = new Set();
+  const pushUnique = (cand) => {
+    if (cand && !seen.has(cand)) {
+      seen.add(cand);
+      out.push(cand);
+    }
+  };
+
+  if (platform === 'win32') {
+    const appData = (typeof env?.APPDATA === 'string' && env.APPDATA.trim()) || p.join(homeDir, 'AppData', 'Roaming');
+    const localAppData =
+      (typeof env?.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) || p.join(homeDir, 'AppData', 'Local');
+    pushUnique(p.join(appData, 'orca', 'DevToolsActivePort'));
+    pushUnique(p.join(appData, 'Orca', 'DevToolsActivePort'));
+    pushUnique(p.join(localAppData, 'orca', 'DevToolsActivePort'));
+    pushUnique(p.join(localAppData, 'Orca', 'DevToolsActivePort'));
+    return out;
+  }
+  if (platform === 'darwin') {
+    pushUnique(p.join(homeDir, 'Library', 'Application Support', 'orca', 'DevToolsActivePort'));
+    return out;
+  }
+  const xdg = (typeof env?.XDG_CONFIG_HOME === 'string' && env.XDG_CONFIG_HOME.trim()) || p.join(homeDir, '.config');
+  pushUnique(p.join(xdg, 'orca', 'DevToolsActivePort'));
+  return out;
+}
+
+export function getOrcaDevToolsPortPath(homeDirOrOpts = {}) {
+  const { platform, env } = normalizePathOpts(homeDirOrOpts);
+  const p = resolvePathLib(platform);
+  if (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) {
+    return p.resolve(env.ORCA_DEVTOOLS_PORT_FILE.trim());
+  }
+  const candidates = getOrcaUserDataCandidates(homeDirOrOpts);
+  for (const cand of candidates) {
+    try {
+      if (fs.existsSync(cand)) return cand;
+    } catch {}
+  }
+  return candidates[0];
 }
 
 export function normalizeUpdateRepo(raw) {
@@ -107,6 +212,7 @@ export function mergeConfig(userConfig = {}) {
     updateRepo: normalizeUpdateRepo(src.updateRepo),
     updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
     includePrereleases: src.includePrereleases === true,
+    orcaExePath: typeof src.orcaExePath === 'string' ? src.orcaExePath.trim() : '',
   };
   return merged;
 }

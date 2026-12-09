@@ -13,6 +13,7 @@ import {
   validateThemeObject,
 } from '../src/theme-resolver.mjs';
 import { applyUpdate, checkForUpdates, getInstalledAppVersion, validateFeedUrl } from '../src/updater.mjs';
+import { runWindowsLaunch } from '../src/win-launcher.mjs';
 
 function parseArgs(argv) {
   const args = argv.slice(2);
@@ -32,6 +33,10 @@ function parseArgs(argv) {
     force: false,
     feed: null,
     noRestart: false,
+    appDir: null,
+    embeddedRuntime: null,
+    orcaExe: null,
+    daemonOnly: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -50,6 +55,14 @@ function parseArgs(argv) {
       flags.force = true;
     } else if (a === '--no-restart') {
       flags.noRestart = true;
+    } else if (a === '--daemon-only') {
+      flags.daemonOnly = true;
+    } else if (a === '--app-dir' && args[i + 1]) {
+      flags.appDir = args[++i];
+    } else if (a === '--embedded-runtime' && args[i + 1]) {
+      flags.embeddedRuntime = args[++i];
+    } else if (a === '--orca-exe' && args[i + 1]) {
+      flags.orcaExe = args[++i];
     } else if (a === '--feed' && args[i + 1]) {
       flags.feed = args[++i];
     } else if (a === '--watch') {
@@ -516,6 +529,22 @@ async function main() {
 
   if (command === 'watch') {
     await startWatchDaemon(commonOpts);
+    return;
+  }
+
+  if (command === 'win-launch') {
+    const res = await runWindowsLaunch({
+      appDir: flags.appDir,
+      embeddedRuntimeDir: flags.embeddedRuntime,
+      orcaExeOverride: flags.orcaExe,
+      daemonOnly: flags.daemonOnly,
+      configPath: flags.configPath,
+      themesDir: flags.themesDir !== null ? flags.themesDir : undefined,
+      iconsDir: flags.iconsDir !== null ? flags.iconsDir : undefined,
+    });
+    if (flags.json) {
+      process.stdout.write(JSON.stringify(res, null, 2) + '\n');
+    }
     return;
   }
 

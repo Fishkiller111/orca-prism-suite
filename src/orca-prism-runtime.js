@@ -40,6 +40,7 @@
     updateRepo: 'Fishkiller111/orca-prism-suite',
     updateFeedUrl: '',
     includePrereleases: false,
+    orcaExePath: '',
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -145,6 +146,7 @@
           : DEFAULT_CONFIG.updateRepo,
       updateFeedUrl: typeof src.updateFeedUrl === 'string' ? src.updateFeedUrl.trim() : '',
       includePrereleases: src.includePrereleases === true,
+      orcaExePath: typeof src.orcaExePath === 'string' ? src.orcaExePath.trim() : '',
     };
   }
 
@@ -201,7 +203,11 @@
     const appVersion =
       typeof themePayload?.appVersion === 'string' && themePayload.appVersion.trim()
         ? themePayload.appVersion.trim()
-        : '1.1.0';
+        : '1.2.0';
+    const themesDirDisplay =
+      typeof themePayload?.themesDirDisplay === 'string' && themePayload.themesDirDisplay.trim()
+        ? themePayload.themesDirDisplay.trim()
+        : '';
     function normalizeUpdateState(raw) {
       const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
       return {
@@ -1653,6 +1659,7 @@
       settingsThemesCtl = settingsThemesApi.createSettingsThemesController({
         doc,
         win,
+        themesDirDisplay,
         getThemeCatalog: getThemesCatalogInfo,
         getUpdateState,
         onSelectTheme: handleUiSelectTheme,
