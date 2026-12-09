@@ -319,8 +319,9 @@ html[data-orca-prism="on"] [data-worktree-card-surface]:hover {
 
 html[data-orca-prism="on"] [data-worktree-card-surface][data-worktree-card-active="true"],
 html[data-orca-prism="on"] [data-worktree-card-surface][data-worktree-card-selected="true"],
-html[data-orca-prism="on"] [data-worktree-card-active],
-html[data-orca-prism="on"] [data-worktree-card-selected] {
+html[data-orca-prism="on"] [data-worktree-card-active="primary"],
+html[data-orca-prism="on"] [data-worktree-card-active="true"],
+html[data-orca-prism="on"] [data-worktree-card-selected="true"] {
   position: relative;
   background-color: var(--op-glass-hover, rgba(26, 29, 39, 0.76)) !important;
   background-image: radial-gradient(64% 130% at 0% 50%, color-mix(in srgb, var(--op-accent, #669DF6) 14%, transparent), transparent 72%) !important;
@@ -3607,5 +3608,577 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   ) {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * 12. Theme-Signature Button Hover & Selected/Active Interactive Effects
+ * ============================================================================ */
+
+/* Per-theme optical FX token table (zero selector duplication) */
+html[data-orca-prism="on"],
+html[data-orca-prism="on"][data-orca-prism-fx="prism-refraction"] {
+  --op-fx-spot-radius: 125px;
+  --op-fx-spot-0: rgba(255, 255, 255, 0.14);
+  --op-fx-spot-1: rgba(66, 133, 244, 0.22);
+  --op-fx-spot-2: rgba(155, 114, 203, 0.14);
+  --op-fx-hover-wash: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent);
+  --op-fx-hover-border: rgba(130, 178, 255, 0.44);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(130, 178, 255, 0.38), inset 0 1px 0 rgba(226, 240, 255, 0.30), 0 4px 16px -6px rgba(66, 133, 244, 0.45);
+  --op-fx-hover-lift: none;
+  --op-fx-beam-bg: linear-gradient(118deg, transparent 24%, rgba(255, 255, 255, 0.16) 42%, rgba(66, 133, 244, 0.24) 50%, rgba(155, 114, 203, 0.22) 58%, transparent 74%);
+  --op-fx-beam-size: 240% 100%;
+  --op-fx-beam-anim: orca-fx-prism-sweep 620ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: linear-gradient(135deg, rgba(66, 133, 244, 0.22) 0%, rgba(155, 114, 203, 0.16) 54%, rgba(92, 198, 252, 0.12) 100%);
+  --op-fx-active-border: rgba(130, 178, 255, 0.56);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(130, 178, 255, 0.42), inset 0 1px 0 rgba(196, 224, 255, 0.45), 0 0 16px -4px rgba(66, 133, 244, 0.45), 0 4px 16px -6px rgba(155, 114, 203, 0.36);
+  --op-fx-active-anim: orca-fx-prism-breathe 3.4s ease-in-out infinite;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx="blood-moon"] {
+  --op-fx-spot-radius: 135px;
+  --op-fx-spot-0: rgba(251, 113, 133, 0.24);
+  --op-fx-spot-1: rgba(225, 29, 72, 0.28);
+  --op-fx-spot-2: rgba(147, 51, 234, 0.16);
+  --op-fx-hover-wash: linear-gradient(180deg, rgba(225, 29, 72, 0.06), rgba(147, 51, 234, 0.05));
+  --op-fx-hover-border: rgba(251, 113, 133, 0.54);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.44), inset 0 1px 0 rgba(255, 220, 232, 0.24), 0 0 18px -4px rgba(225, 29, 72, 0.56);
+  --op-fx-hover-lift: none;
+  --op-fx-beam-bg: linear-gradient(0deg, transparent 12%, rgba(225, 29, 72, 0.24) 45%, rgba(147, 51, 234, 0.20) 62%, transparent 88%);
+  --op-fx-beam-size: 100% 240%;
+  --op-fx-beam-anim: orca-fx-blood-mist 650ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: radial-gradient(120% 90% at 50% 100%, rgba(225, 29, 72, 0.28) 0%, rgba(147, 51, 234, 0.16) 54%, transparent 86%), linear-gradient(180deg, rgba(42, 12, 26, 0.48), rgba(22, 8, 16, 0.62));
+  --op-fx-active-border: rgba(251, 113, 133, 0.62);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.44), inset 0 -1.5px 0 rgba(251, 113, 133, 0.72), inset 0 0 14px rgba(159, 18, 57, 0.28), 0 0 16px -3px rgba(225, 29, 72, 0.50);
+  --op-fx-active-anim: orca-fx-blood-heartbeat 2.6s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx="forge-ember"] {
+  --op-fx-spot-radius: 130px;
+  --op-fx-spot-0: rgba(253, 230, 138, 0.24);
+  --op-fx-spot-1: rgba(245, 158, 11, 0.26);
+  --op-fx-spot-2: rgba(217, 119, 87, 0.16);
+  --op-fx-hover-wash: linear-gradient(0deg, rgba(245, 158, 11, 0.18) 0%, rgba(217, 119, 87, 0.08) 45%, transparent 80%);
+  --op-fx-hover-border: rgba(245, 158, 11, 0.54);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.42), inset 0 -1px 0 rgba(253, 230, 138, 0.36), 0 4px 16px -5px rgba(245, 158, 11, 0.48);
+  --op-fx-hover-lift: none;
+  --op-fx-beam-bg: linear-gradient(0deg, transparent 15%, rgba(253, 230, 138, 0.20) 46%, rgba(245, 158, 11, 0.24) 60%, transparent 86%);
+  --op-fx-beam-size: 100% 240%;
+  --op-fx-beam-anim: orca-fx-ember-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: radial-gradient(125% 90% at 50% 100%, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 87, 0.16) 54%, transparent 86%), linear-gradient(180deg, rgba(44, 24, 14, 0.45), rgba(28, 15, 9, 0.62));
+  --op-fx-active-border: rgba(251, 191, 36, 0.62);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.46), inset 0 -2px 0 rgba(245, 158, 11, 0.78), inset 0 1px 0 rgba(253, 230, 138, 0.24), 0 0 16px -4px rgba(245, 158, 11, 0.48);
+  --op-fx-active-anim: orca-fx-ember-smolder 3.2s ease-in-out infinite;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx="sakura-shimmer"] {
+  --op-fx-spot-radius: 135px;
+  --op-fx-spot-0: rgba(251, 207, 232, 0.24);
+  --op-fx-spot-1: rgba(244, 114, 182, 0.24);
+  --op-fx-spot-2: rgba(192, 132, 252, 0.16);
+  --op-fx-hover-wash: linear-gradient(135deg, rgba(244, 114, 182, 0.07), rgba(192, 132, 252, 0.05));
+  --op-fx-hover-border: rgba(244, 114, 182, 0.50);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.38), inset 0 1px 0 rgba(255, 241, 245, 0.28), 0 6px 18px -6px rgba(244, 114, 182, 0.44);
+  --op-fx-hover-lift: translateY(-1px);
+  --op-fx-beam-bg: linear-gradient(115deg, transparent 24%, rgba(251, 207, 232, 0.22) 44%, rgba(244, 114, 182, 0.24) 52%, rgba(192, 132, 252, 0.20) 60%, transparent 76%);
+  --op-fx-beam-size: 240% 100%;
+  --op-fx-beam-anim: orca-fx-sakura-ribbon 680ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: linear-gradient(135deg, rgba(244, 114, 182, 0.22) 0%, rgba(192, 132, 252, 0.18) 54%, rgba(251, 207, 232, 0.10) 100%);
+  --op-fx-active-border: rgba(249, 168, 212, 0.58);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.46), inset 0 1px 0 rgba(251, 207, 232, 0.48), 0 0 16px -4px rgba(244, 114, 182, 0.44), 0 4px 16px -6px rgba(192, 132, 252, 0.34);
+  --op-fx-active-anim: orca-fx-sakura-glow 3.6s ease-in-out infinite;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx="cyber-scan"] {
+  --op-fx-spot-radius: 125px;
+  --op-fx-spot-0: rgba(167, 243, 208, 0.24);
+  --op-fx-spot-1: rgba(45, 212, 191, 0.26);
+  --op-fx-spot-2: rgba(56, 189, 248, 0.16);
+  --op-fx-hover-wash: linear-gradient(135deg, rgba(45, 212, 191, 0.06), rgba(56, 189, 248, 0.05));
+  --op-fx-hover-border: rgba(45, 212, 191, 0.60);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.48), inset 0 1px 0 rgba(167, 243, 208, 0.30), 0 0 18px -4px rgba(45, 212, 191, 0.54);
+  --op-fx-hover-lift: none;
+  --op-fx-beam-bg: linear-gradient(98deg, transparent 34%, rgba(45, 212, 191, 0.16) 46%, rgba(167, 243, 208, 0.34) 50%, rgba(56, 189, 248, 0.22) 54%, transparent 66%);
+  --op-fx-beam-size: 240% 100%;
+  --op-fx-beam-anim: orca-fx-cyber-sweep 560ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: linear-gradient(135deg, rgba(45, 212, 191, 0.22) 0%, rgba(56, 189, 248, 0.16) 56%, rgba(167, 243, 208, 0.10) 100%);
+  --op-fx-active-border: rgba(45, 212, 191, 0.64);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.48), inset 2px 0 0 rgba(45, 212, 191, 0.72), inset 0 1px 0 rgba(167, 243, 208, 0.36), 0 0 16px -4px rgba(45, 212, 191, 0.48);
+  --op-fx-active-anim: orca-fx-jade-sonar 3.0s ease-out infinite;
+}
+
+@keyframes orca-fx-prism-sweep {
+  0% { opacity: 0; background-position: -140% 0%; }
+  20% { opacity: 0.95; }
+  80% { opacity: 0.72; }
+  100% { opacity: 0; background-position: 180% 0%; }
+}
+
+@keyframes orca-fx-prism-breathe {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(130, 178, 255, 0.42), inset 0 1px 0 rgba(196, 224, 255, 0.45), 0 0 14px -4px rgba(66, 133, 244, 0.42), 0 4px 16px -6px rgba(155, 114, 203, 0.34);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgba(155, 114, 203, 0.52), inset 0 1px 0 rgba(218, 236, 255, 0.56), 0 0 20px -3px rgba(66, 133, 244, 0.56), 0 6px 20px -5px rgba(155, 114, 203, 0.46);
+  }
+}
+
+@keyframes orca-fx-blood-mist {
+  0% { opacity: 0; background-position: 0% 145%; }
+  25% { opacity: 0.95; }
+  80% { opacity: 0.65; }
+  100% { opacity: 0; background-position: 0% -65%; }
+}
+
+@keyframes orca-fx-blood-heartbeat {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.44), inset 0 -1.5px 0 rgba(251, 113, 133, 0.72), inset 0 0 14px rgba(159, 18, 57, 0.28), 0 0 12px -3px rgba(225, 29, 72, 0.42);
+  }
+  12% {
+    box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.72), inset 0 -1.5px 0 rgba(254, 205, 211, 0.85), inset 0 0 18px rgba(225, 29, 72, 0.38), 0 0 22px -2px rgba(225, 29, 72, 0.68), 0 0 10px -1px rgba(147, 51, 234, 0.36);
+  }
+  24% {
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.46), inset 0 -1.5px 0 rgba(251, 113, 133, 0.72), inset 0 0 14px rgba(159, 18, 57, 0.28), 0 0 13px -3px rgba(225, 29, 72, 0.44);
+  }
+  36% {
+    box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.64), inset 0 -1.5px 0 rgba(253, 164, 175, 0.80), inset 0 0 16px rgba(225, 29, 72, 0.34), 0 0 18px -2px rgba(251, 113, 133, 0.56), 0 0 8px -1px rgba(147, 51, 234, 0.28);
+  }
+  58% {
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.44), inset 0 -1.5px 0 rgba(251, 113, 133, 0.72), inset 0 0 14px rgba(159, 18, 57, 0.28), 0 0 12px -3px rgba(225, 29, 72, 0.42);
+  }
+}
+
+@keyframes orca-fx-ember-rise {
+  0% { opacity: 0; background-position: 0% 150%; }
+  25% { opacity: 0.95; }
+  80% { opacity: 0.65; }
+  100% { opacity: 0; background-position: 0% -60%; }
+}
+
+@keyframes orca-fx-ember-smolder {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.44), inset 0 -2px 0 rgba(245, 158, 11, 0.78), inset 0 1px 0 rgba(253, 230, 138, 0.22), 0 0 14px -4px rgba(245, 158, 11, 0.42);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.58), inset 0 -2px 0 rgba(253, 230, 138, 0.88), inset 0 1px 0 rgba(254, 243, 199, 0.34), 0 0 22px -3px rgba(245, 158, 11, 0.62), 0 4px 14px -4px rgba(217, 119, 87, 0.42);
+  }
+}
+
+@keyframes orca-fx-sakura-ribbon {
+  0% { opacity: 0; background-position: -140% 0%; }
+  24% { opacity: 0.92; }
+  82% { opacity: 0.65; }
+  100% { opacity: 0; background-position: 180% 0%; }
+}
+
+@keyframes orca-fx-sakura-glow {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.44), inset 0 1px 0 rgba(251, 207, 232, 0.46), 0 0 14px -4px rgba(244, 114, 182, 0.40), 0 4px 16px -6px rgba(192, 132, 252, 0.32);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgba(249, 168, 212, 0.58), inset 0 1px 0 rgba(255, 241, 245, 0.60), 0 0 20px -3px rgba(244, 114, 182, 0.54), 0 6px 20px -5px rgba(192, 132, 252, 0.44);
+  }
+}
+
+@keyframes orca-fx-cyber-sweep {
+  0% { opacity: 0; background-position: -140% 0%; }
+  18% { opacity: 1; }
+  84% { opacity: 0.78; }
+  100% { opacity: 0; background-position: 185% 0%; }
+}
+
+@keyframes orca-fx-jade-sonar {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.46), inset 2px 0 0 rgba(45, 212, 191, 0.72), inset 0 1px 0 rgba(167, 243, 208, 0.36), 0 0 12px -4px rgba(45, 212, 191, 0.42);
+  }
+  45% {
+    box-shadow: inset 0 0 0 1px rgba(167, 243, 208, 0.64), inset 2px 0 0 rgba(167, 243, 208, 0.90), inset 0 1px 0 rgba(204, 251, 241, 0.52), 0 0 22px -2px rgba(45, 212, 191, 0.62), 0 0 10px -2px rgba(56, 189, 248, 0.38);
+  }
+}
+
+/* Base smooth optical transitions & zero layout-shift guarantees */
+html[data-orca-prism="on"] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]) {
+  box-sizing: border-box;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms var(--op-ease-spring);
+}
+
+/* Hover optical cursor spotlight across all eligible interactive controls */
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(:hover, [data-orca-fx-hover="1"]) {
+  background-image:
+    radial-gradient(
+      var(--op-fx-spot-radius, 125px) circle at var(--orca-mx, 50%) var(--orca-my, 50%),
+      var(--op-fx-spot-0) 0%,
+      var(--op-fx-spot-1) 32%,
+      var(--op-fx-spot-2) 58%,
+      transparent 82%
+    ),
+    var(--op-fx-hover-wash, linear-gradient(transparent, transparent)) !important;
+  box-shadow: var(--op-fx-hover-shadow) !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):not(:active):is(:hover, [data-orca-fx-hover="1"]) {
+  transform: var(--op-fx-hover-lift, none);
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-warn="1"]):not([data-warn="2"]):not([data-orca-ctx-warn="1"]):not([data-orca-ctx-warn="2"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(:hover, [data-orca-fx-hover="1"]) {
+  border-color: var(--op-fx-hover-border) !important;
+}
+
+/* Safe light-beam sweep layer (never touches ctx-styled::after, pace::after, or popover triggers) */
+html[data-orca-prism="on"] :is(
+  button.orca-st-card,
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  [data-orca-prism-usage-tab="1"],
+  [data-orca-prism-usage-toggle="1"]
+):not([data-orca-prism-ctx-styled]):not([data-orca-prism-pace]):not([data-orca-prism-pace-label]):not([data-orca-prism-usage-card-title]):not([aria-haspopup]):not([data-slot="popover-trigger"]):not([data-slot="dropdown-menu-trigger"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]) {
+  position: relative;
+}
+
+html[data-orca-prism="on"] :is(
+  button.orca-st-card,
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  [data-orca-prism-usage-tab="1"],
+  [data-orca-prism-usage-toggle="1"]
+):not([data-orca-prism-ctx-styled]):not([data-orca-prism-pace]):not([data-orca-prism-pace-label]):not([data-orca-prism-usage-card-title]):not([aria-haspopup]):not([data-slot="popover-trigger"]):not([data-slot="dropdown-menu-trigger"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button.orca-st-card,
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  [data-orca-prism-usage-tab="1"],
+  [data-orca-prism-usage-toggle="1"]
+):not([data-orca-prism-ctx-styled]):not([data-orca-prism-pace]):not([data-orca-prism-pace-label]):not([data-orca-prism-usage-card-title]):not([aria-haspopup]):not([data-slot="popover-trigger"]):not([data-slot="dropdown-menu-trigger"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(:hover, [data-orca-fx-hover="1"])::after {
+  background-image: var(--op-fx-beam-bg);
+  background-size: var(--op-fx-beam-size, 240% 100%);
+  background-repeat: no-repeat;
+  animation: var(--op-fx-beam-anim);
+}
+
+/* Selected / Active signature optical state */
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(
+  [aria-current="page"],
+  [aria-current="true"],
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [data-state="active"],
+  [data-state="on"],
+  [data-active="true"],
+  [data-active="1"],
+  [data-worktree-card-active="primary"],
+  [data-worktree-card-active="true"],
+  [data-worktree-card-selected="true"],
+  [data-orca-pb-open="1"],
+  [data-orca-prism-usage-tab-active="1"]
+) {
+  background-image: var(--op-fx-active-bg) !important;
+  box-shadow: var(--op-fx-active-shadow) !important;
+  animation: var(--op-fx-active-anim);
+}
+
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-warn="1"]):not([data-warn="2"]):not([data-orca-ctx-warn="1"]):not([data-orca-ctx-warn="2"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(
+  [aria-current="page"],
+  [aria-current="true"],
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [data-state="active"],
+  [data-state="on"],
+  [data-active="true"],
+  [data-active="1"],
+  [data-worktree-card-active="primary"],
+  [data-worktree-card-active="true"],
+  [data-worktree-card-selected="true"],
+  [data-orca-pb-open="1"],
+  [data-orca-prism-usage-tab-active="1"]
+) {
+  border-color: var(--op-fx-active-border) !important;
+}
+
+/* Selected + Hovered: layer cursor spotlight atop selected optical aura */
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(
+  [aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"],
+  [data-state="active"], [data-state="on"], [data-active="true"], [data-active="1"],
+  [data-worktree-card-active="primary"], [data-worktree-card-active="true"], [data-worktree-card-selected="true"],
+  [data-orca-pb-open="1"], [data-orca-prism-usage-tab-active="1"]
+):is(:hover, [data-orca-fx-hover="1"]) {
+  background-image:
+    radial-gradient(
+      var(--op-fx-spot-radius, 125px) circle at var(--orca-mx, 50%) var(--orca-my, 50%),
+      var(--op-fx-spot-0) 0%,
+      var(--op-fx-spot-1) 34%,
+      var(--op-fx-spot-2) 60%,
+      transparent 84%
+    ),
+    var(--op-fx-active-bg) !important;
+}
+
+/* Motion-Off, Performance-Mode & Reduced-Motion Safeguards */
+html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="performance"]) :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+),
+html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="performance"]) :is(
+  button.orca-st-card,
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  [data-orca-prism-usage-tab="1"],
+  [data-orca-prism-usage-toggle="1"]
+):not([data-orca-prism-ctx-styled]):not([data-orca-prism-pace]):not([data-orca-prism-pace-label]):not([data-orca-prism-usage-card-title])::after {
+  animation: none !important;
+}
+
+html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
+  button[data-app-rail-item],
+  [data-worktree-card-surface],
+  [data-bot-sidebar-chat],
+  [data-testid="sortable-tab"],
+  button[data-activity-item-id],
+  .right-sidebar-header-tab,
+  button[data-variant],
+  button[data-slot="button"],
+  .sidebar-toggle,
+  [data-settings-sidebar] button,
+  [data-composer-control] button,
+  [role="tab"],
+  [role="radio"],
+  button.orca-pb-quota,
+  button.orca-pb-tok,
+  button.orca-st-card,
+  button.orca-st-icon-btn,
+  [data-orca-prism-usage-chip],
+  [data-orca-prism-usage-tab],
+  [data-orca-prism-usage-toggle],
+  [data-orca-prism-usage-refresh]
+) {
+  transition: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-orca-prism="on"] :is(
+    button[data-app-rail-item],
+    [data-worktree-card-surface],
+    [data-bot-sidebar-chat],
+    [data-testid="sortable-tab"],
+    button[data-activity-item-id],
+    .right-sidebar-header-tab,
+    button[data-variant],
+    button[data-slot="button"],
+    .sidebar-toggle,
+    [data-settings-sidebar] button,
+    [data-composer-control] button,
+    [role="tab"],
+    [role="radio"],
+    button.orca-pb-quota,
+    button.orca-pb-tok,
+    button.orca-st-card,
+    button.orca-st-icon-btn,
+    [data-orca-prism-usage-chip],
+    [data-orca-prism-usage-tab],
+    [data-orca-prism-usage-toggle],
+    [data-orca-prism-usage-refresh]
+  ) {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  html[data-orca-prism="on"] :is(
+    button.orca-st-card,
+    button.orca-pb-quota,
+    button.orca-pb-tok,
+    [data-worktree-card-surface],
+    [data-bot-sidebar-chat],
+    [data-testid="sortable-tab"],
+    [data-orca-prism-usage-tab="1"],
+    [data-orca-prism-usage-toggle="1"]
+  ):not([data-orca-prism-ctx-styled]):not([data-orca-prism-pace]):not([data-orca-prism-pace-label]):not([data-orca-prism-usage-card-title])::after {
+    animation: none !important;
   }
 }

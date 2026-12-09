@@ -5,6 +5,7 @@
   "nameEn": "Obsidian Prism",
   "description": "Default smoked-obsidian glass with prism spectrum and dual pixel mascots.",
   "mode": "dark",
+  "interactionFx": "prism-refraction",
   "appIcon": "assets/icons/obsidian.png",
   "appIconThumb": "assets/icons/obsidian-thumb.png",
   "previewSwatches": ["#4285F4", "#9B72CB", "#EA4335", "#FBBC04"],

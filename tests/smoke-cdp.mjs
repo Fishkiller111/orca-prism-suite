@@ -36,6 +36,8 @@ const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/o
 const SCREENSHOT_SETTINGS_THEMES = process.env.ORCA_PRISM_SMOKE_SETTINGS_THEMES || '/tmp/orca-prism-smoke-settings-themes.png';
 const SCREENSHOT_VAMPIRE = process.env.ORCA_PRISM_SMOKE_VAMPIRE || '/tmp/orca-prism-smoke-vampire.png';
 const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
+const SCREENSHOT_FX_VAMPIRE = process.env.ORCA_PRISM_SMOKE_FX_VAMPIRE || '/tmp/orca-prism-smoke-fx-vampire.png';
+const SCREENSHOT_FX_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_FX_CYBER_JADE || '/tmp/orca-prism-smoke-fx-cyber-jade.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -163,7 +165,24 @@ function buildOrcaFixtureHtml() {
     }
     [data-app-left-column] {
       background: #14151a; border-right: 1px solid rgba(255,255,255,0.08);
-      padding: 16px 12px; display: flex; flex-direction: column; gap: 10px;
+      padding: 12px 12px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .rail-strip {
+      display: flex; align-items: center; gap: 6px; padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .rail-btn {
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid transparent;
+      background: transparent; color: #b4b8c8; font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .bot-chat-item {
+      width: 100%; text-align: left; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.025);
+      color: #d8dae5; font-size: 12px; cursor: pointer;
+    }
+    .sidebar-head-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
     .sidebar-title { font-size: 12px; color: #8a8a98; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 8px; }
     [data-worktree-card-surface] {
@@ -183,7 +202,15 @@ function buildOrcaFixtureHtml() {
     }
     .tab-pill {
       padding: 5px 12px; border-radius: 8px; background: rgba(255,255,255,0.06);
-      color: #f2f2f5; font-weight: 500;
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #f2f2f5; font-weight: 500; font-size: 12.5px; cursor: pointer;
+    }
+    .right-tabs-row {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .right-sidebar-header-tab {
+      padding: 4px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.07);
+      background: rgba(255,255,255,0.03); color: #cbd5e1; font-size: 11.5px; cursor: pointer;
     }
     [data-tab-group-body-id] {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
@@ -469,7 +496,15 @@ function buildOrcaFixtureHtml() {
   <div id="root">
     <div class="app-layout">
       <aside data-app-left-column>
-        <div class="sidebar-title">Workspaces</div>
+        <div class="rail-strip">
+          <button type="button" class="rail-btn" data-app-rail-item="chat" aria-current="page" title="Chats">💬</button>
+          <button type="button" class="rail-btn" data-app-rail-item="git" title="Changes">⎇</button>
+          <button type="button" class="rail-btn" data-app-rail-item="hide" data-app-rail-hide-handle="1" title="Collapse">‹</button>
+        </div>
+        <div class="sidebar-head-row">
+          <div class="sidebar-title">Workspaces</div>
+          <button type="button" data-variant="ghost" data-sidebar-section-fold="1" style="background:transparent;border:none;color:#8a8a98;font-size:11px;cursor:pointer;">▾</button>
+        </div>
         <div data-sidebar-content-shell>
           <div data-worktree-sidebar-container style="display:flex;flex-direction:column;gap:8px;">
             <div data-worktree-card-surface data-worktree-card-active="true" data-worktree-card-selected="true">
@@ -482,12 +517,17 @@ function buildOrcaFixtureHtml() {
             </div>
           </div>
         </div>
+        <div class="sidebar-title" style="margin-top:4px;">Threads</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <button type="button" class="bot-chat-item" data-bot-sidebar-chat="1" aria-current="true">Orca Prism Interactive FX</button>
+          <button type="button" class="bot-chat-item" data-bot-sidebar-chat="2">Audit &amp; Telemetry</button>
+        </div>
       </aside>
 
       <main data-shell-card>
         <div data-tab-group-strip-id="main">
-          <div class="tab-pill">Native Chat — Orca Prism</div>
-          <span>Terminal</span>
+          <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="true">Native Chat — Orca Prism</button>
+          <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="false">Terminal</button>
         </div>
         <div data-tab-group-body-id="main">
           <div data-terminal-workbench-container>
@@ -546,7 +586,7 @@ function buildOrcaFixtureHtml() {
                           aria-label="上下文 158k/512k token，已用 31%"
                         ><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="rgba(148,163,184,0.28)" stroke-width="2.2"/><circle cx="8" cy="8" r="6" stroke="#5cc6fc" stroke-width="2.2" stroke-dasharray="11.7 37.7" transform="rotate(-90 8 8)"/></svg></button>
                       </div>
-                      <button id="send-btn" type="button" class="composer-pill" aria-label="发送">发送</button>
+                      <button id="send-btn" type="button" class="composer-pill" data-slot="button" data-variant="default" aria-label="发送">发送</button>
                     </div>
                   </div>
                 </div>
@@ -559,7 +599,10 @@ function buildOrcaFixtureHtml() {
       </main>
 
       <aside data-right-sidebar-panel>
-        <div class="sidebar-title">Inspector</div>
+        <div class="right-tabs-row">
+          <button type="button" class="right-sidebar-header-tab" role="tab" aria-selected="true">Inspector</button>
+          <button type="button" class="right-sidebar-header-tab" data-activity-item-id="diff" role="tab" aria-selected="false">Diff</button>
+        </div>
         <div data-right-sidebar-panel-card>
           <div class="wt-name">Optical Telemetry</div>
           <div class="wt-sub" style="margin-top:6px;">Context vial, effort starfield, live TPS, and click ripples ready.</div>
@@ -1903,7 +1946,34 @@ async function main() {
       activeThemeId: 'obsidian',
     });
 
-    // Save Settings → Appearance theme selector screenshot
+    // Hover a Settings theme card via real CDP mouseMoved to verify/showcase Settings card hover FX too
+    const hoverSettingsCardPos = await monitorSession.evaluate(`(() => {
+      const card = document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="vampire"]');
+      if (!card) return null;
+      const r = card.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width * 0.65), y: Math.round(r.top + r.height * 0.4) };
+    })()`);
+    assert.ok(hoverSettingsCardPos, 'vampire Settings card rect must exist');
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: hoverSettingsCardPos.x,
+      y: hoverSettingsCardPos.y,
+      button: 'none',
+    }, 3000);
+    await new Promise((r) => setTimeout(r, 120));
+    const settingsHoverCheck = await monitorSession.evaluate(`(() => {
+      const card = document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="vampire"]');
+      return {
+        hoverAttr: card?.getAttribute('data-orca-fx-hover') || null,
+        mx: card?.style?.getPropertyValue('--orca-mx') || '',
+        my: card?.style?.getPropertyValue('--orca-my') || '',
+      };
+    })()`);
+    assert.equal(settingsHoverCheck.hoverAttr, '1', 'hovering Settings theme card must stamp data-orca-fx-hover="1"');
+    assert.match(settingsHoverCheck.mx, /%$/);
+    assert.match(settingsHoverCheck.my, /%$/);
+
+    // Save Settings → Appearance theme selector screenshot (showing active + hovered cards cleanly)
     const settingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_SETTINGS_THEMES, Buffer.from(settingsShot.data, 'base64'));
     console.log(`[smoke] Saved Settings → Appearance theme switcher screenshot to ${SCREENSHOT_SETTINGS_THEMES}`);
@@ -2184,6 +2254,199 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_CYBER_JADE, Buffer.from(jadeShot.data, 'base64'));
     console.log(`[smoke] Saved cyber-jade theme screenshot to ${SCREENSHOT_CYBER_JADE}`);
 
+    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 5 themes
+    const fxThemesSpec = [
+      { id: 'obsidian', fx: 'prism-refraction', selectedAnim: 'orca-fx-prism-breathe' },
+      { id: 'vampire', fx: 'blood-moon', selectedAnim: 'orca-fx-blood-heartbeat' },
+      { id: 'ember', fx: 'forge-ember', selectedAnim: 'orca-fx-ember-smolder' },
+      { id: 'sakura-noir', fx: 'sakura-shimmer', selectedAnim: 'orca-fx-sakura-glow' },
+      { id: 'cyber-jade', fx: 'cyber-scan', selectedAnim: 'orca-fx-jade-sonar' },
+    ];
+    const fxSnapshots = [];
+
+    for (const spec of fxThemesSpec) {
+      await monitorSession.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(spec.id)})`);
+      await new Promise((r) => setTimeout(r, 120));
+
+      const preHover = await monitorSession.evaluate(`(() => {
+        const html = document.documentElement;
+        const railHover = document.querySelector('button[data-app-rail-item="git"]');
+        const tabHover = document.querySelector('[data-testid="sortable-tab"][data-active="false"]');
+        const sendBtn = document.getElementById('send-btn');
+        const railRect = railHover?.getBoundingClientRect();
+        const tabRect = tabHover?.getBoundingClientRect();
+        const sendRect = sendBtn?.getBoundingClientRect();
+        return {
+          fxAttr: html.getAttribute('data-orca-prism-fx'),
+          stateFx: window.__orcaPrism?.state?.interactionFx || null,
+          buttonFxActive: Boolean(window.__orcaPrism?.state?.buttonFxActive),
+          railRect: railRect ? { x: Math.round(railRect.left + railRect.width * 0.6), y: Math.round(railRect.top + railRect.height * 0.4), w: railRect.width, h: railRect.height } : null,
+          tabRect: tabRect ? { x: Math.round(tabRect.left + tabRect.width * 0.72), y: Math.round(tabRect.top + tabRect.height * 0.45), w: tabRect.width, h: tabRect.height } : null,
+          sendRect: sendRect ? { x: Math.round(sendRect.left + sendRect.width * 0.5), y: Math.round(sendRect.top + sendRect.height * 0.5), w: sendRect.width, h: sendRect.height } : null,
+        };
+      })()`);
+
+      assert.equal(preHover.fxAttr, spec.fx, `html[data-orca-prism-fx] must switch to ${spec.fx}`);
+      assert.equal(preHover.stateFx, spec.fx);
+      assert.equal(preHover.buttonFxActive, true);
+      assert.ok(preHover.railRect && preHover.tabRect && preHover.sendRect);
+
+      // Hover excluded controls first: must NOT receive data-orca-fx-hover
+      const excludedCoords = await monitorSession.evaluate(`(() => {
+        const h1 = document.querySelector('[data-app-rail-hide-handle]')?.getBoundingClientRect();
+        const h2 = document.querySelector('[data-sidebar-section-fold]')?.getBoundingClientRect();
+        return [
+          h1 ? { sel: '[data-app-rail-hide-handle]', x: Math.round(h1.left + h1.width / 2), y: Math.round(h1.top + h1.height / 2) } : null,
+          h2 ? { sel: '[data-sidebar-section-fold]', x: Math.round(h2.left + h2.width / 2), y: Math.round(h2.top + h2.height / 2) } : null,
+        ].filter(Boolean);
+      })()`);
+      for (const exc of excludedCoords) {
+        await monitorSession.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: exc.x,
+          y: exc.y,
+          button: 'none',
+        }, 3000);
+        await new Promise((r) => setTimeout(r, 60));
+        const hasAttr = await monitorSession.evaluate(`document.querySelector(${JSON.stringify(exc.sel)})?.getAttribute('data-orca-fx-hover')`);
+        assert.equal(hasAttr, null, `excluded utility ${exc.sel} must never receive data-orca-fx-hover`);
+      }
+
+      // Hover #ctx-btn via real CDP mouseMoved and verify its native "31%" ::after badge stays 100% intact!
+      const ctxPos = await monitorSession.evaluate(`(() => {
+        const r = document.getElementById('ctx-btn')?.getBoundingClientRect();
+        return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null;
+      })()`);
+      assert.ok(ctxPos);
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: ctxPos.x,
+        y: ctxPos.y,
+        button: 'none',
+      }, 3000);
+      await new Promise((r) => setTimeout(r, 60));
+      const ctxAfterContent = await monitorSession.evaluate(`getComputedStyle(document.getElementById('ctx-btn'), '::after').content`);
+      assert.ok(ctxAfterContent.includes('31%'), `ctxBtn ::after "31%" must stay intact on hover under ${spec.id}, got ${ctxAfterContent}`);
+
+      // Hover top [data-testid="sortable-tab"][data-active="false"] via real CDP mouseMoved
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: preHover.tabRect.x,
+        y: preHover.tabRect.y,
+        button: 'none',
+      }, 3000);
+      await new Promise((r) => setTimeout(r, 90));
+
+      const fxProbe = await monitorSession.evaluate(`(() => {
+        const tabHover = document.querySelector('[data-testid="sortable-tab"][data-active="false"]');
+        const tabSelected = document.querySelector('[data-testid="sortable-tab"][data-active="true"]');
+        const railSelected = document.querySelector('button[data-app-rail-item="chat"]');
+        const botSelected = document.querySelector('[data-bot-sidebar-chat="1"]');
+        const wtSelected = document.querySelector('[data-worktree-card-surface][data-worktree-card-active="true"]');
+        const tabHoverRect = tabHover.getBoundingClientRect();
+        const csHover = getComputedStyle(tabHover);
+        const csSelected = getComputedStyle(tabSelected);
+        const csRailSel = getComputedStyle(railSelected);
+        const csBotSel = getComputedStyle(botSelected);
+        const csWtSel = getComputedStyle(wtSelected);
+        return {
+          themeId: document.documentElement.getAttribute('data-orca-prism-theme'),
+          fxMode: document.documentElement.getAttribute('data-orca-prism-fx'),
+          hoverAttr: tabHover.getAttribute('data-orca-fx-hover'),
+          mx: tabHover.style.getPropertyValue('--orca-mx'),
+          my: tabHover.style.getPropertyValue('--orca-my'),
+          widthAfter: tabHoverRect.width,
+          heightAfter: tabHoverRect.height,
+          hoverBg: csHover.backgroundImage,
+          hoverShadow: csHover.boxShadow,
+          selectedBg: csSelected.backgroundImage,
+          selectedShadow: csSelected.boxShadow,
+          selectedAnim: csSelected.animationName,
+          railSelectedAnim: csRailSel.animationName,
+          botSelectedAnim: csBotSel.animationName,
+          wtSelectedAnim: csWtSel.animationName,
+        };
+      })()`);
+
+      console.log(`[smoke] FX Probe (${spec.id} / ${spec.fx}):`, JSON.stringify({
+        hoverAttr: fxProbe.hoverAttr,
+        mx: fxProbe.mx,
+        my: fxProbe.my,
+        selectedAnim: fxProbe.selectedAnim,
+        railSelectedAnim: fxProbe.railSelectedAnim,
+      }));
+      assert.equal(fxProbe.hoverAttr, '1', `hovered tab must have data-orca-fx-hover="1" under ${spec.id}`);
+      assert.match(fxProbe.mx, /%$/);
+      assert.match(fxProbe.my, /%$/);
+      assert.ok(
+        Math.abs(fxProbe.widthAfter - preHover.tabRect.w) < 0.5 &&
+          Math.abs(fxProbe.heightAfter - preHover.tabRect.h) < 0.5,
+        `Zero layout shift failed under ${spec.id}: before=${preHover.tabRect.w}x${preHover.tabRect.h}, after=${fxProbe.widthAfter}x${fxProbe.heightAfter}`
+      );
+      assert.ok(fxProbe.hoverBg.includes('radial-gradient'), `hovered backgroundImage must render radial-gradient spotlight under ${spec.id}`);
+      assert.equal(fxProbe.selectedAnim, spec.selectedAnim, `${spec.id} selected tab must use ${spec.selectedAnim}`);
+      assert.equal(fxProbe.railSelectedAnim, spec.selectedAnim, `${spec.id} selected rail must use ${spec.selectedAnim}`);
+      assert.equal(fxProbe.botSelectedAnim, spec.selectedAnim, `${spec.id} selected bot chat must use ${spec.selectedAnim}`);
+      assert.equal(fxProbe.wtSelectedAnim, spec.selectedAnim, `${spec.id} selected worktree card must use ${spec.selectedAnim}`);
+
+      fxSnapshots.push(fxProbe);
+
+      // Capture dedicated FX showcase screenshots for Vampire & Cyber-Jade (while hovering non-active tab/worktree)
+      if (spec.id === 'vampire') {
+        const fxVampShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_VAMPIRE, Buffer.from(fxVampShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_VAMPIRE}`);
+      } else if (spec.id === 'cyber-jade') {
+        const fxJadeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_CYBER_JADE, Buffer.from(fxJadeShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_CYBER_JADE}`);
+      }
+    }
+
+    // Verify all 5 themes produce genuinely distinct computed shadows, backgrounds, and animations
+    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 5, 'all 5 themes must have distinct hover boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 5, 'all 5 themes must have distinct selected boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 5, 'all 5 themes must have distinct selected animationName');
+
+    // Verify usage pace ::after badges remain 100% intact and aria-expanded="true" alone does not glow
+    const paceAndExpandedCheck = await monitorSession.evaluate(`(() => {
+      document.getElementById('usage-trigger-btn')?.click();
+      const paceEls = Array.from(document.querySelectorAll('[data-orca-prism-pace]')).map((el) => ({
+        pace: el.getAttribute('data-orca-prism-pace'),
+        label: el.getAttribute('data-orca-prism-pace-label'),
+        afterContent: getComputedStyle(el, '::after').content,
+      }));
+      const modelBtn = document.getElementById('model-btn');
+      modelBtn?.setAttribute('aria-expanded', 'true');
+      const modelAnim = modelBtn ? getComputedStyle(modelBtn).animationName : null;
+      modelBtn?.setAttribute('aria-expanded', 'false');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return { paceEls, modelAnim };
+    })()`);
+    assert.ok(paceAndExpandedCheck.paceEls.some((p) => p.afterContent && p.afterContent !== 'none' && p.afterContent !== '""'), 'usage pace ::after badges must remain intact');
+    assert.equal(paceAndExpandedCheck.modelAnim, 'none', 'aria-expanded="true" alone must not trigger active keyframe glow');
+
+    // Verify performance mode disables looping keyframes while keeping static hover & selected highlights
+    await monitorSession.evaluate(`(() => {
+      document.documentElement.setAttribute('data-ag-cs-perf-mode', 'performance');
+    })()`);
+    await new Promise((r) => setTimeout(r, 60));
+    const perfCheck = await monitorSession.evaluate(`(() => {
+      const tabSel = document.querySelector('[data-testid="sortable-tab"][data-active="true"]');
+      const cs = getComputedStyle(tabSel);
+      return {
+        animName: cs.animationName,
+        boxShadow: cs.boxShadow,
+        bgImage: cs.backgroundImage,
+      };
+    })()`);
+    assert.equal(perfCheck.animName, 'none', 'performance mode must disable looping keyframes');
+    assert.notEqual(perfCheck.boxShadow, 'none', 'performance mode must keep static selected boxShadow');
+    assert.notEqual(perfCheck.bgImage, 'none', 'performance mode must keep static selected backgroundImage');
+    await monitorSession.evaluate(`(() => {
+      document.documentElement.setAttribute('data-ag-cs-perf-mode', 'balanced');
+    })()`);
+
     // Re-open Settings right before remove() to verify zero-residue teardown even while #orca-prism-settings-themes is mounted
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
     await new Promise((r) => setTimeout(r, 180));
@@ -2196,7 +2459,10 @@ async function main() {
       dataOrcaPrism: document.documentElement.getAttribute('data-orca-prism'),
       dataOrcaTheme: document.documentElement.getAttribute('data-orca-theme'),
       dataOrcaPrismTheme: document.documentElement.getAttribute('data-orca-prism-theme'),
+      dataOrcaFx: document.documentElement.getAttribute('data-orca-prism-fx'),
       dataAgStyle: document.documentElement.getAttribute('data-ag-cs-style'),
+      fxHoverCount: document.querySelectorAll('[data-orca-fx-hover]').length,
+      fxVarCount: Array.from(document.querySelectorAll('*')).filter((n) => n.style && (n.style.getPropertyValue('--orca-mx') || n.style.getPropertyValue('--orca-my'))).length,
       hasGlobal: typeof window.__orcaPrism !== 'undefined',
       styleEl: Boolean(document.getElementById('orca-prism-style')),
       themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
@@ -2228,6 +2494,9 @@ async function main() {
     assert.equal(afterRemove.dataOrcaPrism, null);
     assert.equal(afterRemove.dataOrcaTheme, null);
     assert.equal(afterRemove.dataOrcaPrismTheme, null);
+    assert.equal(afterRemove.dataOrcaFx, null, 'data-orca-prism-fx must be removed on destroy');
+    assert.equal(afterRemove.fxHoverCount, 0, 'data-orca-fx-hover must be stripped on destroy');
+    assert.equal(afterRemove.fxVarCount, 0, '--orca-mx / --orca-my inline vars must be stripped on destroy');
     assert.equal(afterRemove.dataAgStyle, null);
     assert.equal(afterRemove.hasGlobal, false);
     assert.equal(afterRemove.styleEl, false);

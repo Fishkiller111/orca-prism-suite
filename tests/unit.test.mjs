@@ -659,6 +659,9 @@ function createFakeDom() {
     setProperty(k, v) {
       this._props.set(k, String(v));
     }
+    removeProperty(k) {
+      this._props.delete(k);
+    }
     getPropertyValue(k) {
       return this._props.get(k) || '';
     }
@@ -924,6 +927,12 @@ function createFakeDom() {
         cur = cur.parentElement;
       }
       return null;
+    }
+    matches(sel) {
+      if (String(sel).includes(':disabled')) {
+        return Boolean(this.disabled || this.hasAttribute('disabled'));
+      }
+      return matchesSelectorList(this, sel);
     }
     querySelectorAll(sel) {
       const out = [];
@@ -2776,4 +2785,323 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
 
   assert.equal(process.listenerCount('SIGINT'), sigintBefore, 'daemon.stop() must remove SIGINT listener');
   assert.equal(process.listenerCount('SIGTERM'), sigtermBefore, 'daemon.stop() must remove SIGTERM listener');
+});
+
+test('interactionFx schema: all 5 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
+  const expected = {
+    obsidian: 'prism-refraction',
+    vampire: 'blood-moon',
+    ember: 'forge-ember',
+    'sakura-noir': 'sakura-shimmer',
+    'cyber-jade': 'cyber-scan',
+  };
+
+  const builtIns = listBuiltInThemes(REPO_ROOT);
+  assert.equal(builtIns.length, 5);
+  for (const t of builtIns) {
+    assert.equal(t.interactionFx, expected[t.id], `theme ${t.id} must declare interactionFx=${expected[t.id]}`);
+    assert.equal(validateThemeObject(t).ok, true);
+  }
+
+  const resolvedAll = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolvedAll.theme.interactionFx, 'blood-moon');
+  for (const summary of resolvedAll.catalogSummaries) {
+    assert.equal(summary.interactionFx, expected[summary.id], `catalogSummary ${summary.id} must include interactionFx`);
+  }
+
+  // Validation rejects invalid interactionFx
+  const badRes = validateThemeObject({ id: 'bad-fx', interactionFx: 'neon-disco' });
+  assert.equal(badRes.ok, false);
+  assert.ok(badRes.errors.some((e) => e.includes('interactionFx')));
+
+  // Validation accepts omitted interactionFx
+  assert.equal(validateThemeObject({ id: 'omitted-fx' }).ok, true);
+
+  // Custom user theme omitting interactionFx defaults cleanly to 'prism-refraction'
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-fx-themes-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'midnight.json'),
+      JSON.stringify({
+        id: 'midnight',
+        name: 'Midnight Custom',
+        colors: { accent: '#38BDF8' },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'broken.json'),
+      JSON.stringify({
+        id: 'broken',
+        name: 'Broken FX',
+        interactionFx: 'invalid-fx-mode',
+      }),
+      'utf8'
+    );
+
+    const customRes = resolveActiveTheme({ theme: 'midnight' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
+    assert.equal(customRes.theme.id, 'midnight');
+    assert.equal(customRes.theme.interactionFx, 'prism-refraction');
+    assert.equal(customRes.catalogSummaries.find((s) => s.id === 'midnight')?.interactionFx, 'prism-refraction');
+
+    // Broken custom theme is rejected with warning & falls back cleanly
+    const brokenRes = resolveActiveTheme({ theme: 'broken' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
+    assert.equal(brokenRes.theme.id, 'obsidian');
+    assert.equal(brokenRes.theme.interactionFx, 'prism-refraction');
+    assert.ok(brokenRes.warnings.some((w) => String(w.error || '').includes('interactionFx')));
+
+    // Invalid themeOverrides.interactionFx falls back safely with warning
+    const overrideRes = resolveActiveTheme(
+      { theme: 'ember', themeOverrides: { interactionFx: 'invalid-override' } },
+      { rootDir: REPO_ROOT, themesDir: null }
+    );
+    assert.equal(overrideRes.theme.interactionFx, 'forge-ember');
+    assert.ok(overrideRes.warnings.some((w) => String(w.error || '').includes('interactionFx')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('orca-button-fx.js tracks cursor coordinates via rAF, skips excluded/disabled targets, and cleans up on out/dispose', () => {
+  const buttonFx = loadUmdModule('src/orca-button-fx.js');
+  assert.equal(typeof buttonFx.createButtonFxController, 'function');
+  assert.ok(buttonFx.INTERACTIVE_SELECTOR.includes('button[data-app-rail-item]'));
+  assert.ok(buttonFx.INTERACTIVE_SELECTOR.includes('[data-testid="sortable-tab"]'));
+  assert.ok(buttonFx.INTERACTIVE_SELECTOR.includes('button.orca-st-card'));
+
+  const doc = createFakeDom();
+  const winListeners = new Map();
+  const rafQueue = [];
+  let nextRafId = 1;
+  const win = {
+    requestAnimationFrame(cb) {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      const idx = rafQueue.findIndex((item) => item.id === id);
+      if (idx >= 0) rafQueue.splice(idx, 1);
+    },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+    },
+  };
+  const flushRaf = () => {
+    const batch = rafQueue.splice(0, rafQueue.length);
+    for (const item of batch) item.cb(performance.now());
+  };
+
+  let reduced = false;
+  const ctl = buttonFx.createButtonFxController({
+    doc,
+    win,
+    isMotionReduced: () => reduced,
+  });
+  assert.deepEqual({ ...ctl.getDebugState() }, { active: true, hovered: false });
+
+  // Eligible interactive button + nested span
+  const railBtn = doc.createElement('button');
+  railBtn.setAttribute('data-app-rail-item', '1');
+  railBtn._rect = { left: 100, top: 200, width: 200, height: 100 };
+  const railIcon = doc.createElement('span');
+  railBtn.appendChild(railIcon);
+  doc.body.appendChild(railBtn);
+
+  // Second interactive card
+  const stCard = doc.createElement('button');
+  stCard.className = 'orca-st-card';
+  stCard._rect = { left: 400, top: 100, width: 100, height: 50 };
+  doc.body.appendChild(stCard);
+
+  // Excluded & disabled controls
+  const hideHandle = doc.createElement('button');
+  hideHandle.setAttribute('data-app-rail-item', '1');
+  hideHandle.setAttribute('data-app-rail-hide-handle', '1');
+  doc.body.appendChild(hideHandle);
+
+  const foldBtn = doc.createElement('button');
+  foldBtn.setAttribute('data-variant', 'ghost');
+  foldBtn.setAttribute('data-sidebar-section-fold', '1');
+  doc.body.appendChild(foldBtn);
+
+  const railTick = doc.createElement('button');
+  railTick.setAttribute('data-slot', 'button');
+  railTick.setAttribute('data-native-chat-rail-tick', '1');
+  doc.body.appendChild(railTick);
+
+  const disabledBtn = doc.createElement('button');
+  disabledBtn.setAttribute('data-variant', 'default');
+  disabledBtn.disabled = true;
+  doc.body.appendChild(disabledBtn);
+
+  const ariaDisabledBtn = doc.createElement('button');
+  ariaDisabledBtn.setAttribute('data-slot', 'button');
+  ariaDisabledBtn.setAttribute('aria-disabled', 'true');
+  doc.body.appendChild(ariaDisabledBtn);
+
+  const hiddenNativeBtn = doc.createElement('button');
+  hiddenNativeBtn.setAttribute('data-variant', 'ghost');
+  hiddenNativeBtn.setAttribute('data-orca-prism-native-hidden', '1');
+  doc.body.appendChild(hiddenNativeBtn);
+
+  // 1. Hovering excluded/disabled targets must never stamp data-orca-fx-hover
+  for (const bad of [hideHandle, foldBtn, railTick, disabledBtn, ariaDisabledBtn, hiddenNativeBtn]) {
+    doc.dispatchEvent({ type: 'pointerover', target: bad, clientX: 120, clientY: 220 });
+    flushRaf();
+    assert.equal(bad.getAttribute('data-orca-fx-hover'), null);
+    assert.equal(ctl.getDebugState().hovered, false);
+  }
+
+  // 2. Hovering child span inside railBtn activates railBtn and computes --orca-mx / --orca-my in rAF
+  doc.dispatchEvent({ type: 'pointerover', target: railIcon, clientX: 150, clientY: 225 });
+  assert.equal(railBtn.getAttribute('data-orca-fx-hover'), '1');
+  assert.equal(ctl.getDebugState().hovered, true);
+  assert.equal(rafQueue.length, 1);
+  flushRaf();
+  assert.equal(railBtn.style.getPropertyValue('--orca-mx'), '25.0%');
+  assert.equal(railBtn.style.getPropertyValue('--orca-my'), '25.0%');
+
+  // Multiple pointermoves in same frame coalesce to a single rAF
+  doc.dispatchEvent({ type: 'pointermove', target: railBtn, clientX: 200, clientY: 250 });
+  doc.dispatchEvent({ type: 'pointermove', target: railBtn, clientX: 250, clientY: 275 });
+  assert.equal(rafQueue.length, 1);
+  flushRaf();
+  assert.equal(railBtn.style.getPropertyValue('--orca-mx'), '75.0%');
+  assert.equal(railBtn.style.getPropertyValue('--orca-my'), '75.0%');
+
+  // 3. Moving onto stCard cleans railBtn and activates stCard
+  doc.dispatchEvent({ type: 'pointerover', target: stCard, clientX: 450, clientY: 125 });
+  flushRaf();
+  assert.equal(railBtn.getAttribute('data-orca-fx-hover'), null);
+  assert.equal(railBtn.style.getPropertyValue('--orca-mx'), '');
+  assert.equal(railBtn.style.getPropertyValue('--orca-my'), '');
+  assert.equal(stCard.getAttribute('data-orca-fx-hover'), '1');
+  assert.equal(stCard.style.getPropertyValue('--orca-mx'), '50.0%');
+  assert.equal(stCard.style.getPropertyValue('--orca-my'), '50.0%');
+
+  // 4. pointerout to background cleans stCard
+  doc.dispatchEvent({ type: 'pointerout', target: stCard, relatedTarget: doc.body });
+  assert.equal(stCard.getAttribute('data-orca-fx-hover'), null);
+  assert.equal(stCard.style.getPropertyValue('--orca-mx'), '');
+  assert.equal(ctl.getDebugState().hovered, false);
+
+  // 5. Reduced motion still sets data-orca-fx-hover="1" without scheduling rAF pointer coords
+  reduced = true;
+  doc.dispatchEvent({ type: 'pointerover', target: railBtn, clientX: 160, clientY: 240 });
+  assert.equal(railBtn.getAttribute('data-orca-fx-hover'), '1');
+  assert.equal(rafQueue.length, 0);
+  assert.equal(railBtn.style.getPropertyValue('--orca-mx'), '');
+
+  // 6. dispose() cleans everything and stops listeners
+  ctl.dispose();
+  assert.equal(railBtn.getAttribute('data-orca-fx-hover'), null);
+  assert.deepEqual({ ...ctl.getDebugState() }, { active: false, hovered: false });
+  doc.dispatchEvent({ type: 'pointerover', target: stCard, clientX: 450, clientY: 125 });
+  assert.equal(stCard.getAttribute('data-orca-fx-hover'), null);
+});
+
+test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveScript strips FX attrs & vars', () => {
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+  const winListeners = new Map();
+  const bundle = buildInjectBundle({ theme: 'obsidian', homeRipple: false, convAura: false, mascot: 'off' }, { themesDir: null });
+  const ctx = {
+    document: doc,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Promise,
+    JSON,
+    RegExp,
+    Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  vm.runInNewContext(bundle.script, ctx, { filename: 'inject-bundle.js' });
+  const api = ctx.__orcaPrism;
+  assert.ok(api, 'runtime should mount __orcaPrism');
+  assert.equal(doc.documentElement.getAttribute('data-orca-prism-fx'), 'prism-refraction');
+  assert.equal(api.state.interactionFx, 'prism-refraction');
+  assert.equal(api.state.buttonFxActive, true);
+
+  const expectedMap = [
+    ['vampire', 'blood-moon'],
+    ['ember', 'forge-ember'],
+    ['sakura-noir', 'sakura-shimmer'],
+    ['cyber-jade', 'cyber-scan'],
+    ['obsidian', 'prism-refraction'],
+  ];
+  for (const [themeId, fx] of expectedMap) {
+    const res = api.applyTheme(themeId);
+    assert.equal(res.applied, true);
+    assert.equal(res.interactionFx, fx);
+    assert.equal(doc.documentElement.getAttribute('data-orca-prism-fx'), fx);
+    assert.equal(api.state.interactionFx, fx);
+  }
+
+  // Simulate hovered button before teardown
+  const testBtn = doc.createElement('button');
+  testBtn.setAttribute('data-app-rail-item', '1');
+  testBtn.setAttribute('data-orca-fx-hover', '1');
+  testBtn.style.setProperty('--orca-mx', '42.0%');
+  testBtn.style.setProperty('--orca-my', '58.0%');
+  doc.body.appendChild(testBtn);
+
+  const removeScript = buildRemoveScript();
+  assert.ok(removeScript.includes('data-orca-prism-fx'));
+  assert.ok(removeScript.includes('data-orca-fx-hover'));
+  assert.ok(removeScript.includes('--orca-mx'));
+  assert.ok(removeScript.includes('--orca-my'));
+
+  vm.runInNewContext(removeScript, ctx, { filename: 'remove-script.js' });
+  assert.equal(doc.documentElement.getAttribute('data-orca-prism-fx'), null);
+  assert.equal(testBtn.getAttribute('data-orca-fx-hover'), null);
+  assert.equal(testBtn.style.getPropertyValue('--orca-mx'), '');
+  assert.equal(testBtn.style.getPropertyValue('--orca-my'), '');
 });

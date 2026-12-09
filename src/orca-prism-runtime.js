@@ -68,6 +68,14 @@
   ].join(', ');
 
   const HIGHLIGHT_NAMES = ['ag-stream-f0', 'ag-stream-f1', 'ag-stream-f2', 'ag-stream-f3', 'ag-stream-f4'];
+  const VALID_INTERACTION_FX = new Set([
+    'prism-refraction',
+    'blood-moon',
+    'forge-ember',
+    'sakura-shimmer',
+    'cyber-scan',
+  ]);
+  const DEFAULT_INTERACTION_FX = 'prism-refraction';
 
   const isFn = (v) => typeof v === 'function';
   const nowMs = () => (typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now());
@@ -202,6 +210,7 @@
     const effortSliderApi = G.__orcaPrismEffortSlider || null;
     const usagePanelApi = G.__orcaPrismUsagePanel || null;
     const settingsThemesApi = G.__orcaPrismSettingsThemes || null;
+    const buttonFxApi = G.__orcaPrismButtonFx || null;
 
     const setAttrIfChanged = (el, key, val) => {
       if (!el || !isFn(el.setAttribute)) return;
@@ -280,14 +289,21 @@
       return Array.isArray(stops) && stops.length >= 2 ? stops : null;
     }
 
+    function resolveInteractionFx() {
+      const fx = activeTheme?.interactionFx;
+      return typeof fx === 'string' && VALID_INTERACTION_FX.has(fx) ? fx : DEFAULT_INTERACTION_FX;
+    }
+
     function applyRootAttributes() {
       if (!html) return;
       const effMascot = resolveEffectiveMascotConfig();
       runGuardedMut(() => {
         const themeId = activeTheme?.id || config.theme || 'obsidian';
+        const interactionFx = resolveInteractionFx();
         setAttrIfChanged(html, 'data-orca-prism', 'on');
         setAttrIfChanged(html, 'data-orca-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-theme', themeId);
+        setAttrIfChanged(html, 'data-orca-prism-fx', interactionFx);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -338,6 +354,8 @@
       version: RUNTIME_VERSION,
       mountedAt: Date.now(),
       activeThemeId: activeTheme?.id || config.theme || 'obsidian',
+      interactionFx: resolveInteractionFx(),
+      buttonFxActive: false,
       mascotMode: 'off',
       webgl2Ripple: false,
       rippleMode: 'none',
@@ -1278,9 +1296,12 @@
     let effortSliderCtl = null;
     let usagePanelCtl = null;
     let settingsThemesCtl = null;
+    let buttonFxCtl = null;
 
     function syncPhase2State() {
       runtimeState.wavesActive = Boolean(backdropCtl?.isWavesActive?.());
+      runtimeState.interactionFx = resolveInteractionFx();
+      runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
@@ -1433,12 +1454,14 @@
 
       // 5. Update runtime state
       runtimeState.activeThemeId = activeTheme.id;
+      runtimeState.interactionFx = resolveInteractionFx();
       runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
       syncPhase2State();
 
       return {
         applied: true,
         activeThemeId: activeTheme.id,
+        interactionFx: runtimeState.interactionFx,
         mascotMode: runtimeState.mascotMode,
         themeHash: currentThemeHash,
       };
@@ -1518,6 +1541,17 @@
         onStateChange: syncPhase2State,
         runGuardedMut,
       });
+    }
+
+    if (buttonFxApi && isFn(buttonFxApi.createButtonFxController)) {
+      buttonFxCtl = buttonFxApi.createButtonFxController({
+        doc,
+        win,
+        isMotionReduced,
+        isDestroyed: () => destroyed,
+        runGuardedMut,
+      });
+      runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
     }
 
     tagPrismBoxes();
@@ -1665,6 +1699,10 @@
       safe(() => settingsThemesCtl?.dispose?.());
       settingsThemesCtl = null;
 
+      safe(() => buttonFxCtl?.dispose?.());
+      buttonFxCtl = null;
+      runtimeState.buttonFxActive = false;
+
       safe(() => usagePanelCtl?.destroy?.());
       usagePanelCtl = null;
 
@@ -1719,6 +1757,7 @@
           'data-orca-prism',
           'data-orca-theme',
           'data-orca-prism-theme',
+          'data-orca-prism-fx',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',

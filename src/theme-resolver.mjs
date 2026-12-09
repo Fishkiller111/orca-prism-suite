@@ -38,6 +38,22 @@ const UNSAFE_SVG_PATTERNS = [
 
 const BUILTIN_ORDER = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade'];
 const VALID_MASCOT_MODES = new Set(['pixel-rig', 'pixel-custom', 'sprite-pack', 'off']);
+export const VALID_INTERACTION_FX = Object.freeze([
+  'prism-refraction',
+  'blood-moon',
+  'forge-ember',
+  'sakura-shimmer',
+  'cyber-scan',
+]);
+export const DEFAULT_INTERACTION_FX = 'prism-refraction';
+const VALID_INTERACTION_FX_SET = new Set(VALID_INTERACTION_FX);
+
+export function normalizeInteractionFx(val, fallback = DEFAULT_INTERACTION_FX) {
+  if (typeof val === 'string' && VALID_INTERACTION_FX_SET.has(val)) {
+    return val;
+  }
+  return VALID_INTERACTION_FX_SET.has(fallback) ? fallback : DEFAULT_INTERACTION_FX;
+}
 
 function isPlainObject(v) {
   return Boolean(v && typeof v === 'object' && !Array.isArray(v));
@@ -162,6 +178,14 @@ export function validateThemeObject(raw) {
 
   if (raw.mode !== undefined && raw.mode !== 'dark') {
     errors.push(`Unsupported theme mode "${String(raw.mode)}": all Orca Prism themes must be dark smoked-obsidian ("dark")`);
+  }
+
+  if (raw.interactionFx !== undefined) {
+    if (typeof raw.interactionFx !== 'string' || !VALID_INTERACTION_FX_SET.has(raw.interactionFx)) {
+      errors.push(
+        `Invalid interactionFx "${String(raw.interactionFx)}"; allowed: ${VALID_INTERACTION_FX.join(', ')}`
+      );
+    }
   }
 
   if (raw.name !== undefined && (typeof raw.name !== 'string' || !raw.name.trim())) {
@@ -313,6 +337,7 @@ function readThemeJsonFile(filePath, source, baseDir) {
     theme: {
       ...parsed,
       mode: 'dark',
+      interactionFx: normalizeInteractionFx(parsed.interactionFx),
       name: parsed.name || parsed.id,
       __source: source,
       __baseDir: baseDir,
@@ -644,6 +669,7 @@ function summarizeTheme(theme, source, opts = {}) {
     nameEn: theme.nameEn || theme.name || theme.id,
     description: theme.description || '',
     mode: 'dark',
+    interactionFx: normalizeInteractionFx(theme.interactionFx),
     source: source || theme.__source || 'builtin',
     mascotMode: mode,
     mascotTier,
@@ -697,6 +723,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       }
       const withAssets = resolveThemeAssets(mergedItem, rawTheme.__baseDir);
       const clean = stripInternalMeta(withAssets);
+      clean.interactionFx = normalizeInteractionFx(clean.interactionFx);
       resolvedThemesMap[clean.id] = clean;
       const summary = summarizeTheme(clean, rawTheme.__source, {
         iconsDir,
@@ -724,6 +751,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   // Ensure obsidian is always available in map
   if (!resolvedThemesMap.obsidian) {
     resolvedThemesMap.obsidian = stripInternalMeta(baseObsidianFull);
+    resolvedThemesMap.obsidian.interactionFx = normalizeInteractionFx(resolvedThemesMap.obsidian.interactionFx);
   }
 
   // Determine active theme ID with legacy palette fallback
@@ -756,6 +784,18 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     }
     active.id = selectedBase.id;
     active.mode = 'dark';
+    if (
+      config.themeOverrides.interactionFx !== undefined &&
+      !VALID_INTERACTION_FX_SET.has(config.themeOverrides.interactionFx)
+    ) {
+      warnings.push({
+        themeId: active.id,
+        error: `Invalid themeOverrides.interactionFx "${String(config.themeOverrides.interactionFx)}" ignored; falling back to "${normalizeInteractionFx(selectedBase.interactionFx)}"`,
+      });
+      active.interactionFx = normalizeInteractionFx(selectedBase.interactionFx);
+    } else {
+      active.interactionFx = normalizeInteractionFx(active.interactionFx, selectedBase.interactionFx);
+    }
     // Re-validate/resolve any overridden assets if baseDir provided
     try {
       active = stripInternalMeta(resolveThemeAssets(active, opts.overrideBaseDir || themesDir));
@@ -764,6 +804,8 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       active = deepClone(selectedBase);
     }
   }
+
+  active.interactionFx = normalizeInteractionFx(active.interactionFx, selectedBase.interactionFx);
 
   // Legacy config.mascot override when explicitly non-default
   const hasExplicitMascotOverride = isPlainObject(config.themeOverrides?.mascot);

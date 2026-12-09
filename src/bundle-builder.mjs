@@ -30,6 +30,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
   'src/orca-settings-themes.js',
+  'src/orca-button-fx.js',
   'src/orca-prism-runtime.js',
 ]);
 
@@ -279,9 +280,19 @@ export function buildRemoveScript() {
   for (const attr of usageAttrs) {
     document.querySelectorAll("[" + attr + "]").forEach((n) => n.removeAttribute(attr));
   }
+  document.querySelectorAll('[data-orca-fx-hover]').forEach((n) => {
+    n.removeAttribute("data-orca-fx-hover");
+    n.style?.removeProperty("--orca-mx");
+    n.style?.removeProperty("--orca-my");
+  });
+  document.querySelectorAll('[style*="--orca-mx"], [style*="--orca-my"]').forEach((n) => {
+    n.style?.removeProperty("--orca-mx");
+    n.style?.removeProperty("--orca-my");
+  });
   document.documentElement?.removeAttribute("data-orca-prism");
   document.documentElement?.removeAttribute("data-orca-theme");
   document.documentElement?.removeAttribute("data-orca-prism-theme");
+  document.documentElement?.removeAttribute("data-orca-prism-fx");
   return { removed: true, hadInstance };
 })();`;
 }
