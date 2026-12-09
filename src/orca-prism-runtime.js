@@ -411,6 +411,7 @@
       awaitingDecision: false,
       mascotMounted: false,
       mascotHostFound: false,
+      mascotDebug: null,
       prismBoxCount: 0,
       caretActive: false,
       streamFadeActive: false,
@@ -1318,6 +1319,7 @@
 
       const onPointerDownRipple = (ev) => {
         if (destroyed || ev.button !== 0 || isMotionReduced() || doc.hidden) return;
+        if (ev.target?.closest?.('.ag-v2-mascot-actor, .orca-custom-mascot-actor, .ag-v2-mini-crab-canvas')) return;
         const x = Number(ev.clientX);
         const y = Number(ev.clientY);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -1355,6 +1357,7 @@
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
       runtimeState.usagePanel = usagePanelCtl?.getState?.() || null;
       runtimeState.settingsThemes = settingsThemesCtl?.getDebugState?.() || null;
+      runtimeState.mascotDebug = safe(() => mascotCtl?.getDebugState?.()) || null;
       runtimeState.appVersion = appVersion;
       runtimeState.updateState = { ...updateState };
     }
@@ -1890,6 +1893,7 @@
           'data-ag-cs-accent',
           'data-ag-cs-win-blur',
           'data-ag-cs-has-crab',
+          'data-ag-cs-mascot-drag',
         ]) {
           html.removeAttribute(attr);
         }

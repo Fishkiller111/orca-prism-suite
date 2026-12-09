@@ -2186,6 +2186,270 @@ test('vampire flagship theme mounts dual non-overlapping L2 mascots (vampire-cou
   assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
 });
 
+function createFakeWin() {
+  const listeners = new Map();
+  return {
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: false }),
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      const arr = [...(listeners.get(ev.type) || [])];
+      const event = {
+        preventDefault() {},
+        stopPropagation() {},
+        ...(ev || {}),
+      };
+      for (const fn of arr) fn(event);
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.size || 0;
+    },
+  };
+}
+
+async function dragFakeActor(actorEl, win, fromX, fromY, toX, toY, pointerId = 1) {
+  let stopped = false;
+  actorEl.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerId,
+    clientX: fromX,
+    clientY: fromY,
+    preventDefault() {},
+    stopPropagation() { stopped = true; },
+  });
+  assert.equal(stopped, true, 'mascot pointerdown must call stopPropagation()');
+  const midX = Math.round((fromX + toX) / 2);
+  const midY = Math.round((fromY + toY) / 2);
+  win.dispatchEvent({ type: 'pointermove', pointerId, clientX: midX, clientY: midY });
+  win.dispatchEvent({ type: 'pointermove', pointerId, clientX: toX, clientY: toY });
+  await new Promise((r) => setTimeout(r, 50));
+  win.dispatchEvent({ type: 'pointerup', button: 0, pointerId, clientX: toX, clientY: toY });
+}
+
+test('L2 sakura-noir supports pointer drag/drop within bounds without losing click reactivity', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'sakura-noir' }, { rootDir: REPO_ROOT, themesDir: null });
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 520, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const foxEl = stage.querySelector('[data-mascot-id="sakura-fox"]');
+    assert.ok(foxEl);
+    assert.equal(foxEl.getAttribute('data-no-press-spring'), '1');
+    const startX = ctl.getDebugState().actors[0].x;
+
+    // Small movement (<5px) triggers click/poke without dragging
+    foxEl.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 11, clientX: startX + 20, clientY: 50 });
+    win.dispatchEvent({ type: 'pointermove', pointerId: 11, clientX: startX + 22, clientY: 51 });
+    win.dispatchEvent({ type: 'pointerup', button: 0, pointerId: 11, clientX: startX + 22, clientY: 51 });
+    assert.equal(ctl.getDebugState().actors[0].pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors[0].x, startX);
+
+    // Drag leftward by 140px (and clamped even if dragged off-stage)
+    await dragFakeActor(foxEl, win, startX + 20, 50, startX - 120, 40, 12);
+    const afterDrag = ctl.getDebugState().actors[0];
+    assert.equal(afterDrag.x, startX - 140);
+    assert.equal(afterDrag.y, 0, 'reducedMotion drop should settle onto composer rail');
+    assert.equal(afterDrag.dragging, false);
+    assert.equal(afterDrag.pokeCount, 1, 'drag release must not double-trigger poke');
+
+    // Drag beyond left boundary -> must clamp cleanly within >= 8px
+    await dragFakeActor(foxEl, win, afterDrag.x + 20, 50, -900, 50, 13);
+    assert.ok(ctl.getDebugState().actors[0].x >= 8, 'mascot must clamp within left stage bound');
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(win.listenerCount('pointermove'), 0);
+  assert.equal(win.listenerCount('pointerup'), 0);
+  assert.equal(win.listenerCount('blur'), 0);
+});
+
+test('L3 cyber-jade and multi-actor L3 support draggable=false, drag/drop, stacking, and clean listener disposal', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null });
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 520, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const koiEl = stage.querySelector('.orca-custom-mascot-actor');
+    const imgEl = stage.querySelector('img.orca-custom-mascot-sprite');
+    assert.equal(imgEl.getAttribute('draggable'), 'false');
+    assert.equal(imgEl.draggable, false);
+    assert.equal(koiEl.getAttribute('data-no-press-spring'), '1');
+
+    const initX = ctl.getDebugState().actors[0].x;
+    await dragFakeActor(koiEl, win, initX + 30, 50, initX - 90, 44, 21);
+    const afterX = ctl.getDebugState().actors[0].x;
+    assert.equal(afterX, initX - 120);
+    assert.equal(ctl.getDebugState().actors[0].y, 0);
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(win.listenerCount('pointermove'), 0);
+  assert.equal(win.listenerCount('pointerup'), 0);
+  assert.equal(win.listenerCount('blur'), 0);
+
+  // Multi-actor custom L3 theme stacking validation + mount + drag/stack
+  const dummySvg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="40"></svg>').toString('base64');
+  const multiL3Theme = {
+    id: 'custom-l3-duo',
+    mode: 'dark',
+    mascot: {
+      mode: 'sprite-pack',
+      actors: [
+        { id: 'koi-a', name: 'Koi A', width: 52, height: 40, states: { idle: { frames: [dummySvg] } } },
+        { id: 'koi-b', name: 'Koi B', width: 52, height: 40, states: { idle: { frames: [dummySvg] } } },
+      ],
+    },
+  };
+  assert.equal(validateThemeObject(multiL3Theme).ok, true);
+  const stage2 = doc.createElement('div');
+  stage2._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage2);
+  let ctl2 = null;
+  try {
+    ctl2 = adapter.mountMascotStage(stage2, multiL3Theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl2);
+    const actors = ctl2.getDebugState().actors;
+    assert.equal(actors.length, 2);
+    const elB = stage2.querySelector('[data-mascot-id="koi-b"]');
+    await dragFakeActor(elB, win, actors[1].x + 20, 50, actors[0].x + 20, 22, 22);
+    const stackedDbg = ctl2.getDebugState().actors;
+    assert.equal(stackedDbg[1].stackedOn, 'koi-a');
+    assert.ok(stackedDbg[1].y < 0, 'stacked L3 actor must sit above carrier');
+    assert.equal(elB.getAttribute('data-stacked'), '1');
+  } finally {
+    ctl2?.dispose?.();
+  }
+});
+
+test('L2 vampire dual mascots stack on drag, ride with carrier, and unstack cleanly from top or bottom', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null });
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const countEl = stage.querySelector('[data-mascot-id="vampire-count"]');
+    const batEl = stage.querySelector('[data-mascot-id="vampire-bat"]');
+    const init = ctl.getDebugState().actors;
+    const countX = init[0].x;
+    const batX = init[1].x;
+
+    // 1. Drag vampire-bat onto vampire-count's head
+    await dragFakeActor(batEl, win, batX + 20, 50, countX + 20, 22, 31);
+    const stacked = ctl.getDebugState().actors;
+    assert.equal(stacked[1].stackedOn, 'vampire-count');
+    assert.equal(stacked[1].x, countX);
+    assert.ok(stacked[1].y <= -20 && stacked[1].y >= -40, `bat y (${stacked[1].y}) should sit cleanly on count head`);
+    assert.equal(batEl.getAttribute('data-stacked'), '1');
+    assert.equal(batEl.getAttribute('data-stacked-on'), 'vampire-count');
+
+    // 2. Dragging top actor (vampire-bat) off unstacks it back onto the rail
+    await dragFakeActor(batEl, win, countX + 20, 22, countX - 110, 48, 32);
+    const unstacked = ctl.getDebugState().actors;
+    assert.equal(unstacked[1].stackedOn, null);
+    assert.equal(unstacked[1].y, 0);
+    assert.equal(batEl.getAttribute('data-stacked'), null);
+
+    // 3. Re-stack vampire-bat onto vampire-count, then drag bottom carrier (vampire-count) -> bat must unstack safely to rail
+    await dragFakeActor(batEl, win, unstacked[1].x + 20, 50, countX + 20, 22, 33);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, 'vampire-count');
+
+    await dragFakeActor(countEl, win, countX + 20, 50, countX - 80, 50, 34);
+    const afterCarrierDrag = ctl.getDebugState().actors;
+    assert.equal(afterCarrierDrag[1].stackedOn, null, 'dragging carrier must unstack top rider');
+    assert.equal(afterCarrierDrag[1].y, 0, 'unstacked rider must drop safely onto rail under reducedMotion');
+    assert.equal(afterCarrierDrag[0].x, countX - 100);
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(doc.documentElement.getAttribute('data-ag-cs-mascot-drag'), null);
+
+  // 4. Verify synchronized ride when carrier walks under normal motion
+  let ctlWalk = null;
+  try {
+    ctlWalk = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: false });
+    const countEl = stage.querySelector('[data-mascot-id="vampire-count"]');
+    const batEl = stage.querySelector('[data-mascot-id="vampire-bat"]');
+    const initWalk = ctlWalk.getDebugState().actors;
+    await dragFakeActor(batEl, win, initWalk[1].x + 20, 50, initWalk[0].x + 20, 22, 35);
+    assert.equal(ctlWalk.getDebugState().actors[1].stackedOn, 'vampire-count');
+    const beforeCarrierX = ctlWalk.getDebugState().actors[0].x;
+    // Wait long enough for patrol / verify carrier drag or step keeps rider synced
+    await new Promise((r) => setTimeout(r, 150));
+    const afterWait = ctlWalk.getDebugState().actors;
+    assert.equal(afterWait[1].stackedOn, 'vampire-count');
+    assert.equal(afterWait[1].x, afterWait[0].x, 'stacked rider x must stay locked to carrier x');
+    assert.ok(afterWait[0].x === beforeCarrierX || Math.abs(afterWait[1].x - afterWait[0].x) === 0);
+  } finally {
+    ctlWalk?.dispose?.();
+  }
+});
+
+test('L1 ember (r:c1,d1) retains full drag & piggyback stack parity with obsidian without pointer-capture errors', async () => {
+  const dualRig = loadUmdModule('vendor/obsidian-prism/dual-mascot-rig.js');
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolvedEmber = resolveActiveTheme({ theme: 'ember' }, { rootDir: REPO_ROOT, themesDir: null });
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  stage.clientWidth = 560;
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolvedEmber.theme.mascot, { dualRig, doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const init = ctl.getDebugState().actors;
+    assert.deepEqual(Array.from(init, (a) => a.id), ['clawd', 'dragon']);
+    const clawd = init[0];
+    const dragon = init[1];
+    const dragonEl = stage.querySelector('[data-mascot-id="dragon"]');
+    assert.ok(dragonEl);
+
+    // Drag dragon horizontally onto clawd (even with small vertical lift) -> must snap onto clawd
+    await dragFakeActor(dragonEl, win, dragon.x + 20, 50, clawd.x + 20, 44, 41);
+    const afterStack = ctl.getDebugState().actors;
+    assert.equal(afterStack[1].stackedOn, 'clawd', 'ember dragon must stack onto clawd');
+    assert.equal(dragonEl.getAttribute('data-stacked'), '1');
+
+    // Drag dragon off clawd -> must unstack cleanly
+    await dragFakeActor(dragonEl, win, clawd.x + 20, 20, clawd.x - 100, 50, 42);
+    const afterUnstack = ctl.getDebugState().actors;
+    assert.equal(afterUnstack[1].stackedOn, null);
+    assert.equal(afterUnstack[1].y, 0);
+  } finally {
+    ctl?.dispose?.();
+  }
+});
+
 test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclusion, and preserves .orca-tok-clear across sync()', async () => {
   const streamTelemetry = loadUmdModule('src/orca-stream-telemetry.js');
   const contextVial = loadUmdModule('src/orca-context-vial.js');

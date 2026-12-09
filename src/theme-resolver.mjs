@@ -293,20 +293,43 @@ export function validateThemeObject(raw) {
           }
         }
       } else if (mode === 'sprite-pack') {
-        if (!isPlainObject(raw.mascot.states) || !isPlainObject(raw.mascot.states.idle)) {
-          errors.push('sprite-pack mascot requires states.idle definition');
-        } else {
-          for (const [stName, stDef] of Object.entries(raw.mascot.states)) {
+        const validateSpriteStates = (statesObj, prefix) => {
+          if (!isPlainObject(statesObj) || !isPlainObject(statesObj.idle)) {
+            errors.push(`${prefix} requires states.idle definition`);
+            return;
+          }
+          for (const [stName, stDef] of Object.entries(statesObj)) {
             if (!isPlainObject(stDef)) {
-              errors.push(`sprite-pack states.${stName} must be an object`);
+              errors.push(`${prefix}.states.${stName} must be an object`);
               continue;
             }
             const hasFrames = Array.isArray(stDef.frames) && stDef.frames.length > 0;
             const hasSheet = typeof stDef.sheet === 'string' && stDef.sheet.trim().length > 0;
             if (!hasFrames && !hasSheet) {
-              errors.push(`sprite-pack states.${stName} must specify non-empty frames[] or sheet`);
+              errors.push(`${prefix}.states.${stName} must specify non-empty frames[] or sheet`);
             }
           }
+        };
+        const spriteActors = Array.isArray(raw.mascot.actors)
+          ? raw.mascot.actors
+          : Array.isArray(raw.mascot.species)
+          ? raw.mascot.species
+          : null;
+        if (spriteActors) {
+          if (spriteActors.length === 0 || spriteActors.length > 2) {
+            errors.push('sprite-pack actors/species requires 1 or 2 definitions');
+          } else {
+            for (let i = 0; i < spriteActors.length; i += 1) {
+              const actorDef = spriteActors[i];
+              if (!isPlainObject(actorDef)) {
+                errors.push(`sprite-pack actors[${i}] must be an object`);
+                continue;
+              }
+              validateSpriteStates(actorDef.states, `sprite-pack actors[${i}]`);
+            }
+          }
+        } else {
+          validateSpriteStates(raw.mascot.states, 'sprite-pack');
         }
       }
     }
@@ -554,22 +577,38 @@ export function resolveThemeAssets(theme, baseDir = null) {
   const effectiveBaseDir = baseDir || cloned.__baseDir || null;
   const realBaseDir = effectiveBaseDir && fs.existsSync(effectiveBaseDir) ? fs.realpathSync(effectiveBaseDir) : null;
 
-  if (cloned.mascot && cloned.mascot.mode === 'sprite-pack' && isPlainObject(cloned.mascot.states)) {
-    for (const [stateName, stDef] of Object.entries(cloned.mascot.states)) {
-      if (!isPlainObject(stDef)) continue;
-      if (Array.isArray(stDef.frames)) {
-        stDef.frames = stDef.frames.map((frameRef, idx) =>
-          resolveSingleAssetRef(frameRef, effectiveBaseDir, realBaseDir, `${cloned.id}.mascot.states.${stateName}.frames[${idx}]`)
-        );
+  if (cloned.mascot && cloned.mascot.mode === 'sprite-pack') {
+    const resolveSpriteStates = (statesObj, labelPrefix) => {
+      if (!isPlainObject(statesObj)) return;
+      for (const [stateName, stDef] of Object.entries(statesObj)) {
+        if (!isPlainObject(stDef)) continue;
+        if (Array.isArray(stDef.frames)) {
+          stDef.frames = stDef.frames.map((frameRef, idx) =>
+            resolveSingleAssetRef(frameRef, effectiveBaseDir, realBaseDir, `${labelPrefix}.${stateName}.frames[${idx}]`)
+          );
+        }
+        if (typeof stDef.sheet === 'string' && stDef.sheet.trim()) {
+          stDef.sheet = resolveSingleAssetRef(
+            stDef.sheet,
+            effectiveBaseDir,
+            realBaseDir,
+            `${labelPrefix}.${stateName}.sheet`
+          );
+        }
       }
-      if (typeof stDef.sheet === 'string' && stDef.sheet.trim()) {
-        stDef.sheet = resolveSingleAssetRef(
-          stDef.sheet,
-          effectiveBaseDir,
-          realBaseDir,
-          `${cloned.id}.mascot.states.${stateName}.sheet`
-        );
-      }
+    };
+    resolveSpriteStates(cloned.mascot.states, `${cloned.id}.mascot.states`);
+    const spriteActors = Array.isArray(cloned.mascot.actors)
+      ? cloned.mascot.actors
+      : Array.isArray(cloned.mascot.species)
+      ? cloned.mascot.species
+      : null;
+    if (spriteActors) {
+      spriteActors.forEach((actorDef, idx) => {
+        if (isPlainObject(actorDef)) {
+          resolveSpriteStates(actorDef.states, `${cloned.id}.mascot.actors[${idx}].states`);
+        }
+      });
     }
   }
 
@@ -645,6 +684,11 @@ function summarizeMascotLabel(mascot) {
     return names.length ? names.join(' × ') : '自定义像素宠';
   }
   if (mascot.mode === 'sprite-pack') {
+    const list = Array.isArray(mascot.actors) ? mascot.actors : Array.isArray(mascot.species) ? mascot.species : null;
+    if (list && list.length) {
+      const names = list.map((a) => a?.name || a?.id).filter(Boolean).slice(0, 2);
+      if (names.length) return names.join(' × ');
+    }
     return mascot.name || mascot.id || '贴图宠物';
   }
   const spec = String(mascot.spec || 'crab');
