@@ -1,106 +1,204 @@
-# Orca Prism Suite
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="Orca Prism Banner" width="100%" />
+</p>
 
-Lossless CDP-injected **Obsidian Prism** optical UI, smoked glassmorphism, WebGL2 interactive ASCII character matrix & horizon aurora, 300Hz prism rim highlights, smooth caret, velvet stream feathering, spring micro-interactions, context water vial, effort starfield, usage pace HUD, and multi-theme pixel/SVG mascots + matched app logos for **Orca** on **macOS & Windows** — with **zero modifications to `Orca.app` or `Orca.exe`**.
+<p align="center">
+  <a href="README.md"><strong>English</strong></a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-## Built-in Dark Themes & Matched App Logos
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Fishkiller111/orca-prism-suite?style=flat-square&color=669DF6&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Fishkiller111/orca-prism-suite/ci.yml?branch=main&style=flat-square&label=CI%20(macOS%20%2B%20Windows)" alt="CI Status" />
+  </a>
+  <img src="https://img.shields.io/badge/Platforms-macOS%20(Universal)%20%C2%B7%20Windows-2DD4BF?style=flat-square" alt="Platforms: macOS (Universal) · Windows" />
+  <img src="https://img.shields.io/badge/Host%20Mutation-Zero%20(Lossless%20CDP)-9B72CB?style=flat-square" alt="Zero Host Modification (Lossless CDP)" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-GPL--3.0-F59E0B?style=flat-square" alt="License: GPL-3.0" />
+  </a>
+</p>
 
-All 5 built-in themes enforce the dark smoked-obsidian invariant (`mode: "dark"`) and ship with liquid-glass 512×512 macOS squircle App Logos (`src/themes/assets/icons/<id>.png`) and 128×128 Retina Settings previews:
+<h1 align="center">Orca Prism Suite</h1>
 
-| Theme ID | Name | Mascot Tier & Companion | App Logo |
-| --- | --- | --- | --- |
-| `obsidian` | 黑曜棱镜 (`Obsidian Prism`) | `L1` Clawd Crab (`pixel-rig`) | `icons/obsidian.png` |
-| `vampire` | 暗夜吸血鬼 (`Crimson Nocturne`) | `L2` Vampire Count × Bat (`pixel-custom`) | `icons/vampire.png` |
-| `ember` | 余烬暖珀 (`Ember Amber`) | `L1` Forge Crab × Dragon (`pixel-rig` + campfire) | `icons/ember.png` |
-| `sakura-noir` | 樱夜灵狐 (`Sakura Noir`) | `L2` Sakura Fox (`pixel-custom`) | `icons/sakura-noir.png` |
-| `cyber-jade` | 翡翠深海 (`Cyber Jade`) | `L3` Animated Jade Koi (`sprite-pack` SVG) | `icons/cyber-jade.png` |
+<p align="center">
+  Lossless CDP-injected smoked-glass optics, WebGL2 interactive shaders, live stream telemetry, liquid quota vials, and multi-theme mascots for <strong>Orca</strong> on <strong>macOS &amp; Windows</strong>.
+</p>
 
-## Settings → Appearance Theme Switcher & 1-Click Orca Icon Import
+---
 
-Open Orca **Settings → Appearance (`外观`)** to switch themes with zero-flash hot-swap (`#orca-prism-theme-vars` in-place CSS variable update without disrupting active streams or telemetry):
+## Why Orca Prism?
 
-- Each theme card renders its `40×40px` rounded-squircle App Logo preview alongside spectrum swatches and mascot tier badges (custom themes without `appIcon` fall back cleanly to spectrum swatches).
-- The watch daemon automatically exports per-theme PNGs to `~/Library/Application Support/orca-prism/icons/<id>.png` on macOS (or `%APPDATA%\orca-prism\icons\` with 256×256 `.ico` files on Windows), and keeps `Orca Prism.app` (`AppIcon.icns`) / Windows `Orca Prism.lnk` shortcuts synced to the active theme.
-- Click **`设为 Orca 图标...` / `Set as Orca Icon...`** to copy the active theme's `<iconsDir>/<id>.png` path to your clipboard and open Orca's native custom icon picker (`⌘⇧G` on macOS or `Ctrl+V` on Windows to paste the copied path, then confirm to update Orca's live icon).
+- **100% Lossless CDP Runtime Injection**: Attaches via Chromium DevTools Protocol (`--remote-debugging-port=0`) and injects cleanly into `index.html`, `space.html`, and `popout.html`. **Never patches, unpacks, or modifies `Orca.app` or `Orca.exe`.**
+- **Zero Node.js Prerequisite on End-User Machines**: Both the Universal macOS `Orca Prism.app` and the windowless Win32 `OrcaPrism.exe` automatically fall back to Orca's built-in Electron runtime (`ELECTRON_RUN_AS_NODE=1`) if Node.js &gt;= 22 is not installed.
+- **Real-Time WebGL2 Optics**: Interactive ASCII matrix ripple field, bottom-up theme horizon aurora, 300 Hz prism rim highlights, smooth caret, velvet stream feathering, and foreground click-ripple bursts.
+- **Built-in SHA-256 Auto-Updater**: Check, preview release notes, verify checksums, and apply updates with atomic backup/rollback directly from **Settings → Appearance** or the CLI.
 
-## Architecture
+---
 
-- `vendor/obsidian-prism/`: Self-contained core optical & motion engines from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0).
-- `src/themes/` & `src/theme-resolver.mjs`: Multi-theme JSON catalog, dark-mode validator, strict path-containment & SVG sanitizer, and custom theme loader (`~/Library/Application Support/orca-prism/themes/` on macOS, `%APPDATA%\orca-prism\themes\` on Windows).
-- `src/app-icon-sync.mjs`: Zero-dependency theme icon PNG exporter, pure-JS 256×256 `.ico` builder, macOS `.icns` updater (`sips` + `iconutil`), and Windows `.lnk` shortcut icon updater (`WScript.Shell` + `SHChangeNotify`).
-- `src/orca-prism.css`, `src/orca-settings-themes.js`, `src/orca-prism-runtime.js`: Orca-native DOM adapter, smoked glass tokens, Settings → Appearance card switcher, and 100% lossless `window.__orcaPrism.destroy()`.
-- `src/cdp-client.mjs`, `src/bundle-builder.mjs`, `src/daemon.mjs`, `bin/orca-prism.mjs`: Zero-dependency Node.js CDP bridge (native `WebSocket` + `fetch`), cross-platform `DevToolsActivePort` discovery, target filter (`index.html` / `space.html` / `popout.html`), reload persistence, and live config/theme hot-reload.
-- `src/win-launcher.mjs`, `launcher/win/`, `installer/orca-prism.iss`: Windowless Win32 GUI `OrcaPrism.exe` launcher (zero console flash, `GetOpenFileNameW` fallback picker, `ELECTRON_RUN_AS_NODE=1` zero-Node fallback) + Inno Setup per-user installer.
-- `launcher/` & `scripts/`: Lossless macOS `Orca Prism.app` wrapper launcher & `LaunchAgent` scripts, Windows PowerShell install/uninstall/build scripts, and `merge-release-manifests.mjs` for unified dual-platform releases.
+## 5 Built-in Dark Themes
 
-## Installation (Windows)
+All 5 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
 
-### Option A: Installer (`Orca-Prism-Windows-Setup.exe`)
-1. Download **`Orca-Prism-Windows-Setup.exe`** from GitHub Releases and run it (per-user `%LOCALAPPDATA%\Orca Prism`, **no admin/UAC required**, **zero Node.js prerequisite**).
-2. Launch **Orca Prism** from the Desktop or Start Menu (`OrcaPrism.exe`).
-   - Automatically discovers `Orca.exe` (or opens a one-time **"Select Orca.exe"** file picker and saves `orcaExePath` into `%APPDATA%\orca-prism\config.json`).
-   - Uses `node.exe` (>= 22) if available, or falls back transparently to `Orca.exe` with `ELECTRON_RUN_AS_NODE=1`.
-   - Registers `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\OrcaPrismDaemon` (running `OrcaPrism.exe --daemon-only` silently without any console window) and launches `Orca.exe --remote-debugging-port=0`.
+| Theme ID | Name | Accent Palette | Mascot &amp; Tier | Exclusive Button FX Signature |
+| :--- | :--- | :--- | :--- | :--- |
+| `obsidian` | **Obsidian Prism** (`黑曜棱镜`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
+| `vampire` | **Crimson Nocturne** (`暗夜吸血鬼`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
+| `ember` | **Ember Amber** (`余烬暖珀`) | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` Forge Dragon × Pixel Crab (`pixel-rig` + campfire) | `forge-ember` — molten amber smolder &amp; warm rim |
+| `sakura-noir` | **Sakura Noir** (`樱夜灵狐`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
+| `cyber-jade` | **Cyber Jade** (`翡翠深海`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
 
-### Option B: Portable Archive (`Orca-Prism-Windows.zip`)
-1. Extract **`Orca-Prism-Windows.zip`** anywhere and double-click **`OrcaPrism.exe`** (or run **`install.bat`** to copy into `%LOCALAPPDATA%\Orca Prism` and create Desktop/Start Menu shortcuts).
-2. All user settings and custom themes live under `%APPDATA%\orca-prism\` (`config.json` and `themes\`) and are **100% preserved** across upgrades.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/obsidian.png" alt="Obsidian Prism Theme" width="100%" />
+      <br />
+      <strong>Obsidian Prism (黑曜棱镜)</strong> — Cool cyan/iris smoked glass, Pixel Crab (<code>L1</code>), active WebGL2 ASCII ripple &amp; horizon aura
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/vampire.png" alt="Crimson Nocturne Theme" width="100%" />
+      <br />
+      <strong>Crimson Nocturne (暗夜吸血鬼)</strong> — Blood-moon bottom-up glow, Vampire Count × Night Bat (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/ember.png" alt="Ember Amber Theme" width="100%" />
+      <br />
+      <strong>Ember Amber (余烬暖珀)</strong> — Warm molten amber forge glow, Forge Dragon × Pixel Crab (<code>L1</code>)
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/sakura-noir.png" alt="Sakura Noir Theme" width="100%" />
+      <br />
+      <strong>Sakura Noir (樱夜灵狐)</strong> — Nocturnal plum sakura glow, handcrafted Sakura Fox (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/themes/cyber-jade.png" alt="Cyber Jade Theme" width="72%" />
+      <br />
+      <strong>Cyber Jade (翡翠深海)</strong> — Abyssal bioluminescent teal glow, animated Cyber Koi SVG sprite pack (<code>L3</code>)
+    </td>
+  </tr>
+</table>
 
-### Building Windows Artifacts Locally (on Windows)
-Requires PowerShell, `gcc`+`windres` (MinGW) or `cl`+`rc` (MSVC), and Inno Setup 6 (`iscc.exe`):
+---
+
+## Product Details Showcase
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/mascot-stack.png" alt="Draggable & Stackable Mascots" width="100%" />
+      <br />
+      <strong>Draggable &amp; Stackable Mascots</strong>
+      <br />
+      <sub>Grab any companion directly on the composer rail and stack them piggyback-style (shown: Night Bat perched on Vampire Count above the crimson bottom-up aura).</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/quota-vials.png" alt="WebGL2 Liquid Quota Water Vials" width="100%" />
+      <br />
+      <strong>WebGL2 Liquid Quota Water Vials</strong>
+      <br />
+      <sub>Click the composer <code>5h</code> capsule to inspect dual live WebGL2 meniscus physics vials for your 5-hour and weekly rate-limit windows.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/token-telemetry.png" alt="Live Token Generation Telemetry" width="100%" />
+      <br />
+      <strong>Live Token Speed &amp; Oscilloscope HUD</strong>
+      <br />
+      <sub>Measured directly from streaming DOM deltas (never fabricated): live <code>tok/s</code>, TTFT, Peak TPS, oscilloscope waveform, and recent turn history.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/button-fx.png" alt="Theme-Signature Button FX & Click Ripples" width="100%" />
+      <br />
+      <strong>Signature Button FX &amp; Interactive Ripples</strong>
+      <br />
+      <sub>Delegated <code>rAF</code> cursor spotlight sheen (<code>--orca-mx</code>/<code>--orca-my</code>), active theme heartbeat glow, and foreground click-ripple bursts.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/details/settings-appearance.png" alt="Settings Appearance Hub" width="84%" />
+      <br />
+      <strong>Settings → Appearance Hub (Theme Switcher, Icon Sync &amp; Auto-Updater)</strong>
+      <br />
+      <sub>Zero-flash in-place theme switching, 1-click <strong>Set as Orca Icon...</strong> clipboard path export, and built-in SHA-256 auto-update controls.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Quick Start & Downloads
+
+Download the latest release from **[GitHub Releases](https://github.com/Fishkiller111/orca-prism-suite/releases/latest)**:
+
+### macOS (Universal `arm64 + x86_64`)
+
+1. Download **`Orca-Prism-macOS.dmg`**, open it, and drag **`Orca Prism.app`** into **`Applications`**.
+2. Double-click **`Orca Prism.app`** (zero Node.js required; falls back to Orca's built-in Electron Node runtime).
+   - First launch syncs the runtime into `~/Library/Application Support/orca-prism/`, loads the `io.fishkiller.orca-prism` LaunchAgent, and launches `/Applications/Orca.app` with `--remote-debugging-port=0`.
+   - If Gatekeeper warns about an unverified developer, right-click `Orca Prism.app` → **Open**, or run `xattr -cr "/Applications/Orca Prism.app"`.
+
+### Windows (Per-User Installer &amp; Portable)
+
+- **Installer (Recommended)**: Download **`Orca-Prism-Windows-Setup.exe`** and run it. Installs per-user under `%LOCALAPPDATA%\Orca Prism` (**zero UAC/admin**, **zero Node.js prerequisite**), registers silent `HKCU\...\Run\OrcaPrismDaemon`, and launches windowless `OrcaPrism.exe`.
+- **Portable**: Extract **`Orca-Prism-Windows.zip`** anywhere and double-click **`OrcaPrism.exe`** (or run `install.bat` for shortcuts and auto-start).
+- All user config and custom themes reside in `%APPDATA%\orca-prism\` and are **100% preserved** across upgrades.
+
+### Developer Source Install
+
+**macOS** (requires Node.js &gt;= 22 and `/Applications/Orca.app`):
+```bash
+git clone https://github.com/Fishkiller111/orca-prism-suite.git
+cd orca-prism-suite
+bash scripts/install.sh
+```
+
+**Windows** (PowerShell + MinGW `gcc`/`windres` or MSVC `cl`/`rc`, plus Inno Setup 6 `iscc.exe` for installer):
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-win.ps1
 # Outputs dist/Orca-Prism-Windows.zip, dist/Orca-Prism-Windows-Setup.exe, dist/windows-manifest.json
 ```
 
-## Installation (macOS)
-
-Requires **Node.js >= 22** and **Orca** installed at `/Applications/Orca.app`.
-
+**macOS Release Bundle / DMG**:
 ```bash
-./scripts/install.sh
+npm run build:dmg      # Builds dist/Orca-Prism-macOS.dmg
+npm run build:release  # Builds .dmg, .app.zip, runtime.tar.gz, SHA256SUMS.txt, latest.json
 ```
 
-Then open **`~/Applications/Orca Prism.app`** (or restart Orca with `--remote-debugging-port=0`).
+---
 
-## Distributing to Another Mac (`.dmg` & Self-Contained `.app`)
+## Built-in Auto-Updates
 
-`Orca Prism.app` is a **fully self-contained macOS app bundle** with its runtime (`bin/`, `src/`, `vendor/`), theme assets, LaunchAgent template, and `VERSION` stamp embedded inside `Contents/Resources/runtime/`. It requires zero terminal commands on the target Mac and automatically falls back to Orca's built-in Electron Node 24 runtime (`ELECTRON_RUN_AS_NODE=1`) if Node.js >= 22 is not installed.
+- **In-App**: Open **Orca → Settings → Appearance** to check the installed version, toggle **Auto-check**, preview release notes, and click **Update Now** with SHA-256 verification and automatic backup/rollback.
+- **Feed &amp; Proxy Support**: Pulls token-free from public GitHub Releases (`latest.json` with GitHub API fallback) and honors system proxies (`scutil --proxy` on macOS, `HKCU\...\Internet Settings` on Windows, and `curl`).
 
-Build a distributable `.dmg` installer (pure macOS `hdiutil`, `sips`, `iconutil`, `codesign`):
+---
 
+## Custom Themes (`L1` / `L2` / `L3` + PNG/SVG Mascots)
+
+Drop custom `.json` themes into:
+- **macOS**: `~/Library/Application Support/orca-prism/themes/`
+- **Windows**: `%APPDATA%\orca-prism\themes\`
+
+Orca Prism enforces `mode: "dark"`, validates path containment &amp; sanitizes SVGs, and supports 3 mascot tiers:
+- **`L1` (`pixel-rig`)**: Built-in dual pixel companions (`crab`, `r:c1,d1`, `campfire`, palette overrides).
+- **`L2` (`pixel-custom`)**: Custom pixel matrices (`mascot.species` with `palette` + `frames.idle/typing/working/sleep`).
+- **`L3` (`sprite-pack`)**: Multi-state animated SVG or PNG sprite packs (`mascot.states`).
+
+Validate any custom theme before loading:
 ```bash
-npm run build:dmg
-# Output: dist/Orca-Prism-macOS.dmg
+node bin/orca-prism.mjs theme validate /path/to/my-theme.json
 ```
 
-Options:
-- `bash scripts/build-dmg.sh --out /path/to/Orca-Prism.dmg` — custom `.dmg` output path
-- `bash scripts/build-dmg.sh --app-only` — build standalone `dist/Orca Prism.app` without creating a `.dmg`
+---
 
-On the target Mac:
-1. Open `Orca-Prism-macOS.dmg` and drag **`Orca Prism.app`** into **`Applications`** (or copy it to `~/Applications`).
-2. Double-click **`Orca Prism.app`**. On first launch it automatically syncs the runtime into `~/Library/Application Support/orca-prism/` (preserving any existing `config.json` and `themes/`), configures and loads the `io.fishkiller.orca-prism` LaunchAgent, and launches Orca with `--remote-debugging-port=0`.
-   - If macOS Gatekeeper warns about an unverified developer on a new Mac, right-click `Orca Prism.app` → **Open**, or run `xattr -cr "/Applications/Orca Prism.app"`.
-3. Use **`卸载 Orca Prism.command`** inside the `.dmg` anytime for clean bilingual uninstallation (`/Applications/Orca.app` is never modified).
-
-## Installing from Source on Another Mac
-
-1. Transfer the repository via git or tarball:
-   ```bash
-   # Either clone:
-   git clone <repo-url> orca-prism-suite && cd orca-prism-suite
-   # Or unpack a tarball from your primary Mac:
-   # tar -czf orca-prism-suite.tar.gz orca-prism-suite
-   tar -xzf orca-prism-suite.tar.gz && cd orca-prism-suite
-   ```
-2. Run the lossless installer (installs runtime + `icons/` + `~/Applications/Orca Prism.app` + LaunchAgent without touching `/Applications/Orca.app`):
-   ```bash
-   ./scripts/install.sh
-   ```
-3. Launch **`~/Applications/Orca Prism.app`**.
-4. *(Optional)* To carry over your theme selection and custom user themes from another Mac, copy `~/Library/Application Support/orca-prism/config.json` and `~/Library/Application Support/orca-prism/themes/` onto the new Mac; the daemon picks them up automatically.
-
-## CLI Usage
+## CLI Reference
 
 ```bash
 node bin/orca-prism.mjs version [--json]
@@ -120,21 +218,7 @@ node bin/orca-prism.mjs theme validate <file> [--json]
 node bin/orca-prism.mjs theme icon [--json]
 ```
 
-## Auto-Update & Dual-Platform Release Pipeline
-
-- **Settings UI**: Open **Settings → Appearance → Orca Prism** to view the installed version (`v1.2.0`), toggle **自动检查更新**, click **检查更新**, preview release notes, and apply updates in one click with live SHA-256 verification, atomic backup/rollback, and zero loss of `config.json` or custom `themes/`.
-- **Default Feed**: Public GitHub Releases (`Fishkiller111/orca-prism-suite`, token-free) via unified `latest.json` (with `macosAppZip`, `runtimeTarball`, `macosDmg`, `windowsZip`, and `windowsInstaller`) plus GitHub Releases API fallback and system proxy support (`scutil --proxy` on macOS, `HKCU\...\Internet Settings` on Windows, and `curl`/`curl.exe`).
-- **GitHub Actions CI & Release Workflows**:
-  - `.github/workflows/ci.yml`: Runs `npm test` + native packaging (`release.sh --build-only` on `macos-latest`, `build-win.ps1` + PE `WINDOWS_GUI` verification on `windows-latest`) on every `main` push and PR.
-  - `.github/workflows/release.yml`: Triggered on `v*.*.*` tags or `workflow_dispatch`; builds macOS and Windows assets in parallel, merges unified `latest.json` + `SHA256SUMS.txt` via `scripts/merge-release-manifests.mjs`, and publishes all assets to GitHub Releases.
-- **Local Release Build (macOS)**:
-  ```bash
-  npm run build:release
-  # Builds dist/{Orca-Prism-macOS.dmg,Orca-Prism-macOS-app.zip,orca-prism-runtime.tar.gz,SHA256SUMS.txt,latest.json}
-
-  # Merge dual-platform assets in dist/ into unified latest.json + SHA256SUMS.txt:
-  node scripts/merge-release-manifests.mjs --dist-dir dist
-  ```
+---
 
 ## Configuration
 
@@ -170,16 +254,24 @@ Stored at `~/Library/Application Support/orca-prism/config.json` (macOS) or `%AP
 }
 ```
 
-## Uninstall
+---
 
-**macOS:**
-```bash
-./scripts/uninstall.sh
-```
+## Lossless Architecture &amp; Uninstall
 
-**Windows:**
-- Use **Settings → Apps → Orca Prism → Uninstall**, or run `uninstall.bat` / `powershell -ExecutionPolicy Bypass -File scripts/uninstall-win.ps1` (pass `-KeepConfig` to preserve `config.json` and `themes\`). `Orca.exe` is never modified.
+- `vendor/obsidian-prism/`: Self-contained core optical &amp; motion engines.
+- `src/themes/` &amp; `src/theme-resolver.mjs`: Theme JSON catalog, dark-mode validator, SVG sanitizer, and custom loader.
+- `src/app-icon-sync.mjs`: Per-theme PNG/ICO/ICNS icon exporter and launcher shortcut sync.
+- `src/orca-*.js` &amp; `src/orca-prism.css`: DOM adapters, smoked-glass tokens, and zero-residue `window.__orcaPrism.destroy()`.
+- `src/cdp-client.mjs`, `src/bundle-builder.mjs`, `src/daemon.mjs`: Zero-dependency Node.js CDP bridge, `DevToolsActivePort` watcher, and hot-reload loop.
+- `launcher/` &amp; `installer/`: Universal macOS `.app` launcher, windowless Win32 `OrcaPrism.exe`, and Inno Setup script.
 
-## License
+**Clean Uninstall** (`Orca.app` and `Orca.exe` are never touched):
+- **macOS**: Run **`卸载 Orca Prism.command`** inside the `.dmg`, or `./scripts/uninstall.sh`.
+- **Windows**: Use **Settings → Apps → Orca Prism → Uninstall**, or run `uninstall.bat` / `powershell -ExecutionPolicy Bypass -File scripts/uninstall-win.ps1` (pass `-KeepConfig` to preserve `config.json` and `themes\`).
 
-GNU General Public License v3.0 (`GPL-3.0-only`). See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+---
+
+## Credits &amp; License
+
+- Core optical &amp; motion engines adapted from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0).
+- Licensed under **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,0 +1,277 @@
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="Orca Prism Banner" width="100%" />
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.zh-CN.md"><strong>简体中文</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Fishkiller111/orca-prism-suite?style=flat-square&color=669DF6&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Fishkiller111/orca-prism-suite/ci.yml?branch=main&style=flat-square&label=CI%20(macOS%20%2B%20Windows)" alt="CI Status" />
+  </a>
+  <img src="https://img.shields.io/badge/Platforms-macOS%20(Universal)%20%C2%B7%20Windows-2DD4BF?style=flat-square" alt="支持平台：macOS (Universal) · Windows" />
+  <img src="https://img.shields.io/badge/Host%20Mutation-Zero%20(Lossless%20CDP)-9B72CB?style=flat-square" alt="零宿主文件修改（无损 CDP 注入）" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-GPL--3.0-F59E0B?style=flat-square" alt="License: GPL-3.0" />
+  </a>
+</p>
+
+<h1 align="center">Orca Prism Suite</h1>
+
+<p align="center">
+  为 <strong>macOS 与 Windows 版 Orca</strong> 打造的 100% 无损 CDP 光学视觉套件：熏黑磨砂玻璃、WebGL2 交互着色器、实时流式生成遥测、液态物理配额水柱与多主题双萌宠。
+</p>
+
+---
+
+## 核心亮点
+
+- **100% 无损 CDP 运行时注入**：通过 Chromium DevTools Protocol（`--remote-debugging-port=0`）无损注入 `index.html`、`space.html` 与 `popout.html`。**绝不修改、拆包或污染原版 `Orca.app` 或 `Orca.exe`。**
+- **终端用户零 Node.js 环境依赖**：macOS 通用包 `Orca Prism.app` 与 Windows 无黑框 GUI 启动器 `OrcaPrism.exe` 均内置无感回退机制——未安装 Node.js &gt;= 22 时自动复用 Orca 自带的 Electron Node 运行时（`ELECTRON_RUN_AS_NODE=1`）。
+- **实时 WebGL2 光学渲染**：交互式 ASCII 字符矩阵波纹场、底部自下而上渐变主题极光、300 Hz 棱镜描边高光、丝滑光标、流式羽毛柔化与前景点击光环。
+- **内置 SHA-256 自动更新器**：支持在 **Settings → Appearance（外观）** 或 CLI 中一键检查更新、预览 Release 说明、SHA-256 校验与原子备份回滚。
+
+---
+
+## 5 套内置深色主题
+
+所有内置主题均严格遵循熏黑深色规范（`mode: "dark"`），随附 512×512 液态玻璃圆角方形应用图标（`src/themes/assets/icons/<id>.png`），并通过 `#orca-prism-theme-vars` 实现零闪烁、不中断对话流的原地热切换。
+
+| 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
+| :--- | :--- | :--- | :--- | :--- |
+| `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
+| `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
+| `ember` | **余烬暖珀** (`Ember Amber`) | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` 熔炉龙 × 像素蟹 (`pixel-rig` + 篝火) | `forge-ember` — 熔岩琥珀余烬微燃光晕 |
+| `sakura-noir` | **樱夜灵狐** (`Sakura Noir`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` 樱狐 (`pixel-custom`) | `sakura-shimmer` — 夜樱紫棠流光微闪 |
+| `cyber-jade` | **翡翠深海** (`Cyber Jade`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` 翡翠锦鲤 (`sprite-pack` SVG) | `cyber-scan` — 深海生物荧光声呐脉冲 |
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/obsidian.png" alt="黑曜棱镜主题" width="100%" />
+      <br />
+      <strong>黑曜棱镜 (Obsidian Prism)</strong> — 冷冽青紫熏黑玻璃、像素蟹 (<code>L1</code>)、WebGL2 ASCII 涟漪与地平线极光
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/vampire.png" alt="暗夜吸血鬼主题" width="100%" />
+      <br />
+      <strong>暗夜吸血鬼 (Crimson Nocturne)</strong> — 猩红血月自下而上辉光、吸血鬼伯爵 × 暗夜小蝙蝠 (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/ember.png" alt="余烬暖珀主题" width="100%" />
+      <br />
+      <strong>余烬暖珀 (Ember Amber)</strong> — 熔岩琥珀暖光、熔炉龙 × 像素蟹 (<code>L1</code>)
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/sakura-noir.png" alt="樱夜灵狐主题" width="100%" />
+      <br />
+      <strong>樱夜灵狐 (Sakura Noir)</strong> — 夜樱紫棠氛围、手绘像素樱狐 (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/themes/cyber-jade.png" alt="翡翠深海主题" width="72%" />
+      <br />
+      <strong>翡翠深海 (Cyber Jade)</strong> — 深海生物荧光青碧辉光、动态 SVG 翡翠锦鲤帧动画包 (<code>L3</code>)
+    </td>
+  </tr>
+</table>
+
+---
+
+## 核心细节特写展示
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/mascot-stack.png" alt="可拖拽与叠罗汉萌宠" width="100%" />
+      <br />
+      <strong>可拖拽与头顶叠罗汉萌宠</strong>
+      <br />
+      <sub>在输入栏上方直接按住拖拽任意萌宠并叠放到伙伴头顶（如图：暗夜小蝙蝠稳稳停在吸血鬼伯爵头顶，配合底部猩红光晕）。</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/quota-vials.png" alt="WebGL2 液态物理配额水柱" width="100%" />
+      <br />
+      <strong>WebGL2 液态物理配额水柱</strong>
+      <br />
+      <sub>点击输入栏底部 <code>5h</code> 配额胶囊，即可弹出双列 WebGL2 流体力学水柱，实时呈现 5 小时与周配额液面波动与气泡。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/token-telemetry.png" alt="实时 Token 生成速率遥测" width="100%" />
+      <br />
+      <strong>实时 Token 速率与示波器弹窗</strong>
+      <br />
+      <sub>完全基于真实 DOM 流式增量实测（绝不虚构速率）：实时 <code>tok/s</code>、首字延迟 TTFT、峰值速率、示波器曲线及近期轮次历史。</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/button-fx.png" alt="主题专属按钮光效与点击涟漪" width="100%" />
+      <br />
+      <strong>主题专属按钮光效与点击涟漪</strong>
+      <br />
+      <sub>单 <code>rAF</code> 事件委托驱动指针聚光（<code>--orca-mx</code>/<code>--orca-my</code>）、激活态主题心跳辉光，以及前景多层扩散点击涟漪。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/details/settings-appearance.png" alt="设置外观面板" width="84%" />
+      <br />
+      <strong>设置 → 外观面板（主题切换、应用图标同步与自动更新）</strong>
+      <br />
+      <sub>零闪烁原地切换主题卡片、一键 <strong>设为 Orca 图标...</strong> 复制导出路径，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 快速开始与下载
+
+前往 **[GitHub Releases](https://github.com/Fishkiller111/orca-prism-suite/releases/latest)** 下载最新安装包：
+
+### macOS（Universal 通用架构 `arm64 + x86_64`）
+
+1. 下载 **`Orca-Prism-macOS.dmg`**，打开后将 **`Orca Prism.app`** 拖入 **`Applications`（应用程序）**。
+2. 双击运行 **`Orca Prism.app`**（无需安装 Node.js，自动回退使用 Orca 内置 Electron 运行时）。
+   - 首次启动会自动将运行时同步至 `~/Library/Application Support/orca-prism/`，加载 `io.fishkiller.orca-prism` LaunchAgent，并携带 `--remote-debugging-port=0` 启动 `/Applications/Orca.app`。
+   - 若新 Mac 上 Gatekeeper 提示未验证开发者，右键 `Orca Prism.app` → **打开**，或执行 `xattr -cr "/Applications/Orca Prism.app"`。
+
+### Windows（免管理员安装器 &amp; 绿色便携版）
+
+- **安装器（推荐）**：下载 **`Orca-Prism-Windows-Setup.exe`** 直接运行。安装于当前用户目录 `%LOCALAPPDATA%\Orca Prism`（**免 UAC 管理员权限**、**零 Node.js 依赖**），自动注册静默开机启动项 `HKCU\...\Run\OrcaPrismDaemon`，无黑框启动 `OrcaPrism.exe`。
+- **便携版**：解压 **`Orca-Prism-Windows.zip`** 至任意目录，双击 **`OrcaPrism.exe`** 即可使用（也可运行 `install.bat` 安装至用户目录并生成桌面/开始菜单快捷方式）。
+- 所有配置与自定义主题均保存在 `%APPDATA%\orca-prism\`，升级时 **100% 完整保留**。
+
+### 开发者源码安装与构建
+
+**macOS**（需要 Node.js &gt;= 22 及 `/Applications/Orca.app`）：
+```bash
+git clone https://github.com/Fishkiller111/orca-prism-suite.git
+cd orca-prism-suite
+bash scripts/install.sh
+```
+
+**Windows**（需要 PowerShell、MinGW `gcc`/`windres` 或 MSVC `cl`/`rc`，制作安装器另需 Inno Setup 6 `iscc.exe`）：
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-win.ps1
+# 生成 dist/Orca-Prism-Windows.zip、dist/Orca-Prism-Windows-Setup.exe、dist/windows-manifest.json
+```
+
+**macOS 发行包 / DMG 打包**：
+```bash
+npm run build:dmg      # 生成 dist/Orca-Prism-macOS.dmg
+npm run build:release  # 生成 .dmg、.app.zip、runtime.tar.gz、SHA256SUMS.txt、latest.json
+```
+
+---
+
+## 内置自动更新
+
+- **图形界面**：打开 **Orca → 设置 → 外观** 查看当前版本，开启 **自动检查更新**，点击 **检查更新** 预览更新日志并一键完成 SHA-256 校验、原子备份、覆盖安装与守护进程重启。
+- **更新源与代理**：免 Token 直连 GitHub Public Releases（`latest.json` 优先，支持 GitHub Releases API 回退），并自动读取系统代理（macOS `scutil --proxy`、Windows `HKCU\...\Internet Settings` 及 `curl`）。
+
+---
+
+## 自定义主题（`L1` / `L2` / `L3` 与 PNG/SVG 萌宠）
+
+将自定义 `.json` 主题放入对应目录即可热加载：
+- **macOS**：`~/Library/Application Support/orca-prism/themes/`
+- **Windows**：`%APPDATA%\orca-prism\themes\`
+
+系统强制校验深色模式（`mode: "dark"`）、路径越界安全限制及 SVG 清洗，并支持三级萌宠能力：
+- **`L1` (`pixel-rig`)**：内置双像素伙伴矩阵（`crab`、`r:c1,d1`、`campfire` 及调色盘覆盖）。
+- **`L2` (`pixel-custom`)**：自定义像素矩阵角色（通过 `mascot.species` 定义 `palette` 与 `frames.idle/typing/working/sleep`）。
+- **`L3` (`sprite-pack`)**：多状态 SVG 或 PNG 序列帧动画包（通过 `mascot.states` 定义帧率与尺寸）。
+
+加载前可使用 CLI 校验主题合法性：
+```bash
+node bin/orca-prism.mjs theme validate /path/to/my-theme.json
+```
+
+---
+
+## CLI 命令参考
+
+```bash
+node bin/orca-prism.mjs version [--json]
+node bin/orca-prism.mjs status [--json]
+node bin/orca-prism.mjs inject
+node bin/orca-prism.mjs remove
+node bin/orca-prism.mjs watch
+
+# 自动更新命令
+node bin/orca-prism.mjs update --check [--json]
+node bin/orca-prism.mjs update [--yes] [--force] [--feed <url>] [--no-restart] [--json]
+
+# 主题与应用图标命令
+node bin/orca-prism.mjs theme list [--json]
+node bin/orca-prism.mjs theme set <id> [--json]
+node bin/orca-prism.mjs theme validate <file> [--json]
+node bin/orca-prism.mjs theme icon [--json]
+```
+
+---
+
+## 配置文件说明
+
+配置文件位于 `~/Library/Application Support/orca-prism/config.json`（macOS）或 `%APPDATA%\orca-prism\config.json`（Windows）：
+
+```json
+{
+  "theme": "obsidian",
+  "palette": "obsidian",
+  "motionLevel": "ultra",
+  "performanceMode": "balanced",
+  "ambientIntensity": 1,
+  "accentTone": "follow",
+  "homeRipple": true,
+  "prismRim": true,
+  "convAura": true,
+  "mascot": "crab",
+  "smoothCaret": true,
+  "streamFade": true,
+  "glassmorphism": true,
+  "hideVideoWallpaper": true,
+  "contextVial": true,
+  "effortSlider": true,
+  "streamTelemetry": true,
+  "clickRipple": true,
+  "usageComponent": true,
+  "autoCheckUpdates": true,
+  "updateCheckIntervalHours": 6,
+  "updateRepo": "Fishkiller111/orca-prism-suite",
+  "updateFeedUrl": "",
+  "includePrereleases": false,
+  "orcaExePath": ""
+}
+```
+
+---
+
+## 无损架构与干净卸载
+
+- `vendor/obsidian-prism/`：自包含的核心光学着色器与物理动效引擎。
+- `src/themes/` 与 `src/theme-resolver.mjs`：内置主题 JSON 目录、深色模式校验器、SVG 清洗器与用户主题加载器。
+- `src/app-icon-sync.mjs`：主题 PNG/ICO/ICNS 图标导出与启动器快捷方式同步器。
+- `src/orca-*.js` 与 `src/orca-prism.css`：Orca DOM 适配器、熏黑玻璃变量令牌及零残留卸载函数 `window.__orcaPrism.destroy()`。
+- `src/cdp-client.mjs`、`src/bundle-builder.mjs`、`src/daemon.mjs`：零外部依赖 Node.js CDP 桥接、`DevToolsActivePort` 监听与实时热更新守护进程。
+- `launcher/` 与 `installer/`：macOS 通用 `.app` 启动器、Windows 无黑框 Win32 `OrcaPrism.exe` 启动器与 Inno Setup 安装脚本。
+
+**完全卸载**（全程不触碰原版 `Orca.app` 与 `Orca.exe`）：
+- **macOS**：运行 `.dmg` 镜像内的 **`卸载 Orca Prism.command`**，或在源码目录执行 `./scripts/uninstall.sh`。
+- **Windows**：通过 **Windows 设置 → 应用 → Orca Prism → 卸载**，或运行 `uninstall.bat` / `powershell -ExecutionPolicy Bypass -File scripts/uninstall-win.ps1`（附加 `-KeepConfig` 参数可保留 `config.json` 与 `themes\`）。
+
+---
+
+## 致谢与开源协议
+
+- 核心光学与动效引擎改编自 [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)（GPL-3.0）。
+- 本项目基于 **GNU General Public License v3.0 (`GPL-3.0-only`)** 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
