@@ -26,6 +26,10 @@
   Lossless CDP-injected smoked-glass optics, WebGL2 interactive shaders, live stream telemetry, liquid quota vials, and multi-theme mascots for <strong>Orca</strong> on <strong>macOS &amp; Windows</strong>.
 </p>
 
+<p align="center">
+  <sub>Inspired by &amp; built with deep respect for <a href="https://github.com/RMvdesi/obsidian-prism"><strong>RMvdesi/obsidian-prism</strong></a> (GPL-3.0) — adapted for Orca on macOS &amp; Windows.</sub>
+</p>
+
 ---
 
 ## Why Orca Prism?
@@ -271,7 +275,28 @@ Stored at `~/Library/Application Support/orca-prism/config.json` (macOS) or `%AP
 
 ---
 
-## Credits &amp; License
+## Tribute, Credits &amp; License
 
-- Core optical &amp; motion engines adapted from [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) (GPL-3.0).
-- Licensed under **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+### Tribute to Upstream (`RMvdesi/obsidian-prism`)
+
+Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https://github.com/RMvdesi)** and **[obsidian-prism](https://github.com/RMvdesi/obsidian-prism)** (`GPL-3.0-only`), whose pioneering engineering laid the optical and motion foundation of this project — including the smoked-obsidian aesthetic, WebGL2 ASCII character-matrix ripple &amp; horizon aurora shaders, 300 Hz GPU prism rim, shallow-water quota vial physics, smooth typing caret, velvet stream choreography, and pixel mascot rig.
+
+### Independent Derivative Scope
+
+Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
+- A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
+- **5 built-in dark themes** plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
+- **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
+- **Universal drag-and-stack mascots** across all themes and custom species
+- **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)
+- **Built-in SHA-256 auto-updater** with atomic backup and rollback
+
+### Upstream Open-Source Credits &amp; License
+
+- **Upstream Foundation**: [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) — Copyright (C) 2026 RMvdesi (`GPL-3.0-only`).
+- **Preserved Upstream MIT Inspirations** (documented in [`vendor/obsidian-prism/THIRD_PARTY_NOTICES.md`](vendor/obsidian-prism/THIRD_PARTY_NOTICES.md)):
+  - [`0DNANCY/agy-claude-style`](https://github.com/0DNANCY/agy-claude-style) (MIT)
+  - [`wp3171216237/dsh-TUI`](https://github.com/wp3171216237/dsh-TUI) (MIT)
+  - [`Nwflower/dsh-claude-style`](https://github.com/Nwflower/dsh-claude-style)
+  - [`LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider`](https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider) (MIT)
+- **License**: Licensed under **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [vendor/obsidian-prism/THIRD_PARTY_NOTICES.md](vendor/obsidian-prism/THIRD_PARTY_NOTICES.md) for full license text and modification notices.

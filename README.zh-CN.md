@@ -26,6 +26,10 @@
   为 <strong>macOS 与 Windows 版 Orca</strong> 打造的 100% 无损 CDP 光学视觉套件：熏黑磨砂玻璃、WebGL2 交互着色器、实时流式生成遥测、液态物理配额水柱与多主题双萌宠。
 </p>
 
+<p align="center">
+  <sub>致敬与改编自优秀开源项目 <a href="https://github.com/RMvdesi/obsidian-prism"><strong>RMvdesi/obsidian-prism</strong></a>（GPL-3.0），面向 macOS 与 Windows 版 Orca 进行深度移植与二次扩展。</sub>
+</p>
+
 ---
 
 ## 核心亮点
@@ -271,7 +275,28 @@ node bin/orca-prism.mjs theme icon [--json]
 
 ---
 
-## 致谢与开源协议
+## 致敬原项目与开源协议
 
-- 核心光学与动效引擎改编自 [`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)（GPL-3.0）。
-- 本项目基于 **GNU General Public License v3.0 (`GPL-3.0-only`)** 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+### 致敬上游项目（`RMvdesi/obsidian-prism`）
+
+Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi)** 与开源项目 **[obsidian-prism](https://github.com/RMvdesi/obsidian-prism)**（`GPL-3.0-only`）。原项目在熏黑光学美学、WebGL2 ASCII 字符矩阵波纹与地平线极光着色器、300 Hz GPU 棱镜描边、浅水物理配额水柱、丝滑打字光标、流式排版动效以及像素双萌宠物理引擎上的开创性工程实践，构成了本项目的核心光学与动效基石。
+
+### 独立衍生与跨平台扩展范围
+
+Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
+- 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
+- **5 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
+- **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
+- **全主题通用萌宠拖拽与头顶叠罗汉**交互
+- **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）
+- **内置 SHA-256 自动更新器**（支持原子备份与失败自动回滚）
+
+### 上游开源致谢与协议
+
+- **核心上游基础**：[`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism) — Copyright (C) 2026 RMvdesi（`GPL-3.0-only`）。
+- **承接的上游 MIT 开源启发与致谢**（完整声明保留于 [`vendor/obsidian-prism/THIRD_PARTY_NOTICES.md`](vendor/obsidian-prism/THIRD_PARTY_NOTICES.md)）：
+  - [`0DNANCY/agy-claude-style`](https://github.com/0DNANCY/agy-claude-style)（MIT）
+  - [`wp3171216237/dsh-TUI`](https://github.com/wp3171216237/dsh-TUI)（MIT）
+  - [`Nwflower/dsh-claude-style`](https://github.com/Nwflower/dsh-claude-style)
+  - [`LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider`](https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider)（MIT）
+- **开源协议**：本项目严格遵照 **GNU General Public License v3.0 (`GPL-3.0-only`)** 开源，详见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 与 [vendor/obsidian-prism/THIRD_PARTY_NOTICES.md](vendor/obsidian-prism/THIRD_PARTY_NOTICES.md)。

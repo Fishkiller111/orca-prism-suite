@@ -48,7 +48,31 @@ Modifications made to vendored files in `vendor/obsidian-prism/` (2026-12-08):
     (`.ag-cs-quota-*`, `.ag-cs-qbar-*`, `.ag-cs-home-tabs`) for Orca's status bar,
     Usage Roster dropdown, submenus, tooltips, and dialogs without React DOM mutation.
 
+Modifications made to vendored files in `vendor/obsidian-prism/` (2026-12-09):
+  - `dual-mascot-rig.js`: Added instance-scoped `paletteOverrides` and `habitat`
+    (`'auto'` / `'off'` / mode) options and `setState()` support for multi-theme
+    L1 mascot customization without mutating module `PALETTES`; added `options.win`
+    injection, `data-stacked` DOM attribute syncing, horizontal drop-stacking parity
+    (`allowGroundOverlap` wider snap thresholds in `trySnapOntoTower`), window-level
+    capture-phase pointer fallback (`bindWinPtr`/`unbindWinPtr` with `WeakSet`
+    deduplication), and safe `hasPointerCapture`/`releasePointerCapture` guards for
+    universal multi-theme L1 mascot drag-and-stack.
+  - `effort-visuals.js`: Updated `KNOB_RADIUS` (15), `CLAUDE_CELL` (30/6), and
+    per-star `size`/`halo` attributes in `buildStarfield`; added optional `customStops`
+    theme color override parameter to `fillColorFor`, `fillBackgroundFor`, and
+    `valueColorFor` while preserving default behavior.
+  - `prism-rim-canvas.js`: Added optional `getCustomRimStops()` callback and
+    `refreshTheme()` for multi-theme 300Hz rim spectra.
+  - `ripple-core.js`: Added optional `customSpectrum` (4 RGB stops) and
+    `customHorizon` (4 RGB stops) overrides for multi-theme WebGL2 and Canvas 2D
+    rendering while preserving full backward compatibility.
+  - `vial-core.js`: Added optional `crimson` accent tone and `empty` (0% glass-only)
+    state for dual horizontal quota vials; added optional `customStops` (4 RGB/hex
+    stops) via `u_useCustom`/`u_c0..u_c3` uniforms and 2D fallback plus `setState()`
+    while preserving warning states.
+
 Non-Affiliation Notice:
 Orca Prism Suite is an independent open-source project and is not affiliated
 with or endorsed by Stably AI / Orca or Google LLC. It injects styles and
-runtime effects strictly over local CDP without modifying `/Applications/Orca.app`.
+runtime effects strictly over local CDP without modifying macOS `Orca.app`
+(`/Applications/Orca.app`) or Windows `Orca.exe`.
