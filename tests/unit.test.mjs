@@ -7592,3 +7592,203 @@ test('orca-cyberpunk-click-fx.js enforces zero idle CPU, DPR resize, burst/parti
     globalThis.performance.now = origPerfNow;
   }
 });
+
+test('orca-effort-slider, orca-button-fx & orca-prism.css enhance + New Tab Agent Launch Submenu (Item 168) across themes with zero teardown residue', () => {
+  const doc = createFakeDom();
+  const buttonFx = loadUmdModule('src/orca-button-fx.js');
+
+  // 1. Mount realistic + New Tab Menu ([data-slot="dropdown-menu-content"])
+  const newTabMenu = doc.createElement('div');
+  newTabMenu.setAttribute('data-slot', 'dropdown-menu-content');
+  newTabMenu.setAttribute('data-state', 'open');
+  newTabMenu.setAttribute('role', 'menu');
+  newTabMenu._rect = { left: 280, top: 48, width: 310, height: 220 };
+
+  const menuSearch = doc.createElement('input');
+  menuSearch.setAttribute('type', 'text');
+  menuSearch.setAttribute('placeholder', '搜索打开的标签页、历史记录、文件、URL 和代');
+  newTabMenu.appendChild(menuSearch);
+
+  const toolbarRow = doc.createElement('div');
+  const iconBtn = doc.createElement('button');
+  iconBtn.setAttribute('type', 'button');
+  iconBtn.setAttribute('aria-label', 'New terminal');
+  iconBtn._rect = { left: 292, top: 94, width: 32, height: 28 };
+  toolbarRow.appendChild(iconBtn);
+  newTabMenu.appendChild(toolbarRow);
+
+  const agentRow = doc.createElement('div');
+  agentRow.setAttribute('data-agent-launch-row', '');
+  agentRow.setAttribute('data-state', 'open');
+  agentRow.setAttribute('data-highlighted', '');
+  const agentBtn = doc.createElement('button');
+  agentBtn.setAttribute('role', 'menuitem');
+  agentBtn.setAttribute('aria-expanded', 'true');
+  agentBtn.textContent = 'Antigravity';
+  agentRow.appendChild(agentBtn);
+  newTabMenu.appendChild(agentRow);
+  doc.body.appendChild(newTabMenu);
+
+  // 2. Mount realistic Agent Launch Submenu ([data-slot="dropdown-menu-sub-content"][data-variant="picker"])
+  const submenu = doc.createElement('div');
+  submenu.setAttribute('data-slot', 'dropdown-menu-sub-content');
+  submenu.setAttribute('data-variant', 'picker');
+  submenu.setAttribute('data-state', 'open');
+  submenu.setAttribute('role', 'menu');
+  submenu.className = 'flex w-104 min-w-0 flex-col';
+  submenu._rect = { left: 600, top: 150, width: 416, height: 420 };
+
+  const searchInput = doc.createElement('input');
+  searchInput.setAttribute('type', 'text');
+  searchInput.setAttribute('placeholder', '搜索 Antigravity 模型...');
+  submenu.appendChild(searchInput);
+
+  const modelRowGemini = doc.createElement('div');
+  modelRowGemini.setAttribute('role', 'menuitem');
+  modelRowGemini.setAttribute('aria-selected', 'true');
+  modelRowGemini.textContent = 'Gemini 4 Hydrogen';
+  const checkSvg = doc.createElement('svg');
+  checkSvg.classList.add('lucide', 'lucide-check');
+  modelRowGemini.appendChild(checkSvg);
+  submenu.appendChild(modelRowGemini);
+
+  const modelRowClaude = doc.createElement('div');
+  modelRowClaude.setAttribute('role', 'menuitem');
+  modelRowClaude.setAttribute('aria-selected', 'false');
+  modelRowClaude.textContent = 'Claude Opus 5.5';
+  submenu.appendChild(modelRowClaude);
+
+  // Exact real JSX effort row WITHOUT [data-option-id="effort"], and slider WITH flex-1
+  const effortRow = doc.createElement('div');
+  effortRow.className = 'flex items-center gap-2';
+  effortRow._rect = { left: 612, top: 360, width: 392, height: 28 };
+
+  const effortLabel = doc.createElement('span');
+  effortLabel.textContent = 'High';
+  effortRow.appendChild(effortLabel);
+
+  const slider = doc.createElement('div');
+  slider.className = 'flex-1';
+  slider.setAttribute('role', 'slider');
+  slider.setAttribute('aria-orientation', 'horizontal');
+  slider.setAttribute('aria-valuemin', '0');
+  slider.setAttribute('aria-valuemax', '3');
+  slider.setAttribute('aria-valuenow', '2');
+  slider.setAttribute('aria-valuetext', 'High');
+  slider.setAttribute('data-dragging', 'false');
+  slider._rect = { left: 660, top: 364, width: 332, height: 20 };
+  const thumbWrap = doc.createElement('span');
+  const thumb = doc.createElement('span');
+  thumb.setAttribute('data-effort-thumb', '');
+  thumbWrap.appendChild(thumb);
+  slider.appendChild(thumbWrap);
+  effortRow.appendChild(slider);
+  submenu.appendChild(effortRow);
+
+  const promptBox = doc.createElement('textarea');
+  promptBox.setAttribute('placeholder', '添加提示词（可选）：/ 选择技能，@ 选择文件');
+  submenu.appendChild(promptBox);
+
+  const footerGrid = doc.createElement('div');
+  const launchTermBtn = doc.createElement('button');
+  launchTermBtn.setAttribute('type', 'button');
+  launchTermBtn.setAttribute('data-variant', 'outline');
+  launchTermBtn.textContent = '启动终端';
+  launchTermBtn._rect = { left: 612, top: 520, width: 190, height: 34 };
+  const launchChatBtn = doc.createElement('button');
+  launchChatBtn.setAttribute('type', 'button');
+  launchChatBtn.setAttribute('data-variant', 'default');
+  launchChatBtn.setAttribute('aria-label', '启动聊天');
+  launchChatBtn.textContent = '启动聊天';
+  launchChatBtn._rect = { left: 810, top: 520, width: 194, height: 34 };
+  footerGrid.appendChild(launchTermBtn);
+  footerGrid.appendChild(launchChatBtn);
+  submenu.appendChild(footerGrid);
+  doc.body.appendChild(submenu);
+
+  // Verify button-fx selector coverage for toolbar & footer buttons (and NOT menuitem)
+  assert.ok(iconBtn.matches(buttonFx.INTERACTIVE_SELECTOR), 'toolbar icon button must match buttonFx');
+  assert.ok(launchTermBtn.matches(buttonFx.INTERACTIVE_SELECTOR), 'outline Launch terminal button must match buttonFx');
+  assert.ok(launchChatBtn.matches(buttonFx.INTERACTIVE_SELECTOR), 'primary Launch chat button must match buttonFx');
+  assert.equal(agentBtn.matches(buttonFx.INTERACTIVE_SELECTOR), false, 'role="menuitem" must NOT match buttonFx');
+
+  // Verify Cyberpunk theme effort overrides keep Low text legible (never #19071A)
+  const cpTheme = resolveActiveTheme({ theme: 'cyberpunk-2077' }, { rootDir: REPO_ROOT, themesDir: null }).theme;
+  let activeThemeObj = cpTheme;
+  const ctl = effortSlider.createEffortSliderController({
+    doc,
+    win: { navigator: { language: 'zh-CN' }, devicePixelRatio: 2 },
+    effortVisuals,
+    getConfig: () => ({ accentTone: 'follow' }),
+    getTheme: () => activeThemeObj,
+    isDarkTheme: () => true,
+    isMotionReduced: () => true,
+  });
+
+  const dbg = ctl.getDebugState();
+  assert.equal(dbg.popoverEnhanced, true);
+  assert.equal(dbg.sliderMounted, true);
+  assert.equal(dbg.starCount, 22);
+  assert.equal(dbg.theme, 'codex', 'Gemini 4 Hydrogen must resolve codex starfield');
+  assert.equal(dbg.valueText, 'High');
+  assert.equal(submenu.getAttribute('data-orca-prism-model-popover'), '1');
+  assert.equal(newTabMenu.hasAttribute('data-orca-prism-model-popover'), false, 'outer menu without slider must NOT be stamped');
+  assert.equal(effortRow.getAttribute('data-orca-prism-effort-enhanced'), '1');
+  assert.equal(slider.hasAttribute('data-orca-prism-effort-enhanced'), false, 'slider itself must NEVER be effortRow');
+  assert.equal(submenu.hasAttribute('data-orca-prism-effort-shell'), false, 'whole picker submenu must NEVER be stamped as effort-shell');
+  assert.equal(submenu.hasAttribute('data-orca-prism-effort-wrap'), false, 'whole picker submenu must NEVER be stamped as effort-wrap');
+  assert.equal(slider.querySelectorAll('.ces-star__dot').length, 22);
+  assert.equal(effortLabel.getAttribute('data-orca-prism-native-hidden'), '1');
+
+  // Verify Low value color under Cyberpunk is bright crimson (#FF3B30), not dark surface #19071A
+  slider.setAttribute('aria-valuenow', '0');
+  slider.setAttribute('aria-valuetext', 'Low');
+  ctl.sync();
+  assert.equal(ctl.getDebugState().valueText, 'Low');
+  assert.notEqual(effortRow.querySelector('.ces-ag-effort-value').style.color.toLowerCase(), '#19071a');
+
+  // Verify XHigh update
+  slider.setAttribute('aria-valuenow', '3');
+  slider.setAttribute('aria-valuetext', 'XHigh');
+  ctl.sync();
+  assert.equal(ctl.getDebugState().valueText, 'XHigh');
+  assert.equal(ctl.getDebugState().isMax, true);
+
+  // Verify switching selected model to Claude Opus 5.5 via checkmark switches effort slider to Claude mode
+  modelRowGemini.setAttribute('aria-selected', 'false');
+  checkSvg.remove();
+  modelRowClaude.setAttribute('aria-selected', 'true');
+  modelRowClaude.appendChild(checkSvg);
+  ctl.sync();
+  assert.equal(ctl.getDebugState().theme, 'claude', 'selecting Claude Opus 5.5 inside submenu must switch to Claude dither mode');
+
+  // Verify Bloodborne theme refresh
+  activeThemeObj = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null }).theme;
+  ctl.refreshTheme(activeThemeObj);
+  assert.equal(ctl.getDebugState().sliderMounted, true);
+
+  // Verify CSS covers floating menus, pickers, Cyberpunk S1xS2, Bloodborne oxblood-bronze, and all 8 theme buttons
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+  for (const needle of [
+    '[data-slot="dropdown-menu-content"]',
+    '[data-slot="dropdown-menu-sub-content"]',
+    '[data-slot="context-menu-content"]',
+    '[data-slot="select-content"]',
+    '[data-variant="picker"]',
+    '[data-agent-launch-row]',
+    'backdrop-filter: blur(16px) saturate(1.3)',
+    '--op-btn-primary-bg',
+    'data-orca-prism-theme="cyberpunk-2077"',
+    'data-orca-prism-theme="bloodborne"',
+  ]) {
+    assert.ok(css.includes(needle), `orca-prism.css must contain ${needle}`);
+  }
+
+  // Verify clean teardown leaves ZERO residue
+  ctl.dispose();
+  assert.equal(submenu.hasAttribute('data-orca-prism-model-popover'), false);
+  assert.equal(effortRow.hasAttribute('data-orca-prism-effort-enhanced'), false);
+  assert.equal(effortLabel.hasAttribute('data-orca-prism-native-hidden'), false);
+  assert.equal(slider.querySelector('.ces-root'), null);
+  assert.equal(effortRow.querySelector('.ces-ag-effort-head'), null);
+});

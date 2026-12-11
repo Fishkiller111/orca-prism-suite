@@ -20,6 +20,7 @@
     off: 0,
     minimal: 0,
     low: 0,
+    default: 1,
     medium: 1,
     high: 2,
     xhigh: 3,
@@ -27,8 +28,20 @@
     max: 3,
   };
 
-  var EFFORT_WORD_RE = /^(off|minimal|low|medium|high|xhigh|extra(?:\s*high)?|max|关闭|极低|低|中|中等|高|极高|超高|最高)$/i;
-  var MODEL_KEYWORD_RE = /gemini|claude|sonnet|opus|haiku|gpt|codex|orchestrator|deepseek|grok|\bo[134]\b/i;
+  var EFFORT_WORD_RE = /^(off|minimal|low|medium|high|xhigh|extra(?:\s*high)?|max|default|关闭|极低|低|中|中等|高|极高|超高|最高|最大|默认)$/i;
+  var MODEL_KEYWORD_RE = /gemini|claude|sonnet|opus|haiku|gpt|codex|orchestrator|deepseek|grok|antigravity|\bo[134]\b/i;
+
+  var CONTAINER_SELECTORS = [
+    '[data-slot="dropdown-menu-sub-content"][data-variant="picker"]',
+    '[data-slot="dropdown-menu-sub-content"]',
+    '[data-variant="picker"]',
+    '[data-slot="popover-content"]',
+    '[data-slot="dropdown-menu-content"]',
+    '[role="menu"]',
+    '[role="dialog"]',
+  ];
+
+  var TIGHT_CONTAINER_SELECTOR = CONTAINER_SELECTORS.join(', ');
 
   function isZhLocale(doc, win, popoverEl) {
     var htmlLang = doc?.documentElement?.getAttribute?.('lang') || '';
@@ -44,10 +57,11 @@
     if (s === '关闭') return 'off';
     if (s === '极低') return 'minimal';
     if (s === '低') return 'low';
+    if (s === '默认') return 'default';
     if (s === '中' || s === '中等') return 'medium';
     if (s === '高') return 'high';
     if (s === '极高' || s === '超高' || s === 'extra high' || s === 'extrahigh') return 'xhigh';
-    if (s === '最高') return 'max';
+    if (s === '最高' || s === '最大') return 'max';
     return s;
   }
 
@@ -117,8 +131,10 @@
     var claudeCtx = null;
     var starNodes = [];
     var tickNodes = [];
+    var ticksWrapEl = null;
     var hiddenNativeEls = [];
     var sliderObserver = null;
+    var popoverObserver = null;
     var glowTimer = 0;
     var rafId = 0;
     var lastFrameAt = 0;
@@ -169,29 +185,103 @@
       return cfg.accentTone || 'follow';
     }
 
+    function hexLuminance(hex) {
+      var m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+      if (!m) return 1;
+      var n = parseInt(m[1], 16);
+      var r = ((n >> 16) & 255) / 255;
+      var g = ((n >> 8) & 255) / 255;
+      var b = (n & 255) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
     function getThemeEffortOverrides() {
       var th = cachedTheme || safe(getTheme) || null;
       if (!th || !th.effort || th.effort.useThemeColors !== true) return null;
+      var barStops = Array.isArray(th.effort.barStops) ? th.effort.barStops : null;
+      var c = th.colors || {};
+      var valueStops = barStops ? barStops.slice() : null;
+      // Preserve dark barStops[0] for capsule gradient while keeping effort value text legible on dark menus.
+      if (valueStops && hexLuminance(valueStops[0]) < 0.14) {
+        var cStops = [c.effort0, c.effort1, c.effort2, c.effort3].filter(function (x) {
+          return typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x.trim());
+        });
+        if (cStops.length >= 3) {
+          if (hexLuminance(cStops[0]) < 0.14 && cStops[1]) cStops[0] = cStops[1];
+          valueStops = cStops;
+        }
+      }
       return {
-        barStops: Array.isArray(th.effort.barStops) ? th.effort.barStops : null,
+        barStops: barStops,
+        valueStops: valueStops || barStops,
         starColor: typeof th.effort.starColor === 'string' ? th.effort.starColor : null,
       };
     }
 
+    function hasCheckmarkIndicator(row) {
+      if (!row || !row.querySelector) return false;
+      if (
+        row.querySelector(
+          'svg.lucide-check, svg[data-lucide="check"], [data-icon="check"], [data-checkmark], [data-state="checked"]'
+        )
+      ) {
+        return true;
+      }
+      var pathEl = row.querySelector('svg path, svg polyline');
+      if (pathEl) {
+        var d = pathEl.getAttribute('d') || pathEl.getAttribute('points') || '';
+        if (/^M\s*20\s+6\b|^20[\s,]+6\b/i.test(d.trim())) return true;
+      }
+      var spans = row.querySelectorAll('span');
+      for (var i = 0; i < spans.length; i += 1) {
+        var st = (spans[i].textContent || '').trim();
+        if (st === '✓' || st === '✔') return true;
+      }
+      return false;
+    }
+
     function readActiveModelName(popoverEl) {
-      // 1. Check active/checked model item inside open popover first (must match a real model keyword)
       if (popoverEl) {
+        // 1. Check active/checked model item inside open popover/submenu
         var selectedItems = popoverEl.querySelectorAll(
-          '[cmdk-item][aria-selected="true"], [cmdk-item][data-selected="true"], [aria-selected="true"], [aria-checked="true"], [data-selected="true"], [data-state="checked"]'
+          '[cmdk-item][aria-selected="true"], [cmdk-item][data-selected="true"], [aria-selected="true"], [aria-checked="true"], [data-selected="true"], [data-state="checked"], [aria-current="true"]'
         );
         for (var i = 0; i < selectedItems.length; i += 1) {
           var sel = selectedItems[i];
-          if (sel.closest('[data-option-id="effort"], [data-orca-prism-effort-enhanced="1"]')) continue;
-          var t = (sel.textContent || '').trim();
+          if (sel.closest('[data-option-id="effort"], [data-orca-prism-effort-enhanced="1"], [role="slider"]')) continue;
+          var t = (sel.getAttribute?.('data-model-name') || sel.textContent || '').trim();
           if (t && MODEL_KEYWORD_RE.test(t)) return t;
         }
+
+        // 2. Check picker rows marked via checkmark SVG / .bg-accent (AgentLaunchPickerMenu)
+        var rows = popoverEl.querySelectorAll('[role="menuitem"], [role="option"], [cmdk-item], button');
+        for (var r = 0; r < rows.length; r += 1) {
+          var row = rows[r];
+          if (row.closest('[data-option-id="effort"], [data-orca-prism-effort-enhanced="1"], [role="slider"]')) continue;
+          var rt = (row.getAttribute?.('data-model-name') || row.textContent || '').trim();
+          if (!rt || !MODEL_KEYWORD_RE.test(rt)) continue;
+          if (hasCheckmarkIndicator(row) || row.classList?.contains('bg-accent')) {
+            return rt;
+          }
+        }
+
+        // 3. Check search input placeholder / aria-label / expanded agent row before falling back to composer
+        var inputs = popoverEl.querySelectorAll('input[placeholder], input[aria-label]');
+        for (var inp = 0; inp < inputs.length; inp += 1) {
+          var ph = (inputs[inp].getAttribute('placeholder') || inputs[inp].getAttribute('aria-label') || '').trim();
+          if (ph && MODEL_KEYWORD_RE.test(ph)) return ph;
+        }
+        var popAria = (popoverEl.getAttribute('aria-label') || '').trim();
+        if (popAria && MODEL_KEYWORD_RE.test(popAria)) return popAria;
+
+        var openAgentRow =
+          doc.querySelector('[data-agent-launch-row][data-state="open"], [data-agent-launch-row][data-highlighted]') ||
+          doc.querySelector('[data-agent-launch-row] [aria-expanded="true"]');
+        var agentTxt = (openAgentRow?.textContent || openAgentRow?.getAttribute?.('aria-label') || '').trim();
+        if (agentTxt && MODEL_KEYWORD_RE.test(agentTxt)) return agentTxt;
       }
-      // 2. Fall back to composer model trigger button
+
+      // 4. Fall back to composer model trigger button
       var trigger =
         doc.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]') ||
         doc.querySelector('[data-composer-control="model"] button');
@@ -207,7 +297,16 @@
       var isMax = key === 'xhigh' || key === 'extra' || key === 'max';
       var isClaude = visuals.isClaudeModel(contextModelName || '');
       var thEff = getThemeEffortOverrides();
-      return visuals.valueColorFor(trimmed, rank, 4, isMax, false, isClaude, getActiveAccentTone(), thEff?.barStops || null);
+      return visuals.valueColorFor(
+        trimmed,
+        rank,
+        4,
+        isMax,
+        false,
+        isClaude,
+        getActiveAccentTone(),
+        thEff?.valueStops || thEff?.barStops || null
+      );
     }
 
     function syncEffortTinting() {
@@ -269,9 +368,19 @@
       }
     }
 
+    function reqFrame(fn) {
+      var rAF = win?.requestAnimationFrame || G.requestAnimationFrame;
+      return typeof rAF === 'function' ? rAF(fn) : 0;
+    }
+
+    function cancelFrame(id) {
+      var cAF = win?.cancelAnimationFrame || G.cancelAnimationFrame;
+      if (id && typeof cAF === 'function') cAF(id);
+    }
+
     function stopRaf() {
       if (rafId) {
-        cancelAnimationFrame(rafId);
+        cancelFrame(rafId);
         rafId = 0;
       }
       lastFrameAt = 0;
@@ -382,6 +491,21 @@
         }
       }
 
+      // Rebuild stop ticks if stopCount changed dynamically
+      if (ticksWrapEl && tickNodes.length !== metrics.stopCount) {
+        ticksWrapEl.textContent = '';
+        var rebuilt = [];
+        for (var rk = 0; rk < metrics.stopCount; rk += 1) {
+          var rTick = doc.createElement('span');
+          rTick.className = 'ces-tick';
+          var rspct = metrics.stopCount > 1 ? rk / (metrics.stopCount - 1) : 0;
+          rTick.style.left = visuals.knobOffsetOf(rspct, visuals.KNOB_RADIUS);
+          ticksWrapEl.appendChild(rTick);
+          rebuilt.push(rTick);
+        }
+        tickNodes = rebuilt;
+      }
+
       // Update stop ticks
       for (var t = 0; t < tickNodes.length; t += 1) {
         var tick = tickNodes[t];
@@ -425,7 +549,7 @@
         false,
         isClaude,
         getActiveAccentTone(),
-        thEff?.barStops || null
+        thEff?.valueStops || thEff?.barStops || null
       );
       valueEl.textContent = metrics.valueText;
       valueEl.style.color = color || '';
@@ -470,7 +594,7 @@
 
       var needContinue = !visuals.motionSettled(phys, motionCfg) || (isClaude && !isMotionReduced() && metrics.pct > 0.01);
       if (needContinue) {
-        rafId = requestAnimationFrame(stepLoop);
+        rafId = reqFrame(stepLoop);
       } else {
         lastFrameAt = 0;
       }
@@ -478,7 +602,7 @@
 
     function scheduleFrame() {
       if (destroyed || !activeSliderEl || !cesRootEl || doc.hidden) return;
-      if (!rafId) rafId = requestAnimationFrame(stepLoop);
+      if (!rafId) rafId = reqFrame(stepLoop);
     }
 
     function syncActiveSlider(isInitial) {
@@ -526,6 +650,11 @@
         safe(function () { sliderObserver.disconnect(); });
         sliderObserver = null;
       }
+      if (popoverObserver) {
+        safe(function () { popoverObserver.disconnect(); });
+        popoverObserver = null;
+      }
+      ticksWrapEl = null;
       if (headEl) {
         headEl.remove();
         headEl = null;
@@ -592,27 +721,35 @@
         effortRowEl.setAttribute('data-orca-prism-effort-enhanced', '1');
         effortRowEl.classList.add('ces-ag-effort-row');
 
-        // Expand real Orca switcher fixed-height h-[38px] container cleanly
-        var shellEl = effortRowEl.closest('[class*="h-[38px]"]');
-        if (!shellEl || !popoverEl.contains(shellEl) || shellEl === popoverEl) {
-          var borderShell = effortRowEl.closest('[class*="border-t"]');
-          if (borderShell && borderShell !== popoverEl && popoverEl.contains(borderShell)) {
-            shellEl = borderShell;
+        // Expand real Orca switcher fixed-height h-[38px] container cleanly without wrapping whole picker panels
+        var isDedicatedContainer = function (node) {
+          if (!node || node === popoverEl || !popoverEl.contains(node)) return false;
+          if (node.querySelector('[role="menuitem"], [role="option"], [cmdk-item], input, textarea, [contenteditable="true"]')) {
+            return false;
           }
+          return true;
+        };
+
+        var shellEl = effortRowEl.closest('[class*="h-[38px]"]');
+        if (!isDedicatedContainer(shellEl)) {
+          var borderShell = effortRowEl.closest('[class*="border-t"]');
+          shellEl = isDedicatedContainer(borderShell) ? borderShell : null;
         }
-        if (shellEl && shellEl !== popoverEl && popoverEl.contains(shellEl)) {
+        if (shellEl) {
           shellEl.setAttribute('data-orca-prism-effort-shell', '1');
           activeEffortShellEl = shellEl;
         }
 
-        // Handle sibling .grid.shrink-0 Fast/Ultracode chip spacer inside effortRowEl.parentElement
+        // Handle sibling .grid.shrink-0 Fast/Ultracode chip spacer inside dedicated effort wrapper
         var rowParent = effortRowEl.parentElement;
-        if (rowParent && rowParent !== popoverEl && popoverEl.contains(rowParent)) {
+        if (isDedicatedContainer(rowParent)) {
           var siblings = Array.from(rowParent.children);
+          var hasSpacer = false;
           for (var sb = 0; sb < siblings.length; sb += 1) {
             var sib = siblings[sb];
             if (sib === effortRowEl) continue;
             if (sib.classList && sib.classList.contains('grid') && sib.classList.contains('shrink-0')) {
+              hasSpacer = true;
               var chipHost = sib.lastElementChild || sib;
               var hasChips = Boolean(chipHost && chipHost.children && chipHost.children.length > 0 && (chipHost.textContent || '').trim().length > 0);
               if (!hasChips) {
@@ -621,8 +758,10 @@
               }
             }
           }
-          rowParent.setAttribute('data-orca-prism-effort-wrap', '1');
-          activeEffortWrapEl = rowParent;
+          if (effortRowEl.hasAttribute('data-option-id') || hasSpacer) {
+            rowParent.setAttribute('data-orca-prism-effort-wrap', '1');
+            activeEffortWrapEl = rowParent;
+          }
         }
 
         // Hide Orca's entire SKe `span.relative.grid` sizer+label wrapper so it doesn't reserve ~70px beside the slider
@@ -760,6 +899,7 @@
         claudeCtx = cCtx;
         starNodes = builtStars;
         tickNodes = builtTicks;
+        ticksWrapEl = ticksWrap;
       });
 
       // Observe React slider attribute updates (pointer drag, click, keyboard arrows)
@@ -773,63 +913,139 @@
           attributes: true,
           attributeFilter: ['aria-valuenow', 'aria-valuetext', 'aria-valuemin', 'aria-valuemax', 'data-dragging'],
         });
+
+        popoverObserver = new MutationObserver(function (records) {
+          if (destroyed) return;
+          var relevant = false;
+          for (var r = 0; r < records.length; r += 1) {
+            var tgt = records[r].target;
+            if (!tgt || tgt === sliderEl) continue;
+            if (tgt.closest && tgt.closest('[data-orca-prism-owned="1"]')) continue;
+            relevant = true;
+            break;
+          }
+          if (relevant) {
+            syncActiveSlider(false);
+            syncEffortTinting();
+          }
+        });
+        popoverObserver.observe(popoverEl, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['aria-selected', 'aria-checked', 'data-selected', 'data-state'],
+        });
       }
 
       syncActiveSlider(true);
       syncEffortTinting();
     }
 
+    function isEffortSliderCandidate(cand, requireMarker) {
+      if (!isSliderVisible(cand, win)) return false;
+      if (cand.getAttribute('aria-disabled') === 'true' || cand.hasAttribute('disabled')) return false;
+      var min = Number(cand.getAttribute('aria-valuemin'));
+      var max = Number(cand.getAttribute('aria-valuemax'));
+      if (Number.isFinite(min) && Number.isFinite(max) && max <= min) return false;
+      if (cand.closest('[data-option-id="effort"], [data-option-id]')) return true;
+      if (cand.querySelector('[data-effort-thumb], [data-effort-stop]')) return true;
+      if (requireMarker) return false;
+      var vt = (cand.getAttribute('aria-valuetext') || '').trim();
+      if (vt && EFFORT_WORD_RE.test(vt)) return true;
+      var al = (cand.getAttribute('aria-label') || '').trim();
+      if (al && /effort|thinking|reasoning|推理/i.test(al)) return true;
+      var pe = cand.parentElement;
+      if (pe) {
+        var spans = pe.querySelectorAll('span, label');
+        for (var i = 0; i < spans.length; i += 1) {
+          var sp = spans[i];
+          if (cand.contains(sp)) continue;
+          var st = (sp.textContent || '').trim();
+          if (st && (EFFORT_WORD_RE.test(st) || /effort|thinking|reasoning|推理/i.test(st))) return true;
+        }
+      }
+      return false;
+    }
+
+    function resolveEffortRow(popoverEl, slider) {
+      var optRow = slider.closest('[data-option-id]');
+      if (optRow && optRow !== slider && optRow !== popoverEl && popoverEl.contains(optRow)) {
+        return optRow;
+      }
+      var cur = slider.parentElement;
+      while (cur && cur !== popoverEl && popoverEl.contains(cur)) {
+        if (cur.querySelector('[role="menuitem"], [role="option"], [cmdk-item], input, textarea')) break;
+        var hasLabel = false;
+        var labels = cur.querySelectorAll('span, label');
+        for (var i = 0; i < labels.length; i += 1) {
+          var lb = labels[i];
+          if (slider.contains(lb) || lb.contains(slider)) continue;
+          var t = (lb.textContent || '').trim();
+          if (t && (EFFORT_WORD_RE.test(t) || /effort|thinking|reasoning|推理/i.test(t))) {
+            hasLabel = true;
+            break;
+          }
+        }
+        if (hasLabel) return cur;
+        cur = cur.parentElement;
+      }
+      if (
+        slider.parentElement &&
+        slider.parentElement !== popoverEl &&
+        popoverEl.contains(slider.parentElement) &&
+        !slider.parentElement.querySelector('[role="menuitem"], [role="option"], [cmdk-item], input, textarea')
+      ) {
+        return slider.parentElement;
+      }
+      return null;
+    }
+
     function findOpenEffortPopover() {
       var candidates = [];
       var seen = new Set();
-      var primaryPopovers = doc.querySelectorAll('[data-slot="popover-content"][data-state="open"]');
-      for (var i = 0; i < primaryPopovers.length; i += 1) {
-        seen.add(primaryPopovers[i]);
-        candidates.push(primaryPopovers[i]);
+      for (var cs = 0; cs < CONTAINER_SELECTORS.length; cs += 1) {
+        var list = doc.querySelectorAll(CONTAINER_SELECTORS[cs]);
+        for (var i = 0; i < list.length; i += 1) {
+          var el = list[i];
+          if (seen.has(el)) continue;
+          if (el.getAttribute('data-state') === 'closed') continue;
+          seen.add(el);
+          candidates.push(el);
+        }
       }
-      var dialogPopovers = doc.querySelectorAll('[role="dialog"][data-state="open"]');
-      for (var d = 0; d < dialogPopovers.length; d += 1) {
-        var dp = dialogPopovers[d];
-        if (seen.has(dp)) continue;
-        if (!dp.querySelector('[cmdk-root], [role="slider"]')) continue;
-        seen.add(dp);
-        candidates.push(dp);
-      }
-
-      var sliderSelectors = [
-        '[data-option-id="effort"] [role="slider"]',
-        '[data-option-id] [role="slider"]',
-        '[role="slider"]',
-      ];
 
       for (var c = 0; c < candidates.length; c += 1) {
         var p = candidates[c];
         if (p.getAttribute('data-orca-prism-context-popover') === '1') continue;
         if (!isElementVisible(p)) continue;
 
+        var allSliders = p.querySelectorAll('[role="slider"]');
         var slider = null;
-        for (var s = 0; s < sliderSelectors.length; s += 1) {
-          var matches = p.querySelectorAll(sliderSelectors[s]);
-          for (var m = 0; m < matches.length; m += 1) {
-            var cand = matches[m];
-            // Check visibility on [role="slider"] itself — NEVER on a `display: contents` wrapper (0x0 rect)!
-            if (!isSliderVisible(cand, win)) continue;
-            if (cand.getAttribute('aria-disabled') === 'true' || cand.hasAttribute('disabled')) continue;
-            var min = Number(cand.getAttribute('aria-valuemin'));
-            var max = Number(cand.getAttribute('aria-valuemax'));
-            if (Number.isFinite(min) && Number.isFinite(max) && max <= min) continue;
-            slider = cand;
-            break;
+        for (var pass = 0; pass < 2 && !slider; pass += 1) {
+          var requireMarker = pass === 0;
+          for (var m = 0; m < allSliders.length; m += 1) {
+            if (isEffortSliderCandidate(allSliders[m], requireMarker)) {
+              slider = allSliders[m];
+              break;
+            }
           }
-          if (slider) break;
         }
 
         if (!slider) continue;
 
-        var effortRow =
-          slider.closest('[data-option-id]') ||
-          slider.closest('.flex-1') ||
-          slider.parentElement;
+        var ownerPopover = slider.closest(TIGHT_CONTAINER_SELECTOR);
+        if (
+          ownerPopover &&
+          ownerPopover !== p &&
+          p.contains(ownerPopover) &&
+          ownerPopover.getAttribute('data-state') !== 'closed' &&
+          ownerPopover.getAttribute('data-orca-prism-context-popover') !== '1' &&
+          isElementVisible(ownerPopover)
+        ) {
+          p = ownerPopover;
+        }
+
+        var effortRow = resolveEffortRow(p, slider);
         if (!effortRow || !p.contains(effortRow)) continue;
 
         return { popover: p, effortRow: effortRow, slider: slider };

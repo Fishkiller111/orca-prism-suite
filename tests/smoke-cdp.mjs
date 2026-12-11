@@ -60,6 +60,8 @@ const SCREENSHOT_FX_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_FX_CYBERPUNK || '/t
 const SCREENSHOT_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_BLOODBORNE || '/tmp/orca-prism-smoke-bloodborne.png';
 const SCREENSHOT_BLOODBORNE_STACKED = process.env.ORCA_PRISM_SMOKE_BLOODBORNE_STACKED || '/tmp/orca-prism-smoke-bloodborne-stacked.png';
 const SCREENSHOT_FX_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_FX_BLOODBORNE || '/tmp/orca-prism-smoke-fx-bloodborne.png';
+const SCREENSHOT_AGENT_PICKER_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_AGENT_CYBERPUNK || '/tmp/agent-picker-cyberpunk-closeup.png';
+const SCREENSHOT_AGENT_PICKER_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_AGENT_BLOODBORNE || '/tmp/agent-picker-bloodborne-closeup.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -581,9 +583,122 @@ function buildOrcaFixtureHtml() {
       box-shadow: 0 18px 42px rgba(0,0,0,0.65);
       display: flex; flex-direction: column; gap: 4px;
     }
-    [data-slot="dropdown-menu-content"][data-state="closed"] {
+    [data-slot="dropdown-menu-content"][data-state="closed"],
+    [data-slot="dropdown-menu-sub-content"][data-state="closed"] {
       display: none !important;
     }
+    /* Faithful Orca + New Tab Menu & Agent Launch Submenu (Item 168) */
+    #tab-create-menu {
+      position: fixed; z-index: 62; width: 312px;
+      left: 286px; top: 44px; right: auto; bottom: auto;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      background: #171820; color: #f2f2f5; padding: 8px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.65);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .nt-search-box {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: #101118;
+    }
+    .nt-search-box input {
+      width: 100%; border: none; outline: none; background: transparent;
+      color: #f2f2f5; font-size: 12.5px;
+    }
+    .nt-toolbar-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 2px 4px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .nt-toolbar-left { display: flex; align-items: center; gap: 4px; }
+    .nt-icon-btn {
+      width: 28px; height: 26px; border-radius: 7px; border: 1px solid transparent;
+      background: transparent; color: #b8bcc8; font-size: 13px;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .nt-agent-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    .nt-agent-left { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+    .nt-agent-right { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #9a9ca9; }
+    .nt-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 2px 4px; }
+    .nt-menu-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 8px; font-size: 12.5px; color: #d0d3df; cursor: pointer;
+    }
+    #agent-launch-submenu {
+      position: fixed; z-index: 64; width: 416px;
+      left: 604px; top: 124px;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      background: #14151c; color: #f2f2f5; padding: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ap-search-wrap {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      border-radius: 9px; border: 1px solid rgba(255,255,255,0.12); background: #0e0f15;
+    }
+    .ap-search-wrap input {
+      flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+      color: #f2f2f5; font-size: 13px;
+    }
+    .ap-refresh-btn {
+      width: 24px; height: 24px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; color: #9a9ca9; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .ap-model-list { display: flex; flex-direction: column; gap: 2px; }
+    .ap-model-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer;
+      background: transparent; border: 1px solid transparent; color: #e2e4ee; text-align: left;
+    }
+    .ap-model-item[aria-selected="true"] { background: rgba(255,255,255,0.10); }
+    .ap-check-svg { width: 15px; height: 15px; color: #669df6; flex-shrink: 0; }
+    .ap-effort-row {
+      display: flex; align-items: center; gap: 10px; padding: 4px 4px;
+    }
+    .ap-native-label { font-size: 13px; color: #e2e4ee; min-width: 38px; }
+    #agent-effort-slider {
+      position: relative; flex: 1 1 0%; min-width: 0; height: 22px;
+      display: flex; align-items: center; cursor: pointer;
+    }
+    .ap-native-yellow-track {
+      position: relative; display: block; width: 100%; height: 16px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.25);
+    }
+    .ap-native-yellow-fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 66%; border-radius: 999px;
+      background: #facc15;
+    }
+    .ap-native-dot {
+      position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%;
+      background: rgba(0,0,0,0.55); transform: translate(-50%, -50%);
+    }
+    .ap-native-thumb-wrap { position: absolute; left: 66%; top: 50%; transform: translate(-50%, -50%); }
+    .ap-native-thumb-wrap [data-effort-thumb] {
+      display: block; width: 18px; height: 18px; border-radius: 50%;
+      background: #14151c; border: 2px solid #facc15;
+    }
+    .ap-prompt-box {
+      width: 100%; box-sizing: border-box; min-height: 46px; resize: none;
+      padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12);
+      background: #101118; color: #f2f2f5; font-size: 12.5px; font-family: inherit;
+    }
+    .ap-footer-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 2px;
+    }
+    .ap-btn {
+      height: 34px; border-radius: 8px; padding: 0 12px; font-size: 13px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: space-between; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); color: #eef1f7;
+    }
+    .ap-btn[data-variant="default"] {
+      background: #facc15; color: #09090b; border-color: #facc15; font-weight: 600;
+    }
+    .ap-btn-left { display: inline-flex; align-items: center; gap: 6px; }
+    .ap-btn-kbd { font-size: 11px; opacity: 0.72; }
     .ur-top {
       display: flex; align-items: center; justify-content: space-between;
       padding: 4px 10px 6px; font-size: 12px;
@@ -717,6 +832,7 @@ function buildOrcaFixtureHtml() {
             <div data-tab-group-strip-id="main">
               <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="true">Native Chat — Orca Prism</button>
               <button type="button" class="tab-pill" data-testid="sortable-tab" data-active="false">Terminal</button>
+              <button id="tab-create-btn" type="button" data-contextual-tour-target="tab-create-menu" data-slot="dropdown-menu-trigger" data-state="closed" aria-label="New tab" style="background:transparent;border:none;color:#9a9ca9;padding:3px 7px;border-radius:6px;cursor:pointer;font-size:15px;">+</button>
             </div>
             <div data-tab-group-body-id="main">
               <div class="tab-group-canvas">
@@ -968,6 +1084,72 @@ function buildOrcaFixtureHtml() {
     <div class="ur-footer-sep"></div>
     <div class="ur-footer-item" role="menuitem">查看用量明细与历史</div>
     <div class="ur-footer-item" role="menuitem">管理账号…</div>
+  </div>
+
+  <!-- Native Radix + New Tab Menu (Item 168) -->
+  <div id="tab-create-menu" data-slot="dropdown-menu-content" data-state="closed" role="menu">
+    <div class="nt-search-box">
+      <input id="tab-menu-search" type="text" placeholder="搜索打开的标签页、历史记录、文件、URL 和代..." />
+    </div>
+    <div class="nt-toolbar-row">
+      <div class="nt-toolbar-left">
+        <button id="nt-btn-term" type="button" class="nt-icon-btn" aria-label="Terminal">⌘</button>
+        <button id="nt-btn-web" type="button" class="nt-icon-btn" aria-label="Browser">🌐</button>
+        <button id="nt-btn-file" type="button" class="nt-icon-btn" aria-label="File">📄</button>
+        <button id="nt-btn-phone" type="button" class="nt-icon-btn" aria-label="Mobile">📱</button>
+      </div>
+      <button id="nt-btn-gear" type="button" class="nt-icon-btn" aria-label="Settings">⚙</button>
+    </div>
+    <div id="agent-launch-row" data-agent-launch-row="" data-state="open" data-highlighted="" class="nt-agent-row" role="menuitem" aria-expanded="true">
+      <span class="nt-agent-left"><span style="color:#38bdf8;">▲</span><span>Antigravity</span></span>
+      <span class="nt-agent-right"><span>⌘⌥T</span><span>›</span></span>
+    </div>
+    <div class="nt-sep" role="separator"></div>
+    <div class="nt-menu-item" role="menuitem"><span>⚙</span><span>代理设置...</span></div>
+  </div>
+
+  <!-- Native Radix Agent Launch Model Submenu (Item 168) -->
+  <div id="agent-launch-submenu" data-slot="dropdown-menu-sub-content" data-variant="picker" data-state="closed" role="menu" class="flex w-104 min-w-0 flex-col">
+    <div class="ap-search-wrap">
+      <span style="color:#8a8a98;font-size:13px;">⌕</span>
+      <input id="agent-model-search" type="text" placeholder="搜索 Antigravity 模型..." />
+      <button id="agent-model-refresh" type="button" class="ap-refresh-btn" aria-label="Refresh models">↻</button>
+    </div>
+    <div class="ap-model-list">
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Gemini 4 Neon" aria-selected="false"><span>Gemini 4 Neon</span></button>
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Gemini 4 Carbon" aria-selected="false"><span>Gemini 4 Carbon</span></button>
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Gemini 4 Hydrogen" aria-selected="true" data-selected="true">
+        <span>Gemini 4 Hydrogen</span>
+        <svg class="ap-check-svg lucide lucide-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Orchestrator (Neon)" aria-selected="false"><span>Orchestrator (Neon)</span></button>
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Orchestrator (Carbon)" aria-selected="false"><span>Orchestrator (Carbon)</span></button>
+      <button type="button" class="ap-model-item" role="menuitem" data-model-name="Claude Opus 5.5" aria-selected="false"><span>Claude Opus 5.5</span></button>
+    </div>
+    <div id="agent-effort-row" class="ap-effort-row">
+      <span id="agent-effort-label" class="ap-native-label">High</span>
+      <div id="agent-effort-slider" class="flex-1" role="slider" tabindex="0" aria-label="Reasoning effort" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-valuetext="High" data-dragging="false">
+        <span class="ap-native-yellow-track">
+          <span class="ap-native-yellow-fill"></span>
+          <span class="ap-native-dot" style="left:6%"></span>
+          <span class="ap-native-dot" style="left:35%"></span>
+          <span class="ap-native-dot" style="left:65%"></span>
+          <span class="ap-native-dot" style="left:94%"></span>
+          <span class="ap-native-thumb-wrap"><span data-effort-thumb=""></span></span>
+        </span>
+      </div>
+    </div>
+    <textarea id="agent-prompt-box" class="ap-prompt-box" placeholder="添加提示词（可选）：/ 选择技能，@ 选择文件"></textarea>
+    <div class="ap-footer-grid">
+      <button id="agent-launch-terminal-btn" type="button" class="ap-btn" data-slot="button" data-variant="outline">
+        <span class="ap-btn-left"><span>▣</span><span>启动终端</span></span>
+        <span class="ap-btn-kbd">⌘↵</span>
+      </button>
+      <button id="agent-launch-chat-btn" type="button" class="ap-btn" data-slot="button" data-variant="default" aria-label="启动聊天">
+        <span class="ap-btn-left"><span>💬</span><span>启动聊天</span></span>
+        <span class="ap-btn-kbd">↵</span>
+      </button>
+    </div>
   </div>
 
   <!-- Native Radix Context Popover Portal -->
@@ -1324,6 +1506,56 @@ function buildOrcaFixtureHtml() {
           modelPop.setAttribute('data-state', 'closed');
           modelBtn.setAttribute('aria-expanded', 'false');
         }
+      });
+
+      // Wire + New Tab Menu & Agent Launch Submenu toggle & interactions
+      var tabCreateBtn = document.getElementById('tab-create-btn');
+      var tabCreateMenu = document.getElementById('tab-create-menu');
+      var agentSubmenu = document.getElementById('agent-launch-submenu');
+      var agentSlider = document.getElementById('agent-effort-slider');
+
+      window.__setAgentPickerOpen = function (open) {
+        var st = open ? 'open' : 'closed';
+        tabCreateMenu.setAttribute('data-state', st);
+        agentSubmenu.setAttribute('data-state', st);
+        tabCreateBtn.setAttribute('data-state', st);
+        tabCreateBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          ctxPop.setAttribute('data-state', 'closed');
+          modelPop.setAttribute('data-state', 'closed');
+          usageMenu.setAttribute('data-state', 'closed');
+        }
+      };
+
+      tabCreateBtn.addEventListener('click', function () {
+        var isOpen = tabCreateMenu.getAttribute('data-state') === 'open';
+        window.__setAgentPickerOpen(!isOpen);
+      });
+
+      agentSlider.addEventListener('keydown', function (ev) {
+        var cur = Number(agentSlider.getAttribute('aria-valuenow')) || 0;
+        var next = cur;
+        if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') next = Math.min(3, cur + 1);
+        else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') next = Math.max(0, cur - 1);
+        if (next !== cur) {
+          ev.preventDefault();
+          agentSlider.setAttribute('aria-valuenow', String(next));
+          agentSlider.setAttribute('aria-valuetext', effLabels[next]);
+          document.getElementById('agent-effort-label').textContent = effLabels[next];
+        }
+      });
+
+      agentSubmenu.querySelectorAll('.ap-model-item').forEach(function (item) {
+        item.addEventListener('click', function () {
+          var existingChk = agentSubmenu.querySelector('.ap-check-svg');
+          agentSubmenu.querySelectorAll('.ap-model-item').forEach(function (it) {
+            it.setAttribute('aria-selected', 'false');
+            it.removeAttribute('data-selected');
+          });
+          item.setAttribute('aria-selected', 'true');
+          item.setAttribute('data-selected', 'true');
+          if (existingChk) item.appendChild(existingChk);
+        });
       });
     })();
   </script>
@@ -4641,6 +4873,167 @@ async function main() {
     await monitorSession.evaluate(`(() => {
       document.documentElement.setAttribute('data-ag-cs-perf-mode', 'balanced');
     })()`);
+
+    // 7b. Verify + New Tab Menu & Agent Launch Submenu (Item 168) across Obsidian, Cyberpunk 2077 & Bloodborne + 2x Close-Ups
+    await monitorSession.evaluate(`(() => {
+      window.__orcaPrism.applyTheme('obsidian');
+      window.__setAgentPickerOpen(true);
+    })()`);
+    await sleep(320);
+
+    const agentSubObsidian = await monitorSession.evaluate(`(() => {
+      const menu = document.getElementById('tab-create-menu');
+      const sub = document.getElementById('agent-launch-submenu');
+      const row = document.getElementById('agent-effort-row');
+      const sl = document.getElementById('agent-effort-slider');
+      const overlay = sl?.querySelector('.orca-ces-overlay');
+      const valEl = row?.querySelector('.ces-ag-effort-value');
+      return {
+        menuHasModelAttr: menu?.hasAttribute('data-orca-prism-model-popover'),
+        subModelAttr: sub?.getAttribute('data-orca-prism-model-popover'),
+        rowEnhanced: row?.getAttribute('data-orca-prism-effort-enhanced'),
+        slEnhanced: sl?.hasAttribute('data-orca-prism-effort-enhanced'),
+        subNotShell: !sub?.hasAttribute('data-orca-prism-effort-shell'),
+        subNotWrap: !sub?.hasAttribute('data-orca-prism-effort-wrap'),
+        overlayPointerEvents: overlay ? getComputedStyle(overlay).pointerEvents : '',
+        theme: overlay?.getAttribute('data-theme'),
+        starCount: sl?.querySelectorAll('.ces-star').length || 0,
+        valText: valEl?.textContent || '',
+        slRect: sl ? { w: Math.round(sl.getBoundingClientRect().width), h: Math.round(sl.getBoundingClientRect().height) } : null,
+      };
+    })()`);
+    console.log('[smoke] Agent Launch Submenu (Obsidian):', JSON.stringify(agentSubObsidian));
+    assert.equal(agentSubObsidian.menuHasModelAttr, false, 'outer + New Tab Menu must not get model-popover attr');
+    assert.equal(agentSubObsidian.subModelAttr, '1', 'Agent Launch Submenu must be enhanced');
+    assert.equal(agentSubObsidian.rowEnhanced, '1', 'submenu effortRow must be enhanced');
+    assert.equal(agentSubObsidian.slEnhanced, false, 'slider itself must not become effortRow');
+    assert.equal(agentSubObsidian.subNotShell, true);
+    assert.equal(agentSubObsidian.subNotWrap, true);
+    assert.equal(agentSubObsidian.overlayPointerEvents, 'none', 'Radix safety: .orca-ces-overlay must keep pointer-events: none');
+    assert.equal(agentSubObsidian.theme, 'codex', 'Gemini 4 Hydrogen must render starry codex mode');
+    assert.equal(agentSubObsidian.starCount, 22);
+    assert.equal(agentSubObsidian.valText, 'High');
+    assert.ok(agentSubObsidian.slRect && agentSubObsidian.slRect.w >= 300 && agentSubObsidian.slRect.h >= 28, `Unexpected submenu slider rect: ${JSON.stringify(agentSubObsidian.slRect)}`);
+
+    // Verify ArrowRight -> XHigh, ArrowLeft -> High, and Claude Opus 5.5 -> Claude mode inside submenu
+    await monitorSession.evaluate(`(() => {
+      const sl = document.getElementById('agent-effort-slider');
+      sl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    })()`);
+    await sleep(160);
+    const agentAfterKey = await monitorSession.evaluate(`({
+      valText: document.querySelector('#agent-effort-row .ces-ag-effort-value')?.textContent || '',
+      isMax: document.getElementById('agent-effort-row')?.getAttribute('data-ces-max'),
+    })`);
+    assert.equal(agentAfterKey.valText, 'XHigh');
+    assert.equal(agentAfterKey.isMax, 'true');
+
+    await monitorSession.evaluate(`(() => {
+      const sl = document.getElementById('agent-effort-slider');
+      sl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      document.querySelector('#agent-launch-submenu .ap-model-item[data-model-name="Claude Opus 5.5"]')?.click();
+    })()`);
+    await sleep(200);
+    const agentClaude = await monitorSession.evaluate(`({
+      theme: document.querySelector('#agent-effort-slider .orca-ces-overlay')?.getAttribute('data-theme'),
+      valText: document.querySelector('#agent-effort-row .ces-ag-effort-value')?.textContent || '',
+    })`);
+    assert.equal(agentClaude.theme, 'claude', 'clicking Claude Opus 5.5 inside submenu must switch effort slider to claude mode');
+    assert.equal(agentClaude.valText, 'High');
+
+    // Restore Gemini 4 Hydrogen (High) for themed Cyberpunk & Bloodborne visual captures
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#agent-launch-submenu .ap-model-item[data-model-name="Gemini 4 Hydrogen"]')?.click();
+    })()`);
+    await sleep(180);
+
+    const agentPickerThemes = [
+      { id: 'cyberpunk-2077', shotPath: SCREENSHOT_AGENT_PICKER_CYBERPUNK, expectedCheckRgb: 'rgb(252, 238, 10)', expectedChatFg: 'rgb(7, 6, 13)' },
+      { id: 'bloodborne', shotPath: SCREENSHOT_AGENT_PICKER_BLOODBORNE, expectedCheckRgb: 'rgb(196, 164, 112)', expectedChatFg: 'rgb(255, 249, 240)' },
+    ];
+
+    for (const pt of agentPickerThemes) {
+      await monitorSession.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(pt.id)})`);
+      await sleep(320);
+
+      const probe = await monitorSession.evaluate(`(() => {
+        const menu = document.getElementById('tab-create-menu');
+        const sub = document.getElementById('agent-launch-submenu');
+        const selRow = sub?.querySelector('.ap-model-item[aria-selected="true"]');
+        const chk = selRow?.querySelector('.ap-check-svg');
+        const searchWrap = sub?.querySelector('.ap-search-wrap');
+        const promptBox = document.getElementById('agent-prompt-box');
+        const termBtn = document.getElementById('agent-launch-terminal-btn');
+        const chatBtn = document.getElementById('agent-launch-chat-btn');
+        const valEl = document.querySelector('#agent-effort-row .ces-ag-effort-value');
+        const mr = menu?.getBoundingClientRect();
+        const sr = sub?.getBoundingClientRect();
+        return {
+          themeId: document.documentElement.getAttribute('data-orca-prism-theme'),
+          menuShadow: menu ? getComputedStyle(menu).boxShadow : '',
+          menuBackdrop: menu ? getComputedStyle(menu).backdropFilter : '',
+          subShadow: sub ? getComputedStyle(sub).boxShadow : '',
+          subBgImage: sub ? getComputedStyle(sub).backgroundImage : '',
+          selRowBg: selRow ? getComputedStyle(selRow).backgroundColor : '',
+          selRowBorder: selRow ? getComputedStyle(selRow).borderColor : '',
+          chkColor: chk ? getComputedStyle(chk).color : '',
+          searchBg: searchWrap ? getComputedStyle(searchWrap).backgroundColor : '',
+          searchInnerBorder: getComputedStyle(document.getElementById('agent-model-search')).borderTopWidth,
+          promptBg: promptBox ? getComputedStyle(promptBox).backgroundColor : '',
+          termColor: termBtn ? getComputedStyle(termBtn).color : '',
+          chatBgImage: chatBtn ? getComputedStyle(chatBtn).backgroundImage : '',
+          chatColor: chatBtn ? getComputedStyle(chatBtn).color : '',
+          effortValColor: valEl ? getComputedStyle(valEl).color : '',
+          clip: mr && sr ? {
+            x: Math.max(0, Math.floor(Math.min(mr.left, sr.left) - 24)),
+            y: Math.max(0, Math.floor(Math.min(mr.top, sr.top) - 28)),
+            width: Math.ceil(Math.max(mr.right, sr.right) - Math.min(mr.left, sr.left) + 48),
+            height: Math.ceil(Math.max(mr.bottom, sr.bottom) - Math.min(mr.top, sr.top) + 48),
+          } : null,
+        };
+      })()`);
+      console.log(`[smoke] Agent Picker (${pt.id}):`, JSON.stringify({
+        chkColor: probe.chkColor,
+        chatColor: probe.chatColor,
+        effortValColor: probe.effortValColor,
+        selRowBg: probe.selRowBg,
+        menuBackdrop: probe.menuBackdrop,
+      }));
+
+      assert.equal(probe.themeId, pt.id);
+      assert.ok(probe.menuBackdrop.includes('blur('), `${pt.id} menu must have frosted backdropFilter, got ${probe.menuBackdrop}`);
+      assert.ok(probe.subBgImage.includes('radial-gradient'), `${pt.id} submenu must have themed gradient glass wash`);
+      assert.equal(probe.chkColor, pt.expectedCheckRgb, `${pt.id} checkmark SVG must match theme color`);
+      assert.equal(probe.searchInnerBorder, '0px', `${pt.id} inner search input must not render nested double border`);
+      assert.equal(probe.chatColor, pt.expectedChatFg, `${pt.id} Launch Chat button text must have WCAG AA+ theme foreground`);
+      assert.ok(probe.chatBgImage.includes('linear-gradient'), `${pt.id} Launch Chat button must have themed gradient`);
+
+      if (pt.id === 'cyberpunk-2077') {
+        assert.ok(probe.subShadow.includes('252, 238, 10') && probe.subShadow.includes('255, 31, 125'), 'cyberpunk submenu must render S1xS2 interlaced border glow');
+      } else if (pt.id === 'bloodborne') {
+        assert.ok(probe.subShadow.includes('196, 164, 112') || probe.subShadow.includes('230, 203, 160'), 'bloodborne submenu must render oxidized bronze rim bevel');
+      }
+
+      assert.ok(probe.clip && probe.clip.width > 500 && probe.clip.height > 400);
+      const closeupShot = await monitorSession.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { ...probe.clip, scale: 2 },
+      }, 8000);
+      fs.writeFileSync(pt.shotPath, Buffer.from(closeupShot.data, 'base64'));
+      console.log(`[smoke] Saved 2x Agent Picker close-up to ${pt.shotPath}`);
+    }
+
+    // Close + New Tab Menu & Submenu and verify clean effort slider unmount
+    await monitorSession.evaluate(`window.__setAgentPickerOpen(false)`);
+    await sleep(160);
+    const afterClosePicker = await monitorSession.evaluate(`({
+      enhancedCount: document.querySelectorAll('[data-orca-prism-effort-enhanced]').length,
+      overlayCount: document.querySelectorAll('.orca-ces-overlay').length,
+      modelPopAttrCount: document.querySelectorAll('[data-orca-prism-model-popover]').length,
+    })`);
+    assert.equal(afterClosePicker.enhancedCount, 0);
+    assert.equal(afterClosePicker.overlayCount, 0);
+    assert.equal(afterClosePicker.modelPopAttrCount, 0);
 
     // Re-open Settings right before remove() to verify zero-residue teardown even while #orca-prism-settings-themes is mounted
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);

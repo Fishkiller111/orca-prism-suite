@@ -1228,10 +1228,16 @@ html[data-orca-prism="on"] .native-chat-composer-card:focus-within {
   box-shadow: var(--op-specular-strong), 0 0 0 1px color-mix(in srgb, var(--op-accent, #669DF6) 18%, transparent), 0 18px 44px -10px rgba(0, 0, 0, 0.84) !important;
 }
 
-/* Floating dialogs, popovers, toasts */
+/* Floating dialogs, popovers, dropdown menus, submenus, pickers, toasts */
 html[data-orca-prism="on"] [role="dialog"],
 html[data-orca-prism="on"] [data-radix-popper-content-wrapper] > *,
 html[data-orca-prism="on"] [data-slot="popover-content"],
+html[data-orca-prism="on"] [data-slot="dropdown-menu-content"],
+html[data-orca-prism="on"] [data-slot="dropdown-menu-sub-content"],
+html[data-orca-prism="on"] [data-slot="context-menu-content"],
+html[data-orca-prism="on"] [data-slot="context-menu-sub-content"],
+html[data-orca-prism="on"] [data-slot="select-content"],
+html[data-orca-prism="on"] [data-variant="picker"],
 html[data-orca-prism="on"] [data-toast-card] {
   background-color: var(--op-popover, rgba(19, 20, 26, 0.82)) !important;
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055), transparent 42%) !important;
@@ -1244,6 +1250,12 @@ html[data-orca-prism="on"][data-orca-prism-glass="on"] :is(
   [role="dialog"],
   [data-radix-popper-content-wrapper] > *,
   [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
   [data-toast-card],
   [data-right-sidebar-panel-card],
   [data-worktree-card-surface][data-worktree-card-active="true"],
@@ -3969,80 +3981,605 @@ html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile[data-active="1"
   100% { transform: none; opacity: 1; }
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] {
-  background-color: var(--op-popover, rgba(13, 15, 22, 0.96)) !important;
+/* Floating Menus, Agent Launch Submenus, Popovers & Pickers (All 8 Themes) */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) {
+  background-color: var(--op-popover, rgba(13, 15, 22, 0.94)) !important;
   background-image:
-    radial-gradient(115% 58% at 50% 0%, color-mix(in srgb, var(--op-accent-2, #7c3aed) 13%, transparent), transparent 58%),
+    radial-gradient(115% 58% at 50% 0%, color-mix(in srgb, var(--op-accent, #669DF6) 11%, transparent), transparent 58%),
+    radial-gradient(95% 54% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #9B72CB) 9%, transparent), transparent 62%),
     linear-gradient(180deg, var(--op-popover, rgba(18, 20, 30, 0.94)), var(--op-popover-deep, rgba(11, 13, 20, 0.97))) !important;
-  border: 1px solid var(--op-hairline-strong, rgba(220, 230, 255, 0.13)) !important;
+  border: 1px solid color-mix(in srgb, var(--op-accent-border, var(--op-hairline-strong)) 68%, var(--op-hairline-strong, rgba(220, 230, 255, 0.14))) !important;
   box-shadow:
-    0 26px 64px -14px rgba(0, 0, 0, 0.88),
+    0 24px 60px -14px rgba(0, 0, 0, 0.88),
     0 6px 20px -4px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(235, 243, 255, 0.14) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.45) !important;
-  backdrop-filter: blur(22px) saturate(1.45) !important;
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #669DF6) 16%, rgba(235, 243, 255, 0.14)) !important;
   border-radius: 14px !important;
   color: var(--op-text, #eef1f7) !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-input-wrapper] {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  background: rgba(255, 255, 255, 0.015) !important;
-  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+html[data-orca-prism="on"][data-orca-prism-glass="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) {
+  -webkit-backdrop-filter: blur(16px) saturate(1.3) !important;
+  backdrop-filter: blur(16px) saturate(1.3) !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-input-wrapper]:focus-within {
-  border-bottom-color: color-mix(in srgb, var(--op-accent-2, #8b5cf6) 40%, transparent) !important;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #8b5cf6) 28%, transparent) !important;
+/* Flagship APEX Cyberpunk 2077: S1 Yellow-Cyan (TL) <-> S2 Neon Magenta-Crimson (BR) diagonal interlaced optics */
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) {
+  background-color: rgba(11, 9, 20, 0.95) !important;
+  background-image:
+    radial-gradient(66% 62% at 0% 0%, rgba(252, 238, 10, 0.12) 0%, rgba(0, 240, 255, 0.11) 42%, transparent 74%),
+    radial-gradient(68% 64% at 100% 100%, rgba(255, 31, 125, 0.16) 0%, rgba(255, 59, 48, 0.10) 40%, rgba(107, 24, 138, 0.12) 66%, transparent 84%),
+    linear-gradient(135deg, rgba(0, 240, 255, 0.05) 0%, rgba(13, 10, 23, 0.93) 48%, rgba(25, 7, 26, 0.97) 100%) !important;
+  border-color: rgba(146, 74, 212, 0.56) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(252, 238, 10, 0.56),
+    inset 2px 0 0 0 rgba(0, 240, 255, 0.52),
+    inset 0 -1px 0 rgba(255, 31, 125, 0.52),
+    inset -2px 0 0 0 rgba(255, 59, 48, 0.48),
+    inset 16px 14px 32px -22px rgba(0, 240, 255, 0.34),
+    inset -16px -14px 32px -22px rgba(255, 31, 125, 0.38),
+    0 24px 58px -12px rgba(0, 0, 0, 0.92),
+    0 0 22px -6px rgba(0, 240, 255, 0.24),
+    0 0 24px -6px rgba(255, 31, 125, 0.26) !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-input] {
-  color: #eef1f7 !important;
+/* Flagship APEX Bloodborne: Forged wrought-iron slate + oxidized antique-bronze rim + dark-oxblood inner vignette */
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) {
+  background-color: rgba(13, 12, 18, 0.96) !important;
+  background-image:
+    radial-gradient(96% 52% at 50% 0%, rgba(196, 164, 112, 0.11) 0%, rgba(200, 211, 230, 0.04) 44%, transparent 72%),
+    radial-gradient(92% 58% at 50% 100%, rgba(127, 18, 29, 0.22) 0%, rgba(62, 10, 16, 0.14) 46%, transparent 78%),
+    linear-gradient(180deg, rgba(22, 19, 27, 0.96) 0%, rgba(13, 12, 18, 0.96) 55%, rgba(18, 8, 12, 0.98) 100%) !important;
+  border-color: rgba(196, 164, 112, 0.44) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(230, 203, 160, 0.34),
+    inset 0 -1px 0 rgba(184, 29, 43, 0.42),
+    inset 0 0 24px -8px rgba(127, 18, 29, 0.48),
+    inset 0 0 0 1px rgba(70, 61, 54, 0.42),
+    0 24px 58px -12px rgba(0, 0, 0, 0.94),
+    0 0 20px -6px rgba(184, 29, 43, 0.26) !important;
+}
+
+/* Search inputs & optional prompt editor boxes inside floating menus & pickers */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [cmdk-input-wrapper],
+  div:has(> input[type="text"], > input[type="search"], > input:not([type])),
+  div:has(> textarea, > [contenteditable="true"]):is([class*="border"], [class*="rounded"])
+) {
+  background-color: color-mix(in srgb, var(--op-well, rgba(7, 9, 14, 0.92)) 84%, var(--op-bg-3, #141418) 16%) !important;
+  border-color: color-mix(in srgb, var(--op-accent-border, var(--op-hairline-strong)) 42%, var(--op-hairline-strong, rgba(255, 255, 255, 0.14))) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.03) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [cmdk-input-wrapper],
+  div:has(> input[type="text"], > input[type="search"], > input:not([type])),
+  div:has(> textarea, > [contenteditable="true"]):is([class*="border"], [class*="rounded"])
+):focus-within {
+  border-color: var(--op-accent-border, var(--op-accent, #669DF6)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--op-accent, #669DF6) 40%, transparent),
+    0 0 14px -4px var(--op-accent-glow, rgba(102, 157, 246, 0.42)),
+    inset 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(input, textarea, [contenteditable="true"]) {
+  color: var(--op-text, #eef1f7) !important;
+  caret-color: var(--op-accent, #669DF6) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(input, textarea)::placeholder {
+  color: var(--op-text-muted, rgba(148, 160, 182, 0.72)) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(textarea, [contenteditable="true"]):not(:is([class*="border"], [class*="rounded"]) > *) {
+  background-color: color-mix(in srgb, var(--op-well, rgba(7, 9, 14, 0.92)) 84%, var(--op-bg-3, #141418) 16%) !important;
+  border: 1px solid color-mix(in srgb, var(--op-accent-border, var(--op-hairline-strong)) 42%, var(--op-hairline-strong, rgba(255, 255, 255, 0.14))) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(textarea, [contenteditable="true"]):not(:is([class*="border"], [class*="rounded"]) > *):focus {
+  outline: none !important;
+  border-color: var(--op-accent-border, var(--op-accent, #669DF6)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--op-accent, #669DF6) 40%, transparent),
+    0 0 14px -4px var(--op-accent-glow, rgba(102, 157, 246, 0.42)) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+) :is([cmdk-input], div:has(> input) > input) {
+  color: var(--op-text, #eef1f7) !important;
   background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-input]::placeholder {
-  color: rgba(148, 160, 182, 0.6) !important;
-}
-
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-list]::-webkit-scrollbar,
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] ::-webkit-scrollbar {
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+) ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-list]::-webkit-scrollbar-track,
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] ::-webkit-scrollbar-track {
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+) ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-list]::-webkit-scrollbar-thumb,
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+) ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--op-accent, rgba(255, 255, 255, 0.2)) 26%, rgba(255, 255, 255, 0.16));
   border-radius: 999px;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] [cmdk-list]::-webkit-scrollbar-thumb:hover,
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+) ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--op-accent, rgba(255, 255, 255, 0.35)) 42%, rgba(255, 255, 255, 0.24));
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] :is([role="option"], [role="menuitem"], [cmdk-item]) {
+/* Separators inside floating menus & pickers */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"]
+) :is([role="separator"], [data-slot="dropdown-menu-separator"], [data-slot="context-menu-separator"]) {
+  background-color: var(--op-hairline, rgba(255, 255, 255, 0.09)) !important;
+}
+
+/* Highlighted, hovered, and selected menu & picker rows (replaces flat gray bg-accent across all 8 themes) */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [cmdk-item],
+  [data-agent-launch-row]
+):not([data-orca-prism-usage-card="1"]):not([data-orca-prism-usage-footer-item="1"]):not([data-orca-prism-effort-enhanced="1"]) {
   border-radius: 8px !important;
-  transition: background-color 140ms ease, box-shadow 140ms ease !important;
+  border: 1px solid transparent !important;
+  color: var(--op-text, #eef1f7) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] :is([role="option"], [role="menuitem"], [cmdk-item]):hover,
-html[data-orca-prism="on"] [data-orca-prism-model-popover="1"] :is([role="option"], [role="menuitem"], [cmdk-item]):is([aria-selected="true"], [data-selected="true"]) {
-  background: rgba(255, 255, 255, 0.065) !important;
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [cmdk-item],
+  [data-agent-launch-row]
+):not([data-orca-prism-usage-card="1"]):not([data-orca-prism-usage-footer-item="1"]):not([data-orca-prism-effort-enhanced="1"]):is(
+  :hover,
+  [data-highlighted],
+  [data-state="open"]
+) {
+  background-color: color-mix(in srgb, var(--op-accent, #669DF6) 13%, var(--op-glass-hover, rgba(255, 255, 255, 0.06))) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--op-accent, #669DF6) 16%, transparent) 0%, color-mix(in srgb, var(--op-accent-2, #9B72CB) 9%, transparent) 100%) !important;
+  border-color: color-mix(in srgb, var(--op-accent-border, var(--op-accent)) 54%, transparent) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 2px 0 0 color-mix(in srgb, var(--op-accent, #669DF6) 72%, transparent) !important;
+  color: var(--op-text-strong, #ffffff) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [cmdk-item],
+  [data-agent-launch-row]
+):not([data-orca-prism-usage-card="1"]):not([data-orca-prism-usage-footer-item="1"]):not([data-orca-prism-effort-enhanced="1"]):is(
+  [aria-selected="true"],
+  [data-selected="true"],
+  [aria-checked="true"],
+  [data-state="checked"],
+  [aria-current="true"],
+  .bg-accent
+) {
+  background-color: color-mix(in srgb, var(--op-accent, #669DF6) 18%, var(--op-bg-3, rgba(24, 28, 40, 0.72))) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--op-accent, #669DF6) 22%, transparent) 0%, color-mix(in srgb, var(--op-accent-2, #9B72CB) 12%, transparent) 68%, transparent 100%) !important;
+  border-color: color-mix(in srgb, var(--op-accent-border, var(--op-accent)) 76%, transparent) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 3px 0 0 var(--op-accent, #669DF6),
+    0 2px 10px -4px color-mix(in srgb, var(--op-accent-glow, var(--op-accent)) 45%, transparent) !important;
+  color: var(--op-text-strong, #ffffff) !important;
+}
+
+/* Flagship APEX row highlights: Cyberpunk S1<->S2 & Bloodborne oxblood-bronze */
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [cmdk-item],
+  [data-agent-launch-row]
+):not([data-orca-prism-usage-card="1"]):not([data-orca-prism-effort-enhanced="1"]):is(
+  :hover,
+  [data-highlighted],
+  [data-state="open"],
+  [aria-selected="true"],
+  [data-selected="true"],
+  [aria-checked="true"],
+  [data-state="checked"],
+  .bg-accent
+) {
+  background-color: rgba(24, 14, 38, 0.86) !important;
+  background-image: linear-gradient(90deg, rgba(0, 240, 255, 0.16) 0%, rgba(107, 24, 138, 0.18) 54%, rgba(255, 31, 125, 0.15) 100%) !important;
+  border-color: rgba(0, 240, 255, 0.46) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(252, 238, 10, 0.28),
+    inset 3px 0 0 #00F0FF,
+    inset -1px 0 0 rgba(255, 31, 125, 0.44),
+    0 2px 12px -4px rgba(0, 240, 255, 0.28) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [cmdk-item],
+  [data-agent-launch-row]
+):not([data-orca-prism-usage-card="1"]):not([data-orca-prism-effort-enhanced="1"]):is(
+  :hover,
+  [data-highlighted],
+  [data-state="open"],
+  [aria-selected="true"],
+  [data-selected="true"],
+  [aria-checked="true"],
+  [data-state="checked"],
+  .bg-accent
+) {
+  background-color: rgba(34, 16, 22, 0.86) !important;
+  background-image: linear-gradient(90deg, rgba(184, 29, 43, 0.24) 0%, rgba(196, 164, 112, 0.12) 64%, transparent 100%) !important;
+  border-color: rgba(196, 164, 112, 0.46) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(230, 203, 160, 0.22),
+    inset 3px 0 0 #B81D2B,
+    0 2px 12px -4px rgba(184, 29, 43, 0.34) !important;
+  color: #FFF9F0 !important;
+}
+
+/* Theme-colored checkmark SVG & check indicator (replaces generic blue checkmark across all 8 themes) */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [aria-selected="true"],
+  [data-selected="true"],
+  [aria-checked="true"],
+  [data-state="checked"],
+  [aria-current="true"],
+  .bg-accent
+) :is(
+  svg.lucide-check,
+  svg[data-lucide="check"],
+  [data-icon="check"],
+  [data-slot$="item-indicator"] svg,
+  [data-checkmark],
+  [data-checkmark] svg,
+  > svg:last-of-type,
+  > span:last-child > svg:only-child
+) {
+  color: var(--op-accent, #669DF6) !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--op-accent-glow, var(--op-accent)) 60%, transparent));
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"],
+  [data-variant="picker"],
+  [data-orca-prism-model-popover="1"]
+):not([data-orca-prism-context-popover="1"]) :is(
+  [aria-selected="true"],
+  [data-selected="true"],
+  [aria-checked="true"],
+  [data-state="checked"],
+  [aria-current="true"],
+  .bg-accent
+) :is(
+  svg.lucide-check,
+  svg[data-lucide="check"],
+  [data-icon="check"],
+  [data-slot$="item-indicator"] svg,
+  [data-checkmark],
+  [data-checkmark] svg,
+  > svg:last-of-type,
+  > span:last-child > svg:only-child
+) {
+  color: #C4A470 !important;
+  filter: drop-shadow(0 0 6px rgba(196, 164, 112, 0.52));
+}
+
+/* Toolbar icon buttons & outline buttons inside floating menus / pickers */
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-variant="picker"]
+) button:not([role="menuitem"]):not([role="option"]):not([data-variant="default"]):not([data-launch-chat]) {
+  background-color: color-mix(in srgb, var(--op-bg-3, #141418) 76%, transparent) !important;
+  border-color: color-mix(in srgb, var(--op-accent-border, var(--op-hairline-strong)) 44%, var(--op-hairline-strong, rgba(255, 255, 255, 0.14))) !important;
+  color: var(--op-text, #eef1f7) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-variant="picker"]
+) button:not([role="menuitem"]):not([role="option"]):not([data-variant="default"]):not([data-launch-chat]):active {
+  transform: scale(0.982);
+}
+
+/* Primary Launch Chat button tokens across all 8 themes (WCAG AA+ contrast guaranteed) */
+html[data-orca-prism="on"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #2563EB 0%, #4F46E5 56%, #7C3AED 100%);
+  --op-btn-primary-fg: #F8FAFC;
+  --op-btn-primary-border: rgba(130, 178, 255, 0.62);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px -5px rgba(66, 133, 244, 0.56);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="vampire"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #BE123C 0%, #9F1239 54%, #7E22CE 100%);
+  --op-btn-primary-fg: #FFF5F8;
+  --op-btn-primary-border: rgba(251, 113, 133, 0.64);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(255, 228, 236, 0.26), 0 6px 18px -5px rgba(225, 29, 72, 0.58);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="ember"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #B91C1C 0%, #C2410C 58%, #9A3412 100%);
+  --op-btn-primary-fg: #FFF9F5;
+  --op-btn-primary-border: rgba(255, 133, 51, 0.66);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(255, 214, 170, 0.28), 0 6px 18px -5px rgba(255, 84, 28, 0.56);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="sakura-noir"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #9D174D 0%, #BE185D 52%, #7E22CE 100%);
+  --op-btn-primary-fg: #FFF5FA;
+  --op-btn-primary-border: rgba(249, 168, 212, 0.62);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(255, 232, 246, 0.28), 0 6px 18px -5px rgba(244, 114, 182, 0.50);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyber-jade"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #0F766E 0%, #0D9488 52%, #0369A1 100%);
+  --op-btn-primary-fg: #ECFDF9;
+  --op-btn-primary-border: rgba(94, 234, 212, 0.62);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(204, 251, 241, 0.28), 0 6px 18px -5px rgba(45, 212, 191, 0.52);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #F8E4A8 0%, #E8C468 55%, #C99F42 100%);
+  --op-btn-primary-fg: #0A090D;
+  --op-btn-primary-border: rgba(248, 228, 168, 0.86);
+  --op-btn-primary-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.58), 0 6px 18px -4px rgba(232, 196, 104, 0.52);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #FCEE0A 0%, #F5DC00 66%, #00F0FF 155%);
+  --op-btn-primary-fg: #07060D;
+  --op-btn-primary-border: rgba(0, 240, 255, 0.72);
+  --op-btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1.5px 0 rgba(255, 31, 125, 0.76),
+    0 0 18px -4px rgba(252, 238, 10, 0.58),
+    0 4px 14px -4px rgba(255, 31, 125, 0.36);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] {
+  --op-btn-primary-bg: linear-gradient(135deg, #9F1622 0%, #B81D2B 52%, #6E1019 100%);
+  --op-btn-primary-fg: #FFF9F0;
+  --op-btn-primary-border: rgba(196, 164, 112, 0.72);
+  --op-btn-primary-shadow:
+    inset 0 1px 0 rgba(230, 203, 160, 0.42),
+    inset 0 0 0 1px rgba(196, 164, 112, 0.24),
+    0 6px 18px -4px rgba(184, 29, 43, 0.58);
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-variant="picker"],
+  [data-slot="popover-content"]
+) :is(button[data-variant="default"], button[aria-label*="Launch chat" i], button[aria-label*="启动聊天"], button[data-launch-chat]) {
+  background-color: transparent !important;
+  background-image: var(--op-btn-primary-bg) !important;
+  color: var(--op-btn-primary-fg) !important;
+  border: 1px solid var(--op-btn-primary-border) !important;
+  box-shadow: var(--op-btn-primary-shadow) !important;
+  font-weight: 600 !important;
 }
 
 html[data-orca-prism="on"] [data-orca-prism-effort-shell="1"] {
   height: auto !important;
   min-height: 70px !important;
   padding: 6px 10px 8px !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-top: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.09)) !important;
   overflow: visible !important;
 }
 
@@ -4061,13 +4598,21 @@ html[data-orca-prism="on"] [data-orca-prism-effort-wrap="1"] {
   row-gap: 6px !important;
 }
 
+html[data-orca-prism="on"] [data-orca-prism-effort-wrap="1"] > [data-orca-prism-effort-enhanced="1"] {
+  flex: 1 1 100% !important;
+}
+
 html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] {
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
-  flex: 1 1 100% !important;
+  flex: 0 0 auto !important;
   width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
   min-width: 0 !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
   gap: 8px !important;
   padding: 6px 6px 8px !important;
   border-radius: 10px !important;
@@ -4076,12 +4621,12 @@ html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] {
 
 html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] > :not(.ces-ag-effort-head):not([data-orca-prism-native-hidden="1"]) {
   width: 100% !important;
-  flex: 1 1 auto !important;
+  flex: 0 0 auto !important;
   min-width: 0 !important;
 }
 
 html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"]:hover {
-  background: rgba(128, 128, 145, 0.07) !important;
+  background: color-mix(in srgb, var(--op-accent, rgba(128, 128, 145, 0.5)) 6%, rgba(128, 128, 145, 0.05)) !important;
 }
 
 html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"][data-ces-max="true"] {
@@ -4102,7 +4647,7 @@ html[data-orca-prism="on"] .ces-ag-effort-head {
 }
 
 html[data-orca-prism="on"] .ces-ag-effort-title {
-  color: rgba(242, 242, 245, 0.92);
+  color: var(--op-text, rgba(242, 242, 245, 0.92));
   font-weight: 500;
 }
 
@@ -4167,6 +4712,10 @@ html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"]
   user-select: none !important;
 }
 
+html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] > [role="slider"] {
+  flex: 0 0 30px !important;
+}
+
 html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"] > :not(.orca-ces-overlay) {
   opacity: 0 !important;
   pointer-events: none !important;
@@ -4196,6 +4745,21 @@ html[data-orca-prism="on"] .ces-root[data-energy="1"] .ces-track {
     0 0 calc(var(--ces-energy, 0) * 18px) color-mix(in srgb, var(--op-effort-1, #9333ea) 52%, transparent),
     inset 0 1px 2px rgba(0, 0, 0, 0.48),
     inset 0 0 0 1px color-mix(in srgb, var(--op-effort-3, #c084fc) 24%, transparent);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] .ces-root[data-energy="1"] .ces-track {
+  box-shadow:
+    0 0 calc(var(--ces-energy, 0) * 16px) rgba(0, 240, 255, 0.42),
+    0 0 calc(var(--ces-energy, 0) * 20px) rgba(255, 31, 125, 0.34),
+    inset 0 1px 0 rgba(252, 238, 10, 0.32),
+    inset 0 -1px 0 rgba(255, 31, 125, 0.36);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] .ces-root[data-energy="1"] .ces-track {
+  box-shadow:
+    0 0 calc(var(--ces-energy, 0) * 16px) rgba(184, 29, 43, 0.48),
+    inset 0 1px 0 rgba(196, 164, 112, 0.32),
+    inset 0 -1px 0 rgba(127, 18, 29, 0.44);
 }
 
 html[data-orca-prism="on"] .ces-root[data-energy="0"] .ces-star,
@@ -4305,9 +4869,9 @@ html[data-orca-prism="on"] .ces-knob {
   border-radius: 50%;
   background: #ffffff;
   box-shadow:
-    0 0 12px rgba(192, 132, 252, 0.45),
+    0 0 12px color-mix(in srgb, var(--op-effort-3, #c084fc) 55%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.45),
-    0 0 0 0.5px rgba(255, 255, 255, 0.25);
+    0 0 0 0.5px rgba(255, 255, 255, 0.28);
   pointer-events: none;
 }
 
@@ -5660,6 +6224,10 @@ html[data-orca-prism="on"] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5699,6 +6267,10 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5758,6 +6330,10 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5776,6 +6352,45 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   [data-orca-prism-usage-refresh]
 ):not([data-warn="1"]):not([data-warn="2"]):not([data-orca-ctx-warn="1"]):not([data-orca-ctx-warn="2"]):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]):is(:hover, [data-orca-fx-hover="1"]) {
   border-color: var(--op-fx-hover-border) !important;
+}
+
+/* Primary Launch Chat button preserves theme gradient beneath pointer-sheen hover & press optics */
+html[data-orca-prism="on"][data-orca-prism-fx] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-variant="picker"],
+  [data-slot="popover-content"]
+) :is(
+  button[data-variant="default"],
+  button[aria-label*="Launch chat" i],
+  button[aria-label*="启动聊天"],
+  button[data-launch-chat]
+):not(:disabled):not([aria-disabled="true"]):is(:hover, [data-orca-fx-hover="1"]) {
+  background-image:
+    radial-gradient(
+      var(--op-fx-spot-radius, 125px) circle at var(--orca-mx, 50%) var(--orca-my, 50%),
+      rgba(255, 255, 255, 0.24) 0%,
+      var(--op-fx-spot-1) 36%,
+      transparent 78%
+    ),
+    var(--op-btn-primary-bg) !important;
+  border-color: var(--op-fx-hover-border, var(--op-btn-primary-border)) !important;
+  box-shadow: var(--op-btn-primary-shadow), var(--op-fx-hover-shadow) !important;
+}
+
+html[data-orca-prism="on"] :is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-variant="picker"],
+  [data-slot="popover-content"]
+) :is(
+  button[data-variant="default"],
+  button[aria-label*="Launch chat" i],
+  button[aria-label*="启动聊天"],
+  button[data-launch-chat]
+):not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.982);
+  filter: brightness(0.95);
 }
 
 /* Safe light-beam sweep layer (never touches ctx-styled::after, pace::after, or popover triggers) */
@@ -5843,6 +6458,10 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5892,6 +6511,10 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5940,6 +6563,10 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -5986,6 +6613,10 @@ html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -6029,6 +6660,10 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   .sidebar-toggle,
   [data-settings-sidebar] button,
   [data-composer-control] button,
+  [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+  [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+  [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
   [role="tab"],
   [role="radio"],
   button.orca-pb-quota,
@@ -6063,6 +6698,10 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
     .sidebar-toggle,
     [data-settings-sidebar] button,
     [data-composer-control] button,
+    [data-slot="dropdown-menu-content"] button:not([role="menuitem"]):not([role="option"]),
+    [data-slot="dropdown-menu-sub-content"] button:not([role="menuitem"]):not([role="option"]),
+    [data-variant="picker"] button:not([role="menuitem"]):not([role="option"]),
+    [data-slot="popover-content"] button:not([role="menuitem"]):not([role="option"]),
     [role="tab"],
     [role="radio"],
     button.orca-pb-quota,
