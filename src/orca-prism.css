@@ -312,6 +312,10 @@ html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface {
   backdrop-filter: blur(12px) saturate(135%);
 }
 
+html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] [data-native-chat-root] .bg-chat-user-surface {
+  box-shadow: inset 0 1px 0 rgba(248, 228, 168, 0.28), 0 8px 24px -10px rgba(0, 0, 0, 0.78) !important;
+}
+
 html[data-orca-prism="on"] [data-shell-card] {
   border-color: var(--op-hairline) !important;
   box-shadow: var(--op-specular) !important;
@@ -3981,6 +3985,24 @@ html[data-orca-prism="on"][data-orca-prism-fx="cyber-scan"] {
   --op-fx-active-anim: orca-fx-jade-sonar 3.0s ease-out infinite;
 }
 
+html[data-orca-prism="on"][data-orca-prism-fx="aurum-gild"] {
+  --op-fx-spot-radius: 132px;
+  --op-fx-spot-0: rgba(248, 228, 168, 0.26);
+  --op-fx-spot-1: rgba(232, 196, 104, 0.24);
+  --op-fx-spot-2: rgba(184, 144, 56, 0.14);
+  --op-fx-hover-wash: linear-gradient(145deg, rgba(248, 228, 168, 0.08) 0%, rgba(184, 144, 56, 0.04) 48%, rgba(10, 9, 13, 0.14) 100%);
+  --op-fx-hover-border: rgba(232, 196, 104, 0.58);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(232, 196, 104, 0.44), inset 0 1px 0 rgba(248, 228, 168, 0.46), inset 0 -1px 0 rgba(184, 144, 56, 0.28), 0 6px 18px -6px rgba(232, 196, 104, 0.44);
+  --op-fx-hover-lift: translateY(-0.5px);
+  --op-fx-beam-bg: linear-gradient(122deg, transparent 22%, rgba(184, 144, 56, 0.16) 40%, rgba(248, 228, 168, 0.34) 50%, rgba(232, 196, 104, 0.22) 58%, transparent 76%);
+  --op-fx-beam-size: 240% 100%;
+  --op-fx-beam-anim: orca-fx-aurum-sheen 600ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: linear-gradient(138deg, rgba(232, 196, 104, 0.22) 0%, rgba(184, 144, 56, 0.14) 50%, rgba(18, 16, 22, 0.72) 100%);
+  --op-fx-active-border: rgba(248, 228, 168, 0.68);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(232, 196, 104, 0.56), inset 0 0 0 2px rgba(184, 144, 56, 0.24), inset 0 1px 0 rgba(248, 228, 168, 0.62), 0 0 18px -4px rgba(232, 196, 104, 0.48), 0 6px 18px -8px rgba(0, 0, 0, 0.78);
+  --op-fx-active-anim: orca-fx-aurum-vault 3.4s ease-in-out infinite;
+}
+
 @keyframes orca-fx-prism-sweep {
   0% { opacity: 0; background-position: -140% 0%; }
   20% { opacity: 0.95; }
@@ -4067,6 +4089,22 @@ html[data-orca-prism="on"][data-orca-prism-fx="cyber-scan"] {
   }
   45% {
     box-shadow: inset 0 0 0 1px rgba(167, 243, 208, 0.64), inset 2px 0 0 rgba(167, 243, 208, 0.90), inset 0 1px 0 rgba(204, 251, 241, 0.52), 0 0 22px -2px rgba(45, 212, 191, 0.62), 0 0 10px -2px rgba(56, 189, 248, 0.38);
+  }
+}
+
+@keyframes orca-fx-aurum-sheen {
+  0% { opacity: 0; background-position: -140% 0%; }
+  20% { opacity: 0.96; }
+  82% { opacity: 0.74; }
+  100% { opacity: 0; background-position: 185% 0%; }
+}
+
+@keyframes orca-fx-aurum-vault {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(232, 196, 104, 0.54), inset 0 0 0 2px rgba(184, 144, 56, 0.22), inset 0 1px 0 rgba(248, 228, 168, 0.58), 0 0 16px -4px rgba(232, 196, 104, 0.44), 0 6px 18px -8px rgba(0, 0, 0, 0.78);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgba(248, 228, 168, 0.72), inset 0 0 0 2px rgba(232, 196, 104, 0.34), inset 0 1px 0 rgba(255, 253, 246, 0.74), 0 0 24px -3px rgba(232, 196, 104, 0.64), 0 8px 22px -6px rgba(184, 144, 56, 0.38);
   }
 }
 

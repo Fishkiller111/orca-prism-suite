@@ -191,12 +191,13 @@ Orca Prism — macOS 快速使用指南 / Quick Start Guide
      方法 B：在终端执行：xattr -cr "/Applications/Orca Prism.app"
 
 3. 切换主题、吉祥物与图标 / Themes, Mascots & Dock Icon
-   - 在 Orca 内打开 Settings → 外观 (Appearance) 即可实时无闪切换 5 套内置暗黑主题：
+   - 在 Orca 内打开 Settings → 外观 (Appearance) 即可实时无闪切换 6 套内置暗黑主题：
      * 黑曜棱镜 (obsidian)
      * 暗夜吸血鬼 (vampire)
      * 余烬暖珀 (ember)
      * 樱夜灵狐 (sakura-noir)
      * 翡翠深海 (cyber-jade)
+     * 黑金纪元 (aurum-sovereign)
    - 点击「设为 Orca 图标...」/ "Set as Orca Icon..." 按钮可复制当前主题 PNG 图标路径并打开 Orca 原生自定义图标选择器（⌘⇧G 粘贴路径即可更新 Orca Dock 图标）。
 
 4. 自定义主题与卸载 / Custom Themes & Uninstall

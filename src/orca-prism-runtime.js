@@ -82,6 +82,7 @@
     'forge-ember',
     'sakura-shimmer',
     'cyber-scan',
+    'aurum-gild',
   ]);
   const DEFAULT_INTERACTION_FX = 'prism-refraction';
 

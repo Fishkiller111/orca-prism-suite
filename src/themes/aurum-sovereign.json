@@ -1,0 +1,523 @@
+{
+  "schemaVersion": 1,
+  "id": "aurum-sovereign",
+  "name": "黑金纪元",
+  "nameEn": "Aurum Sovereign",
+  "description": "Black-gold sci-fi luxury carbon glass with 24K champagne-gold optics and dual sovereign mech companions.",
+  "mode": "dark",
+  "interactionFx": "aurum-gild",
+  "appIcon": "assets/icons/aurum-sovereign.png",
+  "appIconThumb": "assets/icons/aurum-sovereign-thumb.png",
+  "previewSwatches": ["#E8C468", "#F8E4A8", "#B89038", "#D4AF37"],
+  "colors": {
+    "bg0": "#050507",
+    "bg1": "#0A090D",
+    "bg2": "#121016",
+    "bg3": "#18151D",
+    "bg4": "#211D27",
+    "glass": "rgba(15, 13, 19, 0.82)",
+    "glassHover": "rgba(26, 22, 31, 0.82)",
+    "sidebar": "rgba(7, 6, 10, 0.82)",
+    "panel": "rgba(18, 16, 22, 0.78)",
+    "popover": "rgba(15, 13, 19, 0.95)",
+    "popoverDeep": "rgba(9, 8, 12, 0.97)",
+    "well": "rgba(6, 5, 8, 0.94)",
+    "statusBg0": "rgba(12, 11, 16, 0.92)",
+    "statusBg1": "rgba(7, 6, 10, 0.96)",
+    "hairline": "rgba(232, 196, 104, 0.14)",
+    "hairlineStrong": "rgba(232, 196, 104, 0.28)",
+    "text": "#F6F1E4",
+    "textStrong": "#FFFDF6",
+    "textMuted": "#BFB398",
+    "accent": "#E8C468",
+    "accent2": "#B89038",
+    "accentGlow": "rgba(232, 196, 104, 0.44)",
+    "accentBorder": "rgba(232, 196, 104, 0.36)",
+    "accentSoft": "rgba(232, 196, 104, 0.14)",
+    "backdropRadial": "rgba(184, 144, 56, 0.20)",
+    "rippleInk": "#8D826C",
+    "rippleWave": "#F8E4A8",
+    "clickPrimary": "#E8C468",
+    "clickSecondary": "#F8E4A8",
+    "tok0": "#F8E4A8",
+    "tok1": "#E8C468",
+    "tok2": "#B89038",
+    "vial0": "#1E1608",
+    "vial1": "#7A5C1E",
+    "vial2": "#C99F42",
+    "vial3": "#F8E4A8",
+    "effort0": "#B89038",
+    "effort1": "#E8C468",
+    "effort2": "#7A5C1E",
+    "effort3": "#F8E4A8",
+    "hudBg0": "rgba(14, 12, 18, 0.96)",
+    "hudBg1": "rgba(18, 16, 22, 0.95)",
+    "hudBg2": "rgba(8, 7, 11, 0.98)",
+    "hudCloud0": "rgba(232, 196, 104, 0.22)",
+    "hudCloud1": "rgba(248, 228, 168, 0.16)",
+    "hudCloud2": "rgba(184, 144, 56, 0.18)",
+    "hudStar": "rgba(255, 249, 230, 1)",
+    "hudStarHalo": "rgba(232, 196, 104, 1)"
+  },
+  "spectrum": {
+    "stops": ["#E8C468", "#F8E4A8", "#B89038", "#D4AF37"],
+    "horizon": ["#1B1408", "#8C6924", "#E8C468", "#F8E4A8"],
+    "rimStops": [
+      [0, "rgba(255,250,235,.96)"],
+      [0.24, "#F8E4A8"],
+      [0.52, "#E8C468"],
+      [0.76, "#D4AF37"],
+      [0.92, "#B89038"],
+      [1, "rgba(184,144,56,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#1E1608", "#7A5C1E", "#C99F42", "#F8E4A8"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#B89038", "#E8C468", "#7A5C1E", "#F8E4A8"],
+    "starColor": "#F8E4A8"
+  },
+  "mascot": {
+    "mode": "pixel-custom",
+    "species": [
+      {
+        "id": "aurum-tycoon",
+        "name": "曜金大亨猫",
+        "px": 3,
+        "fps": 4,
+        "palette": {
+          "k": "#0d0c11",
+          "c": "#1a1822",
+          "s": "#2e2938",
+          "b": "#b89038",
+          "g": "#e8c468",
+          "h": "#f8e4a8",
+          "w": "#fffdf6",
+          "d": "#6e5623"
+        },
+        "frames": {
+          "idle": [
+            [
+              "....h..hh..h....",
+              "....gbbggbbg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcggggggggggck.",
+              ".kchhggggggbbck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              "..kcckbbbbkcck.h",
+              "...kckkkkkkck.g.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ],
+            [
+              "....h..hh..h....",
+              "....ghgbbghg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcggggggggggck.",
+              ".kcbbgghhggggck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              "..kcckbbbbkcckg.",
+              "...kckkkkkkck.h.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ]
+          ],
+          "blink": [
+            [
+              "....h..hh..h....",
+              "....gbbggbbg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcddddddddddck.",
+              ".kcbbggggggbbck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              "..kcckbbbbkcck.h",
+              "...kckkkkkkck.g.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ]
+          ],
+          "walk": [
+            [
+              "....h..hh..h....",
+              "....gbbggbbg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcggggggggggck.",
+              ".kchhggggggbbck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              "..kcckbbbbkcck.h",
+              "...kckkkkkkck.g.",
+              "...kckkkkkkckg..",
+              "...kk.......kk.."
+            ],
+            [
+              "................",
+              "....h..hh..h....",
+              "....gbbggbbg....",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcggggggggggck.",
+              ".kcbbgghhggggck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcckg.",
+              "..kcckbbbbkcckh.",
+              "...kckkkkkkckg..",
+              "...kckkkkkkck...",
+              ".....kk..kk....."
+            ]
+          ],
+          "typing": [
+            [
+              "....h..hh..h..h.",
+              "....ghgbbghg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kchhwwggggggck.",
+              ".kcgggggghhbbck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              ".gkcckbbbbkcck.h",
+              "...kckkkkkkck.g.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ],
+            [
+              ".h..h..hh..h....",
+              "....gbbggbbg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcggggggwwhhck.",
+              ".kchhggggggbbck.",
+              "..kkccgbbgcckk..",
+              "..kcckbggbkcck..",
+              "..kcckbbbbkcckg.",
+              "...kckkkkkkck.h.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ]
+          ],
+          "working": [
+            [
+              ".w..h..hh..h..h.",
+              "....ghgwwghg....",
+              "................",
+              "..kk........kk..",
+              "..kgkkkkkkkkbk..",
+              ".kckcccccccckck.",
+              ".kcwwhhggggggck.",
+              ".kcgggghhwwbbck.",
+              "..kkccghhgcckk..",
+              "..kcckgwwgkcck..",
+              "..kcckbbbbkcck.w",
+              "...kckkkkkkck.h.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ],
+            [
+              ".h..h..hh..h..w.",
+              "....gwwghghg....",
+              "................",
+              "..kk........kk..",
+              "..kbkkkkkkkkgk..",
+              ".kckcccccccckck.",
+              ".kcgggggghhwwck.",
+              ".kcwwhhggggbbck.",
+              "..kkccghhgcckk..",
+              "..kcckgwwgkcck..",
+              "..kcckbbbbkcckw.",
+              "...kckkkkkkck.h.",
+              "...kckkkkkkckg..",
+              "....kk....kk...."
+            ]
+          ],
+          "sleep": [
+            [
+              ".............h..",
+              "................",
+              "....b..bb..b....",
+              "....dbbggbbd....",
+              "..kk........kk..",
+              "..kdkkkkkkkkdk..",
+              ".kckcccccccckck.",
+              ".kcddddddddddck.",
+              ".kcddddddddddck.",
+              "..kkccdbbdcckk..",
+              "..kcckbddbkcck..",
+              "..kcckbbbbkcck..",
+              "...kckkkkkkck...",
+              "....kk....kk...."
+            ],
+            [
+              "..............h.",
+              "............g...",
+              "....b..bb..b....",
+              "....dbbggbbd....",
+              "..kk........kk..",
+              "..kdkkkkkkkkdk..",
+              ".kckcccccccckck.",
+              ".kcddddddddddck.",
+              ".kcddddddddddck.",
+              "..kkccdbbdcckk..",
+              "..kcckbddbkcck..",
+              "..kcckbbbbkcck..",
+              "...kckkkkkkck...",
+              "....kk....kk...."
+            ]
+          ],
+          "poke": [
+            [
+              ".w..h..hh..h..w.",
+              "....gwwhhwwg....",
+              "..g..........g..",
+              "..kk........kk..",
+              "..kgkkkkkkkkgk..",
+              ".kckcccccccckck.",
+              ".kchhwwgghhwwck.",
+              ".kchhgggggghhck.",
+              "..kkccghhgcckk..",
+              "..kcckghhgkcckh.",
+              "..kcckbbbbkcckg.",
+              "...kckkkkkkckg..",
+              "...kckkkkkkck...",
+              "...kk......kk..."
+            ]
+          ]
+        }
+      },
+      {
+        "id": "aurum-drone",
+        "name": "黑金星浮艇",
+        "px": 3,
+        "fps": 5,
+        "palette": {
+          "k": "#0b0a0f",
+          "c": "#1a1823",
+          "s": "#332e40",
+          "b": "#b89038",
+          "g": "#e8c468",
+          "h": "#f8e4a8",
+          "w": "#fffdf6",
+          "d": "#5c481c"
+        },
+        "frames": {
+          "idle": [
+            [
+              ".......h........",
+              "......kggk......",
+              ".....kcscck.....",
+              "....kcchhcck....",
+              "..bbkckwwkckbb..",
+              "ghh.kckggkck.hhg",
+              ".bbggggggggggbb.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......kggk......",
+              ".......hh.......",
+              "................"
+            ],
+            [
+              "................",
+              ".......h........",
+              "......kggk......",
+              ".....kcscck.....",
+              "....kcchhcck....",
+              "..bbkckwwkckbb..",
+              "ggh.kckggkck.hgg",
+              ".bbgggghhggggbb.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......kggk......",
+              ".......gg......."
+            ]
+          ],
+          "blink": [
+            [
+              ".......g........",
+              "......kbbk......",
+              ".....kcscck.....",
+              "....kcccccck....",
+              "..bbkckddkckbb..",
+              "gbb.kckddkck.bbg",
+              ".bbggggggggggbb.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......kbbk......",
+              ".......gg.......",
+              "................"
+            ]
+          ],
+          "walk": [
+            [
+              ".......h........",
+              "......kggk......",
+              ".....kcscck.....",
+              "....kcchhcck....",
+              "..bbkckwwkckbb..",
+              "ghh.kckggkck.hhg",
+              ".bbggggggggggbb.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......kggk......",
+              "......g..g......",
+              "................"
+            ],
+            [
+              "................",
+              ".......h........",
+              "......kggk......",
+              ".....kcscck.....",
+              "....kcchhcck....",
+              "..bbkckwwkckbb..",
+              "hhg.kckggkck.ghh",
+              ".bbgghggggghgbb.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......kggk......",
+              ".......hh......."
+            ]
+          ],
+          "typing": [
+            [
+              "..h....w........",
+              "......khhk......",
+              ".....kcscck.....",
+              "....kccwwcck....",
+              "..bbkckhhkckbb..",
+              "hhg.kckggkck.ghh",
+              ".ggghhhhhhhhggg.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......khhk......",
+              ".......ww.......",
+              "................"
+            ],
+            [
+              ".......w....h...",
+              "......khhk......",
+              ".....kcscck.....",
+              "....kcchhcck....",
+              "..bbkckwwkckbb..",
+              "ghh.kckhhkck.hhg",
+              ".gggghhhhhhgggg.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......khhk......",
+              ".......hh.......",
+              "................"
+            ]
+          ],
+          "working": [
+            [
+              ".w.....w.....h..",
+              "......kwwk......",
+              ".....kcscck.....",
+              "....kccwwcck....",
+              ".hbbkckwwkckbbh.",
+              "whh.kckhhkck.hhw",
+              ".gghhhhhhhhhhgg.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......khhk......",
+              "......hwwh......",
+              ".......gg......."
+            ],
+            [
+              "..h....w.....w..",
+              "......kwwk......",
+              ".....kcscck.....",
+              "....kccwwcck....",
+              ".gbbkckhhkckbbg.",
+              "hhw.kckwwkck.whh",
+              ".ghhhwwwwwwhhhg.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......khhk......",
+              ".......ww.......",
+              "......g..g......"
+            ]
+          ],
+          "sleep": [
+            [
+              ".............g..",
+              "................",
+              ".......d........",
+              "......kddk......",
+              ".....kcscck.....",
+              "....kccddcck....",
+              "..ddkckddkckdd..",
+              "dbb.kckddkck.bbd",
+              ".ddbbbbbbbbbbdd.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kdbbk......",
+              "................"
+            ],
+            [
+              "..............g.",
+              "................",
+              ".......d........",
+              "......kddk......",
+              ".....kcscck.....",
+              "....kccddcck....",
+              "..ddkckddkckdd..",
+              "dbb.kckddkck.bbd",
+              ".ddbbbbbbbbbbdd.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kdbbk......",
+              "................"
+            ]
+          ],
+          "poke": [
+            [
+              ".w.....w.....w..",
+              "..h...kwwk...h..",
+              ".....kcscck.....",
+              "....kccwwcck....",
+              ".hggkckwwkckggh.",
+              "whh.kckhhkck.hhw",
+              ".gghhwwwwwwhhgg.",
+              "...kkcsccsckk...",
+              "....kcccccck....",
+              ".....kcscck.....",
+              "......khhk......",
+              "......hwwh......",
+              ".......hh......."
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

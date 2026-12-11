@@ -42,9 +42,9 @@
 
 ---
 
-## 5 Built-in Dark Themes
+## 6 Built-in Dark Themes
 
-All 5 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
+All 6 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
 
 | Theme ID | Name | Accent Palette | Mascot &amp; Tier | Exclusive Button FX Signature |
 | :--- | :--- | :--- | :--- | :--- |
@@ -53,6 +53,7 @@ All 5 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 | `ember` | **Ember Amber** | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` Forge Dragon × Pixel Crab (`pixel-rig` + campfire) | `forge-ember` — molten amber smolder &amp; warm rim |
 | `sakura-noir` | **Sakura Noir** | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
 | `cyber-jade` | **Cyber Jade** | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
+| `aurum-sovereign` | **Aurum Sovereign** | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` Aurum Sovereign Mech-Cat × Bullion Holo-Drone (`pixel-custom`) | `aurum-gild` — 24K champagne-gold spotlight, bullion sheen &amp; Sovereign Vault bevel |
 
 <table>
   <tr>
@@ -80,10 +81,15 @@ All 5 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/themes/cyber-jade.png" alt="Cyber Jade Theme" width="72%" />
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/cyber-jade.png" alt="Cyber Jade Theme" width="100%" />
       <br />
       <strong>Cyber Jade</strong> — Abyssal bioluminescent teal glow, animated Cyber Koi SVG sprite pack (<code>L3</code>)
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/aurum-sovereign.png" alt="Aurum Sovereign Theme" width="100%" />
+      <br />
+      <strong>Aurum Sovereign</strong> — Carbon-black &amp; 24K champagne-gold glow, Aurum Mech-Cat × Bullion Holo-Drone (<code>L2</code>)
     </td>
   </tr>
 </table>
@@ -288,7 +294,7 @@ Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https:
 
 Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
 - A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
-- **5 built-in dark themes** plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
+- **6 built-in dark themes** plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
 - **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
 - **Universal drag-and-stack mascots** across all themes and custom species
 - **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)

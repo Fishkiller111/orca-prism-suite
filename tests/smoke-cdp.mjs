@@ -39,6 +39,9 @@ const SCREENSHOT_VAMPIRE_STACKED = process.env.ORCA_PRISM_SMOKE_VAMPIRE_STACKED 
 const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
 const SCREENSHOT_FX_VAMPIRE = process.env.ORCA_PRISM_SMOKE_FX_VAMPIRE || '/tmp/orca-prism-smoke-fx-vampire.png';
 const SCREENSHOT_FX_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_FX_CYBER_JADE || '/tmp/orca-prism-smoke-fx-cyber-jade.png';
+const SCREENSHOT_AURUM = process.env.ORCA_PRISM_SMOKE_AURUM || '/tmp/orca-prism-smoke-aurum-sovereign.png';
+const SCREENSHOT_AURUM_STACKED = process.env.ORCA_PRISM_SMOKE_AURUM_STACKED || '/tmp/orca-prism-smoke-aurum-sovereign-stacked.png';
+const SCREENSHOT_FX_AURUM = process.env.ORCA_PRISM_SMOKE_FX_AURUM || '/tmp/orca-prism-smoke-fx-aurum-sovereign.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -2236,7 +2239,7 @@ async function main() {
     assert.equal(settingsMountReport.cardMountedInSection, true, '#orca-prism-settings-themes must mount inside section[data-settings-section="appearance"]');
     assert.equal(settingsMountReport.cardChildIndex, 1, 'card must mount right after section header (index 1)');
     assert.equal(settingsMountReport.sectionChildCount, 3, 'React header + our card + React body div');
-    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
+    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']);
     for (const item of settingsMountReport.items) {
       assert.equal(item.hasIcon, true, `${item.id} card must render <img class="orca-st-icon">`);
       assert.equal(item.iconComplete, true, `${item.id} card icon must finish loading`);
@@ -2255,7 +2258,7 @@ async function main() {
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
-      cardCount: 5,
+      cardCount: 6,
       activeThemeId: 'obsidian',
     });
 
@@ -2727,6 +2730,166 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_CYBER_JADE, Buffer.from(jadeShot.data, 'base64'));
     console.log(`[smoke] Saved cyber-jade theme screenshot to ${SCREENSHOT_CYBER_JADE}`);
 
+    // Re-open Settings -> real human click on 'aurum-sovereign' -> verify black-gold palette, dual mascots, glow & ripple
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await new Promise((r) => setTimeout(r, 220));
+    await performHumanHoldClickOnThemeCard('aurum-sovereign');
+    const afterAurumClickInSettings = await monitorSession.evaluate(`(() => ({
+      activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+      mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+      interactionFx: window.__orcaPrism?.state?.interactionFx || null,
+      aurumCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="aurum-sovereign"]')?.getAttribute('data-active') || null,
+      activePillText: document.querySelector('#orca-prism-settings-themes .orca-st-active-pill')?.textContent || '',
+    }))()`);
+    console.log('[smoke] After real human click on aurum-sovereign card:', JSON.stringify(afterAurumClickInSettings));
+    assert.equal(afterAurumClickInSettings.activeThemeId, 'aurum-sovereign');
+    assert.equal(afterAurumClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterAurumClickInSettings.interactionFx, 'aurum-gild');
+    assert.equal(afterAurumClickInSettings.aurumCardActive, '1');
+    assert.ok(afterAurumClickInSettings.activePillText.includes('黑金纪元'));
+
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await new Promise((r) => setTimeout(r, 240));
+
+    const aurumReport = await monitorSession.evaluate(`((voidX, voidY) => {
+      const html = document.documentElement;
+      const htmlCs = getComputedStyle(html);
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
+      const actorMetrics = canvases.map((cv) => {
+        const ctx = cv.getContext('2d');
+        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
+        let nonZero = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+        return {
+          id: cv.parentElement?.getAttribute('data-mascot-id'),
+          nonZeroAlphaPixels: nonZero,
+        };
+      });
+      const selBg = (sel) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el).backgroundColor : null;
+      };
+      const stack = document.elementsFromPoint(voidX, voidY)
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+        .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
+      return {
+        activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+        dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
+        dataOrcaFx: html.getAttribute('data-orca-prism-fx'),
+        mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+        accent: htmlCs.getPropertyValue('--op-accent').trim(),
+        htmlBackgroundVar: htmlCs.getPropertyValue('--background').trim(),
+        htmlAppCanvasVar: htmlCs.getPropertyValue('--app-canvas').trim(),
+        webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
+        turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
+        actorCount: actorMetrics.length,
+        actorMetrics,
+        userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface') || '',
+        opaqueInStack: stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent'),
+      };
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+    console.log('[smoke] Aurum Sovereign hot-swap report:', JSON.stringify(aurumReport, null, 2));
+    assert.equal(aurumReport.activeThemeId, 'aurum-sovereign');
+    assert.equal(aurumReport.dataOrcaTheme, 'aurum-sovereign');
+    assert.equal(aurumReport.dataOrcaFx, 'aurum-gild');
+    assert.equal(aurumReport.mascotMode, 'pixel-custom');
+    assert.equal(aurumReport.accent.toUpperCase(), '#E8C468');
+    assert.equal(aurumReport.htmlBackgroundVar.toUpperCase(), '#0A090D');
+    assert.equal(aurumReport.htmlAppCanvasVar.toUpperCase(), '#0A090D');
+    assert.equal(aurumReport.webgl2Ripple, true);
+    assert.equal(aurumReport.turnHistoryCount, preThemeTurns);
+    assert.equal(aurumReport.actorCount, 2, 'aurum-sovereign must render both aurum-tycoon and aurum-drone');
+    assert.ok(aurumReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'aurum-tycoon canvas must have painted pixels');
+    assert.ok(aurumReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'aurum-drone canvas must have painted pixels');
+    assert.deepEqual(aurumReport.opaqueInStack, [], 'aurum-sovereign chat void must have zero opaque wrappers above backdrop');
+    {
+      const bgStr = String(aurumReport.userBubbleBg || '');
+      const rgbMatch = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(bgStr);
+      const srgbMatch = /color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i.exec(bgStr);
+      assert.ok(rgbMatch || srgbMatch, `Expected valid RGB or srgb() for .bg-chat-user-surface, got ${bgStr}`);
+      const r = rgbMatch ? Number(rgbMatch[1]) : Number(srgbMatch[1]) * 255;
+      const g = rgbMatch ? Number(rgbMatch[2]) : Number(srgbMatch[2]) * 255;
+      const b = rgbMatch ? Number(rgbMatch[3]) : Number(srgbMatch[3]) * 255;
+      assert.ok(!(Math.round(r) === 23 && Math.round(g) === 30 && Math.round(b) === 46), 'User bubble must not stay blue');
+      assert.ok(r >= g && g > b, `Under aurum-sovereign, user bubble must shift to warm obsidian-gold (R >= G > B), got ${bgStr}`);
+    }
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'aurum-sovereign'),
+      'clicking aurum-sovereign in Settings must emit set-theme over __orcaPrismBridge'
+    );
+
+    const aurumBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const aurumBeforeBuf = Buffer.from(aurumBeforeShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_AURUM, aurumBeforeBuf);
+    console.log(`[smoke] Saved aurum-sovereign theme screenshot to ${SCREENSHOT_AURUM}`);
+
+    const aurumPng = decodePngRgba(aurumBeforeBuf);
+    const aurumTopSample = samplePngRegionRgb(aurumPng, 0.62, 0.08, 0.76, 0.14);
+    const aurumBottomSample = samplePngRegionRgb(aurumPng, 0.22, 0.93, 0.78, 0.965);
+    console.log('[smoke] Aurum PNG gradient sampling:', JSON.stringify({ top: aurumTopSample, bottom: aurumBottomSample }));
+    assert.ok(
+      aurumBottomSample.r > aurumBottomSample.b + 10 && aurumBottomSample.g > aurumBottomSample.b + 6,
+      `Aurum bottom composer glow must have champagne-gold hue (R,G > B), got R=${aurumBottomSample.r.toFixed(1)} G=${aurumBottomSample.g.toFixed(1)} B=${aurumBottomSample.b.toFixed(1)}`
+    );
+    assert.ok(
+      aurumBottomSample.r > aurumTopSample.r + 12 && aurumBottomSample.luma > aurumTopSample.luma + 5,
+      `Aurum bottom glow must fade upward into dark carbon void`
+    );
+
+    const aurumGlyphContrast = measurePngLocalContrast(
+      aurumPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Aurum WebGL2 ASCII matrix contrast in open chat void:', JSON.stringify(aurumGlyphContrast));
+    assert.ok(
+      aurumGlyphContrast.maxLocalStep >= 2.0 && aurumGlyphContrast.contrastingEdges >= 6,
+      `Aurum WebGL2 ASCII matrix must shine through chat pane (got ${JSON.stringify(aurumGlyphContrast)})`
+    );
+
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX - 80,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(25);
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(90);
+    const aurumWavesActive = await monitorSession.evaluate(`Boolean(window.__orcaPrism?.state?.wavesActive)`);
+    assert.equal(aurumWavesActive, true, 'Aurum WebGL2 wave field must excite on chat pointer click');
+    const aurumAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const aurumAfterPng = decodePngRgba(Buffer.from(aurumAfterShot.data, 'base64'));
+    const aurumRippleDiff = diffPngRegion(
+      aurumPng,
+      aurumAfterPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Aurum chat void click ripple pixel delta:', JSON.stringify(aurumRippleDiff));
+    assert.ok(
+      aurumRippleDiff.changedPixels >= 20 && aurumRippleDiff.maxChannelDiff >= 6,
+      `Aurum click ripple must visibly change chat viewport pixels (got ${JSON.stringify(aurumRippleDiff)})`
+    );
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {
@@ -2798,6 +2961,8 @@ async function main() {
     }
 
     // (1) cyber-jade (L3 sprite-pack): real drag left without image-drag hijack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('cyber-jade')`);
+    await sleep(220);
     {
       const beforeJade = await readMascotDomActors();
       assert.equal(beforeJade.actors.length, 1);
@@ -2897,13 +3062,51 @@ async function main() {
       assert.ok(Math.abs(batUnstacked.bottom - countUnstacked.bottom) <= 6, 'unstacked bat must return to composer rail');
     }
 
-    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 5 themes
+    // (5) aurum-sovereign (L2 dual pixel-custom: aurum-tycoon + aurum-drone): real drag & piggyback stack + screenshot + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('aurum-sovereign')`);
+    await sleep(260);
+    {
+      const beforeAurum = await readMascotDomActors();
+      const tycoon = beforeAurum.actors.find((a) => a.id === 'aurum-tycoon');
+      const drone = beforeAurum.actors.find((a) => a.id === 'aurum-drone');
+      assert.ok(tycoon && drone, 'aurum-sovereign must mount both aurum-tycoon and aurum-drone');
+      assert.equal(tycoon.cursor, 'grab');
+      assert.equal(drone.cursor, 'grab');
+
+      await performRealMouseDrag(drone.cx, drone.cy + 14, tycoon.cx, tycoon.cy - 12);
+      const stackedAurum = await readMascotDomActors();
+      const droneStacked = stackedAurum.actors.find((a) => a.id === 'aurum-drone');
+      const tycoonStacked = stackedAurum.actors.find((a) => a.id === 'aurum-tycoon');
+      const droneDbg = stackedAurum.debug?.actors?.find((a) => a.id === 'aurum-drone');
+      console.log('[smoke] Aurum Sovereign real drag+stack result:', JSON.stringify({ droneStacked, tycoonStacked, droneDbg }));
+      assert.equal(droneStacked?.stacked, '1', 'aurum-drone must get data-stacked="1"');
+      assert.equal(droneStacked?.stackedOn, 'aurum-tycoon');
+      assert.equal(droneDbg?.stackedOn, 'aurum-tycoon');
+      assert.ok(droneStacked.top < tycoonStacked.top - 15, `aurum-drone must perch above aurum-tycoon (drone.top=${droneStacked.top}, tycoon.top=${tycoonStacked.top})`);
+      assert.ok(Math.abs(droneStacked.cx - tycoonStacked.cx) <= 8, 'aurum-drone must align horizontally over aurum-tycoon');
+
+      const aurumStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(SCREENSHOT_AURUM_STACKED, Buffer.from(aurumStackedShot.data, 'base64'));
+      console.log(`[smoke] Saved aurum-sovereign stacked screenshot to ${SCREENSHOT_AURUM_STACKED}`);
+
+      await performRealMouseDrag(droneStacked.cx, droneStacked.cy + 14, tycoonStacked.cx - 125, tycoonStacked.cy + 14);
+      const unstackedAurum = await readMascotDomActors();
+      const droneUnstacked = unstackedAurum.actors.find((a) => a.id === 'aurum-drone');
+      const tycoonUnstacked = unstackedAurum.actors.find((a) => a.id === 'aurum-tycoon');
+      const droneUnstackedDbg = unstackedAurum.debug?.actors?.find((a) => a.id === 'aurum-drone');
+      assert.equal(droneUnstacked?.stacked, null, 'aurum-drone must clear data-stacked after dragging off');
+      assert.equal(droneUnstackedDbg?.stackedOn, null);
+      assert.ok(Math.abs(droneUnstacked.bottom - tycoonUnstacked.bottom) <= 6, 'unstacked aurum-drone must return to composer rail');
+    }
+
+    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 6 themes
     const fxThemesSpec = [
       { id: 'obsidian', fx: 'prism-refraction', selectedAnim: 'orca-fx-prism-breathe' },
       { id: 'vampire', fx: 'blood-moon', selectedAnim: 'orca-fx-blood-heartbeat' },
       { id: 'ember', fx: 'forge-ember', selectedAnim: 'orca-fx-ember-smolder' },
       { id: 'sakura-noir', fx: 'sakura-shimmer', selectedAnim: 'orca-fx-sakura-glow' },
       { id: 'cyber-jade', fx: 'cyber-scan', selectedAnim: 'orca-fx-jade-sonar' },
+      { id: 'aurum-sovereign', fx: 'aurum-gild', selectedAnim: 'orca-fx-aurum-vault' },
     ];
     const fxSnapshots = [];
 
@@ -3043,13 +3246,17 @@ async function main() {
         const fxJadeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
         fs.writeFileSync(SCREENSHOT_FX_CYBER_JADE, Buffer.from(fxJadeShot.data, 'base64'));
         console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_CYBER_JADE}`);
+      } else if (spec.id === 'aurum-sovereign') {
+        const fxAurumShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_AURUM, Buffer.from(fxAurumShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_AURUM}`);
       }
     }
 
-    // Verify all 5 themes produce genuinely distinct computed shadows, backgrounds, and animations
-    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 5, 'all 5 themes must have distinct hover boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 5, 'all 5 themes must have distinct selected boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 5, 'all 5 themes must have distinct selected animationName');
+    // Verify all 6 themes produce genuinely distinct computed shadows, backgrounds, and animations
+    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 6, 'all 6 themes must have distinct hover boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 6, 'all 6 themes must have distinct selected boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 6, 'all 6 themes must have distinct selected animationName');
 
     // Verify usage pace ::after badges remain 100% intact and aria-expanded="true" alone does not glow
     const paceAndExpandedCheck = await monitorSession.evaluate(`(() => {

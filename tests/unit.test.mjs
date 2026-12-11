@@ -264,11 +264,14 @@ test('acquireDaemonLock prevents concurrent locks and releases cleanly', () => {
 test('isolated install.sh and uninstall.sh create valid app bundle, icns, and plist without touching real home', { skip: process.platform !== 'darwin' }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-install-'));
   try {
+    const fakeHome = path.join(tmpDir, 'home');
+    fs.mkdirSync(fakeHome, { recursive: true });
     const appSupport = path.join(tmpDir, 'support');
     const appsDir = path.join(tmpDir, 'Applications');
     const launchAgents = path.join(tmpDir, 'LaunchAgents');
     const env = {
       ...process.env,
+      HOME: fakeHome,
       ORCA_PRISM_APP_SUPPORT: appSupport,
       ORCA_PRISM_APP_DIR: appsDir,
       ORCA_PRISM_LAUNCH_AGENTS_DIR: launchAgents,
@@ -292,6 +295,8 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
       'bin/orca-prism.mjs',
       'src/themes/vampire.json',
       'src/themes/assets/icons/vampire.png',
+      'src/themes/aurum-sovereign.json',
+      'src/themes/assets/icons/aurum-sovereign.png',
       'vendor/obsidian-prism/vial-core.js',
       'launcher/io.fishkiller.orca-prism.plist',
       'assets/icon.png',
@@ -305,13 +310,14 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     assert.ok(fs.readFileSync(plistPath, 'utf8').includes('ORCA_PRISM_APP_BUNDLE'), 'plist must pass ORCA_PRISM_APP_BUNDLE');
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true, 'install.sh must copy built-in vampire.json');
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true, 'install.sh must copy built-in aurum-sovereign.json');
     assert.equal(
       fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'cyber-jade', 'idle-0.svg')),
       true,
       'install.sh must recursively copy built-in theme SVG assets'
     );
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
       assert.equal(
         fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)),
         true,
@@ -1765,16 +1771,17 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('theme-resolver validates all 5 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
+test('theme-resolver validates all 6 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
   assert.equal(THEME_ID_RE.test('obsidian'), true);
   assert.equal(THEME_ID_RE.test('vampire'), true);
   assert.equal(THEME_ID_RE.test('sakura-noir'), true);
+  assert.equal(THEME_ID_RE.test('aurum-sovereign'), true);
   assert.equal(THEME_ID_RE.test('Bad_Upper'), false);
   assert.equal(THEME_ID_RE.test('../escape'), false);
 
   const builtins = listBuiltInThemes(REPO_ROOT);
   const ids = builtins.map((t) => t.id);
-  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']);
+  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']);
 
   for (const t of builtins) {
     const v = validateThemeObject(t);
@@ -1786,10 +1793,10 @@ test('theme-resolver validates all 5 built-in themes and resolves cyber-jade SVG
   const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: tmpIconsDir });
   assert.equal(resolved.theme.id, 'cyber-jade');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
-  assert.equal(resolved.catalogSummaries.length, 5);
-  assert.equal(resolved.catalogEntries.length, 5);
+  assert.equal(resolved.catalogSummaries.length, 6);
+  assert.equal(resolved.catalogEntries.length, 6);
 
-  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']) {
+  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']) {
     const sum = resolved.catalogSummaries.find((s) => s.id === tid);
     const ent = resolved.catalogEntries.find((e) => e.id === tid);
     assert.ok(sum?.appIconPreview?.startsWith('data:image/png;base64,'), `${tid} summary must include compact PNG appIconPreview`);
@@ -2128,11 +2135,11 @@ test('orca-mascot-adapter supports L1 pixel-rig (non-mutating paletteOverrides/h
   }
 });
 
-test('buildInjectBundle compiles valid bundles for all 5 built-in themes with invariant codeHash and clean remove script', () => {
+test('buildInjectBundle compiles valid bundles for all 6 built-in themes with invariant codeHash and clean remove script', () => {
   const hashes = new Set();
   const themeHashes = new Set();
   const codeHashes = new Set();
-  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']) {
+  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']) {
     const bundle = buildInjectBundle({ theme: themeId }, { themesDir: null });
     assert.equal(bundle.theme.id, themeId);
     assert.ok(bundle.codeHash && bundle.themeHash);
@@ -2149,8 +2156,8 @@ test('buildInjectBundle compiles valid bundles for all 5 built-in themes with in
     themeHashes.add(bundle.themeHash);
     codeHashes.add(bundle.codeHash);
   }
-  assert.equal(hashes.size, 5, 'each built-in theme must yield a distinct build hash');
-  assert.equal(themeHashes.size, 5, 'each built-in theme must yield a distinct themeHash');
+  assert.equal(hashes.size, 6, 'each built-in theme must yield a distinct build hash');
+  assert.equal(themeHashes.size, 6, 'each built-in theme must yield a distinct themeHash');
   assert.equal(codeHashes.size, 1, 'codeHash must be strictly invariant across theme changes');
 
   const removeScript = buildRemoveScript();
@@ -2223,6 +2230,95 @@ test('vampire flagship theme mounts dual non-overlapping L2 mascots (vampire-cou
     ctl.poke('vampire-bat');
     assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
     assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
+});
+
+test('aurum-sovereign theme mounts dual non-overlapping L2 black-gold mascots (aurum-tycoon + aurum-drone) with full interaction, drag & piggyback stack', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'aurum-sovereign' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'aurum-sovereign');
+  assert.equal(resolved.theme.name, '黑金纪元');
+  assert.equal(resolved.theme.nameEn, 'Aurum Sovereign');
+  assert.equal(resolved.theme.interactionFx, 'aurum-gild');
+  assert.equal(resolved.theme.colors.accent, '#E8C468');
+  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.deepEqual(
+    resolved.theme.mascot.species.map((s) => s.id),
+    ['aurum-tycoon', 'aurum-drone']
+  );
+
+  for (const sp of resolved.theme.mascot.species) {
+    for (const st of ['idle', 'blink', 'walk', 'typing', 'working', 'sleep', 'poke']) {
+      assert.ok(Array.isArray(sp.frames[st]) && sp.frames[st].length >= 1, `${sp.id} missing state ${st}`);
+      const expectedRows = sp.frames.idle[0].length;
+      for (const frame of sp.frames[st]) {
+        assert.equal(frame.length, expectedRows, `${sp.id}.${st} frame must be ${expectedRows} rows`);
+        for (const row of frame) assert.equal(row.length, 16, `${sp.id}.${st} row must be 16 cols`);
+      }
+    }
+  }
+
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const dbg = ctl.getDebugState();
+    assert.equal(dbg.actors.length, 2);
+    assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual aurum mascots must have non-overlapping separation');
+
+    const canvases = stage.querySelectorAll('canvas.orca-custom-mascot-canvas');
+    assert.equal(canvases.length, 2);
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#e8c468'), 'aurum-tycoon must paint 24K gold visor & crown');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#0d0c11'), 'aurum-tycoon must paint jet-black carbon armor');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#e8c468'), 'aurum-drone must paint 24K gold orbital rings');
+
+    ctl.onUserType('aurum sovereign');
+    assert.equal(ctl.getDebugState().actors[0].state, 'typing');
+    assert.equal(ctl.getDebugState().actors[1].state, 'typing');
+    ctl.setState({ streaming: true });
+    assert.equal(ctl.getDebugState().actors[0].state, 'working');
+    assert.equal(ctl.getDebugState().actors[1].state, 'working');
+    ctl.setState({ streaming: false });
+    ctl.poke('aurum-drone');
+    assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+
+    // Drag aurum-drone onto aurum-tycoon's head & unstack
+    const tycoonEl = stage.querySelector('[data-mascot-id="aurum-tycoon"]');
+    const droneEl = stage.querySelector('[data-mascot-id="aurum-drone"]');
+    const init = ctl.getDebugState().actors;
+    const tycoonX = init[0].x;
+    const droneX = init[1].x;
+
+    await dragFakeActor(droneEl, win, droneX + 20, 50, tycoonX + 20, 22, 41);
+    const stacked = ctl.getDebugState().actors;
+    assert.equal(stacked[1].stackedOn, 'aurum-tycoon');
+    assert.equal(stacked[1].x, tycoonX);
+    assert.ok(stacked[1].y <= -20 && stacked[1].y >= -45, `drone y (${stacked[1].y}) should perch cleanly on tycoon`);
+    assert.equal(droneEl.getAttribute('data-stacked'), '1');
+    assert.equal(droneEl.getAttribute('data-stacked-on'), 'aurum-tycoon');
+
+    await dragFakeActor(droneEl, win, tycoonX + 20, 22, tycoonX - 110, 48, 42);
+    const unstacked = ctl.getDebugState().actors;
+    assert.equal(unstacked[1].stackedOn, null);
+    assert.equal(unstacked[1].y, 0);
+    assert.equal(droneEl.getAttribute('data-stacked'), null);
+
+    // Ensure carrier drag also detaches safely
+    await dragFakeActor(droneEl, win, unstacked[1].x + 20, 50, tycoonX + 20, 22, 43);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, 'aurum-tycoon');
+    await dragFakeActor(tycoonEl, win, tycoonX + 20, 50, tycoonX - 80, 50, 44);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, null);
   } finally {
     ctl?.dispose?.();
   }
@@ -2595,7 +2691,7 @@ test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclu
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('syncExportedThemeIcons exports all 5 built-in PNGs and keeps current.png synced to active theme', () => {
+test('syncExportedThemeIcons exports all 6 built-in PNGs and keeps current.png synced to active theme', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-icon-sync-'));
   try {
     const iconsDir = path.join(tmpDir, 'icons');
@@ -2606,9 +2702,9 @@ test('syncExportedThemeIcons exports all 5 built-in PNGs and keeps current.png s
       iconsDir,
     });
     assert.equal(res1.iconsDir, iconsDir);
-    assert.equal(res1.exportedCount, 5);
+    assert.equal(res1.exportedCount, 6);
     assert.equal(res1.activeIconPath, path.join(iconsDir, 'vampire.png'));
-    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
       assert.equal(fs.existsSync(path.join(iconsDir, `${id}.png`)), true, `expected ${id}.png exported`);
     }
     assert.equal(
@@ -2618,14 +2714,37 @@ test('syncExportedThemeIcons exports all 5 built-in PNGs and keeps current.png s
 
     const res2 = syncExportedThemeIcons({
       catalogEntries: resolved.catalogEntries,
-      activeThemeId: 'cyber-jade',
+      activeThemeId: 'aurum-sovereign',
       iconsDir,
     });
-    assert.equal(res2.activeIconPath, path.join(iconsDir, 'cyber-jade.png'));
+    assert.equal(res2.activeIconPath, path.join(iconsDir, 'aurum-sovereign.png'));
     assert.equal(
-      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'cyber-jade.png'))),
+      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'aurum-sovereign.png'))),
       true
     );
+
+    // Verify aurum-sovereign icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
+    const aurumPngBuf = fs.readFileSync(path.join(iconsDir, 'aurum-sovereign.png'));
+    const aurumThumbBuf = fs.readFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'aurum-sovereign-thumb.png'));
+    assert.deepEqual(readPngDimensions(aurumPngBuf).width, 512);
+    assert.deepEqual(readPngDimensions(aurumPngBuf).height, 512);
+    assert.deepEqual(readPngDimensions(aurumThumbBuf).width, 128);
+    assert.deepEqual(readPngDimensions(aurumThumbBuf).height, 128);
+    const aurumIco = await buildIcoFromPngBuffer(aurumPngBuf, { srcPath: path.join(iconsDir, 'aurum-sovereign.png') });
+    assert.equal(aurumIco.readUInt16LE(2), 1);
+    assert.equal(readPngDimensions(aurumIco.subarray(22)).width, 256);
+
+    if (process.platform === 'darwin') {
+      const appBundle = path.join(tmpDir, 'Orca Prism.app');
+      fs.mkdirSync(path.join(appBundle, 'Contents', 'Resources'), { recursive: true });
+      const icnsRes = await syncWrapperAppIcon({
+        iconPngPath: path.join(iconsDir, 'aurum-sovereign.png'),
+        appBundlePath: appBundle,
+      });
+      assert.equal(icnsRes.ok, true);
+      assert.equal(icnsRes.updated, true);
+      assert.equal(fs.existsSync(path.join(appBundle, 'Contents', 'Resources', 'AppIcon.icns')), true);
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -2715,10 +2834,10 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsBefore = card.querySelectorAll('button.orca-st-card');
   const iconBtnBefore = card.querySelector('button.orca-st-icon-btn');
   assert.ok(iconBtnBefore, '.orca-st-icon-btn must render');
-  assert.equal(btnsBefore.length, 5, 'must render all 5 built-in theme cards');
+  assert.equal(btnsBefore.length, 6, 'must render all 6 built-in theme cards');
   assert.deepEqual(
     btnsBefore.map((b) => b.getAttribute('data-theme-id')),
-    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade']
+    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']
   );
   for (const b of btnsBefore) {
     const img = b.querySelector('img.orca-st-icon');
@@ -2736,8 +2855,8 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsAfterSync = card.querySelectorAll('button.orca-st-card');
   const iconBtnAfterSync = card.querySelector('button.orca-st-icon-btn');
   assert.strictEqual(iconBtnBefore, iconBtnAfterSync, '.orca-st-icon-btn DOM node identity must survive sync()');
-  assert.equal(btnsAfterSync.length, 5);
-  for (let i = 0; i < 5; i += 1) {
+  assert.equal(btnsAfterSync.length, 6);
+  for (let i = 0; i < 6; i += 1) {
     assert.strictEqual(btnsBefore[i], btnsAfterSync[i], `card[${i}] DOM node identity must survive sync()`);
   }
 
@@ -2795,7 +2914,7 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   });
 
   const dbg = ctl2.getDebugState();
-  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 5, activeThemeId: 'vampire' });
+  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 6, activeThemeId: 'vampire' });
 
   // Simulate Settings closing & reopening -> clean unmount & re-attach
   appearanceSec.remove();
@@ -2850,8 +2969,9 @@ test('saveConfigPatch writes atomically and CLI theme list/set/validate work end
     });
     const listJson = JSON.parse(listOut);
     assert.equal(listJson.activeThemeId, 'vampire');
-    assert.equal(listJson.themes.length, 5);
+    assert.equal(listJson.themes.length, 6);
     assert.equal(listJson.themes.find((t) => t.id === 'vampire').active, true);
+    assert.equal(listJson.themes.some((t) => t.id === 'aurum-sovereign'), true);
 
     // theme set cyber-jade --json
     const setOut = execFileSync(process.execPath, [cliBin, 'theme', 'set', 'cyber-jade', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
@@ -3181,17 +3301,18 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
   assert.equal(process.listenerCount('SIGTERM'), sigtermBefore, 'daemon.stop() must remove SIGTERM listener');
 });
 
-test('interactionFx schema: all 5 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
+test('interactionFx schema: all 6 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
   const expected = {
     obsidian: 'prism-refraction',
     vampire: 'blood-moon',
     ember: 'forge-ember',
     'sakura-noir': 'sakura-shimmer',
     'cyber-jade': 'cyber-scan',
+    'aurum-sovereign': 'aurum-gild',
   };
 
   const builtIns = listBuiltInThemes(REPO_ROOT);
-  assert.equal(builtIns.length, 5);
+  assert.equal(builtIns.length, 6);
   for (const t of builtIns) {
     assert.equal(t.interactionFx, expected[t.id], `theme ${t.id} must declare interactionFx=${expected[t.id]}`);
     assert.equal(validateThemeObject(t).ok, true);
@@ -3469,6 +3590,7 @@ test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveSc
     ['ember', 'forge-ember'],
     ['sakura-noir', 'sakura-shimmer'],
     ['cyber-jade', 'cyber-scan'],
+    ['aurum-sovereign', 'aurum-gild'],
     ['obsidian', 'prism-refraction'],
   ];
   for (const [themeId, fx] of expectedMap) {
@@ -3546,11 +3668,12 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
 
     assert.equal(fs.existsSync(path.join(appSupport, 'bin', 'orca-prism.mjs')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'vendor', 'obsidian-prism', 'vial-core.js')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true);
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), embeddedVersion);
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
       assert.equal(fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)), true);
     }
     assert.equal(
