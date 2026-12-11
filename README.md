@@ -50,7 +50,7 @@ All 6 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 | :--- | :--- | :--- | :--- | :--- |
 | `obsidian` | **Obsidian Prism** | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
-| `ember` | **Ember Amber** | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` Forge Dragon × Pixel Crab (`pixel-rig` + campfire) | `forge-ember` — molten amber smolder &amp; warm rim |
+| `ember` | **Ember Caldera** | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` Fire Dragon × Erupting Volcano (`pixel-custom`) | `forge-ember` — blazing volcanic lava spotlight, dragon-fire sweep &amp; crimson-orange pulse |
 | `sakura-noir` | **Sakura Noir** | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
 | `cyber-jade` | **Cyber Jade** | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
 | `aurum-sovereign` | **Aurum Sovereign** | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` Aurum Sovereign Mech-Cat × Bullion Holo-Drone (`pixel-custom`) | `aurum-gild` — 24K champagne-gold spotlight, bullion sheen &amp; Sovereign Vault bevel |
@@ -70,9 +70,9 @@ All 6 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/ember.png" alt="Ember Amber Theme" width="100%" />
+      <img src="docs/assets/themes/ember.png" alt="Ember Caldera Theme" width="100%" />
       <br />
-      <strong>Ember Amber</strong> — Warm molten amber forge glow, Forge Dragon × Pixel Crab (<code>L1</code>)
+      <strong>Ember Caldera</strong> — Volcanic basalt &amp; blazing magma orange-red glow, Fire Dragon × Erupting Volcano (<code>L2</code>)
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/sakura-noir.png" alt="Sakura Noir Theme" width="100%" />

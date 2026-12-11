@@ -194,7 +194,7 @@ Orca Prism — macOS 快速使用指南 / Quick Start Guide
    - 在 Orca 内打开 Settings → 外观 (Appearance) 即可实时无闪切换 6 套内置暗黑主题：
      * 黑曜棱镜 (obsidian)
      * 暗夜吸血鬼 (vampire)
-     * 余烬暖珀 (ember)
+     * 炽焰琥珀 (ember)
      * 樱夜灵狐 (sakura-noir)
      * 翡翠深海 (cyber-jade)
      * 黑金纪元 (aurum-sovereign)

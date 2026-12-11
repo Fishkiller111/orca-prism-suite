@@ -105,7 +105,7 @@ html[data-orca-prism="on"] {
   --chat-foreground-strong: var(--op-text-strong) !important;
 }
 
-html[data-orca-prism="on"][data-ag-cs-palette="warm"] {
+html[data-orca-prism="on"][data-ag-cs-palette="warm"]:not([data-orca-prism-theme]) {
   --op-bg-0: #10100F;
   --op-bg-1: #141413;
   --op-bg-2: #171614;
@@ -310,6 +310,26 @@ html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface {
   border-color: color-mix(in srgb, var(--op-accent) 26%, var(--op-hairline-strong)) !important;
   -webkit-backdrop-filter: blur(12px) saturate(135%);
   backdrop-filter: blur(12px) saturate(135%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="ember"] [data-native-chat-root]::before {
+  background:
+    radial-gradient(104% 58% at 50% 100%,
+      rgba(255, 84, 28, 0.34) 0%,
+      rgba(220, 38, 38, 0.22) 34%,
+      rgba(185, 28, 28, 0.08) 58%,
+      transparent 78%),
+    linear-gradient(to top,
+      rgba(220, 38, 38, 0.22) 0%,
+      rgba(255, 84, 28, 0.12) 22%,
+      rgba(127, 29, 29, 0.04) 44%,
+      transparent 66%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="ember"] [data-native-chat-root] .bg-chat-user-surface {
+  background-color: color-mix(in srgb, rgba(28, 11, 9, 0.86) 80%, #DC2626 20%) !important;
+  border-color: rgba(255, 94, 31, 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 168, 76, 0.34), inset 0 0 18px -10px rgba(255, 84, 28, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.82) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] [data-native-chat-root] .bg-chat-user-surface {
@@ -3120,7 +3140,7 @@ html[data-orca-prism="on"] .orca-click-ripple {
   --orca-ripple-secondary: var(--op-click-secondary, #a855f7);
 }
 
-html[data-orca-prism="on"][data-ag-cs-palette="warm"] .orca-click-ripple {
+html[data-orca-prism="on"][data-ag-cs-palette="warm"]:not([data-orca-prism-theme]) .orca-click-ripple {
   --orca-ripple-primary: #f59e0b;
   --orca-ripple-secondary: #d97757;
 }
@@ -3932,21 +3952,21 @@ html[data-orca-prism="on"][data-orca-prism-fx="blood-moon"] {
 }
 
 html[data-orca-prism="on"][data-orca-prism-fx="forge-ember"] {
-  --op-fx-spot-radius: 130px;
-  --op-fx-spot-0: rgba(253, 230, 138, 0.24);
-  --op-fx-spot-1: rgba(245, 158, 11, 0.26);
-  --op-fx-spot-2: rgba(217, 119, 87, 0.16);
-  --op-fx-hover-wash: linear-gradient(0deg, rgba(245, 158, 11, 0.18) 0%, rgba(217, 119, 87, 0.08) 45%, transparent 80%);
-  --op-fx-hover-border: rgba(245, 158, 11, 0.54);
-  --op-fx-hover-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.42), inset 0 -1px 0 rgba(253, 230, 138, 0.36), 0 4px 16px -5px rgba(245, 158, 11, 0.48);
+  --op-fx-spot-radius: 136px;
+  --op-fx-spot-0: rgba(255, 168, 76, 0.28);
+  --op-fx-spot-1: rgba(255, 84, 28, 0.30);
+  --op-fx-spot-2: rgba(220, 38, 38, 0.18);
+  --op-fx-hover-wash: linear-gradient(135deg, rgba(255, 84, 28, 0.14) 0%, rgba(220, 38, 38, 0.09) 48%, rgba(18, 7, 6, 0.14) 100%);
+  --op-fx-hover-border: rgba(255, 94, 31, 0.62);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(255, 84, 28, 0.48), inset 0 1px 0 rgba(255, 168, 76, 0.42), inset 0 -1px 0 rgba(220, 38, 38, 0.38), 0 6px 18px -5px rgba(255, 84, 28, 0.54);
   --op-fx-hover-lift: none;
-  --op-fx-beam-bg: linear-gradient(0deg, transparent 15%, rgba(253, 230, 138, 0.20) 46%, rgba(245, 158, 11, 0.24) 60%, transparent 86%);
-  --op-fx-beam-size: 100% 240%;
-  --op-fx-beam-anim: orca-fx-ember-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
-  --op-fx-active-bg: radial-gradient(125% 90% at 50% 100%, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 87, 0.16) 54%, transparent 86%), linear-gradient(180deg, rgba(44, 24, 14, 0.45), rgba(28, 15, 9, 0.62));
-  --op-fx-active-border: rgba(251, 191, 36, 0.62);
-  --op-fx-active-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.46), inset 0 -2px 0 rgba(245, 158, 11, 0.78), inset 0 1px 0 rgba(253, 230, 138, 0.24), 0 0 16px -4px rgba(245, 158, 11, 0.48);
-  --op-fx-active-anim: orca-fx-ember-smolder 3.2s ease-in-out infinite;
+  --op-fx-beam-bg: linear-gradient(120deg, transparent 20%, rgba(220, 38, 38, 0.20) 38%, rgba(255, 133, 51, 0.36) 50%, rgba(255, 84, 28, 0.26) 60%, transparent 78%);
+  --op-fx-beam-size: 240% 100%;
+  --op-fx-beam-anim: orca-fx-ember-rise 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: radial-gradient(125% 95% at 50% 100%, rgba(255, 84, 28, 0.28) 0%, rgba(220, 38, 38, 0.20) 52%, transparent 86%), linear-gradient(180deg, rgba(46, 14, 10, 0.54), rgba(24, 8, 6, 0.72));
+  --op-fx-active-border: rgba(255, 123, 36, 0.68);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(255, 84, 28, 0.56), inset 0 -2px 0 rgba(255, 133, 51, 0.84), inset 0 1px 0 rgba(255, 181, 90, 0.32), 0 0 18px -3px rgba(255, 84, 28, 0.54), 0 4px 16px -6px rgba(220, 38, 38, 0.44);
+  --op-fx-active-anim: orca-fx-ember-smolder 2.8s ease-in-out infinite;
 }
 
 html[data-orca-prism="on"][data-orca-prism-fx="sakura-shimmer"] {
@@ -4045,18 +4065,18 @@ html[data-orca-prism="on"][data-orca-prism-fx="aurum-gild"] {
 }
 
 @keyframes orca-fx-ember-rise {
-  0% { opacity: 0; background-position: 0% 150%; }
-  25% { opacity: 0.95; }
-  80% { opacity: 0.65; }
-  100% { opacity: 0; background-position: 0% -60%; }
+  0% { opacity: 0; background-position: -140% 0%; }
+  22% { opacity: 0.98; }
+  82% { opacity: 0.74; }
+  100% { opacity: 0; background-position: 185% 0%; }
 }
 
 @keyframes orca-fx-ember-smolder {
   0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.44), inset 0 -2px 0 rgba(245, 158, 11, 0.78), inset 0 1px 0 rgba(253, 230, 138, 0.22), 0 0 14px -4px rgba(245, 158, 11, 0.42);
+    box-shadow: inset 0 0 0 1px rgba(255, 84, 28, 0.54), inset 0 -2px 0 rgba(255, 133, 51, 0.82), inset 0 1px 0 rgba(255, 181, 90, 0.28), 0 0 16px -4px rgba(255, 84, 28, 0.50), 0 4px 14px -6px rgba(220, 38, 38, 0.38);
   }
   50% {
-    box-shadow: inset 0 0 0 1px rgba(253, 230, 138, 0.58), inset 0 -2px 0 rgba(253, 230, 138, 0.88), inset 0 1px 0 rgba(254, 243, 199, 0.34), 0 0 22px -3px rgba(245, 158, 11, 0.62), 0 4px 14px -4px rgba(217, 119, 87, 0.42);
+    box-shadow: inset 0 0 0 1px rgba(255, 133, 51, 0.72), inset 0 -2px 0 rgba(255, 181, 90, 0.94), inset 0 1px 0 rgba(255, 243, 236, 0.38), 0 0 24px -2px rgba(255, 84, 28, 0.72), 0 6px 18px -4px rgba(220, 38, 38, 0.56);
   }
 }
 

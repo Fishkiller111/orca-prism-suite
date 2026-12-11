@@ -2997,31 +2997,93 @@ async function main() {
       assert.equal(afterSakura.debug?.actors?.[0]?.y, 0, 'sakura-fox must land cleanly on composer rail');
     }
 
-    // (3) ember (L1 pixel-rig: clawd + dragon): real drag & piggyback stack + unstack
+    // (3) ember (L2 dual pixel-custom: ember-dragon + ember-volcano): fiery orange-red volcanic palette, backdrop glow, real drag & piggyback stack + unstack
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('ember')`);
-    await sleep(260);
+    await sleep(280);
     {
+      const emberReport = await monitorSession.evaluate(`((voidX, voidY) => {
+        const html = document.documentElement;
+        const htmlCs = getComputedStyle(html);
+        const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+        const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
+        const actorMetrics = canvases.map((cv) => {
+          const ctx = cv.getContext('2d');
+          const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
+          let nonZero = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+          return {
+            id: cv.parentElement?.getAttribute('data-mascot-id'),
+            nonZeroAlphaPixels: nonZero,
+          };
+        });
+        const stack = document.elementsFromPoint(voidX, voidY)
+          .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+          .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
+        return {
+          activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+          dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
+          dataOrcaFx: html.getAttribute('data-orca-prism-fx'),
+          mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+          accent: htmlCs.getPropertyValue('--op-accent').trim(),
+          htmlBackgroundVar: htmlCs.getPropertyValue('--background').trim(),
+          actorCount: actorMetrics.length,
+          actorMetrics,
+          opaqueInStack: stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent'),
+        };
+      })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+      console.log('[smoke] Ember Volcanic Dragon report:', JSON.stringify(emberReport, null, 2));
+      assert.equal(emberReport.activeThemeId, 'ember');
+      assert.equal(emberReport.dataOrcaTheme, 'ember');
+      assert.equal(emberReport.dataOrcaFx, 'forge-ember');
+      assert.equal(emberReport.mascotMode, 'pixel-custom');
+      assert.equal(emberReport.accent.toUpperCase(), '#FF541C');
+      assert.equal(emberReport.htmlBackgroundVar.toUpperCase(), '#120706');
+      assert.equal(emberReport.actorCount, 2, 'ember must render both ember-dragon and ember-volcano');
+      assert.ok(emberReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'ember-dragon canvas must have painted pixels');
+      assert.ok(emberReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'ember-volcano canvas must have painted pixels');
+      assert.deepEqual(emberReport.opaqueInStack, [], 'ember chat void must have zero opaque wrappers above backdrop');
+
+      const emberShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      const emberPng = decodePngRgba(Buffer.from(emberShot.data, 'base64'));
+      const emberTopSample = samplePngRegionRgb(emberPng, 0.62, 0.08, 0.76, 0.14);
+      const emberBottomSample = samplePngRegionRgb(emberPng, 0.22, 0.93, 0.78, 0.965);
+      console.log('[smoke] Ember Volcanic PNG gradient sampling:', JSON.stringify({ top: emberTopSample, bottom: emberBottomSample }));
+      assert.ok(
+        emberBottomSample.r > emberBottomSample.g + 16 && emberBottomSample.r > emberBottomSample.b + 28,
+        `Ember bottom caldera glow must have blazing volcanic orange-red hue (R > G > B), got R=${emberBottomSample.r.toFixed(1)} G=${emberBottomSample.g.toFixed(1)} B=${emberBottomSample.b.toFixed(1)}`
+      );
+      assert.ok(
+        emberBottomSample.r > emberTopSample.r + 14 && emberBottomSample.luma > emberTopSample.luma + 5,
+        'Ember bottom volcanic glow must fade upward into dark basalt void'
+      );
+
       const beforeEmber = await readMascotDomActors();
-      const clawd = beforeEmber.actors.find((a) => a.id === 'clawd');
-      const dragon = beforeEmber.actors.find((a) => a.id === 'dragon');
-      assert.ok(clawd && dragon, 'ember must mount both clawd and dragon');
-      assert.equal(clawd.cursor, 'grab');
+      const dragon = beforeEmber.actors.find((a) => a.id === 'ember-dragon');
+      const volcano = beforeEmber.actors.find((a) => a.id === 'ember-volcano');
+      assert.ok(dragon && volcano, 'ember must mount both ember-dragon and ember-volcano');
       assert.equal(dragon.cursor, 'grab');
+      assert.equal(volcano.cursor, 'grab');
 
-      await performRealMouseDrag(dragon.cx, dragon.cy + 14, clawd.cx, clawd.cy - 10);
+      await performRealMouseDrag(dragon.cx, dragon.cy + 14, volcano.cx, volcano.cy - 12);
       const stackedEmber = await readMascotDomActors();
-      const dragonStacked = stackedEmber.actors.find((a) => a.id === 'dragon');
-      const clawdStacked = stackedEmber.actors.find((a) => a.id === 'clawd');
-      const dragonDbg = stackedEmber.debug?.actors?.find((a) => a.id === 'dragon');
-      console.log('[smoke] Ember real drag+stack result:', JSON.stringify({ dragonStacked, clawdStacked, dragonDbg }));
-      assert.equal(dragonDbg?.stackedOn, 'clawd', 'ember dragon must stack onto clawd via real CDP drag');
-      assert.equal(dragonStacked?.stacked, '1');
-      assert.ok(dragonStacked.top < clawdStacked.top, 'ember dragon must be visibly elevated above clawd');
+      const dragonStacked = stackedEmber.actors.find((a) => a.id === 'ember-dragon');
+      const volcanoStacked = stackedEmber.actors.find((a) => a.id === 'ember-volcano');
+      const dragonDbg = stackedEmber.debug?.actors?.find((a) => a.id === 'ember-dragon');
+      console.log('[smoke] Ember real drag+stack result:', JSON.stringify({ dragonStacked, volcanoStacked, dragonDbg }));
+      assert.equal(dragonStacked?.stacked, '1', 'ember-dragon must get data-stacked="1"');
+      assert.equal(dragonStacked?.stackedOn, 'ember-volcano');
+      assert.equal(dragonDbg?.stackedOn, 'ember-volcano', 'ember-dragon must stack onto ember-volcano via real CDP drag');
+      assert.ok(dragonStacked.top < volcanoStacked.top - 15, 'ember-dragon must perch visibly above ember-volcano');
+      assert.ok(Math.abs(dragonStacked.cx - volcanoStacked.cx) <= 8, 'ember-dragon must align horizontally over ember-volcano');
 
-      await performRealMouseDrag(dragonStacked.cx, dragonStacked.cy + 14, clawdStacked.cx - 120, clawdStacked.cy + 14);
+      await performRealMouseDrag(dragonStacked.cx, dragonStacked.cy + 14, volcanoStacked.cx - 120, volcanoStacked.cy + 14);
       const unstackedEmber = await readMascotDomActors();
-      const dragonUnstackedDbg = unstackedEmber.debug?.actors?.find((a) => a.id === 'dragon');
-      assert.equal(dragonUnstackedDbg?.stackedOn, null, 'ember dragon must unstack cleanly when dragged off');
+      const dragonUnstacked = unstackedEmber.actors.find((a) => a.id === 'ember-dragon');
+      const volcanoUnstacked = unstackedEmber.actors.find((a) => a.id === 'ember-volcano');
+      const dragonUnstackedDbg = unstackedEmber.debug?.actors?.find((a) => a.id === 'ember-dragon');
+      assert.equal(dragonUnstacked?.stacked, null, 'ember-dragon must clear data-stacked after dragging off');
+      assert.equal(dragonUnstackedDbg?.stackedOn, null, 'ember-dragon must unstack cleanly when dragged off');
+      assert.ok(Math.abs(dragonUnstacked.bottom - volcanoUnstacked.bottom) <= 6, 'unstacked ember-dragon must return to composer rail');
     }
 
     // (4) vampire (L2 dual pixel-custom: vampire-count + vampire-bat): real drag & piggyback stack + screenshot + unstack
@@ -3234,6 +3296,13 @@ async function main() {
       assert.equal(fxProbe.railSelectedAnim, spec.selectedAnim, `${spec.id} selected rail must use ${spec.selectedAnim}`);
       assert.equal(fxProbe.botSelectedAnim, spec.selectedAnim, `${spec.id} selected bot chat must use ${spec.selectedAnim}`);
       assert.equal(fxProbe.wtSelectedAnim, spec.selectedAnim, `${spec.id} selected worktree card must use ${spec.selectedAnim}`);
+
+      if (spec.id === 'ember') {
+        assert.ok(
+          fxProbe.hoverShadow.includes('255, 84, 28') || fxProbe.hoverBg.includes('255, 84, 28'),
+          `forge-ember hover FX must use blazing orange-red optics, got shadow=${fxProbe.hoverShadow}`
+        );
+      }
 
       fxSnapshots.push(fxProbe);
 

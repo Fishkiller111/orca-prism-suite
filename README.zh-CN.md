@@ -50,7 +50,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
-| `ember` | **余烬暖珀** (`Ember Amber`) | `#F59E0B` `#D97757` `#FDE68A` `#EA580C` | `L1` 熔炉龙 × 像素蟹 (`pixel-rig` + 篝火) | `forge-ember` — 熔岩琥珀余烬微燃光晕 |
+| `ember` | **炽焰琥珀** (`Ember Caldera`) | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` 烈焰火龙 × 熔岩火山 (`pixel-custom`) | `forge-ember` — 炽焰熔岩聚光、龙息斜掠光束与猩红橙脉冲描边 |
 | `sakura-noir` | **樱夜灵狐** (`Sakura Noir`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` 樱狐 (`pixel-custom`) | `sakura-shimmer` — 夜樱紫棠流光微闪 |
 | `cyber-jade` | **翡翠深海** (`Cyber Jade`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` 翡翠锦鲤 (`sprite-pack` SVG) | `cyber-scan` — 深海生物荧光声呐脉冲 |
 | `aurum-sovereign` | **黑金纪元** (`Aurum Sovereign`) | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` 曜金大亨猫 × 黑金星浮艇 (`pixel-custom`) | `aurum-gild` — 24K 香槟金聚光、金砖斜掠高光与主权金库双层倒角 |
@@ -70,9 +70,9 @@
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/ember.png" alt="余烬暖珀主题" width="100%" />
+      <img src="docs/assets/themes/ember.png" alt="炽焰琥珀主题" width="100%" />
       <br />
-      <strong>余烬暖珀 (Ember Amber)</strong> — 熔岩琥珀暖光、熔炉龙 × 像素蟹 (<code>L1</code>)
+      <strong>炽焰琥珀 (Ember Caldera)</strong> — 火山玄武岩与炽烈橙红熔岩光晕、烈焰火龙 × 熔岩火山 (<code>L2</code>)
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/sakura-noir.png" alt="樱夜灵狐主题" width="100%" />

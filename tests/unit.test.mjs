@@ -1822,10 +1822,17 @@ test('theme-resolver validates all 6 built-in themes and resolves cyber-jade SVG
     assert.ok(uri.startsWith('data:image/svg+xml;base64,'), `expected sanitized base64 SVG data URI, got ${uri.slice(0, 40)}`);
   }
 
-  // Verify ember L1 overrides & sakura-noir L2 species
-  assert.equal(resolved.resolvedThemesMap.ember.mascot.mode, 'pixel-rig');
-  assert.equal(resolved.resolvedThemesMap.ember.mascot.habitat, 'campfire');
-  assert.ok(resolved.resolvedThemesMap.ember.mascot.paletteOverrides?.dragon);
+  // Verify upgraded ember L2 species & sakura-noir L2 species
+  assert.equal(resolved.resolvedThemesMap.ember.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.resolvedThemesMap.ember.mascot.species.length, 2);
+  assert.deepEqual(
+    resolved.resolvedThemesMap.ember.mascot.species.map((s) => s.id),
+    ['ember-dragon', 'ember-volcano']
+  );
+  assert.equal(resolved.resolvedThemesMap.ember.mascot.spec, undefined, 'L2 ember mascot must not leak L1 spec');
+  assert.equal(resolved.resolvedThemesMap.ember.colors.accent, '#FF541C');
+  assert.equal(resolved.resolvedThemesMap.ember.colors.accent2, '#DC2626');
+  assert.equal(resolved.resolvedThemesMap.ember.colors.bg1, '#120706');
   assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.mode, 'pixel-custom');
   assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.species[0].id, 'sakura-fox');
   assert.equal(resolved.resolvedThemesMap['sakura-noir'].mascot.spec, undefined, 'L2 mascot must not leak L1 spec');
@@ -2551,10 +2558,18 @@ test('L2 vampire dual mascots stack on drag, ride with carrier, and unstack clea
   }
 });
 
-test('L1 ember (r:c1,d1) retains full drag & piggyback stack parity with obsidian without pointer-capture errors', async () => {
+test('L1 pixel-rig (r:c1,d1) fixture retains full drag & piggyback stack parity with obsidian without pointer-capture errors', async () => {
   const dualRig = loadUmdModule('vendor/obsidian-prism/dual-mascot-rig.js');
   const adapter = loadUmdModule('src/orca-mascot-adapter.js');
-  const resolvedEmber = resolveActiveTheme({ theme: 'ember' }, { rootDir: REPO_ROOT, themesDir: null });
+  const l1FixtureMascot = {
+    mode: 'pixel-rig',
+    spec: 'r:c1,d1',
+    habitat: 'campfire',
+    paletteOverrides: {
+      clawd: { '#': '#ff541c', s: '#b91c1c', O: '#ff8533', q: '#ffb55a', Q: '#fff3ec' },
+      dragon: { '#': '#dc2626', s: '#7f1d1d', o: '#120706', O: '#ff541c', q: '#ff8533', Q: '#fff3ec', U: '#ffb55a', T: '#ff541c', X: '#991b1b' },
+    },
+  };
   const doc = createFakeDom();
   const win = createFakeWin();
   const stage = doc.createElement('div');
@@ -2564,7 +2579,7 @@ test('L1 ember (r:c1,d1) retains full drag & piggyback stack parity with obsidia
 
   let ctl = null;
   try {
-    ctl = adapter.mountMascotStage(stage, resolvedEmber.theme.mascot, { dualRig, doc, win, reducedMotion: true });
+    ctl = adapter.mountMascotStage(stage, l1FixtureMascot, { dualRig, doc, win, reducedMotion: true });
     assert.ok(ctl);
     const init = ctl.getDebugState().actors;
     assert.deepEqual(Array.from(init, (a) => a.id), ['clawd', 'dragon']);
@@ -2576,7 +2591,7 @@ test('L1 ember (r:c1,d1) retains full drag & piggyback stack parity with obsidia
     // Drag dragon horizontally onto clawd (even with small vertical lift) -> must snap onto clawd
     await dragFakeActor(dragonEl, win, dragon.x + 20, 50, clawd.x + 20, 44, 41);
     const afterStack = ctl.getDebugState().actors;
-    assert.equal(afterStack[1].stackedOn, 'clawd', 'ember dragon must stack onto clawd');
+    assert.equal(afterStack[1].stackedOn, 'clawd', 'L1 dragon must stack onto clawd');
     assert.equal(dragonEl.getAttribute('data-stacked'), '1');
 
     // Drag dragon off clawd -> must unstack cleanly
@@ -2587,6 +2602,80 @@ test('L1 ember (r:c1,d1) retains full drag & piggyback stack parity with obsidia
   } finally {
     ctl?.dispose?.();
   }
+});
+
+test('ember volcanic dragon theme mounts dual L2 mascots (ember-dragon + ember-volcano) with fiery palette, drag, and piggyback stacking', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'ember' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'ember');
+  assert.equal(resolved.theme.name, '炽焰琥珀');
+  assert.equal(resolved.theme.nameEn, 'Ember Caldera');
+  assert.equal(resolved.theme.interactionFx, 'forge-ember');
+  assert.equal(resolved.theme.colors.accent, '#FF541C');
+  assert.equal(resolved.theme.colors.accent2, '#DC2626');
+  assert.equal(resolved.theme.colors.bg1, '#120706');
+  assert.deepEqual(resolved.theme.vial.stops, ['#2E0705', '#B91C1C', '#F04416', '#FF7B24']);
+  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.equal(resolved.theme.mascot.species[0].id, 'ember-dragon');
+  assert.equal(resolved.theme.mascot.species[1].id, 'ember-volcano');
+
+  const summary = resolved.catalogSummaries.find((s) => s.id === 'ember');
+  assert.ok(summary?.mascotLabel.includes('烈焰火龙') && summary?.mascotLabel.includes('熔岩火山'));
+
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    assert.equal(ctl.mode, 'pixel-custom');
+    const init = ctl.getDebugState().actors;
+    assert.deepEqual(Array.from(init, (a) => a.id), ['ember-dragon', 'ember-volcano']);
+    assert.ok(Math.abs(init[0].x - init[1].x) >= 74, 'ember-dragon and ember-volcano must start non-overlapping');
+
+    const dragonEl = stage.querySelector('[data-mascot-id="ember-dragon"]');
+    const volcanoEl = stage.querySelector('[data-mascot-id="ember-volcano"]');
+    assert.ok(dragonEl && volcanoEl);
+
+    // Streaming/working + poke reactivity
+    ctl.setState({ streaming: true });
+    assert.equal(ctl.getDebugState().actors[0].state, 'working');
+    assert.equal(ctl.getDebugState().actors[1].state, 'working');
+    ctl.poke('ember-dragon');
+    ctl.poke('ember-volcano');
+    assert.equal(ctl.getDebugState().actors[0].state, 'poke');
+    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+
+    // Drag ember-dragon onto ember-volcano (perch atop erupting volcano)
+    await dragFakeActor(dragonEl, win, init[0].x + 20, 50, init[1].x + 20, 22, 51);
+    const stacked = ctl.getDebugState().actors;
+    assert.equal(stacked[0].stackedOn, 'ember-volcano');
+    assert.equal(stacked[0].x, init[1].x);
+    assert.ok(stacked[0].y <= -20 && stacked[0].y >= -50, `dragon y (${stacked[0].y}) must perch above volcano`);
+    assert.equal(dragonEl.getAttribute('data-stacked'), '1');
+    assert.equal(dragonEl.getAttribute('data-stacked-on'), 'ember-volcano');
+
+    // Drag ember-dragon off -> must unstack back onto rail
+    await dragFakeActor(dragonEl, win, init[1].x + 20, 22, init[1].x - 115, 48, 52);
+    const unstacked = ctl.getDebugState().actors;
+    assert.equal(unstacked[0].stackedOn, null);
+    assert.equal(unstacked[0].y, 0);
+    assert.equal(dragonEl.getAttribute('data-stacked'), null);
+
+    // Also verify vice-versa: drag ember-volcano onto ember-dragon
+    await dragFakeActor(volcanoEl, win, unstacked[1].x + 20, 50, unstacked[0].x + 20, 22, 53);
+    const viceVersa = ctl.getDebugState().actors;
+    assert.equal(viceVersa[1].stackedOn, 'ember-dragon');
+    assert.equal(volcanoEl.getAttribute('data-stacked'), '1');
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(doc.documentElement.getAttribute('data-ag-cs-mascot-drag'), null);
 });
 
 test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclusion, and preserves .orca-tok-clear across sync()', async () => {
@@ -2723,16 +2812,18 @@ test('syncExportedThemeIcons exports all 6 built-in PNGs and keeps current.png s
       true
     );
 
-    // Verify aurum-sovereign icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
-    const aurumPngBuf = fs.readFileSync(path.join(iconsDir, 'aurum-sovereign.png'));
-    const aurumThumbBuf = fs.readFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'aurum-sovereign-thumb.png'));
-    assert.deepEqual(readPngDimensions(aurumPngBuf).width, 512);
-    assert.deepEqual(readPngDimensions(aurumPngBuf).height, 512);
-    assert.deepEqual(readPngDimensions(aurumThumbBuf).width, 128);
-    assert.deepEqual(readPngDimensions(aurumThumbBuf).height, 128);
-    const aurumIco = await buildIcoFromPngBuffer(aurumPngBuf, { srcPath: path.join(iconsDir, 'aurum-sovereign.png') });
-    assert.equal(aurumIco.readUInt16LE(2), 1);
-    assert.equal(readPngDimensions(aurumIco.subarray(22)).width, 256);
+    // Verify ember & aurum-sovereign icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
+    for (const checkId of ['ember', 'aurum-sovereign']) {
+      const pngBuf = fs.readFileSync(path.join(iconsDir, `${checkId}.png`));
+      const thumbBuf = fs.readFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', `${checkId}-thumb.png`));
+      assert.deepEqual(readPngDimensions(pngBuf).width, 512);
+      assert.deepEqual(readPngDimensions(pngBuf).height, 512);
+      assert.deepEqual(readPngDimensions(thumbBuf).width, 128);
+      assert.deepEqual(readPngDimensions(thumbBuf).height, 128);
+      const icoBuf = await buildIcoFromPngBuffer(pngBuf, { srcPath: path.join(iconsDir, `${checkId}.png`) });
+      assert.equal(icoBuf.readUInt16LE(2), 1);
+      assert.equal(readPngDimensions(icoBuf.subarray(22)).width, 256);
+    }
 
     if (process.platform === 'darwin') {
       const appBundle = path.join(tmpDir, 'Orca Prism.app');
