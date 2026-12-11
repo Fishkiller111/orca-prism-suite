@@ -473,7 +473,7 @@ function buildShowcaseFixtureHtml() {
             </div>
             <div data-worktree-card-surface>
               <div class="wt-name">main</div>
-              <div class="wt-sub">v1.3.0 • 14m ago</div>
+              <div class="wt-sub">v1.3.1 • 14m ago</div>
             </div>
           </div>
         </div>
@@ -606,7 +606,7 @@ function buildShowcaseFixtureHtml() {
     <footer data-orca-status-bar>
       <div class="status-left">
         <span>orca-prism-suite • feat/webgl2-aurora</span>
-        <span>v1.3.0</span>
+        <span>v1.3.1</span>
       </div>
       <div data-usage-area>
         <div data-usage-row>
@@ -964,15 +964,15 @@ async function main() {
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.3.0',
+        appVersion: '1.3.1',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.3.0',
-          latestVersion: '1.3.0',
+          currentVersion: '1.3.1',
+          latestVersion: '1.3.1',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.3.0',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.3.1',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
