@@ -287,6 +287,7 @@
     const dualRig = G.__agDualMascotRig || null;
     const mascotAdapter = G.__orcaPrismMascotAdapter || null;
     const composerAltarApi = G.__orcaPrismComposerAltar || null;
+    const bloodClickFxApi = G.__orcaPrismBloodClickFx || null;
     const vialCoreApi = G.__agVialCore || null;
     const effortVisualsApi = G.__agEffortVisuals || null;
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
@@ -458,6 +459,7 @@
       clickEffect: resolveClickEffect(),
       composerFrame: resolveComposerFrame(),
       composerAltar: null,
+      bloodClickFx: null,
       buttonFxActive: false,
       mascotMode: 'off',
       webgl2Ripple: false,
@@ -1357,8 +1359,46 @@
       runtimeState.microInteractionsBound = Boolean(microBinding);
     }
 
-    // 9. Foreground Optical Click-Ripple Overlay (#orca-prism-click-ripples)
+    // 9. Foreground Optical Click-Ripple Overlay (#orca-prism-click-ripples) & Bloodborne Click VFX Canvas
     let clickRippleCtl = null;
+    let bloodClickFxCtl = null;
+
+    function syncBloodClickFx() {
+      if (destroyed) return;
+      const clickMode = resolveClickEffect();
+      if (
+        !config.clickRipple ||
+        clickMode !== 'blood-rune-slash' ||
+        !bloodClickFxApi ||
+        !isFn(bloodClickFxApi.createBloodClickFxController)
+      ) {
+        if (bloodClickFxCtl) {
+          safe(() => bloodClickFxCtl.dispose?.());
+          bloodClickFxCtl = null;
+        }
+        runtimeState.bloodClickFx = null;
+        return;
+      }
+      if (!bloodClickFxCtl) {
+        bloodClickFxCtl = bloodClickFxApi.createBloodClickFxController({
+          doc,
+          win,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+          onBurstSpawn: () => {
+            runtimeState.lastClickRippleAt = Date.now();
+          },
+          onStateChange: () => {
+            runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
+          },
+        });
+      } else {
+        safe(() => bloodClickFxCtl.sync?.());
+      }
+      runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
+    }
+
     function createClickRippleController() {
       if (!config.clickRipple) return null;
       const overlay = doc.createElement('div');
@@ -1369,18 +1409,6 @@
 
       const activeRings = [];
       const MAX_RINGS = 10;
-      let bbStrikeSeq = 0;
-
-      function createSvgChild(tag, attrs) {
-        const ns = 'http://www.w3.org/2000/svg';
-        const node = isFn(doc.createElementNS) ? doc.createElementNS(ns, tag) : doc.createElement(tag);
-        if (attrs && isFn(node.setAttribute)) {
-          for (const [k, v] of Object.entries(attrs)) {
-            node.setAttribute(k, String(v));
-          }
-        }
-        return node;
-      }
 
       function removeRing(entry) {
         if (!entry || entry.removed) return;
@@ -1394,212 +1422,13 @@
         if (idx >= 0) activeRings.splice(idx, 1);
       }
 
-      function spawnBloodRuneSlash(x, y) {
-        const seq = ++bbStrikeSeq;
-        const wrap = doc.createElement('span');
-        wrap.className = 'orca-bb-strike';
-        wrap.setAttribute('data-orca-prism-owned', '1');
-        wrap.style.left = `${Math.round(x)}px`;
-        wrap.style.top = `${Math.round(y)}px`;
-
-        const bloom = doc.createElement('span');
-        bloom.className = 'orca-bb-bloom';
-
-        const slash = doc.createElement('span');
-        slash.className = 'orca-bb-slash';
-        const slashAngle = seq % 2 === 0 ? -34 : 32;
-        slash.style.setProperty('--bb-slash-angle', `${slashAngle}deg`);
-        const slashSvg = createSvgChild('svg', { viewBox: '0 0 140 52', 'aria-hidden': 'true' });
-        const slashDefs = createSvgChild('defs');
-        const slashTrailGrad = createSvgChild('linearGradient', {
-          id: `orca-bb-slash-trail-g-${seq}`,
-          x1: '0%',
-          y1: '60%',
-          x2: '100%',
-          y2: '25%',
-        });
-        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#120508', 'stop-opacity': '0.15' }));
-        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '42%', 'stop-color': '#6E0E19', 'stop-opacity': '0.82' }));
-        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '78%', 'stop-color': '#8C1522', 'stop-opacity': '0.72' }));
-        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#180B10', 'stop-opacity': '0' }));
-        const slashEdgeGrad = createSvgChild('linearGradient', {
-          id: `orca-bb-slash-edge-g-${seq}`,
-          x1: '0%',
-          y1: '50%',
-          x2: '100%',
-          y2: '30%',
-        });
-        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#566070', 'stop-opacity': '0.2' }));
-        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '48%', 'stop-color': '#D8DEE9', 'stop-opacity': '0.94' }));
-        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '84%', 'stop-color': '#9B1624', 'stop-opacity': '0.78' }));
-        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#16090D', 'stop-opacity': '0' }));
-        slashDefs.appendChild(slashTrailGrad);
-        slashDefs.appendChild(slashEdgeGrad);
-        slashSvg.appendChild(slashDefs);
-        slashSvg.appendChild(
-          createSvgChild('path', {
-            class: 'orca-bb-slash-trail',
-            d: 'M 4 36 Q 68 4 136 16 Q 74 20 8 44 Z',
-            fill: `url(#orca-bb-slash-trail-g-${seq})`,
-          })
-        );
-        slashSvg.appendChild(
-          createSvgChild('path', {
-            class: 'orca-bb-slash-edge',
-            d: 'M 6 35 Q 70 8 134 16',
-            fill: 'none',
-            stroke: `url(#orca-bb-slash-edge-g-${seq})`,
-          })
-        );
-        slash.appendChild(slashSvg);
-
-        const rune = doc.createElement('span');
-        rune.className = 'orca-bb-rune';
-        const runeSvg = createSvgChild('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
-        runeSvg.appendChild(
-          createSvgChild('circle', {
-            class: 'orca-bb-rune-ring',
-            cx: '32',
-            cy: '32',
-            r: '25',
-            fill: 'none',
-          })
-        );
-        runeSvg.appendChild(
-          createSvgChild('circle', {
-            class: 'orca-bb-rune-inner',
-            cx: '32',
-            cy: '32',
-            r: '19',
-            fill: 'none',
-          })
-        );
-        runeSvg.appendChild(
-          createSvgChild('path', {
-            class: 'orca-bb-rune-mark',
-            d: 'M 32 10 L 32 54 M 18 15 L 32 25 L 46 15 M 20 31 L 44 31 M 23 41 L 32 52 L 41 41',
-            fill: 'none',
-          })
-        );
-        rune.appendChild(runeSvg);
-
-        wrap.appendChild(bloom);
-
-        // 3 dark wet-obsidian & bruised-crimson shaded Eldritch tendril wisps
-        const tentacleAngles = seq % 2 === 0 ? [-124, 16, 128] : [-52, 68, -166];
-        const tentaclePaths = [
-          {
-            body: 'M 2 22 C 20 13, 36 28, 56 17 C 70 9, 82 14, 92 6 C 81 17, 68 15, 55 22 C 37 32, 20 19, 2 26 Z',
-            rim: 'M 4 22.5 C 21 15, 36 27.5, 55 18 C 69 10.5, 80 14, 90 7',
-            vein: 'M 6 24 C 22 17, 36 29, 54 20 C 67 13, 77 15, 86 10',
-            nodes: [
-              [22, 21, 1.35],
-              [40, 24, 1.15],
-              [58, 19, 0.95],
-              [74, 14, 0.8],
-            ],
-          },
-          {
-            body: 'M 2 20 C 22 29, 40 12, 58 23 C 72 31, 84 22, 92 29 C 81 26, 70 34, 56 26 C 38 17, 22 33, 2 24 Z',
-            rim: 'M 4 21 C 22 28.5, 40 14, 57 23.5 C 71 30.5, 82 23, 90 28.5',
-            vein: 'M 6 22 C 23 29, 40 15, 57 24 C 69 30, 79 25, 86 28',
-            nodes: [
-              [20, 25, 1.3],
-              [38, 19, 1.1],
-              [56, 24, 0.95],
-              [72, 27, 0.75],
-            ],
-          },
-          {
-            body: 'M 2 21 C 18 14, 34 11, 52 20 C 67 27, 80 12, 91 10 C 81 17, 67 30, 50 24 C 34 16, 18 19, 2 25 Z',
-            rim: 'M 4 21.5 C 18 15.5, 34 12.5, 51 20.5 C 66 27, 79 13.5, 89 10.5',
-            vein: 'M 6 23 C 20 17, 34 14, 51 22 C 66 28, 77 17, 86 13',
-            nodes: [
-              [21, 17, 1.3],
-              [39, 17, 1.1],
-              [57, 23, 0.95],
-              [75, 17, 0.75],
-            ],
-          },
-        ];
-        for (let t = 0; t < tentacleAngles.length; t += 1) {
-          const spec = tentaclePaths[t];
-          const tendril = doc.createElement('span');
-          tendril.className = 'orca-bb-tentacle';
-          tendril.style.setProperty('--bb-tentacle-angle', `${tentacleAngles[t]}deg`);
-          tendril.style.setProperty('--bb-tentacle-delay', `${t * 28}ms`);
-          const tSvg = createSvgChild('svg', { viewBox: '0 0 96 42', 'aria-hidden': 'true' });
-          const tDefs = createSvgChild('defs');
-          const tGrad = createSvgChild('linearGradient', {
-            id: `orca-bb-ten-g-${seq}-${t}`,
-            x1: '0%',
-            y1: '50%',
-            x2: '100%',
-            y2: '50%',
-          });
-          tGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#070509', 'stop-opacity': '0.96' }));
-          tGrad.appendChild(createSvgChild('stop', { offset: '55%', 'stop-color': '#1A0F16', 'stop-opacity': '0.92' }));
-          tGrad.appendChild(createSvgChild('stop', { offset: '86%', 'stop-color': '#2C141B', 'stop-opacity': '0.78' }));
-          tGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#12070B', 'stop-opacity': '0' }));
-          tDefs.appendChild(tGrad);
-          tSvg.appendChild(tDefs);
-          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-body', d: spec.body, fill: `url(#orca-bb-ten-g-${seq}-${t})` }));
-          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-rim', d: spec.rim, fill: 'none' }));
-          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-vein', d: spec.vein, fill: 'none' }));
-          for (let n = 0; n < spec.nodes.length; n += 1) {
-            const nd = spec.nodes[n];
-            tSvg.appendChild(
-              createSvgChild('circle', {
-                class: 'orca-bb-tentacle-node',
-                cx: nd[0],
-                cy: nd[1],
-                r: nd[2],
-              })
-            );
-          }
-          tendril.appendChild(tSvg);
-          wrap.appendChild(tendril);
-        }
-
-        wrap.appendChild(slash);
-        wrap.appendChild(rune);
-
-        const dropSpecs = [
-          { dx: -44, dy: -28, rot: -26, kind: 'crimson', scale: '1.12' },
-          { dx: 46, dy: -32, rot: 28, kind: 'insight', scale: '0.85' },
-          { dx: -52, dy: 14, rot: -42, kind: 'crimson', scale: '0.92' },
-          { dx: 54, dy: 18, rot: 36, kind: 'crimson', scale: '1.18' },
-          { dx: -22, dy: -46, rot: -15, kind: 'brass', scale: '0.88' },
-          { dx: 24, dy: 44, rot: 22, kind: 'insight', scale: '0.78' },
-          { dx: -14, dy: 48, rot: -18, kind: 'crimson', scale: '0.96' },
-        ];
-        for (let i = 0; i < dropSpecs.length; i += 1) {
-          const sp = dropSpecs[i];
-          const drop = doc.createElement('span');
-          drop.className = `orca-bb-drop is-${sp.kind}`;
-          drop.style.setProperty('--bb-dx', `${sp.dx}px`);
-          drop.style.setProperty('--bb-dy', `${sp.dy}px`);
-          drop.style.setProperty('--bb-rot', `${sp.rot}deg`);
-          drop.style.setProperty('--bb-scale', sp.scale);
-          wrap.appendChild(drop);
-        }
-
-        overlay.appendChild(wrap);
-        const entry = { el: wrap, timer: 0, removed: false };
-        activeRings.push(entry);
-        rune.addEventListener('animationend', () => removeRing(entry), { once: true });
-        entry.timer = setTimeout(() => removeRing(entry), 780);
-        runtimeState.lastClickRippleAt = Date.now();
-      }
-
       function spawnAt(x, y) {
         if (destroyed || !overlay.isConnected || isMotionReduced()) return;
+        if (resolveClickEffect() === 'blood-rune-slash') {
+          return;
+        }
         while (activeRings.length >= MAX_RINGS) {
           removeRing(activeRings[0]);
-        }
-        if (resolveClickEffect() === 'blood-rune-slash') {
-          spawnBloodRuneSlash(x, y);
-          return;
         }
         const wrap = doc.createElement('span');
         wrap.className = 'orca-click-ripple';
@@ -1664,6 +1493,7 @@
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
+      runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
       runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
@@ -1681,6 +1511,7 @@
     backdropCtl = createBackdropController();
     rimCtl = createRimController();
     clickRippleCtl = createClickRippleController();
+    syncBloodClickFx();
 
     if (streamTelemetryApi && config.streamTelemetry) {
       streamTelemetryCtl = streamTelemetryApi.createStreamTelemetryTracker({
@@ -1830,6 +1661,7 @@
       const themeArg = isCustomThemeActive() ? activeTheme : null;
       tagPrismBoxes();
       syncComposerAltar();
+      syncBloodClickFx();
       safe(() => backdropCtl?.refreshTheme?.(themeArg));
       safe(() => rimCtl?.refreshTheme?.());
       safe(() => contextVialCtl?.refreshTheme?.(themeArg));
@@ -2419,6 +2251,14 @@
       clickRippleCtl = null;
       doc.getElementById(CLICK_RIPPLE_ID)?.remove();
 
+      safe(() => bloodClickFxCtl?.dispose?.());
+      bloodClickFxCtl = null;
+      runtimeState.bloodClickFx = null;
+      doc.getElementById('orca-prism-blood-click-canvas')?.remove();
+      if (G.__orcaBloodClickFx) {
+        safe(() => delete G.__orcaBloodClickFx);
+      }
+
       clearStreamFade(true);
       safe(() => microBinding?.unbind?.());
       microBinding = null;
@@ -2484,6 +2324,9 @@
       if (G.__orcaPrism && G.__orcaPrism.destroy === destroy) {
         delete G.__orcaPrism;
       }
+      if (G.__orcaPrismRuntime && G.__orcaPrismRuntime.destroy === destroy) {
+        delete G.__orcaPrismRuntime;
+      }
     }
 
     const api = {
@@ -2493,6 +2336,10 @@
         return { ...config };
       },
       get state() {
+        syncPhase2State();
+        return { ...runtimeState };
+      },
+      getState() {
         syncPhase2State();
         return { ...runtimeState };
       },
@@ -2524,6 +2371,7 @@
         applyRootAttributes();
         tagPrismBoxes();
         syncComposerAltar();
+        syncBloodClickFx();
         syncMascot();
         backdropCtl?.refreshTheme?.();
         streamTelemetryCtl?.sync?.();
@@ -2559,6 +2407,7 @@
     };
 
     G.__orcaPrism = api;
+    G.__orcaPrismRuntime = api;
     return api;
   }
 

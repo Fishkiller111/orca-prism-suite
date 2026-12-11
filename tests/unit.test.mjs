@@ -1687,7 +1687,12 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
     innerHeight: 900,
     navigator: { language: 'zh-CN' },
     addEventListener() {},
-    removeEventListener() {},
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
     api: {
       rateLimits: {
         get: () => Promise.resolve(payload),
@@ -2193,6 +2198,8 @@ test('buildInjectBundle compiles valid bundles for all 8 built-in themes with in
 
   const removeScript = buildRemoveScript();
   assert.ok(removeScript.includes('orca-prism-theme-vars'), 'remove script must remove #orca-prism-theme-vars');
+  assert.ok(removeScript.includes('orca-prism-blood-click-canvas'), 'remove script must remove #orca-prism-blood-click-canvas');
+  assert.ok(removeScript.includes('__orcaBloodClickFx'), 'remove script must delete window.__orcaBloodClickFx');
   assert.ok(removeScript.includes('orca-prism-composer-altar'), 'remove script must remove #orca-prism-composer-altar');
   assert.ok(removeScript.includes('data-orca-prism-composer-altar'), 'remove script must strip data-orca-prism-composer-altar');
   assert.ok(removeScript.includes('data-orca-prism-click-fx'), 'remove script must strip data-orca-prism-click-fx');
@@ -6238,7 +6245,12 @@ test('Runtime applyOrcaIcon runs serialized zero-dialog IPC sequence, auto-syncs
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},
     addEventListener() {},
-    removeEventListener() {},
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     setTimeout,
@@ -6787,7 +6799,12 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
     },
-    removeEventListener() {},
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
     dispatchEvent(ev) {
       for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
     },
@@ -6805,44 +6822,161 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   vm.runInNewContext(bundle.script, ctx2, { filename: 'inject-altar-test.js' });
   const api = ctx2.__orcaPrism;
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'obsidian must NOT mount Yharnam composer altar');
+  assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'obsidian must NOT mount blood click VFX canvas');
+  assert.equal(ctx2.__orcaBloodClickFx, undefined, 'obsidian must NOT expose window.__orcaBloodClickFx');
+  assert.equal(api.getState().bloodClickFx, null, 'obsidian must report null bloodClickFx telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'obsidian must tag composer for generic prism rim');
   assert.equal(doc2.querySelector('#orca-prism-settings-themes button[data-theme-id="bloodborne"] .orca-st-badge.is-flagship')?.textContent, 'APEX');
 
-  // Switch to bloodborne -> mounts altar & suppresses generic composer rim!
+  // Switch to bloodborne -> mounts altar & canvas click VFX engine, suppresses generic composer rim!
   const sw1 = api.applyTheme('bloodborne');
   assert.equal(sw1.applied, true);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), 'yharnam-altar');
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), 'blood-rune-slash');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'), 'bloodborne must mount #orca-prism-composer-altar');
+  assert.ok(doc2.getElementById('orca-prism-blood-click-canvas'), 'bloodborne must mount #orca-prism-blood-click-canvas');
+  assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.mounted, true, 'window.__orcaBloodClickFx.getState().mounted must be true');
+  assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.active, false, 'idle blood click engine must have active === false (zero idle CPU)');
+  assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.renderMode, 'canvas-physics');
+  assert.equal(ctx2.__orcaPrismRuntime?.getState?.()?.bloodClickFx?.mounted, true);
+  assert.equal(ctx2.__orcaPrismRuntime?.getState?.()?.bloodClickFx?.renderMode, 'canvas-physics');
   assert.equal(api.state.composerAltar?.tentacleCount, 6, 'bloodborne runtime must report 6 Eldritch tentacles on composer altar');
   assert.equal(api.state.composerAltar?.coilingMode, 'wrapped', 'bloodborne runtime must report coilingMode === "wrapped"');
   assert.ok((api.state.composerAltar?.bloodDropCount || 0) >= 4, 'bloodborne runtime must report >= 4 arterial blood drops');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
 
-  // Switch back to obsidian -> altar tears down cleanly & composer prism rim returns
+  // Switch back to obsidian -> altar & blood click canvas tear down cleanly & composer prism rim returns
   api.applyTheme('obsidian');
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'switching away from bloodborne must tear down composer altar');
+  assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'switching away from bloodborne must tear down blood click canvas');
+  assert.equal(ctx2.__orcaBloodClickFx, undefined, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
   assert.equal(api.state.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
+  assert.equal(api.getState().bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'switching back to obsidian must restore composer prism rim');
 
-  // Switch back to bloodborne, trigger click VFX, then run buildRemoveScript -> zero residue!
+  // Switch back to bloodborne, trigger Canvas 2D click VFX, then run buildRemoveScript -> zero residue!
   api.applyTheme('bloodborne');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'));
+  const bloodCanvas = doc2.getElementById('orca-prism-blood-click-canvas');
+  assert.ok(bloodCanvas, 'switching back to bloodborne must mount #orca-prism-blood-click-canvas');
   ctx2.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 420, clientY: 360, target: doc2.body });
-  const strike = doc2.querySelector('#orca-prism-click-ripples .orca-bb-strike');
-  assert.ok(strike, 'bloodborne pointerdown must spawn .orca-bb-strike');
-  assert.ok(strike.querySelector('.orca-bb-slash'), 'must spawn Saw-Cleaver slash arc');
-  assert.ok(strike.querySelector('.orca-bb-rune'), 'must spawn Caryll Hunter Mark rune etch');
-  assert.ok(strike.querySelector('.orca-bb-bloom'), 'must spawn crimson mist bloom');
-  assert.equal(strike.querySelectorAll('.orca-bb-tentacle').length, 3, 'must spawn 3 Augur of Ebrietas Eldritch tentacle tendrils');
-  assert.equal(strike.querySelectorAll('.orca-bb-drop').length, 7, 'must spawn radial blood droplets & insight sparks');
+  const fxState = ctx2.__orcaBloodClickFx.getState();
+  assert.equal(fxState.mounted, true);
+  assert.equal(fxState.active, true, 'click must activate canvas physics loop');
+  assert.equal(fxState.renderMode, 'canvas-physics');
+  assert.equal(fxState.activeBurstCount, 1);
+  assert.equal(fxState.totalClicks, 1);
+  assert.ok(fxState.lastBurstParticles >= 35, `expected >= 35 physics particles, got ${fxState.lastBurstParticles}`);
+  assert.deepEqual(ctx2.__orcaPrismRuntime.getState().bloodClickFx, fxState);
+  assert.equal(doc2.querySelectorAll('.orca-bb-strike').length, 0, 'must NOT spawn old cartoon DOM .orca-bb-strike');
   assert.equal(doc2.querySelectorAll('#orca-prism-click-ripples .orca-click-ripple').length, 0, 'must replace generic neon click circle');
 
   vm.runInNewContext(buildRemoveScript(), ctx2, { filename: 'remove-altar-test.js' });
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null);
+  assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'buildRemoveScript must remove #orca-prism-blood-click-canvas');
+  assert.equal(ctx2.__orcaBloodClickFx, undefined, 'buildRemoveScript must delete window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaPrismRuntime, undefined, 'buildRemoveScript must delete window.__orcaPrismRuntime');
   assert.equal(doc2.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
   assert.equal(doc2.querySelectorAll('.orca-bb-strike').length, 0);
   assert.equal(doc2.querySelectorAll('.orca-bb-tentacle').length, 0);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), null);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), null);
+});
+
+test('orca-blood-click-fx.js enforces zero idle CPU, DPR resize, burst/particle caps, reduced-motion, and clean teardown', () => {
+  const bloodMod = loadUmdModule('src/orca-blood-click-fx.js');
+  const doc = createFakeDom();
+  const winListeners = new Map();
+  let fakeNow = 1000;
+  let nextRafId = 1;
+  const rafQueue = new Map();
+  const cancelledRafs = [];
+  let reduced = false;
+
+  const origPerfNow = globalThis.performance.now;
+  globalThis.performance.now = () => fakeNow;
+  try {
+    const win = {
+      innerWidth: 1200,
+      innerHeight: 750,
+      devicePixelRatio: 2,
+      requestAnimationFrame(fn) {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        cancelledRafs.push(id);
+        rafQueue.delete(id);
+      },
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, []);
+        winListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = winListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      dispatchEvent(ev) {
+        for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+      },
+    };
+
+    const ctl = bloodMod.createBloodClickFxController({
+      doc,
+      win,
+      isMotionReduced: () => reduced,
+    });
+
+    const canvas = doc.getElementById('orca-prism-blood-click-canvas');
+    assert.ok(canvas, 'must mount #orca-prism-blood-click-canvas');
+    assert.equal(canvas.width, 2400, 'must scale backing store width by DPR=2');
+    assert.equal(canvas.height, 1500, 'must scale backing store height by DPR=2');
+    assert.equal(rafQueue.size, 0, 'zero idle CPU: no rAF scheduled before any click');
+    assert.equal(ctl.getState().active, false);
+
+    // Resize updates backing store cleanly
+    win.innerWidth = 900;
+    win.innerHeight = 600;
+    win.dispatchEvent({ type: 'resize' });
+    assert.equal(canvas.width, 1800);
+    assert.equal(canvas.height, 1200);
+
+    // Rapid multi-clicking caps concurrent bursts at 6
+    for (let i = 0; i < 8; i += 1) {
+      win.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 200 + i * 20, clientY: 300, target: doc.body });
+    }
+    assert.equal(ctl.getState().totalClicks, 8);
+    assert.equal(ctl.getState().activeBurstCount, 6, 'must cap active bursts at MAX_CONCURRENT_BURSTS=6');
+    assert.equal(ctl.getState().active, true);
+    assert.equal(rafQueue.size, 1, 'only one single rAF loop scheduled for all concurrent bursts');
+
+    // Advance time past full lifetime (~800ms) -> auto-stops rAF and returns active=false
+    fakeNow += 820;
+    const pendingFns = [...rafQueue.entries()];
+    rafQueue.clear();
+    for (const [, fn] of pendingFns) fn(fakeNow);
+    assert.equal(ctl.getState().activeBurstCount, 0, 'all expired bursts must be cleared');
+    assert.equal(ctl.getState().active, false, 'active must return false once bursts finish');
+    assert.equal(rafQueue.size, 0, 'rAF loop must auto-stop when idle');
+
+    // Reduced-motion mode renders grounded glint/mist pulse without ballistic droplets
+    reduced = true;
+    win.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 400, clientY: 320, target: doc.body });
+    assert.equal(ctl.getState().activeBurstCount, 1);
+    assert.equal(ctl.getState().lastBurstParticles, 1, 'reduced motion should spawn only subtle mist pulse');
+
+    // Dispose cancels rAF, removes canvas, strips listeners, deletes global
+    ctl.dispose();
+    assert.ok(cancelledRafs.length >= 1, 'dispose must cancel pending rAF');
+    assert.equal(doc.getElementById('orca-prism-blood-click-canvas'), null);
+    assert.equal((winListeners.get('resize') || []).length, 0);
+    assert.equal((winListeners.get('pointerdown') || []).length, 0);
+    assert.equal(ctl.getState().mounted, false);
+    assert.equal(ctl.getState().active, false);
+  } finally {
+    globalThis.performance.now = origPerfNow;
+  }
 });

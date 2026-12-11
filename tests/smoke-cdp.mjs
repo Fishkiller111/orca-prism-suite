@@ -3521,7 +3521,18 @@ async function main() {
       `Bloodborne WebGL2 ASCII matrix must shine through chat pane (got ${JSON.stringify(bloodborneGlyphContrast)})`
     );
 
-    // Real pointer click -> verify bespoke blood-rune-slash click VFX (.orca-bb-slash + .orca-bb-rune + .orca-bb-drop + .orca-bb-bloom)
+    // Real pointer click -> verify photorealistic High-DPI Canvas 2D physical Bloodborne click VFX (#orca-prism-blood-click-canvas)
+    const preClickState = await monitorSession.evaluate(`(() => ({
+      canvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+      fxState: window.__orcaBloodClickFx?.getState?.() || null,
+      runtimeFxState: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx || null,
+    }))()`);
+    assert.equal(preClickState.canvasEl, true, 'bloodborne must mount #orca-prism-blood-click-canvas');
+    assert.equal(preClickState.fxState?.mounted, true);
+    assert.equal(preClickState.fxState?.active, false, 'blood click VFX must have zero idle CPU before any click');
+    assert.equal(preClickState.fxState?.renderMode, 'canvas-physics');
+    assert.deepEqual(preClickState.runtimeFxState, preClickState.fxState);
+
     await monitorSession.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       x: chatVoidLayout.voidX - 60,
@@ -3544,29 +3555,48 @@ async function main() {
       clickCount: 1,
     });
     await sleep(80);
-    const bbStrikeReport = await monitorSession.evaluate(`(() => {
+    const bbStrikeReport = await monitorSession.evaluate(`((cx, cy) => {
       const overlay = document.getElementById('orca-prism-click-ripples');
-      const strike = overlay?.querySelector('.orca-bb-strike');
+      const canvas = document.getElementById('orca-prism-blood-click-canvas');
+      const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+      let nonZeroCanvasPixels = 0;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        const boxHalf = Math.round(96 * dpr);
+        const sx = Math.max(0, Math.round(cx * dpr) - boxHalf);
+        const sy = Math.max(0, Math.round(cy * dpr) - boxHalf);
+        const sw = Math.min(canvas.width - sx, boxHalf * 2);
+        const sh = Math.min(canvas.height - sy, boxHalf * 2);
+        if (ctx && sw > 0 && sh > 0) {
+          const data = ctx.getImageData(sx, sy, sw, sh).data;
+          for (let i = 3; i < data.length; i += 4) {
+            if (data[i] > 4) nonZeroCanvasPixels += 1;
+          }
+        }
+      }
       return {
         wavesActive: Boolean(window.__orcaPrism?.state?.wavesActive),
         genericRipples: overlay ? overlay.querySelectorAll('.orca-click-ripple').length : -1,
-        bbStrikes: overlay ? overlay.querySelectorAll('.orca-bb-strike').length : 0,
-        hasSlash: Boolean(strike?.querySelector('.orca-bb-slash')),
-        hasRune: Boolean(strike?.querySelector('.orca-bb-rune')),
-        hasBloom: Boolean(strike?.querySelector('.orca-bb-bloom')),
-        tentacleCount: strike ? strike.querySelectorAll('.orca-bb-tentacle').length : 0,
-        dropCount: strike ? strike.querySelectorAll('.orca-bb-drop').length : 0,
+        legacyBbStrikes: document.querySelectorAll('.orca-bb-strike').length,
+        canvasMounted: Boolean(canvas),
+        nonZeroCanvasPixels,
+        fxState: window.__orcaBloodClickFx?.getState?.() || null,
+        runtimeFxState: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx || null,
       };
-    })()`);
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
     console.log('[smoke] Bloodborne click strike report:', JSON.stringify(bbStrikeReport));
     assert.equal(bbStrikeReport.wavesActive, true, 'Bloodborne WebGL2 wave field must excite on click');
     assert.equal(bbStrikeReport.genericRipples, 0, 'Bloodborne must replace generic neon click circle');
-    assert.ok(bbStrikeReport.bbStrikes >= 1, 'Bloodborne click must spawn .orca-bb-strike');
-    assert.equal(bbStrikeReport.hasSlash, true);
-    assert.equal(bbStrikeReport.hasRune, true);
-    assert.equal(bbStrikeReport.hasBloom, true);
-    assert.equal(bbStrikeReport.tentacleCount, 3, 'Bloodborne click strike must spawn 3 Augur of Ebrietas tentacles');
-    assert.equal(bbStrikeReport.dropCount, 7);
+    assert.equal(bbStrikeReport.legacyBbStrikes, 0, 'Legacy cartoon DOM .orca-bb-strike must not exist');
+    assert.equal(bbStrikeReport.canvasMounted, true);
+    assert.equal(bbStrikeReport.fxState?.mounted, true);
+    assert.equal(bbStrikeReport.fxState?.active, true);
+    assert.equal(bbStrikeReport.fxState?.renderMode, 'canvas-physics');
+    assert.ok((bbStrikeReport.fxState?.activeBurstCount || 0) >= 1, 'Bloodborne click must spawn canvas physics burst');
+    assert.ok((bbStrikeReport.fxState?.totalClicks || 0) >= 1);
+    assert.ok((bbStrikeReport.fxState?.lastBurstParticles || 0) >= 35, 'Bloodborne click must spawn >= 35 physical particles');
+    assert.deepEqual(bbStrikeReport.runtimeFxState, bbStrikeReport.fxState);
+    assert.ok(bbStrikeReport.nonZeroCanvasPixels >= 40, `Bloodborne canvas must render visible pixels around click point (got ${bbStrikeReport.nonZeroCanvasPixels})`);
 
     const bloodborneAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     const bloodborneAfterPng = decodePngRgba(Buffer.from(bloodborneAfterShot.data, 'base64'));
@@ -3583,6 +3613,35 @@ async function main() {
       bloodborneRippleDiff.changedPixels >= 20 && bloodborneRippleDiff.maxChannelDiff >= 6,
       `Bloodborne click strike must visibly change chat viewport pixels (got ${JSON.stringify(bloodborneRippleDiff)})`
     );
+
+    // Wait for bursts to finish (~800ms) and assert zero idle CPU (active=false, canvas cleared)
+    await sleep(820);
+    const bbIdleReport = await monitorSession.evaluate(`((cx, cy) => {
+      const canvas = document.getElementById('orca-prism-blood-click-canvas');
+      const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+      let nonZeroCanvasPixels = 0;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        const boxHalf = Math.round(96 * dpr);
+        const sx = Math.max(0, Math.round(cx * dpr) - boxHalf);
+        const sy = Math.max(0, Math.round(cy * dpr) - boxHalf);
+        const sw = Math.min(canvas.width - sx, boxHalf * 2);
+        const sh = Math.min(canvas.height - sy, boxHalf * 2);
+        if (ctx && sw > 0 && sh > 0) {
+          const data = ctx.getImageData(sx, sy, sw, sh).data;
+          for (let i = 3; i < data.length; i += 4) {
+            if (data[i] > 4) nonZeroCanvasPixels += 1;
+          }
+        }
+      }
+      return {
+        fxState: window.__orcaBloodClickFx?.getState?.() || null,
+        nonZeroCanvasPixels,
+      };
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+    assert.equal(bbIdleReport.fxState?.active, false, 'blood click engine must auto-stop rAF once bursts complete');
+    assert.equal(bbIdleReport.fxState?.activeBurstCount, 0);
+    assert.equal(bbIdleReport.nonZeroCanvasPixels, 0, 'blood click canvas must clear cleanly when idle');
 
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
@@ -4118,10 +4177,16 @@ async function main() {
     await sleep(120);
     const afterSwitchAwayFromBb = await monitorSession.evaluate(`(() => ({
       altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+      bloodCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+      hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
+      bloodClickFx: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx ?? null,
       composerAltar: window.__orcaPrism?.state?.composerAltar ?? null,
       composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
     }))()`);
     assert.equal(afterSwitchAwayFromBb.altarEl, false, 'switching away from bloodborne must tear down #orca-prism-composer-altar');
+    assert.equal(afterSwitchAwayFromBb.bloodCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-click-canvas');
+    assert.equal(afterSwitchAwayFromBb.hasBloodGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
+    assert.equal(afterSwitchAwayFromBb.bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
     assert.equal(afterSwitchAwayFromBb.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
     assert.equal(afterSwitchAwayFromBb.composerPrismAttr, '1', 'switching back to obsidian must restore composer prism rim');
 
@@ -4188,10 +4253,13 @@ async function main() {
       fxHoverCount: document.querySelectorAll('[data-orca-fx-hover]').length,
       fxVarCount: Array.from(document.querySelectorAll('*')).filter((n) => n.style && (n.style.getPropertyValue('--orca-mx') || n.style.getPropertyValue('--orca-my'))).length,
       hasGlobal: typeof window.__orcaPrism !== 'undefined',
+      hasRuntimeGlobal: typeof window.__orcaPrismRuntime !== 'undefined',
+      hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
       styleEl: Boolean(document.getElementById('orca-prism-style')),
       themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
+      bloodClickCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
       bbStrikeCount: document.querySelectorAll('.orca-bb-strike').length,
       bbTentacleCount: document.querySelectorAll('.orca-bb-tentacle').length,
       composerAltarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
@@ -4239,10 +4307,13 @@ async function main() {
     assert.equal(afterRemove.fxVarCount, 0, '--orca-mx / --orca-my inline vars must be stripped on destroy');
     assert.equal(afterRemove.dataAgStyle, null);
     assert.equal(afterRemove.hasGlobal, false);
+    assert.equal(afterRemove.hasRuntimeGlobal, false, 'window.__orcaPrismRuntime must be deleted on destroy');
+    assert.equal(afterRemove.hasBloodGlobal, false, 'window.__orcaBloodClickFx must be deleted on destroy');
     assert.equal(afterRemove.styleEl, false);
     assert.equal(afterRemove.themeVarsEl, false, '#orca-prism-theme-vars must be removed on destroy');
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
+    assert.equal(afterRemove.bloodClickCanvasEl, false, '#orca-prism-blood-click-canvas must be removed on destroy');
     assert.equal(afterRemove.bbStrikeCount, 0, '.orca-bb-strike must be removed on destroy');
     assert.equal(afterRemove.bbTentacleCount, 0, '.orca-bb-tentacle must be removed on destroy');
     assert.equal(afterRemove.composerAltarEl, false, '#orca-prism-composer-altar must be removed on destroy');

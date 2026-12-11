@@ -1231,16 +1231,19 @@ async function main() {
     }, 3000);
     await sleep(95);
     const bbStrikeActive = await session.evaluate(`(() => {
-      const strikes = document.querySelectorAll('#orca-prism-click-ripples .orca-bb-strike');
-      const latest = strikes[strikes.length - 1];
+      const fx = window.__orcaBloodClickFx?.getState?.();
       return Boolean(
-        latest?.querySelector('.orca-bb-rune') &&
-        latest?.querySelectorAll('.orca-bb-tentacle').length === 3 &&
+        document.getElementById('orca-prism-blood-click-canvas') &&
+        fx?.mounted === true &&
+        fx?.active === true &&
+        fx?.renderMode === 'canvas-physics' &&
+        (fx?.activeBurstCount || 0) >= 1 &&
+        (fx?.lastBurstParticles || 0) >= 35 &&
         document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state') === 'focus' &&
         (window.__orcaPrism?.state?.composerAltar?.tentacleCount || 0) >= 4
       );
     })()`);
-    assert.equal(bbStrikeActive, true, 'Bloodborne click strike + Augur tentacles + focused Yharnam altar must be active for screenshot');
+    assert.equal(bbStrikeActive, true, 'Bloodborne Canvas 2D physical click impact + focused Yharnam altar must be active for screenshot');
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'bloodborne-fx.png'), bbTargets.clip);
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 

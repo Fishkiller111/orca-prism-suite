@@ -31,6 +31,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
   'src/orca-composer-altar.js',
+  'src/orca-blood-click-fx.js',
   'src/orca-settings-themes.js',
   'src/orca-icon-picker.js',
   'src/orca-button-fx.js',
@@ -312,10 +313,13 @@ export function buildRemoveScript() {
   if (backdrop) backdrop.remove();
   const clickRipples = document.getElementById("orca-prism-click-ripples");
   if (clickRipples) clickRipples.remove();
+  const bloodClickCanvas = document.getElementById("orca-prism-blood-click-canvas");
+  if (bloodClickCanvas) bloodClickCanvas.remove();
   const composerAltar = document.getElementById("orca-prism-composer-altar");
   if (composerAltar) composerAltar.remove();
   document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
-  document.querySelectorAll('.orca-bb-strike').forEach((n) => n.remove());
+  try { delete window.__orcaBloodClickFx; } catch {}
+  try { delete window.__orcaPrismRuntime; } catch {}
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
   const quotaVialPopover = document.getElementById("orca-prism-quota-vial-popover");
