@@ -367,23 +367,67 @@ function buildOrcaFixtureHtml() {
       flex: 1; display: flex; flex-direction: column; justify-content: space-between;
       max-width: 860px; width: 100%; margin: 0 auto; min-height: 0;
     }
-    .chat-hero { display: flex; flex-direction: column; gap: 16px; }
-    .chat-heading { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+    .chat-hero { display: flex; flex-direction: column; gap: 10px; }
+    .chat-heading { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
     .metrics-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
       background: rgba(20, 21, 27, 0.72); border: 1px solid rgba(218, 228, 255, 0.1);
-      border-radius: 14px; padding: 16px;
+      border-radius: 12px; padding: 10px 12px;
     }
     .metric-card {
-      padding: 12px 14px; border-radius: 10px; background: rgba(12, 13, 18, 0.68);
+      padding: 8px 10px; border-radius: 8px; background: rgba(12, 13, 18, 0.68);
       border: 1px solid rgba(218, 228, 255, 0.08);
     }
-    .metric-label { font-size: 11px; color: #8a8a98; }
-    .metric-val { font-size: 20px; font-weight: 600; margin-top: 4px; }
-    .assistant-reply {
-      padding: 14px 16px; border-radius: 12px; line-height: 1.6; color: #d8d9e2;
-      background: rgba(20, 21, 28, 0.56); border: 1px solid rgba(218, 228, 255, 0.08);
+    .metric-label { font-size: 10.5px; color: #8a8a98; }
+    .metric-val { font-size: 16px; font-weight: 600; margin-top: 2px; }
+    [data-native-chat-message-author="user"] {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
     }
+    [data-native-chat-message-author="agent"] {
+      position: relative; padding-left: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    [data-native-chat-rail="true"] {
+      position: absolute; left: 2px; top: 4px; bottom: 4px; width: 2px;
+      background: rgba(255, 255, 255, 0.10); border-radius: 2px;
+    }
+    [data-native-chat-rail-tick] {
+      position: absolute; left: -2px; top: 8px; width: 6px; height: 6px;
+      border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: #14151b;
+    }
+    .assistant-reply {
+      padding: 0; border-radius: 10px; line-height: 1.5; color: #d8d9e2;
+      background: transparent; border: none; font-size: 12.8px;
+    }
+    .native-chat-markdown h3 { font-size: 13.5px; font-weight: 600; margin: 0 0 4px; }
+    .native-chat-markdown p { margin: 0 0 4px; }
+    .native-chat-markdown :not(pre) > code.bg-accent {
+      background-color: rgba(255, 255, 255, 0.09); border-radius: 4px;
+      padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+    }
+    .native-chat-markdown a { color: #4493f8; text-decoration: underline; }
+    .native-chat-markdown blockquote {
+      margin: 4px 0; padding: 4px 10px; border-left: 2px solid rgba(255,255,255,0.18); font-size: 12px;
+    }
+    .native-chat-markdown ul { margin: 3px 0 0 18px; padding: 0; font-size: 12px; }
+    .group\\/chat-card {
+      background-color: rgba(0, 0, 0, 0);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px; padding: 7px 10px; font-size: 11.5px; color: #9a9ca9;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .chat-card-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; }
+    .chat-card-row { display: flex; align-items: center; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 11px; padding: 2px 4px; }
+    [data-native-chat-code-block] {
+      background-color: rgba(14, 16, 22, 0.55); border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px; overflow: hidden; font-size: 11px;
+    }
+    [data-native-chat-code-block] .code-hdr {
+      padding: 3px 9px; font-size: 10.5px; color: #8a8a98; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    pre[data-native-chat-code-content="true"] {
+      margin: 0; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.4;
+    }
+    .text-chat-foreground-faint { color: #7e8394; font-size: 11px; }
     [data-native-chat-composer-scope] { position: relative; margin-top: auto; padding-top: 72px; }
     [data-native-chat-dock] { position: relative; }
     /* Explicitly replicate Orca's [contain:paint] clipping trap! */
@@ -701,11 +745,30 @@ function buildOrcaFixtureHtml() {
                       <div class="metric-val">Lossless CDP</div>
                     </div>
                   </div>
-                  <div class="bg-chat-user-surface" data-native-chat-user-msg="1">
-                    帮我检查 Agent Chat 透明背景和从输入框向上渐变的主题光晕效果。
+                  <div data-native-chat-message-author="user">
+                    <div class="bg-chat-user-surface rounded-xl border border-chat-user-border px-3.5 py-2.5 text-sm text-chat-foreground-strong select-text" data-native-chat-user-msg="1">
+                      <div class="native-chat-markdown"><p>帮我检查 Agent Chat 透明背景、<strong>对话气泡</strong>与 <code class="bg-accent">group/chat-card</code> 的主题质感。</p></div>
+                    </div>
+                    <div data-native-chat-find-skip="true"><time class="text-chat-foreground-faint">19:04</time></div>
                   </div>
-                  <div class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
-                    Smoked Obsidian glassmorphism, WebGL2 ASCII matrix ripples, horizon aurora, and dual pixel mascots injected cleanly over CDP without modifying Orca.app.
+                  <div data-native-chat-message-author="agent" class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
+                    <div data-native-chat-rail="true"><span data-native-chat-rail-tick="1"></span></div>
+                    <div class="native-chat-markdown">
+                      <h3>Smoked Glass Transcript &amp; Optical Typography</h3>
+                      <p>Injected <strong>theme-native contrast</strong>, <code class="bg-accent">--chat-bold-foreground</code>, and <a href="#theme-docs">themed links</a> cleanly over CDP.</p>
+                      <blockquote>Typography floats over the WebGL2 ASCII matrix without opaque curtains.</blockquote>
+                      <ul><li><strong>Chat Cards</strong> — frosted glass depth with theme hairline bevels.</li></ul>
+                    </div>
+                    <div class="group/chat-card rounded-lg border border-chat-code-border p-2 text-xs text-chat-foreground-faint">
+                      <div class="chat-card-head"><span>2 个已更改的文件 <span style="color:#34d399">+18</span> <span style="color:#fb7185">-10</span></span><span>›</span></div>
+                      <div class="chat-card-row"><span>theme-resolver.mjs</span><span>src/ +12 -4</span></div>
+                      <div class="chat-card-row"><span>orca-prism.css</span><span>src/ +6 -6</span></div>
+                    </div>
+                    <div data-native-chat-code-block="1">
+                      <div class="code-hdr">css · chat-vars</div>
+                      <pre data-native-chat-code-content="true">--chat-link: var(--orca-chat-link-color);</pre>
+                    </div>
+                    <div data-native-chat-message-tone="faint" class="text-chat-foreground-faint">工作了 2m 22s &gt;</div>
                   </div>
                 </div>
 
@@ -1886,6 +1949,37 @@ async function main() {
       `[data-native-chat-root]::before must have bottom-up radial+linear gradient, got ${obsidianBackdropReport.beforeBgImage}`
     );
     assert.equal(obsidianBackdropReport.beforePointerEvents, 'none');
+
+    const obsidianChatStyles = await monitorSession.evaluate(`(() => {
+      const htmlCs = getComputedStyle(document.documentElement);
+      const userBubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+      const card = document.querySelector('.group\\\\/chat-card');
+      const codeBlk = document.querySelector('[data-native-chat-code-block]');
+      const mdH3 = document.querySelector('.native-chat-markdown h3');
+      const mdStrong = document.querySelector('.native-chat-markdown strong');
+      const mdCode = document.querySelector('.native-chat-markdown :not(pre) > code');
+      const mdLink = document.querySelector('.native-chat-markdown a');
+      const mdQuote = document.querySelector('.native-chat-markdown blockquote');
+      return {
+        boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
+        linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
+        userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
+        cardBg: card ? getComputedStyle(card).backgroundColor : '',
+        cardBorder: card ? getComputedStyle(card).borderColor : '',
+        codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
+        h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
+        strongColor: mdStrong ? getComputedStyle(mdStrong).color : '',
+        inlineCodeBg: mdCode ? getComputedStyle(mdCode).backgroundColor : '',
+        linkColor: mdLink ? getComputedStyle(mdLink).color : '',
+        quoteBorder: mdQuote ? getComputedStyle(mdQuote).borderLeftColor : '',
+      };
+    })()`);
+    console.log('[smoke] Obsidian chat transcript styling:', JSON.stringify(obsidianChatStyles));
+    assert.ok(obsidianChatStyles.boldVar.length > 0, '--chat-bold-foreground must be populated');
+    assert.ok(obsidianChatStyles.inlineCodeFgVar.length > 0, '--chat-inline-code-foreground must be populated');
+    assert.notEqual(obsidianChatStyles.cardBg, 'rgba(0, 0, 0, 0)', '.group/chat-card must NOT remain transparent');
+    assert.notEqual(obsidianChatStyles.linkColor, 'rgb(68, 147, 248)', 'Markdown link must override native #4493f8 blue');
 
     // Sample dark upper margin of chat pane (top-right inside chat column, clear of headings) vs bottom glow band behind/above composer
     const obsidianTopSample = samplePngRegionRgb(obsidianPng, 0.62, 0.08, 0.76, 0.14);
@@ -3238,6 +3332,35 @@ async function main() {
       'clicking cyberpunk-2077 in Settings must emit set-theme over __orcaPrismBridge'
     );
 
+    const cyberpunkChatStyles = await monitorSession.evaluate(`(() => {
+      const htmlCs = getComputedStyle(document.documentElement);
+      const card = document.querySelector('.group\\\\/chat-card');
+      const codeBlk = document.querySelector('[data-native-chat-code-block]');
+      const mdH3 = document.querySelector('.native-chat-markdown h3');
+      const mdStrong = document.querySelector('.native-chat-markdown strong');
+      const mdCode = document.querySelector('.native-chat-markdown :not(pre) > code');
+      const mdLink = document.querySelector('.native-chat-markdown a');
+      return {
+        boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
+        linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        cardBg: card ? getComputedStyle(card).backgroundColor : '',
+        cardBorder: card ? getComputedStyle(card).borderColor : '',
+        codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
+        h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
+        strongColor: mdStrong ? getComputedStyle(mdStrong).color : '',
+        inlineCodeBg: mdCode ? getComputedStyle(mdCode).backgroundColor : '',
+        linkColor: mdLink ? getComputedStyle(mdLink).color : '',
+      };
+    })()`);
+    console.log('[smoke] Cyberpunk chat transcript styling:', JSON.stringify(cyberpunkChatStyles));
+    assert.equal(cyberpunkChatStyles.boldVar.toUpperCase(), '#38F6FF');
+    assert.equal(cyberpunkChatStyles.linkVar.toUpperCase(), '#00F0FF');
+    assert.notEqual(cyberpunkChatStyles.cardBg, 'rgba(0, 0, 0, 0)');
+    assert.notEqual(cyberpunkChatStyles.h3Color, obsidianChatStyles.h3Color, 'cyberpunk h3 must differ from obsidian h3');
+    assert.notEqual(cyberpunkChatStyles.strongColor, obsidianChatStyles.strongColor, 'cyberpunk strong must differ from obsidian strong');
+    assert.notEqual(cyberpunkChatStyles.linkColor, obsidianChatStyles.linkColor, 'cyberpunk link must differ from obsidian link');
+    assert.notEqual(cyberpunkChatStyles.inlineCodeBg, obsidianChatStyles.inlineCodeBg, 'cyberpunk inline code must differ from obsidian');
+
     const cyberpunkBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     const cyberpunkBeforeBuf = Buffer.from(cyberpunkBeforeShot.data, 'base64');
     fs.writeFileSync(SCREENSHOT_CYBERPUNK, cyberpunkBeforeBuf);
@@ -3474,6 +3597,43 @@ async function main() {
     assert.equal(bloodborneReport.altarDebug?.coilingMode, 'wrapped');
     assert.ok((bloodborneReport.altarDebug?.bloodDropCount || 0) >= 4, 'Yharnam altar must expose >= 4 arterial blood drops');
     assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
+
+    const bloodborneChatStyles = await monitorSession.evaluate(`(() => {
+      const htmlCs = getComputedStyle(document.documentElement);
+      const userBubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+      const card = document.querySelector('.group\\\\/chat-card');
+      const codeBlk = document.querySelector('[data-native-chat-code-block]');
+      const mdH3 = document.querySelector('.native-chat-markdown h3');
+      const mdStrong = document.querySelector('.native-chat-markdown strong');
+      const mdCode = document.querySelector('.native-chat-markdown :not(pre) > code');
+      const mdLink = document.querySelector('.native-chat-markdown a');
+      const mdQuote = document.querySelector('.native-chat-markdown blockquote');
+      return {
+        boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
+        linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
+        userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
+        userBubbleBorder: userBubble ? getComputedStyle(userBubble).borderColor : '',
+        cardBg: card ? getComputedStyle(card).backgroundColor : '',
+        cardBorder: card ? getComputedStyle(card).borderColor : '',
+        codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
+        h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
+        strongColor: mdStrong ? getComputedStyle(mdStrong).color : '',
+        inlineCodeBg: mdCode ? getComputedStyle(mdCode).backgroundColor : '',
+        linkColor: mdLink ? getComputedStyle(mdLink).color : '',
+        quoteBorder: mdQuote ? getComputedStyle(mdQuote).borderLeftColor : '',
+      };
+    })()`);
+    console.log('[smoke] Bloodborne chat transcript styling:', JSON.stringify(bloodborneChatStyles));
+    assert.equal(bloodborneChatStyles.boldVar.toUpperCase(), '#F4D6A4');
+    assert.equal(bloodborneChatStyles.linkVar.toUpperCase(), '#E28D80');
+    assert.equal(bloodborneChatStyles.inlineCodeFgVar.toUpperCase(), '#F2C8BC');
+    assert.notEqual(bloodborneChatStyles.cardBg, 'rgba(0, 0, 0, 0)', 'bloodborne .group/chat-card must NOT be transparent');
+    assert.notEqual(bloodborneChatStyles.h3Color, cyberpunkChatStyles.h3Color, 'bloodborne h3 must differ from cyberpunk h3');
+    assert.notEqual(bloodborneChatStyles.strongColor, cyberpunkChatStyles.strongColor, 'bloodborne strong must differ from cyberpunk strong');
+    assert.notEqual(bloodborneChatStyles.linkColor, cyberpunkChatStyles.linkColor, 'bloodborne link must differ from cyberpunk link');
+    assert.notEqual(bloodborneChatStyles.linkColor, 'rgb(68, 147, 248)', 'bloodborne link must NOT be default blue');
+    assert.notEqual(bloodborneChatStyles.inlineCodeBg, cyberpunkChatStyles.inlineCodeBg, 'bloodborne inline code pill must differ from cyberpunk');
 
     // Exercise Altar focus & streaming state transitions
     await monitorSession.evaluate(`(() => {
@@ -4294,6 +4454,15 @@ async function main() {
         const el = document.querySelector('[data-workspace-shell-content]');
         return el ? getComputedStyle(el, '::before').backgroundColor : null;
       })(),
+      restoredChatCardBg: (() => {
+        const el = document.querySelector('.group\\\\/chat-card');
+        return el ? getComputedStyle(el).backgroundColor : null;
+      })(),
+      restoredLinkColor: (() => {
+        const el = document.querySelector('.native-chat-markdown a');
+        return el ? getComputedStyle(el).color : null;
+      })(),
+      restoredBoldVar: getComputedStyle(document.documentElement).getPropertyValue('--chat-bold-foreground').trim(),
     }))()`);
 
     console.log('[smoke] Post-remove inspection:', JSON.stringify(afterRemove, null, 2));
@@ -4342,6 +4511,9 @@ async function main() {
     assert.equal(afterRemove.modelEffortRestoredColor, '');
     assert.equal(afterRemove.restoredTabGroupCanvasBg, 'rgb(13, 15, 20)', 'Teardown must cleanly restore opaque .tab-group-canvas');
     assert.equal(afterRemove.restoredWorkspaceBeforeBg, 'rgb(11, 11, 14)', 'Teardown must cleanly restore opaque [data-workspace-shell-content]::before');
+    assert.equal(afterRemove.restoredChatCardBg, 'rgba(0, 0, 0, 0)', 'Teardown must cleanly restore native transparent .group/chat-card');
+    assert.equal(afterRemove.restoredLinkColor, 'rgb(68, 147, 248)', 'Teardown must cleanly restore native #4493f8 link color');
+    assert.equal(afterRemove.restoredBoldVar, '', 'Teardown must clear --chat-bold-foreground');
 
     // Verify idempotent second remove
     const removeRes2 = await runRemoveOnce({ portFile });

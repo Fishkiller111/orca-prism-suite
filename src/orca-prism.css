@@ -99,10 +99,23 @@ html[data-orca-prism="on"] {
   --chat-pane: transparent !important;
   --chat-composer-surface: var(--op-glass) !important;
   --chat-composer-border: var(--op-hairline-strong) !important;
-  --chat-user-surface: var(--op-panel) !important;
-  --chat-user-border: var(--op-hairline) !important;
-  --chat-foreground: var(--op-text) !important;
-  --chat-foreground-strong: var(--op-text-strong) !important;
+  --chat-user-surface: var(--orca-chat-user-bg, var(--op-panel)) !important;
+  --chat-user-border: var(--orca-chat-user-border, var(--op-hairline)) !important;
+  --chat-foreground: var(--orca-chat-fg, var(--op-text)) !important;
+  --chat-foreground-strong: var(--orca-chat-fg-strong, var(--op-text-strong)) !important;
+  --chat-foreground-faint: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
+  --chat-bold-foreground: var(--orca-chat-bold-color, var(--op-text-strong)) !important;
+  --chat-link: var(--orca-chat-link-color, var(--op-accent)) !important;
+  --chat-code-surface: var(--orca-chat-code-bg, var(--op-well)) !important;
+  --chat-code-border: var(--orca-chat-code-border, var(--op-hairline)) !important;
+  --chat-code-foreground: var(--orca-chat-code-fg, var(--op-text)) !important;
+  --chat-inline-code-surface: var(--orca-chat-inline-code-bg, var(--op-accent-soft)) !important;
+  --chat-inline-code-border-color: var(--orca-chat-inline-code-border, var(--op-hairline-strong)) !important;
+  --chat-inline-code-foreground: var(--orca-chat-inline-code-fg, var(--op-text-strong)) !important;
+  --chat-selection-surface: var(--orca-chat-selection-bg, var(--op-accent-soft)) !important;
+  --chat-selection-foreground: var(--orca-chat-selection-fg, var(--op-text-strong)) !important;
+  --chat-sheet: var(--orca-chat-sheet, var(--op-popover)) !important;
+  --chat-focus-ring: var(--orca-chat-focus-ring, var(--op-accent-glow)) !important;
 }
 
 html[data-orca-prism="on"][data-ag-cs-palette="warm"]:not([data-orca-prism-theme]) {
@@ -305,11 +318,37 @@ html[data-orca-prism="on"] [data-native-chat-root] > :not([class*="z-"]):not([st
   z-index: 1;
 }
 
-html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, var(--op-glass) 84%, var(--op-accent) 16%) !important;
-  border-color: color-mix(in srgb, var(--op-accent) 26%, var(--op-hairline-strong)) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
-  backdrop-filter: blur(12px) saturate(135%);
+html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-author="user"] > div.bg-chat-user-surface {
+  position: relative;
+  background-color: var(--orca-chat-user-bg, color-mix(in srgb, var(--op-glass) 84%, var(--op-accent) 16%)) !important;
+  background-image: linear-gradient(
+    174deg,
+    color-mix(in srgb, var(--orca-chat-user-rim, rgba(255, 255, 255, 0.2)) 36%, transparent) 0%,
+    transparent 30%,
+    color-mix(in srgb, var(--orca-chat-user-glow, var(--op-accent-soft)) 28%, transparent) 100%
+  ) !important;
+  border-color: var(--orca-chat-user-border, color-mix(in srgb, var(--op-accent) 26%, var(--op-hairline-strong))) !important;
+  color: var(--orca-chat-fg-strong, var(--op-text-strong)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(255, 255, 255, 0.16)),
+    inset 3px 0 0 -1px var(--orca-chat-user-spine, var(--op-accent)),
+    inset 0 0 20px -12px var(--orca-chat-user-glow, var(--op-accent-glow)),
+    0 10px 28px -12px rgba(0, 0, 0, 0.84) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .bg-chat-user-surface:hover,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-author="user"] > div.bg-chat-user-surface:hover {
+  border-color: var(--orca-chat-user-border-hover, var(--op-accent-border)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(255, 255, 255, 0.22)),
+    inset 3px 0 0 0 var(--orca-chat-user-spine, var(--op-accent)),
+    inset 0 0 24px -10px var(--orca-chat-user-glow, var(--op-accent-glow)),
+    0 12px 32px -10px rgba(0, 0, 0, 0.88),
+    0 0 18px -8px var(--orca-chat-user-glow, var(--op-accent-glow)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="ember"] [data-native-chat-root]::before {
@@ -327,13 +366,26 @@ html[data-orca-prism="on"][data-orca-prism-theme="ember"] [data-native-chat-root
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="ember"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(28, 11, 9, 0.86) 80%, #DC2626 20%) !important;
-  border-color: rgba(255, 94, 31, 0.36) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 168, 76, 0.34), inset 0 0 18px -10px rgba(255, 84, 28, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.82) !important;
+  background-color: color-mix(in srgb, rgba(28, 11, 9, 0.88) 80%, #DC2626 20%) !important;
+  border-color: rgba(255, 94, 31, 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 168, 76, 0.36),
+    inset 3px 0 0 -1px #FF541C,
+    inset 0 0 20px -10px rgba(255, 84, 28, 0.34),
+    0 10px 26px -10px rgba(0, 0, 0, 0.84) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] [data-native-chat-root] .bg-chat-user-surface {
-  box-shadow: inset 0 1px 0 rgba(248, 228, 168, 0.28), 0 8px 24px -10px rgba(0, 0, 0, 0.78) !important;
+  background-color: rgba(22, 19, 15, 0.88) !important;
+  background-image:
+    radial-gradient(90% 80% at 100% 0%, rgba(248, 228, 168, 0.08), transparent 56%),
+    linear-gradient(174deg, rgba(248, 228, 168, 0.09) 0%, transparent 34%, rgba(184, 144, 56, 0.08) 100%) !important;
+  border-color: rgba(232, 196, 104, 0.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(248, 228, 168, 0.34),
+    inset 3px 0 0 -1px #E8C468,
+    inset 0 0 18px -10px rgba(232, 196, 104, 0.24),
+    0 10px 28px -10px rgba(0, 0, 0, 0.82) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root]::before {
@@ -351,9 +403,16 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(14, 11, 24, 0.86) 84%, #17122B 16%) !important;
-  border-color: rgba(0, 240, 255, 0.38) !important;
-  box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.44), inset 0 0 18px -10px rgba(0, 240, 255, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.84) !important;
+  background-color: color-mix(in srgb, rgba(14, 11, 24, 0.88) 84%, #17122B 16%) !important;
+  background-image:
+    linear-gradient(135deg, rgba(252, 238, 10, 0.11) 0%, transparent 24%, transparent 76%, rgba(0, 240, 255, 0.10) 100%),
+    linear-gradient(180deg, rgba(0, 240, 255, 0.06) 0%, transparent 45%) !important;
+  border-color: rgba(0, 240, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(252, 238, 10, 0.46),
+    inset 3px 0 0 0 #FCEE0A,
+    inset 0 0 20px -10px rgba(0, 240, 255, 0.36),
+    0 10px 28px -10px rgba(0, 0, 0, 0.86) !important;
 }
 
 /* Flagship Bloodborne: Deep wet Yharnam midnight obsidian + congealed arterial crimson chiaroscuro (zero milky haze) */
@@ -380,12 +439,278 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(16, 14, 20, 0.92) 88%, #340D14 12%) !important;
-  border-color: rgba(136, 112, 79, 0.34) !important;
+  background-color: color-mix(in srgb, rgba(16, 13, 18, 0.92) 86%, #3A0D15 14%) !important;
+  background-image:
+    radial-gradient(90% 90% at 100% 0%, rgba(196, 164, 112, 0.09), transparent 55%),
+    radial-gradient(90% 110% at 0% 100%, rgba(138, 17, 30, 0.18), transparent 58%),
+    linear-gradient(176deg, rgba(230, 203, 160, 0.075) 0%, rgba(56, 10, 16, 0.10) 42%, rgba(6, 5, 9, 0.36) 100%) !important;
+  border-color: rgba(196, 164, 112, 0.38) !important;
   box-shadow:
-    inset 0 1px 0 rgba(196, 204, 220, 0.18),
-    inset 0 0 18px -10px rgba(138, 17, 30, 0.32),
-    0 10px 26px -10px rgba(0, 0, 0, 0.90) !important;
+    inset 0 1px 0 rgba(230, 203, 160, 0.28),
+    inset 3px 0 0 0 #B81D2B,
+    inset 0 0 22px -10px rgba(138, 17, 30, 0.42),
+    0 12px 30px -10px rgba(0, 0, 0, 0.92) !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface:hover {
+  border-color: rgba(214, 40, 57, 0.56) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(244, 214, 164, 0.34),
+    inset 3px 0 0 0 #D62839,
+    inset 0 0 26px -8px rgba(184, 29, 43, 0.46),
+    0 14px 34px -10px rgba(0, 0, 0, 0.94),
+    0 0 18px -6px rgba(184, 29, 43, 0.32) !important;
+}
+
+/* ============================================================================
+ * 2b. Conversation History Cards, Code Blocks, Rail & Markdown Typography
+ * ============================================================================ */
+
+html[data-orca-prism="on"] [data-native-chat-root] ::selection,
+html[data-orca-prism="on"] [data-native-chat-root] *::selection {
+  background-color: var(--orca-chat-selection-bg, var(--op-accent-soft)) !important;
+  color: var(--orca-chat-selection-fg, var(--op-text-strong)) !important;
+}
+
+/* Vertical thread rail & ticks */
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-rail="true"] {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--orca-chat-rail, var(--op-hairline-strong)) 12%,
+    var(--orca-chat-rail, var(--op-hairline-strong)) 88%,
+    transparent 100%
+  ) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-rail-tick] {
+  border-color: var(--orca-chat-rail, var(--op-hairline-strong)) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 160ms ease;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-rail-tick]:hover,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-rail-tick][aria-current="true"],
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-rail-tick][data-active="true"] {
+  background-color: var(--orca-chat-rail-active, var(--op-accent)) !important;
+  border-color: var(--orca-chat-rail-active, var(--op-accent)) !important;
+  box-shadow: 0 0 8px var(--orca-chat-user-glow, var(--op-accent-glow)) !important;
+}
+
+/* User bubble internal attachments & timestamp */
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-author="user"] .bg-chat-user-surface .bg-chat-canvas.border-border {
+  background-color: var(--orca-chat-card-bg, var(--op-panel)) !important;
+  border-color: var(--orca-chat-card-border, var(--op-hairline-strong)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-author="user"] .native-chat-markdown {
+  color: var(--orca-chat-fg-strong, var(--op-text-strong)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-author="user"] [data-native-chat-find-skip="true"] time.text-chat-foreground-faint,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-tone="faint"],
+html[data-orca-prism="on"] [data-native-chat-root] .text-chat-foreground-faint {
+  color: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
+  text-shadow: var(--orca-chat-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.72));
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(button, a, [role="button"]).text-chat-foreground-faint:hover,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-message-tone="faint"]:is(button, a, [role="button"]):hover {
+  color: var(--orca-chat-heading-color, var(--op-text-strong)) !important;
+}
+
+/* Changed-files, tool-run, ask & receipt cards */
+html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-tool-run-state],
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-ask-row],
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-receipt] {
+  position: relative;
+  background-color: var(--orca-chat-card-bg, var(--op-panel)) !important;
+  background-image: linear-gradient(
+    176deg,
+    color-mix(in srgb, var(--orca-chat-card-rim, rgba(255, 255, 255, 0.14)) 32%, transparent) 0%,
+    transparent 38%,
+    color-mix(in srgb, var(--orca-chat-user-glow, var(--op-accent-soft)) 16%, transparent) 100%
+  ) !important;
+  border: 1px solid var(--orca-chat-card-border, var(--op-hairline-strong)) !important;
+  color: var(--orca-chat-fg, var(--op-text)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(255, 255, 255, 0.10)),
+    inset 2px 0 0 0 color-mix(in srgb, var(--orca-chat-user-spine, var(--op-accent)) 72%, transparent),
+    0 8px 24px -10px rgba(0, 0, 0, 0.80) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 180ms ease;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card:hover,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-tool-run-state]:hover,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-ask-row]:hover {
+  background-color: var(--orca-chat-card-bg-hover, var(--op-glass-hover)) !important;
+  border-color: var(--orca-chat-card-border-hover, var(--op-accent-border)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(255, 255, 255, 0.14)),
+    inset 2px 0 0 0 var(--orca-chat-user-spine, var(--op-accent)),
+    0 10px 28px -10px rgba(0, 0, 0, 0.86),
+    0 0 16px -8px var(--orca-chat-user-glow, var(--op-accent-glow)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card :is(a, button, [role="button"], [data-file-row]):hover {
+  background-color: color-mix(in srgb, var(--op-accent) 12%, transparent) !important;
+  border-radius: 6px;
+}
+
+/* Flagship Bloodborne wrought-iron & oxidized bronze polish on cards + user bubble filigree */
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] :is(.bg-chat-user-surface, .group\/chat-card, [data-native-chat-tool-run-state])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(230, 203, 160, 0.14) 0%, transparent 18%),
+    linear-gradient(315deg, rgba(184, 29, 43, 0.16) 0%, transparent 20%);
+  box-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.08);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .group\/chat-card,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-tool-run-state],
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-ask-row],
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-receipt] {
+  background-image:
+    radial-gradient(85% 90% at 100% 0%, rgba(196, 164, 112, 0.06), transparent 55%),
+    linear-gradient(176deg, rgba(96, 12, 20, 0.16) 0%, rgba(14, 12, 18, 0.08) 42%, rgba(5, 4, 8, 0.34) 100%) !important;
+}
+
+/* Night City Cyberpunk 2077 corner cyber-yellow/cyan chamfer accent on cards & user bubble */
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.bg-chat-user-surface, .group\/chat-card, [data-native-chat-tool-run-state])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(252, 238, 10, 0.18) 0%, transparent 14%),
+    linear-gradient(315deg, rgba(0, 240, 255, 0.16) 0%, transparent 16%);
+}
+
+/* Fenced code blocks */
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-code-block],
+html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown pre:not([data-native-chat-code-content="true"]) {
+  background-color: var(--orca-chat-code-bg, var(--op-well)) !important;
+  border: 1px solid var(--orca-chat-code-border, var(--op-hairline-strong)) !important;
+  color: var(--orca-chat-code-fg, var(--op-text)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(255, 255, 255, 0.08)),
+    0 10px 26px -12px rgba(0, 0, 0, 0.84) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-code-block] > div:first-child:not(:last-child) {
+  background-color: var(--orca-chat-code-header-bg, var(--op-bg-3)) !important;
+  border-bottom: 1px solid var(--orca-chat-code-border, var(--op-hairline)) !important;
+  color: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] pre[data-native-chat-code-content="true"],
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-code-block] pre {
+  background-color: transparent !important;
+  color: var(--orca-chat-code-fg, var(--op-text)) !important;
+}
+
+/* Markdown prose & typography (open over WebGL2 canvas, crisp optical contrast) */
+html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown,
+html[data-orca-prism="on"] [data-native-chat-root] .assistant-reply {
+  color: var(--orca-chat-fg, var(--op-text)) !important;
+  text-shadow: var(--orca-chat-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.72));
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4) {
+  color: var(--orca-chat-heading-color, var(--op-text-strong)) !important;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.82),
+    0 0 14px color-mix(in srgb, var(--orca-chat-heading-accent, var(--op-accent)) 42%, transparent);
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h2, h3) {
+  border-left: 2px solid var(--orca-chat-heading-accent, var(--op-accent-border));
+  padding-left: 0.48em;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(strong, b) {
+  color: var(--orca-chat-bold-color, var(--op-text-strong)) !important;
+  font-weight: 650;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :not(pre) > code,
+html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown code.bg-accent {
+  background-color: var(--orca-chat-inline-code-bg, var(--op-accent-soft)) !important;
+  border: 1px solid var(--orca-chat-inline-code-border, var(--op-hairline-strong)) !important;
+  color: var(--orca-chat-inline-code-fg, var(--op-text-strong)) !important;
+  border-radius: 5px;
+  padding: 0.08em 0.42em;
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) a {
+  color: var(--orca-chat-link-color, var(--op-accent)) !important;
+  text-decoration-color: color-mix(in srgb, var(--orca-chat-link-color, var(--op-accent)) 48%, transparent) !important;
+  text-underline-offset: 3px;
+  transition: color 140ms ease, text-decoration-color 140ms ease;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) a:hover {
+  color: var(--orca-chat-link-hover, var(--op-text-strong)) !important;
+  text-decoration-color: var(--orca-chat-link-hover, var(--op-text-strong)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(ul, ol) > li::marker {
+  color: var(--orca-chat-marker, var(--op-accent)) !important;
+  font-weight: 600;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) blockquote {
+  background-color: var(--orca-chat-blockquote-bg, var(--op-accent-soft)) !important;
+  border-left: 3px solid var(--orca-chat-blockquote-border, var(--op-accent)) !important;
+  border-radius: 0 8px 8px 0;
+  padding: 0.48em 0.85em;
+  color: color-mix(in srgb, var(--orca-chat-fg, var(--op-text)) 90%, var(--orca-chat-fg-faint, var(--op-text-muted)) 10%) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) hr {
+  border: 0 !important;
+  height: 1px !important;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--orca-chat-heading-accent, var(--op-hairline-strong)) 24%,
+    var(--orca-chat-card-border-hover, var(--op-accent-border)) 50%,
+    var(--orca-chat-heading-accent, var(--op-hairline-strong)) 76%,
+    transparent
+  ) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown div.rounded-md.border:has(> table) {
+  border-color: var(--orca-chat-table-border, var(--op-hairline-strong)) !important;
+  background-color: var(--orca-chat-card-bg, var(--op-panel)) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) th {
+  background-color: var(--orca-chat-table-header-bg, var(--op-bg-3)) !important;
+  color: var(--orca-chat-heading-color, var(--op-text-strong)) !important;
+  border-color: var(--orca-chat-table-border, var(--op-hairline)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) td {
+  border-color: var(--orca-chat-table-border, var(--op-hairline)) !important;
+  color: var(--orca-chat-fg, var(--op-text)) !important;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) tbody tr:hover {
+  background-color: color-mix(in srgb, var(--op-accent) 8%, transparent) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-composer-frame="yharnam-altar"] .native-chat-composer-card {

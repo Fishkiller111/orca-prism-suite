@@ -279,6 +279,18 @@ export function validateThemeObject(raw) {
     }
   }
 
+  if (raw.chat !== undefined) {
+    if (!isPlainObject(raw.chat)) {
+      errors.push('Theme "chat" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.chat)) {
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for chat.${k}`);
+        }
+      }
+    }
+  }
+
   if (raw.spectrum !== undefined) {
     if (!isPlainObject(raw.spectrum)) {
       errors.push('Theme "spectrum" must be an object');
@@ -815,6 +827,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   const baseObsidianForMerge = deepClone(baseObsidianRaw);
   delete baseObsidianForMerge.appIcon;
   delete baseObsidianForMerge.appIconThumb;
+  delete baseObsidianForMerge.chat;
   const baseObsidian = resolveThemeAssets(baseObsidianForMerge, baseObsidianRaw.__baseDir);
   const baseObsidianFull = resolveThemeAssets(baseObsidianRaw, baseObsidianRaw.__baseDir);
 
@@ -844,6 +857,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       clean.interactionFx = normalizeInteractionFx(clean.interactionFx);
       clean.clickEffect = normalizeClickEffect(clean.clickEffect);
       clean.composerFrame = normalizeComposerFrame(clean.composerFrame);
+      clean.chat = deriveChatPalette(clean);
       resolvedThemesMap[clean.id] = clean;
       const summary = summarizeTheme(clean, rawTheme.__source, {
         iconsDir,
@@ -965,6 +979,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   active.interactionFx = normalizeInteractionFx(active.interactionFx, selectedBase.interactionFx);
   active.clickEffect = normalizeClickEffect(active.clickEffect, selectedBase.clickEffect);
   active.composerFrame = normalizeComposerFrame(active.composerFrame, selectedBase.composerFrame);
+  active.chat = deriveChatPalette(active);
 
   // Legacy config.mascot override when explicitly non-default
   const hasExplicitMascotOverride = isPlainObject(config.themeOverrides?.mascot);
@@ -999,9 +1014,79 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   };
 }
 
+export function deriveChatPalette(theme) {
+  const t = isPlainObject(theme) ? theme : {};
+  const c = isPlainObject(t.colors) ? t.colors : {};
+  const raw = isPlainObject(t.chat) ? t.chat : {};
+
+  const accent = isSafeCssValue(c.accent) ? c.accent.trim() : '#669DF6';
+  const accent2 = isSafeCssValue(c.accent2) ? c.accent2.trim() : '#9B72CB';
+  const tok0 = isSafeCssValue(c.tok0) ? c.tok0.trim() : accent;
+  const tok1 = isSafeCssValue(c.tok1) ? c.tok1.trim() : accent2;
+  const text = isSafeCssValue(c.text) ? c.text.trim() : '#F2F2F5';
+  const textStrong = isSafeCssValue(c.textStrong) ? c.textStrong.trim() : '#F8FAFC';
+  const textMuted = isSafeCssValue(c.textMuted) ? c.textMuted.trim() : '#8A8A98';
+  const glass = isSafeCssValue(c.glass) ? c.glass.trim() : 'rgba(18, 19, 24, 0.78)';
+  const panel = isSafeCssValue(c.panel) ? c.panel.trim() : 'rgba(20, 21, 26, 0.72)';
+  const well = isSafeCssValue(c.well) ? c.well.trim() : 'rgba(7, 9, 14, 0.92)';
+  const popover = isSafeCssValue(c.popover) ? c.popover.trim() : 'rgba(16, 18, 26, 0.94)';
+  const bg3 = isSafeCssValue(c.bg3) ? c.bg3.trim() : '#141418';
+  const bg4 = isSafeCssValue(c.bg4) ? c.bg4.trim() : '#1C1C22';
+  const hairlineStrong = isSafeCssValue(c.hairlineStrong) ? c.hairlineStrong.trim() : 'rgba(218, 228, 255, 0.14)';
+
+  const derived = {
+    foreground: text,
+    foregroundStrong: textStrong,
+    foregroundFaint: textMuted,
+    boldForeground: `color-mix(in srgb, ${tok0} 58%, ${textStrong} 42%)`,
+    link: `color-mix(in srgb, ${accent} 78%, ${textStrong} 22%)`,
+    linkHover: `color-mix(in srgb, ${accent} 52%, ${textStrong} 48%)`,
+    heading: `color-mix(in srgb, ${accent} 34%, ${textStrong} 66%)`,
+    headingAccent: `color-mix(in srgb, ${accent} 52%, transparent)`,
+    userBg: `color-mix(in srgb, ${glass} 84%, ${accent} 16%)`,
+    userBorder: `color-mix(in srgb, ${accent} 30%, ${hairlineStrong})`,
+    userBorderHover: `color-mix(in srgb, ${accent} 54%, ${textStrong} 16%)`,
+    userTopRim: `color-mix(in srgb, ${accent} 42%, rgba(255, 255, 255, 0.24))`,
+    userGlow: `color-mix(in srgb, ${accent} 30%, transparent)`,
+    userSpine: accent,
+    cardBg: `color-mix(in srgb, ${panel} 90%, ${bg3} 10%)`,
+    cardBgHover: `color-mix(in srgb, ${glass} 86%, ${accent} 14%)`,
+    cardBorder: `color-mix(in srgb, ${accent} 24%, ${hairlineStrong})`,
+    cardBorderHover: `color-mix(in srgb, ${accent} 46%, ${hairlineStrong})`,
+    cardTopRim: `color-mix(in srgb, ${accent} 26%, rgba(255, 255, 255, 0.14))`,
+    codeBg: well,
+    codeBorder: `color-mix(in srgb, ${accent} 22%, ${hairlineStrong})`,
+    codeHeaderBg: `color-mix(in srgb, ${bg4} 84%, ${accent} 16%)`,
+    codeForeground: text,
+    inlineCodeBg: `color-mix(in srgb, ${accent} 20%, ${well})`,
+    inlineCodeBorder: `color-mix(in srgb, ${accent} 34%, ${hairlineStrong})`,
+    inlineCodeForeground: `color-mix(in srgb, ${tok0} 52%, ${textStrong} 48%)`,
+    blockquoteBg: `color-mix(in srgb, ${accent} 12%, transparent)`,
+    blockquoteBorder: accent,
+    marker: tok1,
+    rail: `color-mix(in srgb, ${accent} 28%, ${hairlineStrong})`,
+    railActive: accent,
+    tableHeaderBg: `color-mix(in srgb, ${bg4} 78%, ${accent} 22%)`,
+    tableBorder: `color-mix(in srgb, ${accent} 22%, ${hairlineStrong})`,
+    selectionBg: `color-mix(in srgb, ${accent} 34%, transparent)`,
+    selectionFg: textStrong,
+    sheet: popover,
+    focusRing: isSafeCssValue(c.accentGlow) ? c.accentGlow.trim() : `color-mix(in srgb, ${accent} 48%, transparent)`,
+    textShadow: '0 1px 2px rgba(0, 0, 0, 0.72)',
+  };
+
+  const out = {};
+  for (const [k, fallbackVal] of Object.entries(derived)) {
+    const candidate = raw[k];
+    out[k] = typeof candidate === 'string' && isSafeCssValue(candidate) ? candidate.trim() : fallbackVal;
+  }
+  return out;
+}
+
 export function buildThemeCssVars(theme) {
   if (!isPlainObject(theme)) return '';
   const c = isPlainObject(theme.colors) ? theme.colors : {};
+  const chat = deriveChatPalette(theme);
   const vialStops = Array.isArray(theme.vial?.stops) ? theme.vial.stops : [];
   const effortStops = Array.isArray(theme.effort?.barStops) ? theme.effort.barStops : [];
 
@@ -1048,6 +1133,42 @@ export function buildThemeCssVars(theme) {
     ['--ag-cs-accent', c.accent],
     ['--ag-cs-ripple-ink', c.rippleInk],
     ['--ag-cs-ripple-wave', c.rippleWave],
+    ['--orca-chat-fg', chat.foreground],
+    ['--orca-chat-fg-strong', chat.foregroundStrong],
+    ['--orca-chat-fg-faint', chat.foregroundFaint],
+    ['--orca-chat-bold-color', chat.boldForeground],
+    ['--orca-chat-link-color', chat.link],
+    ['--orca-chat-link-hover', chat.linkHover],
+    ['--orca-chat-heading-color', chat.heading],
+    ['--orca-chat-heading-accent', chat.headingAccent],
+    ['--orca-chat-user-bg', chat.userBg],
+    ['--orca-chat-user-border', chat.userBorder],
+    ['--orca-chat-user-border-hover', chat.userBorderHover],
+    ['--orca-chat-user-rim', chat.userTopRim],
+    ['--orca-chat-user-glow', chat.userGlow],
+    ['--orca-chat-user-spine', chat.userSpine],
+    ['--orca-chat-card-bg', chat.cardBg],
+    ['--orca-chat-card-bg-hover', chat.cardBgHover],
+    ['--orca-chat-card-border', chat.cardBorder],
+    ['--orca-chat-card-border-hover', chat.cardBorderHover],
+    ['--orca-chat-card-rim', chat.cardTopRim],
+    ['--orca-chat-code-bg', chat.codeBg],
+    ['--orca-chat-code-border', chat.codeBorder],
+    ['--orca-chat-code-header-bg', chat.codeHeaderBg],
+    ['--orca-chat-code-fg', chat.codeForeground],
+    ['--orca-chat-inline-code-bg', chat.inlineCodeBg],
+    ['--orca-chat-inline-code-border', chat.inlineCodeBorder],
+    ['--orca-chat-inline-code-fg', chat.inlineCodeForeground],
+    ['--orca-chat-blockquote-bg', chat.blockquoteBg],
+    ['--orca-chat-blockquote-border', chat.blockquoteBorder],
+    ['--orca-chat-marker', chat.marker],
+    ['--orca-chat-rail', chat.rail],
+    ['--orca-chat-rail-active', chat.railActive],
+    ['--orca-chat-table-header-bg', chat.tableHeaderBg],
+    ['--orca-chat-table-border', chat.tableBorder],
+    ['--orca-chat-selection-bg', chat.selectionBg],
+    ['--orca-chat-selection-fg', chat.selectionFg],
+    ['--orca-chat-text-shadow', chat.textShadow],
   ];
 
   const orcaOverrideEntries = [
@@ -1078,10 +1199,23 @@ export function buildThemeCssVars(theme) {
     ['--chat-pane', 'transparent'],
     ['--chat-composer-surface', c.glass],
     ['--chat-composer-border', c.hairlineStrong],
-    ['--chat-user-surface', c.panel],
-    ['--chat-user-border', c.hairline],
-    ['--chat-foreground', c.text],
-    ['--chat-foreground-strong', c.textStrong],
+    ['--chat-user-surface', chat.userBg],
+    ['--chat-user-border', chat.userBorder],
+    ['--chat-foreground', chat.foreground],
+    ['--chat-foreground-strong', chat.foregroundStrong],
+    ['--chat-foreground-faint', chat.foregroundFaint],
+    ['--chat-bold-foreground', chat.boldForeground],
+    ['--chat-link', chat.link],
+    ['--chat-code-surface', chat.codeBg],
+    ['--chat-code-border', chat.codeBorder],
+    ['--chat-code-foreground', chat.codeForeground],
+    ['--chat-inline-code-surface', chat.inlineCodeBg],
+    ['--chat-inline-code-border-color', chat.inlineCodeBorder],
+    ['--chat-inline-code-foreground', chat.inlineCodeForeground],
+    ['--chat-selection-surface', chat.selectionBg],
+    ['--chat-selection-foreground', chat.selectionFg],
+    ['--chat-sheet', chat.sheet],
+    ['--chat-focus-ring', chat.focusRing],
   ];
 
   const lines = [];

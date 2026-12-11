@@ -83,6 +83,7 @@ import {
 } from '../src/cdp-client.mjs';
 import {
   buildThemeCssVars,
+  deriveChatPalette,
   listBuiltInThemes,
   loadThemesCatalog,
   MAX_ASSET_BYTES,
@@ -6978,5 +6979,187 @@ test('orca-blood-click-fx.js enforces zero idle CPU, DPR resize, burst/particle 
     assert.equal(ctl.getState().active, false);
   } finally {
     globalThis.performance.now = origPerfNow;
+  }
+});
+
+test('all 8 built-in themes + custom themes resolve chat transcript & typography CSS vars cleanly', () => {
+  const expectedIds = [
+    'obsidian',
+    'vampire',
+    'ember',
+    'sakura-noir',
+    'cyber-jade',
+    'aurum-sovereign',
+    'cyberpunk-2077',
+    'bloodborne',
+  ];
+  const resolved = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
+
+  const requiredChatKeys = [
+    'foreground',
+    'foregroundStrong',
+    'foregroundFaint',
+    'boldForeground',
+    'link',
+    'linkHover',
+    'heading',
+    'headingAccent',
+    'userBg',
+    'userBorder',
+    'userBorderHover',
+    'userTopRim',
+    'userGlow',
+    'userSpine',
+    'cardBg',
+    'cardBgHover',
+    'cardBorder',
+    'cardBorderHover',
+    'cardTopRim',
+    'codeBg',
+    'codeBorder',
+    'codeHeaderBg',
+    'codeForeground',
+    'inlineCodeBg',
+    'inlineCodeBorder',
+    'inlineCodeForeground',
+    'blockquoteBg',
+    'blockquoteBorder',
+    'marker',
+    'rail',
+    'railActive',
+    'tableHeaderBg',
+    'tableBorder',
+    'selectionBg',
+    'selectionFg',
+    'sheet',
+    'focusRing',
+    'textShadow',
+  ];
+
+  const requiredCssVars = [
+    '--orca-chat-user-bg:',
+    '--orca-chat-card-bg:',
+    '--orca-chat-heading-color:',
+    '--orca-chat-bold-color:',
+    '--orca-chat-link-color:',
+    '--orca-chat-inline-code-bg:',
+    '--orca-chat-inline-code-fg:',
+    '--orca-chat-code-bg:',
+    '--orca-chat-rail:',
+    '--chat-foreground:',
+    '--chat-foreground-strong:',
+    '--chat-foreground-faint:',
+    '--chat-bold-foreground:',
+    '--chat-link:',
+    '--chat-user-surface:',
+    '--chat-user-border:',
+    '--chat-code-surface:',
+    '--chat-code-border:',
+    '--chat-code-foreground:',
+    '--chat-inline-code-surface:',
+    '--chat-inline-code-border-color:',
+    '--chat-inline-code-foreground:',
+    '--chat-selection-surface:',
+    '--chat-selection-foreground:',
+    '--chat-sheet:',
+    '--chat-focus-ring:',
+  ];
+
+  const userBgs = new Set();
+  const cardBgs = new Set();
+  const headingColors = new Set();
+  const linkColors = new Set();
+
+  for (const id of expectedIds) {
+    const theme = resolved.resolvedThemesMap[id];
+    assert.ok(theme, `Missing resolved theme ${id}`);
+    assert.ok(theme.chat && typeof theme.chat === 'object', `${id} must expose chat palette`);
+    for (const k of requiredChatKeys) {
+      assert.equal(typeof theme.chat[k], 'string', `${id}.chat.${k} must be a string`);
+      assert.ok(theme.chat[k].trim().length > 0, `${id}.chat.${k} must be non-empty`);
+    }
+    const varsCss = buildThemeCssVars(theme);
+    for (const snippet of requiredCssVars) {
+      assert.ok(varsCss.includes(snippet), `${id} buildThemeCssVars missing ${snippet}`);
+    }
+    assert.ok(varsCss.includes(`--chat-bold-foreground: ${theme.chat.boldForeground} !important;`));
+    assert.ok(varsCss.includes(`--chat-link: ${theme.chat.link} !important;`));
+    assert.ok(varsCss.includes(`--chat-inline-code-foreground: ${theme.chat.inlineCodeForeground} !important;`));
+
+    userBgs.add(theme.chat.userBg);
+    cardBgs.add(theme.chat.cardBg);
+    headingColors.add(theme.chat.heading);
+    linkColors.add(theme.chat.link);
+  }
+
+  // Distinctness across themes (no copy-paste defaults)
+  assert.equal(userBgs.size, 8, 'All 8 built-in themes must have unique user bubble surface colors');
+  assert.equal(cardBgs.size, 8, 'All 8 built-in themes must have unique card surface colors');
+  assert.ok(linkColors.size >= 7, 'Built-in themes must have distinct themed link colors');
+  assert.notEqual(resolved.resolvedThemesMap.bloodborne.chat.link.toLowerCase(), '#4493f8', 'bloodborne link must not be default blue');
+  assert.equal(resolved.resolvedThemesMap.bloodborne.chat.heading, '#E6CBA0');
+  assert.equal(resolved.resolvedThemesMap.bloodborne.chat.boldForeground, '#F4D6A4');
+  assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.heading, '#FCEE0A');
+  assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.boldForeground, '#38F6FF');
+
+  // Custom theme fallback derivation + validation security checks
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-chat-theme-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'emerald-custom.json'),
+      JSON.stringify({
+        id: 'emerald-custom',
+        name: 'Emerald Custom',
+        mode: 'dark',
+        colors: {
+          accent: '#10B981',
+          accent2: '#06B6D4',
+          tok0: '#34D399',
+        },
+      })
+    );
+    const customRes = resolveActiveTheme({ theme: 'emerald-custom' }, { rootDir: REPO_ROOT, themesDir: tmpDir });
+    const customChat = customRes.theme.chat;
+    assert.ok(customChat.heading.includes('#10B981'), 'custom theme heading must derive from its own accent, not obsidian sky-blue');
+    assert.ok(customChat.userBg.includes('#10B981'), 'custom theme userBg must derive from its own accent');
+    assert.ok(customChat.boldForeground.includes('#34D399'), 'custom theme boldForeground must derive from its own tok0');
+    const customCss = buildThemeCssVars(customRes.theme);
+    assert.ok(customCss.includes('--orca-chat-card-bg:'));
+    assert.ok(customCss.includes('--chat-bold-foreground:'));
+
+    const unsafeChatValidation = validateThemeObject({
+      id: 'bad-chat',
+      mode: 'dark',
+      chat: { link: 'red; background: url(https://evil.test/x)' },
+    });
+    assert.equal(unsafeChatValidation.ok, false, 'unsafe CSS injection in chat.* must be rejected');
+
+    // Direct deriveChatPalette call also ignores unsafe values safely
+    const sanitized = deriveChatPalette({
+      colors: { accent: '#38BDF8' },
+      chat: { link: 'red; color: blue' },
+    });
+    assert.ok(!sanitized.link.includes(';'), 'deriveChatPalette must ignore unsafe CSS values');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // Verify orca-prism.css targets all native Orca chat transcript selectors
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+  for (const sel of [
+    '[data-native-chat-message-author="user"] > div.bg-chat-user-surface',
+    '.group\\/chat-card',
+    '[data-native-chat-code-block]',
+    'pre[data-native-chat-code-content="true"]',
+    '.native-chat-markdown',
+    '[data-native-chat-rail="true"]',
+    '[data-native-chat-rail-tick]',
+    '[data-native-chat-tool-run-state]',
+    '[data-native-chat-ask-row]',
+    '[data-native-chat-receipt]',
+    '[data-native-chat-message-tone="faint"]',
+    '.text-chat-foreground-faint',
+  ]) {
+    assert.ok(css.includes(sel), `src/orca-prism.css missing native chat transcript selector: ${sel}`);
   }
 });

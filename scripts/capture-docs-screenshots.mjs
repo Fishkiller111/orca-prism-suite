@@ -240,39 +240,58 @@ function buildShowcaseFixtureHtml() {
       flex: 1; display: flex; flex-direction: column; justify-content: space-between;
       max-width: 740px; width: 100%; margin: 0 auto; min-height: 0;
     }
-    .chat-hero { display: flex; flex-direction: column; gap: 12px; }
+    .chat-hero { display: flex; flex-direction: column; gap: 9px; }
     .chat-head-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
-    .chat-heading { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
+    .chat-heading { font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
     .chat-chip-row { display: flex; align-items: center; gap: 6px; }
     .chat-chip {
       font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
       color: #b8bccb; font-weight: 500;
     }
+    [data-native-chat-message-author="user"] {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    }
+    [data-native-chat-message-author="agent"] {
+      position: relative; padding-left: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    [data-native-chat-rail="true"] {
+      position: absolute; left: 2px; top: 4px; bottom: 4px; width: 2px;
+      background: rgba(255, 255, 255, 0.10); border-radius: 2px;
+    }
+    [data-native-chat-rail-tick] {
+      position: absolute; left: -2px; top: 8px; width: 6px; height: 6px;
+      border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: #14151b;
+    }
     .assistant-reply {
-      padding: 13px 15px; border-radius: 12px; line-height: 1.55; color: #d8d9e2;
-      background: rgba(20, 21, 28, 0.56); border: 1px solid rgba(218, 228, 255, 0.08);
-      font-size: 12.8px;
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 0; border-radius: 10px; line-height: 1.5; color: #d8d9e2;
+      background: transparent; border: none;
+      font-size: 12.6px;
+      display: flex; flex-direction: column; gap: 5px;
     }
-    .reply-bullets {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px;
-    }
-    .reply-pill {
-      padding: 8px 10px; border-radius: 9px;
-      background: rgba(12, 13, 18, 0.58);
-      border: 1px solid rgba(218, 228, 255, 0.08);
-      font-size: 11.5px; line-height: 1.38;
-    }
-    .reply-pill strong { display: block; color: #f4f6fb; font-size: 11.5px; margin-bottom: 2px; }
-    .reply-pill span { color: #9ea3b4; font-size: 11px; }
+    .native-chat-markdown h3 { font-size: 13.5px; font-weight: 650; margin: 0 0 2px; }
+    .native-chat-markdown p { margin: 0; }
+    .native-chat-markdown :not(pre) > code,
     code.inline-code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11.5px; padding: 1px 5px; border-radius: 5px;
+      font-size: 11.2px; padding: 1px 5px; border-radius: 5px;
       background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08);
     }
+    .native-chat-markdown a { color: #4493f8; text-decoration: underline; }
+    .native-chat-markdown blockquote {
+      margin: 2px 0; padding: 4px 10px; border-left: 2px solid rgba(255,255,255,0.18); font-size: 11.8px;
+    }
+    .group\\/chat-card {
+      background-color: rgba(0, 0, 0, 0);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 9px; padding: 8px 11px; font-size: 11.5px; color: #9ea3b4;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .chat-card-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 500; }
+    .chat-card-row { display: flex; align-items: center; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 11px; padding: 2px 4px; }
+    .text-chat-foreground-faint { color: #7e8394; font-size: 11px; }
     [data-native-chat-composer-scope] { position: relative; margin-top: auto; padding-top: 66px; }
     [data-native-chat-dock] { position: relative; }
     .native-chat-composer-card {
@@ -494,25 +513,25 @@ function buildShowcaseFixtureHtml() {
                                         <span class="chat-chip">Lossless CDP</span>
                                       </div>
                                     </div>
-                                    <div class="bg-chat-user-surface" data-native-chat-user-msg="1">
-                                      Wire the WebGL2 ASCII ripple backdrop, dual 5h / weekly quota vials, and live tok/s telemetry into the active session without modifying Orca.app.
-                                    </div>
-                                    <div class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
-                                      <div>Injected the self-contained optical runtime over CDP into <code class="inline-code">#orca-prism-theme-vars</code> with zero host app mutations:</div>
-                                      <div class="reply-bullets">
-                                        <div class="reply-pill">
-                                          <strong>WebGL2 Shader</strong>
-                                          <span>ASCII ripple matrix &amp; bottom-up theme aurora</span>
-                                        </div>
-                                        <div class="reply-pill">
-                                          <strong>Liquid Vials</strong>
-                                          <span>Dual 5h (85%) &amp; weekly (65%) physics meniscus</span>
-                                        </div>
-                                        <div class="reply-pill">
-                                          <strong>In-Place Themes</strong>
-                                          <span>Hot-swaps CSS tokens, button FX &amp; mascots</span>
-                                        </div>
+                                    <div data-native-chat-message-author="user">
+                                      <div class="bg-chat-user-surface rounded-xl border border-chat-user-border px-3.5 py-2.5 text-sm text-chat-foreground-strong select-text" data-native-chat-user-msg="1">
+                                        <div class="native-chat-markdown"><p>Theme the conversation history bubbles, <strong>changed-file cards</strong>, and <code class="bg-accent">--chat-*</code> typography across all 8 presets.</p></div>
                                       </div>
+                                      <div data-native-chat-find-skip="true"><time class="text-chat-foreground-faint">19:04</time></div>
+                                    </div>
+                                    <div data-native-chat-message-author="agent" class="assistant-reply" data-native-chat-find-entry="1" id="reply-box">
+                                      <div data-native-chat-rail="true"><span data-native-chat-rail-tick="1"></span></div>
+                                      <div class="native-chat-markdown">
+                                        <h3>Transcript Surface &amp; Optical Hierarchy</h3>
+                                        <p>Injected <strong>theme-native contrast</strong>, <code class="bg-accent">buildThemeCssVars()</code> overrides, and <a href="#theme-spec">cohesive links</a> over CDP.</p>
+                                        <blockquote>Frosted glass cards &amp; crisp prose sit naturally over the live WebGL2 ASCII matrix.</blockquote>
+                                      </div>
+                                      <div class="group/chat-card rounded-lg border border-chat-code-border p-2 text-xs text-chat-foreground-faint">
+                                        <div class="chat-card-head"><span>2 Changed Files <span style="color:#34d399">+18</span> <span style="color:#fb7185">-10</span></span><span>›</span></div>
+                                        <div class="chat-card-row"><span>theme-resolver.mjs</span><span>src/ +12 -4 · MJS</span></div>
+                                        <div class="chat-card-row"><span>orca-prism.css</span><span>src/ +6 -6 · CSS</span></div>
+                                      </div>
+                                      <div data-native-chat-message-tone="faint" class="text-chat-foreground-faint">Worked for 2m 22s ›</div>
                                     </div>
                                   </div>
 
@@ -870,14 +889,14 @@ async function captureClippedPng(session, outPath, clip) {
       y: Math.max(0, Math.round(clip.y)),
       width: Math.max(100, Math.round(clip.width)),
       height: Math.max(100, Math.round(clip.height)),
-      scale: 1,
+      scale: Number.isFinite(clip.scale) && clip.scale > 0 ? clip.scale : 1,
     };
   }
   const res = await session.send('Page.captureScreenshot', params, 10000);
   const buf = Buffer.from(res.data, 'base64');
   saveOptimizedPng(outPath, buf);
   const sizeKb = (fs.statSync(outPath).size / 1024).toFixed(1);
-  console.log(`[docs-shot] Saved ${path.relative(REPO_ROOT, outPath)} (${sizeKb} KB)`);
+  console.log(`[docs-shot] Saved ${path.isAbsolute(outPath) && !outPath.startsWith(REPO_ROOT) ? outPath : path.relative(REPO_ROOT, outPath)} (${sizeKb} KB)`);
 }
 
 async function main() {
@@ -972,13 +991,30 @@ async function main() {
     // Populate real streaming telemetry so pulse bar shows measured tok/s across all theme screenshots
     await simulateRealisticStreamingTurns(session);
 
-    // 1. Capture all 8 built-in themes
+    // 1. Capture all 8 built-in themes + 2x close-ups for bloodborne & cyberpunk-2077 chat history
     const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne'];
     for (const themeId of themeOrder) {
       await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(themeId)})`);
       await sleep(themeId === 'bloodborne' ? 400 : 320);
       await exciteBackdropWave(session);
       await captureClippedPng(session, path.join(THEMES_OUT_DIR, `${themeId}.png`));
+      if (themeId === 'bloodborne' || themeId === 'cyberpunk-2077') {
+        const closeupClip = await session.evaluate(`(() => {
+          const hero = document.querySelector('.chat-hero')?.getBoundingClientRect();
+          if (!hero) return null;
+          return {
+            x: Math.max(0, hero.left - 18),
+            y: Math.max(0, hero.top - 10),
+            width: Math.min(window.innerWidth, hero.width + 36),
+            height: Math.min(window.innerHeight, hero.height + 24),
+            scale: 2,
+          };
+        })()`);
+        if (closeupClip) {
+          const outName = themeId === 'bloodborne' ? 'bloodborne-chat-history-closeup.png' : 'cyberpunk-chat-history-closeup.png';
+          await captureClippedPng(session, path.join('/tmp', outName), closeupClip);
+        }
+      }
     }
 
     // 2. Detail 1: Draggable & Stackable Mascots (Vampire Bat stacked on Vampire Count)
