@@ -4,7 +4,7 @@
   "name": "血源诅咒",
   "nameEn": "Yharnam Paleblood",
   "tier": "flagship",
-  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with deep congealed arterial crimson, dark hammered wrought-iron & oxidized bronze, photorealistic Yharnam Gothic Altar & chat bubble/card corner ornaments with volumetric wet-flesh Eldritch tentacles & dark oxblood seepage, Blood-Rune slash click VFX, and 4 L3 painted Yharnam companions (Plain Doll, Underworld Spirit, glowing Dream Messenger Lantern & Yharnam Hunter).",
+  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with deep congealed arterial crimson, dark hammered wrought-iron & oxidized bronze, photorealistic Yharnam Gothic Altar & chat bubble/card corner ornaments with volumetric wet-flesh Eldritch tentacles & dark oxblood seepage, Blood-Rune slash click VFX, and 4 L3 painted Yharnam companions (Plain Doll, Great One, glowing Dream Messenger Lantern & Yharnam Hunter).",
   "mode": "dark",
   "interactionFx": "paleblood-hunt",
   "clickEffect": "blood-rune-slash",
@@ -167,46 +167,46 @@
         }
       },
       {
-        "id": "underworld-spirit",
-        "name": "地府灵",
-        "nameEn": "Underworld Spirit",
+        "id": "great-one",
+        "name": "古神",
+        "nameEn": "Great One",
         "pixelated": false,
-        "width": 45,
-        "height": 72,
+        "width": 58,
+        "height": 74,
         "anchorFrac": 0.30,
         "bobMode": "levitate",
         "glow": {
-          "kind": "spirit-censer",
-          "cxPct": 10.1,
-          "cyPct": 68.4
+          "kind": "great-one-aura",
+          "cxPct": 49.0,
+          "cyPct": 18.5
         },
         "states": {
           "idle": {
-            "frames": ["assets/bloodborne/spirit-idle.png"],
+            "frames": ["assets/bloodborne/great-one-idle.png"],
             "fps": 2,
-            "width": 45,
-            "height": 72,
+            "width": 58,
+            "height": 74,
             "pixelated": false
           },
           "typing": {
-            "frames": ["assets/bloodborne/spirit-working.png"],
+            "frames": ["assets/bloodborne/great-one-working.png"],
             "fps": 3,
-            "width": 45,
-            "height": 72,
+            "width": 58,
+            "height": 74,
             "pixelated": false
           },
           "working": {
-            "frames": ["assets/bloodborne/spirit-working.png"],
+            "frames": ["assets/bloodborne/great-one-working.png"],
             "fps": 3,
-            "width": 45,
-            "height": 72,
+            "width": 58,
+            "height": 74,
             "pixelated": false
           },
           "poke": {
-            "frames": ["assets/bloodborne/spirit-working.png"],
+            "frames": ["assets/bloodborne/great-one-working.png"],
             "fps": 3,
-            "width": 45,
-            "height": 72,
+            "width": 58,
+            "height": 74,
             "pixelated": false
           }
         }

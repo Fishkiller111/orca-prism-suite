@@ -48,7 +48,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Underworld Spirit × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
+| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Great One × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
 | `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
@@ -62,7 +62,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="Bloodborne Yharnam Paleblood Flagship Theme" width="100%" />
       <br />
-      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Midnight obsidian &amp; congealed arterial crimson chiaroscuro, hammered wrought-iron &amp; oxidized bronze <strong>Yharnam Gothic Altar</strong>, chat bubble/card corner <strong>Eldritch Tentacles</strong> &amp; dark oxblood seepage, plus 4 painted L3 companions (Plain Doll, Underworld Spirit, glowing Dream Messenger Lantern &amp; Yharnam Hunter)
+      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Midnight obsidian &amp; congealed arterial crimson chiaroscuro, hammered wrought-iron &amp; oxidized bronze <strong>Yharnam Gothic Altar</strong>, chat bubble/card corner <strong>Eldritch Tentacles</strong> &amp; dark oxblood seepage, plus 4 painted L3 companions (Plain Doll, Great One, glowing Dream Messenger Lantern &amp; Yharnam Hunter)
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/cyberpunk-2077.png" alt="Cyberpunk 2077 Edgerunners Flagship Theme" width="100%" />

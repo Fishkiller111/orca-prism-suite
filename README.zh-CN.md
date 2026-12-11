@@ -48,7 +48,7 @@
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
-| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 地府灵 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
+| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
 | `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：S1（赛博黄/电光青）× S2（霓虹品红/警示猩红/暗夜紫）渐变式交错极光与双向交错战术 HUD 轨道、S1 // S2 双通道光桥、对角交错 2x 气泡/文件卡边角装饰、斯安威斯坦交错残影与切片点击特效（`sandevistan-glitch`） |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
@@ -103,7 +103,7 @@
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="血源诅咒典藏版主题" width="100%" />
       <br />
-      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 午夜黑曜与凝血深红明暗对比、锻铁古铜雅南哥特祭坛与气泡/文件卡四角盘绕湿润古神触手及暗黑凝血渗出、4 位写实手绘 L3 伴侣立绘（梦境人偶 × 地府灵 × 炽亮信使提灯 × 亚楠猎人）
+      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 午夜黑曜与凝血深红明暗对比、锻铁古铜雅南哥特祭坛与气泡/文件卡四角盘绕湿润古神触手及暗黑凝血渗出、4 位写实手绘 L3 伴侣立绘（梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人）
     </td>
   </tr>
 </table>

@@ -3893,7 +3893,7 @@ async function main() {
         const actor = img.parentElement;
         const ar = actor?.getBoundingClientRect();
         const lanternGlow = actor?.querySelector('.orca-bb-lantern-glow');
-        const spiritGlow = actor?.querySelector('.orca-bb-spirit-censer-glow');
+        const greatOneGlow = actor?.querySelector('.orca-bb-great-one-glow');
         return {
           id: actor?.getAttribute('data-mascot-id'),
           actorAttr: actor?.getAttribute('data-mascot-actor'),
@@ -3907,7 +3907,7 @@ async function main() {
           cx: ar ? Math.round(ar.left + ar.width * 0.5) : 0,
           hasLanternGlow: Boolean(lanternGlow),
           lanternGlowBg: lanternGlow ? getComputedStyle(lanternGlow).backgroundImage : '',
-          hasSpiritGlow: Boolean(spiritGlow),
+          hasGreatOneGlow: Boolean(greatOneGlow),
         };
       });
       const selBg = (sel) => {
@@ -3967,10 +3967,10 @@ async function main() {
     assert.equal(bloodborneReport.htmlBackgroundVar.toUpperCase(), '#0C0B10');
     assert.equal(bloodborneReport.webgl2Ripple, true);
     assert.equal(bloodborneReport.turnHistoryCount, preThemeTurns);
-    assert.equal(bloodborneReport.actorCount, 4, 'bloodborne must render all 4 L3 companions (plain-doll, underworld-spirit, dream-messenger, yharnam-hunter)');
+    assert.equal(bloodborneReport.actorCount, 4, 'bloodborne must render all 4 L3 companions (plain-doll, great-one, dream-messenger, yharnam-hunter)');
     assert.deepEqual(
       bloodborneReport.actorMetrics.map((m) => m.id),
-      ['plain-doll', 'underworld-spirit', 'dream-messenger', 'yharnam-hunter']
+      ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter']
     );
     for (const m of bloodborneReport.actorMetrics) {
       assert.equal(m.complete, true, `${m.id} must finish loading`);
@@ -3986,11 +3986,11 @@ async function main() {
     }
     const compCenterX = bloodborneReport.compRect.left + bloodborneReport.compRect.width * 0.5;
     const bbById = Object.fromEntries(bloodborneReport.actorMetrics.map((m) => [m.id, m]));
-    assert.ok(bbById['plain-doll'].cx < compCenterX - 60 && bbById['underworld-spirit'].cx < compCenterX - 60, 'left pair must avoid center Hunter Mark crest');
+    assert.ok(bbById['plain-doll'].cx < compCenterX - 60 && bbById['great-one'].cx < compCenterX - 60, 'left pair must avoid center Hunter Mark crest');
     assert.ok(bbById['dream-messenger'].cx > compCenterX + 60 && bbById['yharnam-hunter'].cx > compCenterX + 60, 'right pair must avoid center Hunter Mark crest');
     assert.equal(bbById['dream-messenger'].hasLanternGlow, true, 'dream-messenger must mount optical lantern glow layer');
     assert.ok(bbById['dream-messenger'].lanternGlowBg.includes('radial-gradient'), 'dream-messenger lantern glow must render multi-stop radial-gradient bloom');
-    assert.equal(bbById['underworld-spirit'].hasSpiritGlow, true, 'underworld-spirit must mount subtle censer micro-glint');
+    assert.equal(bbById['great-one'].hasGreatOneGlow, true, 'great-one must mount cosmic paleblood-violet aura glint');
     assert.equal(bloodborneReport.chatOrnamentsReady, true, 'window.__orcaComposerAltar.getState().chatOrnamentsReady must be true');
     for (const [k, v] of Object.entries(bloodborneReport.bbOrnVars)) {
       assert.ok(v.includes('data:image/png;base64,') && v.length > 500, `Bloodborne chat ornament ${k} must contain real 2x PNG data URI`);
@@ -4560,23 +4560,23 @@ async function main() {
       }
     }
 
-    // (7) bloodborne (4-actor L3 sprite-pack: plain-doll, underworld-spirit, dream-messenger, yharnam-hunter): real drag & 4-actor piggyback stack + screenshot + unstack
+    // (7) bloodborne (4-actor L3 sprite-pack: plain-doll, great-one, dream-messenger, yharnam-hunter): real drag & 4-actor piggyback stack + screenshot + unstack
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('bloodborne')`);
     await sleep(260);
     {
       const beforeBb = await readMascotDomActors();
       const doll = beforeBb.actors.find((a) => a.id === 'plain-doll');
-      const spirit = beforeBb.actors.find((a) => a.id === 'underworld-spirit');
+      const greatOne = beforeBb.actors.find((a) => a.id === 'great-one');
       const hunter = beforeBb.actors.find((a) => a.id === 'yharnam-hunter');
       const messenger = beforeBb.actors.find((a) => a.id === 'dream-messenger');
-      assert.ok(doll && spirit && hunter && messenger, 'bloodborne must mount all 4 L3 companions');
-      for (const a of [doll, spirit, messenger, hunter]) {
+      assert.ok(doll && greatOne && hunter && messenger, 'bloodborne must mount all 4 L3 companions');
+      for (const a of [doll, greatOne, messenger, hunter]) {
         assert.equal(a.mode, 'sprite-pack');
         assert.equal(a.imgDraggable, 'false');
         assert.equal(a.cursor, 'grab');
       }
 
-      // Stack dream-messenger on yharnam-hunter, plain-doll on underworld-spirit, then stack all 4!
+      // Stack dream-messenger on yharnam-hunter, great-one on dream-messenger, then plain-doll on great-one!
       await performRealMouseDrag(messenger.cx, messenger.cy + 14, hunter.cx, hunter.cy - 12);
       const afterPair1 = await readMascotDomActors();
       const msgOnHunter = afterPair1.actors.find((a) => a.id === 'dream-messenger');
@@ -4585,22 +4585,22 @@ async function main() {
       assert.equal(msgOnHunter?.stackedOn, 'yharnam-hunter');
       assert.ok(msgOnHunter.top < hunterBase.top - 15, 'dream-messenger must perch above yharnam-hunter');
 
-      await performRealMouseDrag(spirit.cx, spirit.cy + 14, msgOnHunter.cx, msgOnHunter.cy - 10);
+      await performRealMouseDrag(greatOne.cx, greatOne.cy + 14, msgOnHunter.cx, msgOnHunter.cy - 10);
       const after3 = await readMascotDomActors();
-      const spiritOnMsg = after3.actors.find((a) => a.id === 'underworld-spirit');
-      assert.equal(spiritOnMsg?.stackedOn, 'dream-messenger', 'underworld-spirit must stack on dream-messenger (3-tier tower)');
+      const greatOneOnMsg = after3.actors.find((a) => a.id === 'great-one');
+      assert.equal(greatOneOnMsg?.stackedOn, 'dream-messenger', 'great-one must stack on dream-messenger (3-tier tower)');
 
-      await performRealMouseDrag(doll.cx, doll.cy + 14, spiritOnMsg.cx, spiritOnMsg.cy - 10);
+      await performRealMouseDrag(doll.cx, doll.cy + 14, greatOneOnMsg.cx, greatOneOnMsg.cy - 10);
       const stackedBb = await readMascotDomActors();
       const dollStacked = stackedBb.actors.find((a) => a.id === 'plain-doll');
-      const spiritStacked = stackedBb.actors.find((a) => a.id === 'underworld-spirit');
+      const greatOneStacked = stackedBb.actors.find((a) => a.id === 'great-one');
       const messengerStacked = stackedBb.actors.find((a) => a.id === 'dream-messenger');
       const hunterStacked = stackedBb.actors.find((a) => a.id === 'yharnam-hunter');
-      console.log('[smoke] Bloodborne 4-actor stack result:', JSON.stringify({ dollStacked, spiritStacked, messengerStacked, hunterStacked }));
+      console.log('[smoke] Bloodborne 4-actor stack result:', JSON.stringify({ dollStacked, greatOneStacked, messengerStacked, hunterStacked }));
       assert.equal(messengerStacked?.stackedOn, 'yharnam-hunter');
-      assert.equal(spiritStacked?.stackedOn, 'dream-messenger');
-      assert.equal(dollStacked?.stackedOn, 'underworld-spirit', 'plain-doll must stack on underworld-spirit (4-tier tower)');
-      assert.ok(dollStacked.top < spiritStacked.top && spiritStacked.top < messengerStacked.top && messengerStacked.top < hunterStacked.top);
+      assert.equal(greatOneStacked?.stackedOn, 'dream-messenger');
+      assert.equal(dollStacked?.stackedOn, 'great-one', 'plain-doll must stack on great-one (4-tier tower)');
+      assert.ok(dollStacked.top < greatOneStacked.top && greatOneStacked.top < messengerStacked.top && messengerStacked.top < hunterStacked.top);
       assert.ok(Math.abs(messengerStacked.cx - hunterStacked.cx) <= 8, 'tower actors must align horizontally');
 
       const bbStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
@@ -4608,10 +4608,10 @@ async function main() {
       console.log(`[smoke] Saved bloodborne stacked screenshot to ${SCREENSHOT_BLOODBORNE_STACKED}`);
 
       await performRealMouseDrag(dollStacked.cx, dollStacked.cy + 14, hunterStacked.cx - 260, hunterStacked.cy + 14);
-      await performRealMouseDrag(spiritStacked.cx, spiritStacked.cy + 14, hunterStacked.cx - 170, hunterStacked.cy + 14);
+      await performRealMouseDrag(greatOneStacked.cx, greatOneStacked.cy + 14, hunterStacked.cx - 170, hunterStacked.cy + 14);
       await performRealMouseDrag(messengerStacked.cx, messengerStacked.cy + 14, hunterStacked.cx - 95, hunterStacked.cy + 14);
       const unstackedBb = await readMascotDomActors();
-      for (const id of ['plain-doll', 'underworld-spirit', 'dream-messenger']) {
+      for (const id of ['plain-doll', 'great-one', 'dream-messenger']) {
         const a = unstackedBb.actors.find((x) => x.id === id);
         const dbg = unstackedBb.debug?.actors?.find((x) => x.id === id);
         assert.equal(a?.stacked, null, `${id} must clear data-stacked after dragging off`);

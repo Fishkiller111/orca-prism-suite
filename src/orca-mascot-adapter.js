@@ -1315,13 +1315,13 @@
       const spriteH = idleSpec.kind === 'frames' ? idleSpec.height : idleSpec.displayHeight;
       const actorId = String(item.id || (rawActors.length > 1 ? `sprite-mascot-${i + 1}` : 'sprite-mascot'));
       const actorName = String(item.name || item.id || `Sprite Mascot ${i + 1}`);
-      const bobMode = item.bobMode || (actorId === 'underworld-spirit' ? 'levitate' : actorId === 'dream-messenger' ? 'still' : 'gentle');
+      const bobMode = item.bobMode || (actorId === 'great-one' ? 'levitate' : actorId === 'dream-messenger' ? 'still' : 'gentle');
       const glowCfg = item.glow && typeof item.glow === 'object'
         ? item.glow
         : actorId === 'dream-messenger'
         ? { kind: 'lantern-flame', cxPct: 74.2, cyPct: 32.9 }
-        : actorId === 'underworld-spirit'
-        ? { kind: 'spirit-censer', cxPct: 10.1, cyPct: 68.4 }
+        : actorId === 'great-one'
+        ? { kind: 'great-one-aura', cxPct: 49.0, cyPct: 18.5 }
         : null;
 
       actorDefs.push({
@@ -1357,7 +1357,7 @@
             glowEl = doc.createElement('span');
             glowEl.className = glowCfg.kind === 'lantern-flame'
               ? 'orca-bb-mascot-glow orca-bb-lantern-glow'
-              : 'orca-bb-mascot-glow orca-bb-spirit-censer-glow';
+              : 'orca-bb-mascot-glow orca-bb-great-one-glow';
             glowEl.setAttribute('data-glow-kind', glowCfg.kind);
             glowEl.setAttribute('data-orca-prism-owned', '1');
             glowEl.setAttribute('aria-hidden', 'true');

@@ -6554,7 +6554,7 @@ test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-i
   }
 });
 
-test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam mascots (plain-doll, underworld-spirit, dream-messenger, yharnam-hunter) with lantern glow, drag & 4-actor piggyback stack', async () => {
+test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam mascots (plain-doll, great-one, dream-messenger, yharnam-hunter) with lantern glow, drag & 4-actor piggyback stack', async () => {
   const adapter = loadUmdModule('src/orca-mascot-adapter.js');
   const resolved = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
   assert.equal(resolved.theme.id, 'bloodborne');
@@ -6572,7 +6572,7 @@ test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam masc
   assert.equal(resolved.theme.mascot.actors.length, 4);
   assert.deepEqual(
     resolved.theme.mascot.actors.map((a) => a.id),
-    ['plain-doll', 'underworld-spirit', 'dream-messenger', 'yharnam-hunter']
+    ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter']
   );
 
   for (const actorDef of resolved.theme.mascot.actors) {
@@ -6606,7 +6606,7 @@ test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam masc
     // Left pair avoids center Hunter Mark crest (~340px); right pair sits to right of crest
     const byId = Object.fromEntries(dbg.actors.map((a) => [a.id, a]));
     assert.ok(byId['plain-doll'].x + 48 < 300, 'plain-doll should start on left flank');
-    assert.ok(byId['underworld-spirit'].x + 48 < 300, 'underworld-spirit should start on left flank');
+    assert.ok(byId['great-one'].x + 48 < 300, 'great-one should start on left flank');
     assert.ok(byId['dream-messenger'].x + 48 > 380, 'dream-messenger should start on right flank');
     assert.ok(byId['yharnam-hunter'].x + 48 > 380, 'yharnam-hunter should start on right flank');
 
@@ -6619,9 +6619,9 @@ test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam masc
     }
 
     const messengerEl = stage.querySelector('[data-mascot-actor="dream-messenger"]');
-    const spiritEl = stage.querySelector('[data-mascot-actor="underworld-spirit"]');
+    const greatOneEl = stage.querySelector('[data-mascot-actor="great-one"]');
     assert.ok(messengerEl?.querySelector('.orca-bb-lantern-glow'), 'dream-messenger must mount .orca-bb-lantern-glow halo');
-    assert.ok(spiritEl?.querySelector('.orca-bb-spirit-censer-glow'), 'underworld-spirit must mount .orca-bb-spirit-censer-glow');
+    assert.ok(greatOneEl?.querySelector('.orca-bb-great-one-glow'), 'great-one must mount .orca-bb-great-one-glow');
 
     ctl.onUserType('fear the old blood');
     assert.ok(ctl.getDebugState().actors.every((a) => a.state === 'typing'));
@@ -6636,26 +6636,26 @@ test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam masc
     assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.state, 'poke');
 
     const dollEl = stage.querySelector('[data-mascot-id="plain-doll"]');
-    const spiritActorEl = stage.querySelector('[data-mascot-id="underworld-spirit"]');
+    const greatOneActorEl = stage.querySelector('[data-mascot-id="great-one"]');
     const hunterEl = stage.querySelector('[data-mascot-id="yharnam-hunter"]');
 
     // Stack all 4 actors into a 4-tier piggyback tower:
-    // spirit on doll -> messenger on spirit -> hunter on messenger
+    // great-one on doll -> messenger on great-one -> hunter on messenger
     const dollX = byId['plain-doll'].x;
-    await dragFakeActor(spiritActorEl, win, byId['underworld-spirit'].x + 20, 50, dollX + 20, 20, 61);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, 'plain-doll');
+    await dragFakeActor(greatOneActorEl, win, byId['great-one'].x + 20, 50, dollX + 20, 20, 61);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'great-one')?.stackedOn, 'plain-doll');
 
-    const spiritTopY = ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit').y;
-    await dragFakeActor(messengerEl, win, byId['dream-messenger'].x + 20, 50, dollX + 20, 48 + spiritTopY - 35, 62);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'underworld-spirit');
+    const greatOneTopY = ctl.getDebugState().actors.find((a) => a.id === 'great-one').y;
+    await dragFakeActor(messengerEl, win, byId['dream-messenger'].x + 20, 50, dollX + 20, 48 + greatOneTopY - 35, 62);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'great-one');
 
     const msgTopY = ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger').y;
     await dragFakeActor(hunterEl, win, byId['yharnam-hunter'].x + 20, 50, dollX + 20, 48 + msgTopY - 35, 63);
     const tower = Object.fromEntries(ctl.getDebugState().actors.map((a) => [a.id, a]));
-    assert.equal(tower['underworld-spirit'].stackedOn, 'plain-doll');
-    assert.equal(tower['dream-messenger'].stackedOn, 'underworld-spirit');
+    assert.equal(tower['great-one'].stackedOn, 'plain-doll');
+    assert.equal(tower['dream-messenger'].stackedOn, 'great-one');
     assert.equal(tower['yharnam-hunter'].stackedOn, 'dream-messenger');
-    assert.ok(tower['yharnam-hunter'].y < tower['dream-messenger'].y && tower['dream-messenger'].y < tower['underworld-spirit'].y);
+    assert.ok(tower['yharnam-hunter'].y < tower['dream-messenger'].y && tower['dream-messenger'].y < tower['great-one'].y);
     assert.equal(hunterEl.getAttribute('data-stacked'), '1');
     assert.equal(hunterEl.getAttribute('data-stacked-on'), 'dream-messenger');
 
@@ -6665,10 +6665,10 @@ test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam masc
     assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'yharnam-hunter')?.y, 0);
 
     await dragFakeActor(dollEl, win, dollX + 20, 50, dollX + 90, 50, 65);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, null);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'underworld-spirit');
-    await dragFakeActor(spiritActorEl, win, dollX + 20, 50, dollX + 360, 48, 66);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'great-one')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'great-one');
+    await dragFakeActor(greatOneActorEl, win, dollX + 20, 50, dollX + 360, 48, 66);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'great-one')?.stackedOn, null);
     assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, null);
   } finally {
     ctl?.dispose?.();

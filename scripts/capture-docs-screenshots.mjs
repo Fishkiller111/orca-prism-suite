@@ -1066,7 +1066,7 @@ async function main() {
           const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface')?.getBoundingClientRect();
           const card = document.querySelector('.group\\\\/chat-card')?.getBoundingClientRect();
           const doll = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="plain-doll"]')?.getBoundingClientRect();
-          const spirit = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="underworld-spirit"]')?.getBoundingClientRect();
+          const greatOne = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="great-one"]')?.getBoundingClientRect();
           const messenger = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="dream-messenger"]')?.getBoundingClientRect();
           const hunter = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="yharnam-hunter"]')?.getBoundingClientRect();
           const unionRect = (a, b, padX = 24, padTop = 28, padBot = 20) => {
@@ -1082,7 +1082,7 @@ async function main() {
           return {
             chatTentacles: unionRect(bubble, card, 22, 18, 20),
             lanternGlow: unionRect(messenger, hunter, 26, 36, 18),
-            newMascots: unionRect(doll, spirit, 26, 26, 18),
+            greatOneCloseup: unionRect(doll, greatOne, 26, 26, 18),
           };
         })()`);
         if (bbCloseups.chatTentacles) {
@@ -1091,8 +1091,8 @@ async function main() {
         if (bbCloseups.lanternGlow) {
           await captureClippedPng(session, '/tmp/bloodborne-lantern-glow-closeup.png', bbCloseups.lanternGlow);
         }
-        if (bbCloseups.newMascots) {
-          await captureClippedPng(session, '/tmp/bloodborne-new-mascots-closeup.png', bbCloseups.newMascots);
+        if (bbCloseups.greatOneCloseup) {
+          await captureClippedPng(session, '/tmp/bloodborne-great-one-closeup.png', bbCloseups.greatOneCloseup);
         }
       }
     }
