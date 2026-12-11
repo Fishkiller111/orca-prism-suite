@@ -305,6 +305,8 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
       'src/themes/assets/icons/aurum-sovereign.png',
       'src/themes/cyberpunk-2077.json',
       'src/themes/assets/icons/cyberpunk-2077.png',
+      'src/themes/bloodborne.json',
+      'src/themes/assets/icons/bloodborne.png',
       'vendor/obsidian-prism/vial-core.js',
       'launcher/io.fishkiller.orca-prism.plist',
       'assets/icon.png',
@@ -320,13 +322,14 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true, 'install.sh must copy built-in vampire.json');
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true, 'install.sh must copy built-in aurum-sovereign.json');
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'cyberpunk-2077.json')), true, 'install.sh must copy built-in cyberpunk-2077.json');
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'bloodborne.json')), true, 'install.sh must copy built-in bloodborne.json');
     assert.equal(
       fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'cyber-jade', 'idle-0.svg')),
       true,
       'install.sh must recursively copy built-in theme SVG assets'
     );
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'current']) {
       assert.equal(
         fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)),
         true,
@@ -1780,18 +1783,19 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('theme-resolver validates all 7 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
+test('theme-resolver validates all 8 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
   assert.equal(THEME_ID_RE.test('obsidian'), true);
   assert.equal(THEME_ID_RE.test('vampire'), true);
   assert.equal(THEME_ID_RE.test('sakura-noir'), true);
   assert.equal(THEME_ID_RE.test('aurum-sovereign'), true);
   assert.equal(THEME_ID_RE.test('cyberpunk-2077'), true);
+  assert.equal(THEME_ID_RE.test('bloodborne'), true);
   assert.equal(THEME_ID_RE.test('Bad_Upper'), false);
   assert.equal(THEME_ID_RE.test('../escape'), false);
 
   const builtins = listBuiltInThemes(REPO_ROOT);
   const ids = builtins.map((t) => t.id);
-  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']);
+  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']);
 
   for (const t of builtins) {
     const v = validateThemeObject(t);
@@ -1803,10 +1807,10 @@ test('theme-resolver validates all 7 built-in themes and resolves cyber-jade SVG
   const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: tmpIconsDir });
   assert.equal(resolved.theme.id, 'cyber-jade');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
-  assert.equal(resolved.catalogSummaries.length, 7);
-  assert.equal(resolved.catalogEntries.length, 7);
+  assert.equal(resolved.catalogSummaries.length, 8);
+  assert.equal(resolved.catalogEntries.length, 8);
 
-  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']) {
+  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']) {
     const sum = resolved.catalogSummaries.find((s) => s.id === tid);
     const ent = resolved.catalogEntries.find((e) => e.id === tid);
     assert.ok(sum?.appIconPreview?.startsWith('data:image/png;base64,'), `${tid} summary must include compact PNG appIconPreview`);
@@ -2152,11 +2156,11 @@ test('orca-mascot-adapter supports L1 pixel-rig (non-mutating paletteOverrides/h
   }
 });
 
-test('buildInjectBundle compiles valid bundles for all 7 built-in themes with invariant codeHash and clean remove script', () => {
+test('buildInjectBundle compiles valid bundles for all 8 built-in themes with invariant codeHash and clean remove script', () => {
   const hashes = new Set();
   const themeHashes = new Set();
   const codeHashes = new Set();
-  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']) {
+  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']) {
     const bundle = buildInjectBundle({ theme: themeId }, { themesDir: null });
     assert.equal(bundle.theme.id, themeId);
     assert.ok(bundle.codeHash && bundle.themeHash);
@@ -2173,12 +2177,16 @@ test('buildInjectBundle compiles valid bundles for all 7 built-in themes with in
     themeHashes.add(bundle.themeHash);
     codeHashes.add(bundle.codeHash);
   }
-  assert.equal(hashes.size, 7, 'each built-in theme must yield a distinct build hash');
-  assert.equal(themeHashes.size, 7, 'each built-in theme must yield a distinct themeHash');
+  assert.equal(hashes.size, 8, 'each built-in theme must yield a distinct build hash');
+  assert.equal(themeHashes.size, 8, 'each built-in theme must yield a distinct themeHash');
   assert.equal(codeHashes.size, 1, 'codeHash must be strictly invariant across theme changes');
 
   const removeScript = buildRemoveScript();
   assert.ok(removeScript.includes('orca-prism-theme-vars'), 'remove script must remove #orca-prism-theme-vars');
+  assert.ok(removeScript.includes('orca-prism-composer-altar'), 'remove script must remove #orca-prism-composer-altar');
+  assert.ok(removeScript.includes('data-orca-prism-composer-altar'), 'remove script must strip data-orca-prism-composer-altar');
+  assert.ok(removeScript.includes('data-orca-prism-click-fx'), 'remove script must strip data-orca-prism-click-fx');
+  assert.ok(removeScript.includes('data-orca-prism-composer-frame'), 'remove script must strip data-orca-prism-composer-frame');
   assert.ok(removeScript.includes('orca-prism-settings-themes'), 'remove script must remove #orca-prism-settings-themes');
   assert.ok(removeScript.includes('data-orca-prism-settings-themes'), 'remove script must strip data-orca-prism-settings-themes');
   assert.ok(!removeScript.includes('orca-prism-theme-popover'), 'remove script must not reference removed #orca-prism-theme-popover');
@@ -2882,7 +2890,7 @@ test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclu
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('syncExportedThemeIcons exports all 7 built-in PNGs and keeps current.png synced to active theme', async () => {
+test('syncExportedThemeIcons exports all 8 built-in PNGs and keeps current.png synced to active theme', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-icon-sync-'));
   try {
     const iconsDir = path.join(tmpDir, 'icons');
@@ -2893,9 +2901,9 @@ test('syncExportedThemeIcons exports all 7 built-in PNGs and keeps current.png s
       iconsDir,
     });
     assert.equal(res1.iconsDir, iconsDir);
-    assert.equal(res1.exportedCount, 7);
+    assert.equal(res1.exportedCount, 8);
     assert.equal(res1.activeIconPath, path.join(iconsDir, 'vampire.png'));
-    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
+    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'current']) {
       assert.equal(fs.existsSync(path.join(iconsDir, `${id}.png`)), true, `expected ${id}.png exported`);
     }
     assert.equal(
@@ -2905,17 +2913,17 @@ test('syncExportedThemeIcons exports all 7 built-in PNGs and keeps current.png s
 
     const res2 = syncExportedThemeIcons({
       catalogEntries: resolved.catalogEntries,
-      activeThemeId: 'cyberpunk-2077',
+      activeThemeId: 'bloodborne',
       iconsDir,
     });
-    assert.equal(res2.activeIconPath, path.join(iconsDir, 'cyberpunk-2077.png'));
+    assert.equal(res2.activeIconPath, path.join(iconsDir, 'bloodborne.png'));
     assert.equal(
-      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'cyberpunk-2077.png'))),
+      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'bloodborne.png'))),
       true
     );
 
-    // Verify ember, aurum-sovereign & cyberpunk-2077 icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
-    for (const checkId of ['ember', 'aurum-sovereign', 'cyberpunk-2077']) {
+    // Verify ember, aurum-sovereign, cyberpunk-2077 & bloodborne icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
+    for (const checkId of ['ember', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']) {
       const pngBuf = fs.readFileSync(path.join(iconsDir, `${checkId}.png`));
       const thumbBuf = fs.readFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', `${checkId}-thumb.png`));
       assert.deepEqual(readPngDimensions(pngBuf).width, 512);
@@ -3027,11 +3035,16 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsBefore = card.querySelectorAll('button.orca-st-card');
   const iconBtnBefore = card.querySelector('button.orca-st-icon-btn');
   assert.ok(iconBtnBefore, '.orca-st-icon-btn must render');
-  assert.equal(btnsBefore.length, 7, 'must render all 7 built-in theme cards');
+  assert.equal(btnsBefore.length, 8, 'must render all 8 built-in theme cards');
   assert.deepEqual(
     btnsBefore.map((b) => b.getAttribute('data-theme-id')),
-    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']
+    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']
   );
+  const bbBtn = card.querySelector('button.orca-st-card[data-theme-id="bloodborne"]');
+  assert.equal(bbBtn.getAttribute('data-tier'), 'flagship', 'bloodborne card must have data-tier="flagship"');
+  assert.equal(bbBtn.querySelector('.orca-st-badge.is-flagship')?.textContent, '典藏', 'zh locale must render 典藏 flagship badge');
+  assert.equal(btnsBefore[0].getAttribute('data-tier'), 'standard', 'obsidian card must have data-tier="standard"');
+  assert.equal(btnsBefore[0].querySelector('.orca-st-badge.is-flagship'), null, 'standard cards must not render flagship badge');
   for (const b of btnsBefore) {
     const img = b.querySelector('img.orca-st-icon');
     assert.ok(img, `card ${b.getAttribute('data-theme-id')} must render <img class="orca-st-icon">`);
@@ -3048,8 +3061,8 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsAfterSync = card.querySelectorAll('button.orca-st-card');
   const iconBtnAfterSync = card.querySelector('button.orca-st-icon-btn');
   assert.strictEqual(iconBtnBefore, iconBtnAfterSync, '.orca-st-icon-btn DOM node identity must survive sync()');
-  assert.equal(btnsAfterSync.length, 7);
-  for (let i = 0; i < 7; i += 1) {
+  assert.equal(btnsAfterSync.length, 8);
+  for (let i = 0; i < 8; i += 1) {
     assert.strictEqual(btnsBefore[i], btnsAfterSync[i], `card[${i}] DOM node identity must survive sync()`);
   }
 
@@ -3107,7 +3120,7 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   });
 
   const dbg = ctl2.getDebugState();
-  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 7, activeThemeId: 'vampire' });
+  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 8, activeThemeId: 'vampire' });
 
   // Simulate Settings closing & reopening -> clean unmount & re-attach
   appearanceSec.remove();
@@ -3162,10 +3175,11 @@ test('saveConfigPatch writes atomically and CLI theme list/set/validate work end
     });
     const listJson = JSON.parse(listOut);
     assert.equal(listJson.activeThemeId, 'vampire');
-    assert.equal(listJson.themes.length, 7);
+    assert.equal(listJson.themes.length, 8);
     assert.equal(listJson.themes.find((t) => t.id === 'vampire').active, true);
     assert.equal(listJson.themes.some((t) => t.id === 'aurum-sovereign'), true);
     assert.equal(listJson.themes.some((t) => t.id === 'cyberpunk-2077'), true);
+    assert.equal(listJson.themes.some((t) => t.id === 'bloodborne'), true);
 
     // theme set cyber-jade --json
     const setOut = execFileSync(process.execPath, [cliBin, 'theme', 'set', 'cyber-jade', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
@@ -3495,7 +3509,7 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
   assert.equal(process.listenerCount('SIGTERM'), sigtermBefore, 'daemon.stop() must remove SIGTERM listener');
 });
 
-test('interactionFx schema: all 7 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
+test('interactionFx, tier, clickEffect & composerFrame schema: all 8 built-in themes have valid values and custom themes default/fallback safely', () => {
   const expected = {
     obsidian: 'prism-refraction',
     vampire: 'blood-moon',
@@ -3504,25 +3518,35 @@ test('interactionFx schema: all 7 built-in themes have distinct valid values and
     'cyber-jade': 'cyber-scan',
     'aurum-sovereign': 'aurum-gild',
     'cyberpunk-2077': 'cyber-glitch',
+    bloodborne: 'paleblood-hunt',
   };
 
   const builtIns = listBuiltInThemes(REPO_ROOT);
-  assert.equal(builtIns.length, 7);
+  assert.equal(builtIns.length, 8);
   for (const t of builtIns) {
     assert.equal(t.interactionFx, expected[t.id], `theme ${t.id} must declare interactionFx=${expected[t.id]}`);
     assert.equal(validateThemeObject(t).ok, true);
   }
 
-  const resolvedAll = resolveActiveTheme({ theme: 'vampire' }, { rootDir: REPO_ROOT, themesDir: null });
-  assert.equal(resolvedAll.theme.interactionFx, 'blood-moon');
+  const resolvedAll = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolvedAll.theme.interactionFx, 'paleblood-hunt');
+  assert.equal(resolvedAll.theme.tier, 'flagship');
+  assert.equal(resolvedAll.theme.clickEffect, 'blood-rune-slash');
+  assert.equal(resolvedAll.theme.composerFrame, 'yharnam-altar');
   for (const summary of resolvedAll.catalogSummaries) {
     assert.equal(summary.interactionFx, expected[summary.id], `catalogSummary ${summary.id} must include interactionFx`);
+    assert.equal(summary.tier, summary.id === 'bloodborne' ? 'flagship' : 'standard');
+    assert.equal(summary.clickEffect, summary.id === 'bloodborne' ? 'blood-rune-slash' : 'default');
+    assert.equal(summary.composerFrame, summary.id === 'bloodborne' ? 'yharnam-altar' : 'default');
   }
 
-  // Validation rejects invalid interactionFx
+  // Validation rejects invalid interactionFx, tier, clickEffect, and composerFrame
   const badRes = validateThemeObject({ id: 'bad-fx', interactionFx: 'neon-disco' });
   assert.equal(badRes.ok, false);
   assert.ok(badRes.errors.some((e) => e.includes('interactionFx')));
+  assert.equal(validateThemeObject({ id: 'bad-tier', tier: 'legendary' }).ok, false);
+  assert.equal(validateThemeObject({ id: 'bad-click', clickEffect: 'laser' }).ok, false);
+  assert.equal(validateThemeObject({ id: 'bad-frame', composerFrame: 'baroque' }).ok, false);
 
   // Validation accepts omitted interactionFx
   assert.equal(validateThemeObject({ id: 'omitted-fx' }).ok, true);
@@ -3787,6 +3811,7 @@ test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveSc
     ['cyber-jade', 'cyber-scan'],
     ['aurum-sovereign', 'aurum-gild'],
     ['cyberpunk-2077', 'cyber-glitch'],
+    ['bloodborne', 'paleblood-hunt'],
     ['obsidian', 'prism-refraction'],
   ];
   for (const [themeId, fx] of expectedMap) {
@@ -3866,11 +3891,12 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'cyberpunk-2077.json')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'bloodborne.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'vendor', 'obsidian-prism', 'vial-core.js')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true);
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), embeddedVersion);
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'current']) {
       assert.equal(fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)), true);
     }
     assert.equal(
@@ -6088,7 +6114,7 @@ test('Direct in-card icon picker (src/orca-icon-picker.js) mounts inside EN & ZH
     assert.equal(pickerEl.querySelector('.orca-ip-title').textContent, expectedTitle);
 
     const tilesBefore = pickerEl.querySelectorAll('button.orca-ip-tile');
-    assert.equal(tilesBefore.length, 7);
+    assert.equal(tilesBefore.length, 8);
     assert.equal(pickerEl.querySelector('button.orca-ip-tile[data-theme-id="vampire"]').getAttribute('data-active'), '1');
 
     // Repeated sync() preserves DOM node identity
@@ -6459,4 +6485,281 @@ test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-i
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (yharnam-hunter + dream-messenger) with full interaction, drag & piggyback stack', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'bloodborne');
+  assert.equal(resolved.theme.name, '血源诅咒');
+  assert.equal(resolved.theme.nameEn, 'Yharnam Paleblood');
+  assert.equal(resolved.theme.tier, 'flagship');
+  assert.equal(resolved.theme.interactionFx, 'paleblood-hunt');
+  assert.equal(resolved.theme.clickEffect, 'blood-rune-slash');
+  assert.equal(resolved.theme.composerFrame, 'yharnam-altar');
+  assert.equal(resolved.theme.colors.accent, '#B81D2B');
+  assert.equal(resolved.theme.colors.accent2, '#C4A470');
+  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.deepEqual(
+    resolved.theme.mascot.species.map((s) => s.id),
+    ['yharnam-hunter', 'dream-messenger']
+  );
+
+  for (const sp of resolved.theme.mascot.species) {
+    for (const st of ['idle', 'blink', 'walk', 'typing', 'working', 'sleep', 'poke']) {
+      assert.ok(Array.isArray(sp.frames[st]) && sp.frames[st].length >= 1, `${sp.id} missing state ${st}`);
+      const expectedRows = sp.frames.idle[0].length;
+      for (const frame of sp.frames[st]) {
+        assert.equal(frame.length, expectedRows, `${sp.id}.${st} frame must be ${expectedRows} rows`);
+        for (const row of frame) assert.equal(row.length, 16, `${sp.id}.${st} row must be 16 cols`);
+      }
+    }
+  }
+
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const dbg = ctl.getDebugState();
+    assert.equal(dbg.actors.length, 2);
+    assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual Bloodborne mascots must have non-overlapping separation');
+
+    const canvases = stage.querySelectorAll('canvas.orca-custom-mascot-canvas');
+    assert.equal(canvases.length, 2);
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#b81d2b'), 'yharnam-hunter must paint arterial crimson neck scarf');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#c4a470'), 'yharnam-hunter must paint tarnished brass tricorn buckle');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#c4a470'), 'dream-messenger must paint tarnished brass Yharnam lantern');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#e8e2d5'), 'dream-messenger must paint pale ivory messenger');
+
+    ctl.onUserType('fear the old blood');
+    assert.equal(ctl.getDebugState().actors[0].state, 'typing');
+    assert.equal(ctl.getDebugState().actors[1].state, 'typing');
+    ctl.setState({ streaming: true });
+    assert.equal(ctl.getDebugState().actors[0].state, 'working');
+    assert.equal(ctl.getDebugState().actors[1].state, 'working');
+    ctl.setState({ streaming: false });
+    ctl.poke('dream-messenger');
+    assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+
+    const hunterEl = stage.querySelector('[data-mascot-id="yharnam-hunter"]');
+    const messengerEl = stage.querySelector('[data-mascot-id="dream-messenger"]');
+    const init = ctl.getDebugState().actors;
+    const hunterX = init[0].x;
+    const messengerX = init[1].x;
+
+    await dragFakeActor(messengerEl, win, messengerX + 20, 50, hunterX + 20, 22, 61);
+    const stacked = ctl.getDebugState().actors;
+    assert.equal(stacked[1].stackedOn, 'yharnam-hunter');
+    assert.equal(stacked[1].x, hunterX);
+    assert.ok(stacked[1].y <= -20 && stacked[1].y >= -45, `messenger y (${stacked[1].y}) should perch cleanly on hunter`);
+    assert.equal(messengerEl.getAttribute('data-stacked'), '1');
+    assert.equal(messengerEl.getAttribute('data-stacked-on'), 'yharnam-hunter');
+
+    await dragFakeActor(messengerEl, win, hunterX + 20, 22, hunterX - 110, 48, 62);
+    const unstacked = ctl.getDebugState().actors;
+    assert.equal(unstacked[1].stackedOn, null);
+    assert.equal(unstacked[1].y, 0);
+    assert.equal(messengerEl.getAttribute('data-stacked'), null);
+
+    await dragFakeActor(messengerEl, win, unstacked[1].x + 20, 50, hunterX + 20, 22, 63);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, 'yharnam-hunter');
+    await dragFakeActor(hunterEl, win, hunterX + 20, 50, hunterX - 80, 50, 64);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, null);
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
+});
+
+test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserver/focus/streaming, suppresses composer prism rim, and tears down cleanly', () => {
+  const altarMod = loadUmdModule('src/orca-composer-altar.js');
+  assert.equal(typeof altarMod.createComposerAltarController, 'function');
+
+  // 1. Direct controller unit test with ResizeObserver, focus & streaming transitions
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 260, top: 610, width: 680, height: 112 };
+  const editor = doc.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  composerCard.appendChild(editor);
+  doc.body.appendChild(composerCard);
+
+  const winListeners = new Map();
+  let roCb = null;
+  class MockResizeObserver {
+    constructor(cb) { roCb = cb; }
+    observe() {}
+    unobserve() {}
+    disconnect() { roCb = null; }
+  }
+  const win = {
+    devicePixelRatio: 1,
+    ResizeObserver: MockResizeObserver,
+    requestAnimationFrame: (fn) => { fn(performance.now()); return 1; },
+    cancelAnimationFrame: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = winListeners.get(type);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  };
+  win.globalThis = win;
+  win.window = win;
+  doc.defaultView = win;
+
+  const ctl = altarMod.createComposerAltarController({ doc, win, reducedMotion: true });
+  const altarEl = doc.getElementById('orca-prism-composer-altar');
+  assert.ok(altarEl, '#orca-prism-composer-altar must mount');
+  assert.equal(altarEl.getAttribute('data-orca-prism-composer-altar'), '1');
+  assert.equal(altarEl.getAttribute('data-orca-prism-owned'), '1');
+  assert.equal(altarEl.getAttribute('data-altar-state'), 'rest');
+  assert.equal(ctl.getDebugState().mounted, true);
+  assert.equal(ctl.getDebugState().rect.width, 680);
+  assert.ok(altarEl.querySelector('.orca-bb-altar-svg'), 'must render gothic filigree SVG');
+  assert.ok(altarEl.querySelector('.orca-bb-altar-canvas'), 'must render atmospheric perimeter canvas');
+  assert.equal(altarEl.querySelectorAll('.orca-bb-altar-corner').length, 4, 'must render 4 gothic corner brackets');
+  assert.ok(altarEl.querySelector('.orca-bb-altar-rune-glyph'), 'must render top-center Caryll Rune medallion crest');
+
+  // Focus state transition
+  doc.activeElement = editor;
+  doc.dispatchEvent({ type: 'focusin', target: editor });
+  assert.equal(altarEl.getAttribute('data-altar-state'), 'focus');
+
+  // Streaming state transition ("Hunter's Blood-Echo Rally")
+  ctl.setState({ streaming: true });
+  assert.equal(altarEl.getAttribute('data-altar-state'), 'streaming');
+
+  // ResizeObserver updates anchored geometry without layout shift
+  composerCard._rect = { left: 260, top: 590, width: 720, height: 124 };
+  if (roCb) roCb([]);
+  assert.equal(ctl.getDebugState().rect.width, 720);
+  assert.equal(ctl.getDebugState().rect.height, 124);
+
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-composer-altar'), null);
+  assert.equal(doc.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
+
+  // 2. Full runtime mount -> switch obsidian <-> bloodborne -> removeScript cleanup
+  const doc2 = createFakeDom();
+  doc2.documentElement.setAttribute('lang', 'en-US');
+  doc2.head = doc2.createElement('head');
+  doc2.documentElement.insertBefore(doc2.head, doc2.body);
+  const comp2 = doc2.createElement('div');
+  comp2.className = 'native-chat-composer-card';
+  comp2._rect = { left: 240, top: 600, width: 660, height: 108 };
+  doc2.body.appendChild(comp2);
+
+  // Add English Settings section to also verify APEX badge in English locale
+  const secEn = doc2.createElement('section');
+  secEn.id = 'appearance';
+  secEn.setAttribute('data-settings-section', 'appearance');
+  const hdrEn = doc2.createElement('header');
+  hdrEn.textContent = 'Appearance';
+  const bodyEn = doc2.createElement('div');
+  secEn.appendChild(hdrEn);
+  secEn.appendChild(bodyEn);
+  doc2.body.appendChild(secEn);
+
+  const bundle = buildInjectBundle({ theme: 'obsidian', homeRipple: false, convAura: false, mascot: 'off' }, { themesDir: null });
+  const ctx2 = {
+    document: doc2,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Promise,
+    JSON,
+    RegExp,
+    Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'en-US' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: MockResizeObserver,
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener() {},
+    dispatchEvent(ev) {
+      for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  };
+  ctx2.globalThis = ctx2;
+  ctx2.window = ctx2;
+  doc2.defaultView = ctx2;
+
+  vm.runInNewContext(bundle.script, ctx2, { filename: 'inject-altar-test.js' });
+  const api = ctx2.__orcaPrism;
+  assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'obsidian must NOT mount Yharnam composer altar');
+  assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'obsidian must tag composer for generic prism rim');
+  assert.equal(doc2.querySelector('#orca-prism-settings-themes button[data-theme-id="bloodborne"] .orca-st-badge.is-flagship')?.textContent, 'APEX');
+
+  // Switch to bloodborne -> mounts altar & suppresses generic composer rim!
+  const sw1 = api.applyTheme('bloodborne');
+  assert.equal(sw1.applied, true);
+  assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), 'yharnam-altar');
+  assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), 'blood-rune-slash');
+  assert.ok(doc2.getElementById('orca-prism-composer-altar'), 'bloodborne must mount #orca-prism-composer-altar');
+  assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
+
+  // Switch back to obsidian -> altar tears down cleanly & composer prism rim returns
+  api.applyTheme('obsidian');
+  assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'switching away from bloodborne must tear down composer altar');
+  assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'switching back to obsidian must restore composer prism rim');
+
+  // Switch back to bloodborne, trigger click VFX, then run buildRemoveScript -> zero residue!
+  api.applyTheme('bloodborne');
+  assert.ok(doc2.getElementById('orca-prism-composer-altar'));
+  ctx2.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 420, clientY: 360, target: doc2.body });
+  const strike = doc2.querySelector('#orca-prism-click-ripples .orca-bb-strike');
+  assert.ok(strike, 'bloodborne pointerdown must spawn .orca-bb-strike');
+  assert.ok(strike.querySelector('.orca-bb-slash'), 'must spawn Saw-Cleaver slash arc');
+  assert.ok(strike.querySelector('.orca-bb-rune'), 'must spawn Caryll Hunter Mark rune etch');
+  assert.ok(strike.querySelector('.orca-bb-bloom'), 'must spawn crimson mist bloom');
+  assert.equal(strike.querySelectorAll('.orca-bb-drop').length, 7, 'must spawn radial blood droplets & insight sparks');
+  assert.equal(doc2.querySelectorAll('#orca-prism-click-ripples .orca-click-ripple').length, 0, 'must replace generic neon click circle');
+
+  vm.runInNewContext(buildRemoveScript(), ctx2, { filename: 'remove-altar-test.js' });
+  assert.equal(doc2.getElementById('orca-prism-composer-altar'), null);
+  assert.equal(doc2.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
+  assert.equal(doc2.querySelectorAll('.orca-bb-strike').length, 0);
+  assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), null);
+  assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), null);
 });

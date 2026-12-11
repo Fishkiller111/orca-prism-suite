@@ -70,6 +70,7 @@
         countSuffix: ' 套',
         activeBadge: '当前',
         userBadge: '自定义',
+        flagshipBadge: '典藏',
         gridLabel: '可用主题列表',
         hint: '自定义主题目录：' + dirHint + '（支持 L1/L2/L3 与 PNG/SVG 宠物）',
         importIconBtn: '设为 Orca 图标',
@@ -108,6 +109,7 @@
       countSuffix: ' themes',
       activeBadge: 'Active',
       userBadge: 'Custom',
+      flagshipBadge: 'APEX',
       gridLabel: 'Available themes',
       hint: 'Custom themes dir: ' + dirHint + ' (supports L1/L2/L3 & PNG/SVG mascots)',
       importIconBtn: 'Set as Orca Icon',
@@ -177,6 +179,7 @@
           item.id || '',
           item.name || '',
           item.nameEn || '',
+          item.tier || 'standard',
           item.mascotLabel || '',
           item.mascotMode || '',
           item.mascotTier || '',
@@ -405,9 +408,11 @@
 
     function buildCardNode(item, isActive, zh, str) {
       var sw = normalizeSwatches(item.previewSwatches);
+      var isFlagship = item.tier === 'flagship';
       var btn = el('button', 'orca-st-card', null, {
         type: 'button',
         'data-theme-id': item.id,
+        'data-tier': isFlagship ? 'flagship' : 'standard',
         'data-active': isActive ? '1' : '0',
         'aria-pressed': String(isActive),
       });
@@ -439,7 +444,14 @@
       statusEl.appendChild(statusCheck);
 
       topRow.appendChild(preview);
-      topRow.appendChild(statusEl);
+      var topRight = el('span', 'orca-st-card-top-right');
+      if (isFlagship) {
+        topRight.appendChild(
+          el('span', 'orca-st-badge is-flagship', str.flagshipBadge, { 'data-tier': 'flagship' })
+        );
+      }
+      topRight.appendChild(statusEl);
+      topRow.appendChild(topRight);
 
       var mainRow = el('span', 'orca-st-card-main');
       if (item.appIconPreview) {
@@ -456,7 +468,9 @@
 
       var infoCol = el('span', 'orca-st-card-info');
       var displayName = zh ? item.name || item.id : item.nameEn || item.name || item.id;
+      var nameRow = el('span', 'orca-st-name-row');
       var nameEl = el('span', 'orca-st-name', displayName);
+      nameRow.appendChild(nameEl);
 
       var metaRow = el('span', 'orca-st-meta');
       var mascotText = item.mascotLabel || item.mascotMode || 'pixel-rig';
@@ -471,7 +485,7 @@
       metaRow.appendChild(mascotEl);
       metaRow.appendChild(badgesEl);
 
-      infoCol.appendChild(nameEl);
+      infoCol.appendChild(nameRow);
       infoCol.appendChild(metaRow);
       mainRow.appendChild(infoCol);
 

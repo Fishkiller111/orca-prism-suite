@@ -85,8 +85,11 @@
     'cyber-scan',
     'aurum-gild',
     'cyber-glitch',
+    'paleblood-hunt',
   ]);
   const DEFAULT_INTERACTION_FX = 'prism-refraction';
+  const VALID_CLICK_EFFECTS = new Set(['default', 'blood-rune-slash']);
+  const VALID_COMPOSER_FRAMES = new Set(['default', 'yharnam-altar']);
 
   const isFn = (v) => typeof v === 'function';
   const nowMs = () => (typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now());
@@ -283,6 +286,7 @@
     const motionEngine = G.__agMotionEngine || null;
     const dualRig = G.__agDualMascotRig || null;
     const mascotAdapter = G.__orcaPrismMascotAdapter || null;
+    const composerAltarApi = G.__orcaPrismComposerAltar || null;
     const vialCoreApi = G.__agVialCore || null;
     const effortVisualsApi = G.__agEffortVisuals || null;
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
@@ -375,16 +379,30 @@
       return typeof fx === 'string' && VALID_INTERACTION_FX.has(fx) ? fx : DEFAULT_INTERACTION_FX;
     }
 
+    function resolveClickEffect() {
+      const ce = activeTheme?.clickEffect;
+      return typeof ce === 'string' && VALID_CLICK_EFFECTS.has(ce) ? ce : 'default';
+    }
+
+    function resolveComposerFrame() {
+      const cf = activeTheme?.composerFrame;
+      return typeof cf === 'string' && VALID_COMPOSER_FRAMES.has(cf) ? cf : 'default';
+    }
+
     function applyRootAttributes() {
       if (!html) return;
       const effMascot = resolveEffectiveMascotConfig();
       runGuardedMut(() => {
         const themeId = activeTheme?.id || config.theme || 'obsidian';
         const interactionFx = resolveInteractionFx();
+        const clickEffect = resolveClickEffect();
+        const composerFrame = resolveComposerFrame();
         setAttrIfChanged(html, 'data-orca-prism', 'on');
         setAttrIfChanged(html, 'data-orca-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-fx', interactionFx);
+        setAttrIfChanged(html, 'data-orca-prism-click-fx', clickEffect);
+        setAttrIfChanged(html, 'data-orca-prism-composer-frame', composerFrame);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -437,6 +455,9 @@
       mountedAt: Date.now(),
       activeThemeId: activeTheme?.id || config.theme || 'obsidian',
       interactionFx: resolveInteractionFx(),
+      clickEffect: resolveClickEffect(),
+      composerFrame: resolveComposerFrame(),
+      composerAltar: null,
       buttonFxActive: false,
       mascotMode: 'off',
       webgl2Ripple: false,
@@ -1099,13 +1120,49 @@
       });
     }
 
-    // 5. Prism 300Hz Rim Canvas Controller
+    // 5. Prism 300Hz Rim Canvas Controller + Flagship Composer Altar
     let rimCtl = null;
+    let composerAltarCtl = null;
+
+    function isComposerCardEl(el) {
+      return Boolean(el && el.classList && el.classList.contains('native-chat-composer-card'));
+    }
+
+    function syncComposerAltar() {
+      if (destroyed) return;
+      const frameMode = resolveComposerFrame();
+      if (frameMode !== 'yharnam-altar' || !composerAltarApi || !isFn(composerAltarApi.createComposerAltarController)) {
+        if (composerAltarCtl) {
+          safe(() => composerAltarCtl.dispose?.());
+          composerAltarCtl = null;
+        }
+        runtimeState.composerAltar = null;
+        return;
+      }
+      const { running } = readOrcaStatus();
+      const rm = isMotionReduced();
+      if (!composerAltarCtl) {
+        composerAltarCtl = composerAltarApi.createComposerAltarController({
+          doc,
+          win,
+          streaming: running,
+          reducedMotion: rm,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+        });
+      } else {
+        safe(() => composerAltarCtl.sync?.({ streaming: running, reducedMotion: rm }));
+      }
+      runtimeState.composerAltar = safe(() => composerAltarCtl?.getDebugState?.()) || null;
+    }
 
     function tagPrismBoxes() {
       if (destroyed || !config.prismRim) return;
+      const suppressComposerRim = resolveComposerFrame() === 'yharnam-altar';
       const desired = new Set();
       for (const el of doc.querySelectorAll(PRISM_BOX_SELECTORS)) {
+        if (suppressComposerRim && isComposerCardEl(el)) continue;
         if (isElementVisible(el)) desired.add(el);
       }
 
@@ -1139,7 +1196,8 @@
         getAmbientIntensity: () => config.ambientIntensity,
         getAccentTone: () => config.accentTone,
         getCustomRimStops,
-        canMountRealCanvas: (el) => Boolean(el && el.isConnected),
+        canMountRealCanvas: (el) =>
+          Boolean(el && el.isConnected && !(resolveComposerFrame() === 'yharnam-altar' && isComposerCardEl(el))),
         setAttrIfChanged,
         runGuardedMut,
         onComposerRimUpdate: (info) => {
@@ -1311,6 +1369,18 @@
 
       const activeRings = [];
       const MAX_RINGS = 10;
+      let bbStrikeSeq = 0;
+
+      function createSvgChild(tag, attrs) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const node = isFn(doc.createElementNS) ? doc.createElementNS(ns, tag) : doc.createElement(tag);
+        if (attrs && isFn(node.setAttribute)) {
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, String(v));
+          }
+        }
+        return node;
+      }
 
       function removeRing(entry) {
         if (!entry || entry.removed) return;
@@ -1324,10 +1394,106 @@
         if (idx >= 0) activeRings.splice(idx, 1);
       }
 
+      function spawnBloodRuneSlash(x, y) {
+        const seq = ++bbStrikeSeq;
+        const wrap = doc.createElement('span');
+        wrap.className = 'orca-bb-strike';
+        wrap.setAttribute('data-orca-prism-owned', '1');
+        wrap.style.left = `${Math.round(x)}px`;
+        wrap.style.top = `${Math.round(y)}px`;
+
+        const bloom = doc.createElement('span');
+        bloom.className = 'orca-bb-bloom';
+
+        const slash = doc.createElement('span');
+        slash.className = 'orca-bb-slash';
+        const slashAngle = seq % 2 === 0 ? -34 : 32;
+        slash.style.setProperty('--bb-slash-angle', `${slashAngle}deg`);
+        const slashSvg = createSvgChild('svg', { viewBox: '0 0 140 52', 'aria-hidden': 'true' });
+        slashSvg.appendChild(
+          createSvgChild('path', {
+            class: 'orca-bb-slash-trail',
+            d: 'M 4 36 Q 68 4 136 16 Q 74 20 8 44 Z',
+          })
+        );
+        slashSvg.appendChild(
+          createSvgChild('path', {
+            class: 'orca-bb-slash-edge',
+            d: 'M 6 35 Q 70 8 134 16',
+            fill: 'none',
+          })
+        );
+        slash.appendChild(slashSvg);
+
+        const rune = doc.createElement('span');
+        rune.className = 'orca-bb-rune';
+        const runeSvg = createSvgChild('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
+        runeSvg.appendChild(
+          createSvgChild('circle', {
+            class: 'orca-bb-rune-ring',
+            cx: '32',
+            cy: '32',
+            r: '25',
+            fill: 'none',
+          })
+        );
+        runeSvg.appendChild(
+          createSvgChild('circle', {
+            class: 'orca-bb-rune-inner',
+            cx: '32',
+            cy: '32',
+            r: '19',
+            fill: 'none',
+          })
+        );
+        runeSvg.appendChild(
+          createSvgChild('path', {
+            class: 'orca-bb-rune-mark',
+            d: 'M 32 10 L 32 54 M 18 15 L 32 25 L 46 15 M 20 31 L 44 31 M 23 41 L 32 52 L 41 41',
+            fill: 'none',
+          })
+        );
+        rune.appendChild(runeSvg);
+
+        wrap.appendChild(bloom);
+        wrap.appendChild(slash);
+        wrap.appendChild(rune);
+
+        const dropSpecs = [
+          { dx: -44, dy: -28, rot: -26, kind: 'crimson' },
+          { dx: 46, dy: -32, rot: 28, kind: 'insight' },
+          { dx: -52, dy: 14, rot: -42, kind: 'crimson' },
+          { dx: 54, dy: 18, rot: 36, kind: 'crimson' },
+          { dx: -22, dy: -46, rot: -15, kind: 'brass' },
+          { dx: 24, dy: 44, rot: 22, kind: 'insight' },
+          { dx: -14, dy: 48, rot: -18, kind: 'crimson' },
+        ];
+        for (let i = 0; i < dropSpecs.length; i += 1) {
+          const sp = dropSpecs[i];
+          const drop = doc.createElement('span');
+          drop.className = `orca-bb-drop is-${sp.kind}`;
+          drop.style.setProperty('--bb-dx', `${sp.dx}px`);
+          drop.style.setProperty('--bb-dy', `${sp.dy}px`);
+          drop.style.setProperty('--bb-rot', `${sp.rot}deg`);
+          wrap.appendChild(drop);
+        }
+
+        overlay.appendChild(wrap);
+        const entry = { el: wrap, timer: 0, removed: false };
+        activeRings.push(entry);
+        rune.addEventListener('animationend', () => removeRing(entry), { once: true });
+        entry.timer = setTimeout(() => removeRing(entry), 780);
+        runtimeState.lastClickRippleAt = Date.now();
+      }
+
       function spawnAt(x, y) {
         if (destroyed || !overlay.isConnected || isMotionReduced()) return;
         while (activeRings.length >= MAX_RINGS) {
           removeRing(activeRings[0]);
+        }
+        if (resolveClickEffect() === 'blood-rune-slash') {
+          spawnBloodRuneSlash(x, y);
+          return;
         }
         const wrap = doc.createElement('span');
         wrap.className = 'orca-click-ripple';
@@ -1389,6 +1555,9 @@
     function syncPhase2State() {
       runtimeState.wavesActive = Boolean(backdropCtl?.isWavesActive?.());
       runtimeState.interactionFx = resolveInteractionFx();
+      runtimeState.clickEffect = resolveClickEffect();
+      runtimeState.composerFrame = resolveComposerFrame();
+      runtimeState.composerAltar = safe(() => composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
@@ -1551,8 +1720,10 @@
       // 2. Update root attributes
       applyRootAttributes();
 
-      // 3. Refresh WebGL2 backdrop, rim canvas, vial/popovers, effort slider, and usage panel in place
+      // 3. Refresh WebGL2 backdrop, rim canvas, composer altar, vial/popovers, effort slider, and usage panel in place
       const themeArg = isCustomThemeActive() ? activeTheme : null;
+      tagPrismBoxes();
+      syncComposerAltar();
       safe(() => backdropCtl?.refreshTheme?.(themeArg));
       safe(() => rimCtl?.refreshTheme?.());
       safe(() => contextVialCtl?.refreshTheme?.(themeArg));
@@ -1567,6 +1738,8 @@
       // 5. Update runtime state
       runtimeState.activeThemeId = activeTheme.id;
       runtimeState.interactionFx = resolveInteractionFx();
+      runtimeState.clickEffect = resolveClickEffect();
+      runtimeState.composerFrame = resolveComposerFrame();
       runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
       syncPhase2State();
 
@@ -1964,6 +2137,7 @@
     }
 
     tagPrismBoxes();
+    syncComposerAltar();
     syncMascot();
     caretCtl?.queue(false, true, true, false);
     syncPhase2State();
@@ -1994,6 +2168,7 @@
         syncTimer = 0;
         if (destroyed) return;
         tagPrismBoxes();
+        syncComposerAltar();
         syncMascot();
         backdropCtl?.syncStatus?.();
         streamTelemetryCtl?.sync?.();
@@ -2152,6 +2327,10 @@
       safe(() => rimCtl?.teardown?.());
       rimCtl = null;
 
+      safe(() => composerAltarCtl?.dispose?.());
+      composerAltarCtl = null;
+      runtimeState.composerAltar = null;
+
       for (const el of taggedPrismBoxes) {
         safe(() => el.removeAttribute?.('data-ag-cs-prism-box'));
       }
@@ -2177,6 +2356,8 @@
           'data-orca-theme',
           'data-orca-prism-theme',
           'data-orca-prism-fx',
+          'data-orca-prism-click-fx',
+          'data-orca-prism-composer-frame',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',
@@ -2236,6 +2417,7 @@
         if (destroyed) return;
         applyRootAttributes();
         tagPrismBoxes();
+        syncComposerAltar();
         syncMascot();
         backdropCtl?.refreshTheme?.();
         streamTelemetryCtl?.sync?.();

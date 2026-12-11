@@ -36,7 +36,16 @@ const UNSAFE_SVG_PATTERNS = [
   /<\s*object\b/i,
 ];
 
-const BUILTIN_ORDER = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077'];
+const BUILTIN_ORDER = [
+  'obsidian',
+  'vampire',
+  'ember',
+  'sakura-noir',
+  'cyber-jade',
+  'aurum-sovereign',
+  'cyberpunk-2077',
+  'bloodborne',
+];
 const VALID_MASCOT_MODES = new Set(['pixel-rig', 'pixel-custom', 'sprite-pack', 'off']);
 export const VALID_INTERACTION_FX = Object.freeze([
   'prism-refraction',
@@ -46,15 +55,49 @@ export const VALID_INTERACTION_FX = Object.freeze([
   'cyber-scan',
   'aurum-gild',
   'cyber-glitch',
+  'paleblood-hunt',
 ]);
 export const DEFAULT_INTERACTION_FX = 'prism-refraction';
 const VALID_INTERACTION_FX_SET = new Set(VALID_INTERACTION_FX);
+
+export const VALID_TIERS = Object.freeze(['standard', 'flagship']);
+export const DEFAULT_TIER = 'standard';
+const VALID_TIER_SET = new Set(VALID_TIERS);
+
+export const VALID_CLICK_EFFECTS = Object.freeze(['default', 'blood-rune-slash']);
+export const DEFAULT_CLICK_EFFECT = 'default';
+const VALID_CLICK_EFFECT_SET = new Set(VALID_CLICK_EFFECTS);
+
+export const VALID_COMPOSER_FRAMES = Object.freeze(['default', 'yharnam-altar']);
+export const DEFAULT_COMPOSER_FRAME = 'default';
+const VALID_COMPOSER_FRAME_SET = new Set(VALID_COMPOSER_FRAMES);
 
 export function normalizeInteractionFx(val, fallback = DEFAULT_INTERACTION_FX) {
   if (typeof val === 'string' && VALID_INTERACTION_FX_SET.has(val)) {
     return val;
   }
   return VALID_INTERACTION_FX_SET.has(fallback) ? fallback : DEFAULT_INTERACTION_FX;
+}
+
+export function normalizeTier(val, fallback = DEFAULT_TIER) {
+  if (typeof val === 'string' && VALID_TIER_SET.has(val)) {
+    return val;
+  }
+  return VALID_TIER_SET.has(fallback) ? fallback : DEFAULT_TIER;
+}
+
+export function normalizeClickEffect(val, fallback = DEFAULT_CLICK_EFFECT) {
+  if (typeof val === 'string' && VALID_CLICK_EFFECT_SET.has(val)) {
+    return val;
+  }
+  return VALID_CLICK_EFFECT_SET.has(fallback) ? fallback : DEFAULT_CLICK_EFFECT;
+}
+
+export function normalizeComposerFrame(val, fallback = DEFAULT_COMPOSER_FRAME) {
+  if (typeof val === 'string' && VALID_COMPOSER_FRAME_SET.has(val)) {
+    return val;
+  }
+  return VALID_COMPOSER_FRAME_SET.has(fallback) ? fallback : DEFAULT_COMPOSER_FRAME;
 }
 
 function isPlainObject(v) {
@@ -186,6 +229,28 @@ export function validateThemeObject(raw) {
     if (typeof raw.interactionFx !== 'string' || !VALID_INTERACTION_FX_SET.has(raw.interactionFx)) {
       errors.push(
         `Invalid interactionFx "${String(raw.interactionFx)}"; allowed: ${VALID_INTERACTION_FX.join(', ')}`
+      );
+    }
+  }
+
+  if (raw.tier !== undefined) {
+    if (typeof raw.tier !== 'string' || !VALID_TIER_SET.has(raw.tier)) {
+      errors.push(`Invalid tier "${String(raw.tier)}"; allowed: ${VALID_TIERS.join(', ')}`);
+    }
+  }
+
+  if (raw.clickEffect !== undefined) {
+    if (typeof raw.clickEffect !== 'string' || !VALID_CLICK_EFFECT_SET.has(raw.clickEffect)) {
+      errors.push(
+        `Invalid clickEffect "${String(raw.clickEffect)}"; allowed: ${VALID_CLICK_EFFECTS.join(', ')}`
+      );
+    }
+  }
+
+  if (raw.composerFrame !== undefined) {
+    if (typeof raw.composerFrame !== 'string' || !VALID_COMPOSER_FRAME_SET.has(raw.composerFrame)) {
+      errors.push(
+        `Invalid composerFrame "${String(raw.composerFrame)}"; allowed: ${VALID_COMPOSER_FRAMES.join(', ')}`
       );
     }
   }
@@ -362,7 +427,10 @@ function readThemeJsonFile(filePath, source, baseDir) {
     theme: {
       ...parsed,
       mode: 'dark',
+      tier: normalizeTier(parsed.tier),
       interactionFx: normalizeInteractionFx(parsed.interactionFx),
+      clickEffect: normalizeClickEffect(parsed.clickEffect),
+      composerFrame: normalizeComposerFrame(parsed.composerFrame),
       name: parsed.name || parsed.id,
       __source: source,
       __baseDir: baseDir,
@@ -715,7 +783,10 @@ function summarizeTheme(theme, source, opts = {}) {
     nameEn: theme.nameEn || theme.name || theme.id,
     description: theme.description || '',
     mode: 'dark',
+    tier: normalizeTier(theme.tier),
     interactionFx: normalizeInteractionFx(theme.interactionFx),
+    clickEffect: normalizeClickEffect(theme.clickEffect),
+    composerFrame: normalizeComposerFrame(theme.composerFrame),
     source: source || theme.__source || 'builtin',
     mascotMode: mode,
     mascotTier,
@@ -769,7 +840,10 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       }
       const withAssets = resolveThemeAssets(mergedItem, rawTheme.__baseDir);
       const clean = stripInternalMeta(withAssets);
+      clean.tier = normalizeTier(clean.tier);
       clean.interactionFx = normalizeInteractionFx(clean.interactionFx);
+      clean.clickEffect = normalizeClickEffect(clean.clickEffect);
+      clean.composerFrame = normalizeComposerFrame(clean.composerFrame);
       resolvedThemesMap[clean.id] = clean;
       const summary = summarizeTheme(clean, rawTheme.__source, {
         iconsDir,
@@ -797,7 +871,10 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   // Ensure obsidian is always available in map
   if (!resolvedThemesMap.obsidian) {
     resolvedThemesMap.obsidian = stripInternalMeta(baseObsidianFull);
+    resolvedThemesMap.obsidian.tier = normalizeTier(resolvedThemesMap.obsidian.tier);
     resolvedThemesMap.obsidian.interactionFx = normalizeInteractionFx(resolvedThemesMap.obsidian.interactionFx);
+    resolvedThemesMap.obsidian.clickEffect = normalizeClickEffect(resolvedThemesMap.obsidian.clickEffect);
+    resolvedThemesMap.obsidian.composerFrame = normalizeComposerFrame(resolvedThemesMap.obsidian.composerFrame);
   }
 
   // Determine active theme ID with legacy palette fallback
@@ -842,6 +919,39 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     } else {
       active.interactionFx = normalizeInteractionFx(active.interactionFx, selectedBase.interactionFx);
     }
+    if (config.themeOverrides.tier !== undefined && !VALID_TIER_SET.has(config.themeOverrides.tier)) {
+      warnings.push({
+        themeId: active.id,
+        error: `Invalid themeOverrides.tier "${String(config.themeOverrides.tier)}" ignored; falling back to "${normalizeTier(selectedBase.tier)}"`,
+      });
+      active.tier = normalizeTier(selectedBase.tier);
+    } else {
+      active.tier = normalizeTier(active.tier, selectedBase.tier);
+    }
+    if (
+      config.themeOverrides.clickEffect !== undefined &&
+      !VALID_CLICK_EFFECT_SET.has(config.themeOverrides.clickEffect)
+    ) {
+      warnings.push({
+        themeId: active.id,
+        error: `Invalid themeOverrides.clickEffect "${String(config.themeOverrides.clickEffect)}" ignored; falling back to "${normalizeClickEffect(selectedBase.clickEffect)}"`,
+      });
+      active.clickEffect = normalizeClickEffect(selectedBase.clickEffect);
+    } else {
+      active.clickEffect = normalizeClickEffect(active.clickEffect, selectedBase.clickEffect);
+    }
+    if (
+      config.themeOverrides.composerFrame !== undefined &&
+      !VALID_COMPOSER_FRAME_SET.has(config.themeOverrides.composerFrame)
+    ) {
+      warnings.push({
+        themeId: active.id,
+        error: `Invalid themeOverrides.composerFrame "${String(config.themeOverrides.composerFrame)}" ignored; falling back to "${normalizeComposerFrame(selectedBase.composerFrame)}"`,
+      });
+      active.composerFrame = normalizeComposerFrame(selectedBase.composerFrame);
+    } else {
+      active.composerFrame = normalizeComposerFrame(active.composerFrame, selectedBase.composerFrame);
+    }
     // Re-validate/resolve any overridden assets if baseDir provided
     try {
       active = stripInternalMeta(resolveThemeAssets(active, opts.overrideBaseDir || themesDir));
@@ -851,7 +961,10 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     }
   }
 
+  active.tier = normalizeTier(active.tier, selectedBase.tier);
   active.interactionFx = normalizeInteractionFx(active.interactionFx, selectedBase.interactionFx);
+  active.clickEffect = normalizeClickEffect(active.clickEffect, selectedBase.clickEffect);
+  active.composerFrame = normalizeComposerFrame(active.composerFrame, selectedBase.composerFrame);
 
   // Legacy config.mascot override when explicitly non-default
   const hasExplicitMascotOverride = isPlainObject(config.themeOverrides?.mascot);

@@ -57,6 +57,9 @@ const SCREENSHOT_FX_AURUM = process.env.ORCA_PRISM_SMOKE_FX_AURUM || '/tmp/orca-
 const SCREENSHOT_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_CYBERPUNK || '/tmp/orca-prism-smoke-cyberpunk-2077.png';
 const SCREENSHOT_CYBERPUNK_STACKED = process.env.ORCA_PRISM_SMOKE_CYBERPUNK_STACKED || '/tmp/orca-prism-smoke-cyberpunk-2077-stacked.png';
 const SCREENSHOT_FX_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_FX_CYBERPUNK || '/tmp/orca-prism-smoke-fx-cyberpunk-2077.png';
+const SCREENSHOT_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_BLOODBORNE || '/tmp/orca-prism-smoke-bloodborne.png';
+const SCREENSHOT_BLOODBORNE_STACKED = process.env.ORCA_PRISM_SMOKE_BLOODBORNE_STACKED || '/tmp/orca-prism-smoke-bloodborne-stacked.png';
+const SCREENSHOT_FX_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_FX_BLOODBORNE || '/tmp/orca-prism-smoke-fx-bloodborne.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -2334,6 +2337,8 @@ async function main() {
         const img = el.querySelector('img.orca-st-icon');
         return {
           id: el.getAttribute('data-theme-id'),
+          tier: el.getAttribute('data-tier'),
+          flagshipBadge: el.querySelector('.orca-st-badge.is-flagship')?.textContent || null,
           active: el.getAttribute('data-active'),
           name: el.querySelector('.orca-st-name')?.textContent || '',
           hasIcon: Boolean(img),
@@ -2405,9 +2410,13 @@ async function main() {
     assert.equal(settingsMountReport.iconPickerInsideCard, true, '#orca-prism-icon-picker must be appended directly inside #native-app-icon-card');
     assert.deepEqual(
       settingsMountReport.iconPickerTiles.map((t) => t.id),
-      ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']
+      ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']
     );
-    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']);
+    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']);
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.tier, 'flagship');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.flagshipBadge, '典藏');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.tier, 'standard');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.flagshipBadge, null);
     for (const item of settingsMountReport.items) {
       assert.equal(item.hasIcon, true, `${item.id} card must render <img class="orca-st-icon">`);
       assert.equal(item.iconComplete, true, `${item.id} card icon must finish loading`);
@@ -2426,7 +2435,7 @@ async function main() {
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
-      cardCount: 7,
+      cardCount: 8,
       activeThemeId: 'obsidian',
     });
 
@@ -2883,7 +2892,23 @@ async function main() {
       true
     );
 
-    // Capture Settings Appearance screenshot showing native App Icon card + 7 Prism logo picker tiles
+    // Capture Settings Appearance screenshot showing native App Icon card + 8 Prism logo picker tiles
+    const iconPickerLayout = await monitorSession.evaluate(`(() => {
+      const grid = document.querySelector('#orca-prism-icon-picker .orca-ip-grid');
+      const tiles = Array.from(grid?.querySelectorAll('button.orca-ip-tile') || []);
+      const gr = grid?.getBoundingClientRect();
+      return {
+        scrollWidth: grid?.scrollWidth || 0,
+        clientWidth: grid?.clientWidth || 0,
+        tilesCount: tiles.length,
+        clipped: tiles.some((t) => {
+          const r = t.getBoundingClientRect();
+          return !gr || r.left < gr.left - 1 || r.right > gr.right + 1;
+        }),
+      };
+    })()`);
+    assert.equal(iconPickerLayout.tilesCount, 8);
+    assert.equal(iconPickerLayout.clipped, false, '8 logo picker tiles must fit cleanly without clipping');
     const iconPickerShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_ICON_PICKER, Buffer.from(iconPickerShot.data, 'base64'));
     console.log(`[smoke] Saved Settings App Icon Picker screenshot to ${SCREENSHOT_ICON_PICKER}`);
@@ -3281,6 +3306,223 @@ async function main() {
       `Cyberpunk click ripple must visibly change chat viewport pixels (got ${JSON.stringify(cyberpunkRippleDiff)})`
     );
 
+    // Re-open Settings -> real human click on 'bloodborne' (Flagship APEX) -> verify Yharnam Gothic Altar, rim suppression, blood-rune-slash click VFX, dual mascots & Paleblood mist
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await new Promise((r) => setTimeout(r, 220));
+    await performHumanHoldClickOnThemeCard('bloodborne');
+    const afterBloodborneClickInSettings = await monitorSession.evaluate(`(() => ({
+      activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+      mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+      interactionFx: window.__orcaPrism?.state?.interactionFx || null,
+      clickEffect: window.__orcaPrism?.state?.clickEffect || null,
+      composerFrame: window.__orcaPrism?.state?.composerFrame || null,
+      bloodborneCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="bloodborne"]')?.getAttribute('data-active') || null,
+      activePillText: document.querySelector('#orca-prism-settings-themes .orca-st-active-pill')?.textContent || '',
+    }))()`);
+    console.log('[smoke] After real human click on bloodborne card:', JSON.stringify(afterBloodborneClickInSettings));
+    assert.equal(afterBloodborneClickInSettings.activeThemeId, 'bloodborne');
+    assert.equal(afterBloodborneClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterBloodborneClickInSettings.interactionFx, 'paleblood-hunt');
+    assert.equal(afterBloodborneClickInSettings.clickEffect, 'blood-rune-slash');
+    assert.equal(afterBloodborneClickInSettings.composerFrame, 'yharnam-altar');
+    assert.equal(afterBloodborneClickInSettings.bloodborneCardActive, '1');
+    assert.ok(afterBloodborneClickInSettings.activePillText.includes('血源诅咒'));
+
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await new Promise((r) => setTimeout(r, 260));
+
+    const bloodborneReport = await monitorSession.evaluate(`((voidX, voidY) => {
+      const html = document.documentElement;
+      const htmlCs = getComputedStyle(html);
+      const comp = document.querySelector('.native-chat-composer-card');
+      const compRect = comp?.getBoundingClientRect();
+      const altar = document.getElementById('orca-prism-composer-altar');
+      const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
+      let altarNonZero = 0;
+      if (altarCanvas) {
+        const ctx = altarCanvas.getContext('2d');
+        const data = ctx ? ctx.getImageData(0, 0, altarCanvas.width, altarCanvas.height).data : [];
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 6) altarNonZero += 1;
+      }
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
+      const actorMetrics = canvases.map((cv) => {
+        const ctx = cv.getContext('2d');
+        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
+        let nonZero = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+        return {
+          id: cv.parentElement?.getAttribute('data-mascot-id'),
+          nonZeroAlphaPixels: nonZero,
+        };
+      });
+      const selBg = (sel) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el).backgroundColor : null;
+      };
+      const stack = document.elementsFromPoint(voidX, voidY)
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples') && el.id !== 'orca-prism-composer-altar' && !el.closest('#orca-prism-composer-altar'))
+        .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
+      return {
+        activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+        dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
+        dataOrcaFx: html.getAttribute('data-orca-prism-fx'),
+        dataClickFx: html.getAttribute('data-orca-prism-click-fx'),
+        dataComposerFrame: html.getAttribute('data-orca-prism-composer-frame'),
+        mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+        accent: htmlCs.getPropertyValue('--op-accent').trim(),
+        accent2: htmlCs.getPropertyValue('--op-accent-2').trim(),
+        htmlBackgroundVar: htmlCs.getPropertyValue('--background').trim(),
+        webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
+        turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
+        actorCount: actorMetrics.length,
+        actorMetrics,
+        userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface') || '',
+        opaqueInStack: stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent'),
+        composerPrismAttr: comp?.getAttribute('data-ag-cs-prism-box') || null,
+        composerRimCanvasCount: comp ? comp.querySelectorAll('.ag-cs-prism-rim-cv').length : -1,
+        altarMounted: Boolean(altar),
+        altarVisible: altar?.getAttribute('data-visible'),
+        altarState: altar?.getAttribute('data-altar-state'),
+        altarCorners: altar ? altar.querySelectorAll('.orca-bb-altar-corner').length : 0,
+        altarRune: Boolean(altar?.querySelector('.orca-bb-altar-rune-glyph')),
+        altarNonZeroPixels: altarNonZero,
+        altarDebug: window.__orcaPrism?.state?.composerAltar || null,
+        compRect: compRect ? { left: Math.round(compRect.left), top: Math.round(compRect.top), width: Math.round(compRect.width), height: Math.round(compRect.height) } : null,
+      };
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+    console.log('[smoke] Bloodborne Flagship report:', JSON.stringify(bloodborneReport, null, 2));
+    assert.equal(bloodborneReport.activeThemeId, 'bloodborne');
+    assert.equal(bloodborneReport.dataOrcaTheme, 'bloodborne');
+    assert.equal(bloodborneReport.dataOrcaFx, 'paleblood-hunt');
+    assert.equal(bloodborneReport.dataClickFx, 'blood-rune-slash');
+    assert.equal(bloodborneReport.dataComposerFrame, 'yharnam-altar');
+    assert.equal(bloodborneReport.mascotMode, 'pixel-custom');
+    assert.equal(bloodborneReport.accent.toUpperCase(), '#B81D2B');
+    assert.equal(bloodborneReport.accent2.toUpperCase(), '#C4A470');
+    assert.equal(bloodborneReport.htmlBackgroundVar.toUpperCase(), '#0C0B10');
+    assert.equal(bloodborneReport.webgl2Ripple, true);
+    assert.equal(bloodborneReport.turnHistoryCount, preThemeTurns);
+    assert.equal(bloodborneReport.actorCount, 2, 'bloodborne must render both yharnam-hunter and dream-messenger');
+    assert.ok(bloodborneReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'yharnam-hunter canvas must have painted pixels');
+    assert.ok(bloodborneReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'dream-messenger canvas must have painted pixels');
+    assert.deepEqual(bloodborneReport.opaqueInStack, [], 'bloodborne chat void must have zero opaque wrappers above backdrop');
+    assert.equal(bloodborneReport.composerPrismAttr, null, 'bloodborne must suppress generic prism rim attribute on composer');
+    assert.equal(bloodborneReport.composerRimCanvasCount, 0, 'bloodborne must suppress generic prism rim canvas on composer');
+    assert.equal(bloodborneReport.altarMounted, true, 'bloodborne must mount #orca-prism-composer-altar');
+    assert.equal(bloodborneReport.altarVisible, '1');
+    assert.equal(bloodborneReport.altarCorners, 4);
+    assert.equal(bloodborneReport.altarRune, true);
+    assert.ok(bloodborneReport.altarNonZeroPixels > 120, 'Yharnam altar perimeter canvas must paint atmospheric fog & Blood-Echo embers');
+    assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
+
+    // Exercise Altar focus & streaming state transitions
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('composer-editor')?.focus();
+    })()`);
+    await sleep(60);
+    assert.equal(
+      await monitorSession.evaluate(`document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state')`),
+      'focus',
+      'Focusing composer must ignite Yharnam altar to focus state'
+    );
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('[data-native-chat-root]')?.setAttribute('data-native-chat-working', 'true');
+      window.__orcaPrism?.refresh?.();
+    })()`);
+    await sleep(60);
+    assert.equal(
+      await monitorSession.evaluate(`document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state')`),
+      'streaming',
+      'Streaming turn must trigger Hunter Blood-Echo Rally altar state'
+    );
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('[data-native-chat-root]')?.setAttribute('data-native-chat-working', 'false');
+      document.getElementById('composer-editor')?.blur();
+      window.__orcaPrism?.refresh?.();
+    })()`);
+    await sleep(100);
+
+    const bloodborneBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const bloodborneBeforeBuf = Buffer.from(bloodborneBeforeShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_BLOODBORNE, bloodborneBeforeBuf);
+    console.log(`[smoke] Saved bloodborne flagship theme screenshot to ${SCREENSHOT_BLOODBORNE}`);
+
+    const bloodbornePng = decodePngRgba(bloodborneBeforeBuf);
+    const bloodborneGlyphContrast = measurePngLocalContrast(
+      bloodbornePng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Bloodborne WebGL2 ASCII matrix contrast in open chat void:', JSON.stringify(bloodborneGlyphContrast));
+    assert.ok(
+      bloodborneGlyphContrast.maxLocalStep >= 2.0 && bloodborneGlyphContrast.contrastingEdges >= 6,
+      `Bloodborne WebGL2 ASCII matrix must shine through chat pane (got ${JSON.stringify(bloodborneGlyphContrast)})`
+    );
+
+    // Real pointer click -> verify bespoke blood-rune-slash click VFX (.orca-bb-slash + .orca-bb-rune + .orca-bb-drop + .orca-bb-bloom)
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX - 60,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(25);
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(80);
+    const bbStrikeReport = await monitorSession.evaluate(`(() => {
+      const overlay = document.getElementById('orca-prism-click-ripples');
+      const strike = overlay?.querySelector('.orca-bb-strike');
+      return {
+        wavesActive: Boolean(window.__orcaPrism?.state?.wavesActive),
+        genericRipples: overlay ? overlay.querySelectorAll('.orca-click-ripple').length : -1,
+        bbStrikes: overlay ? overlay.querySelectorAll('.orca-bb-strike').length : 0,
+        hasSlash: Boolean(strike?.querySelector('.orca-bb-slash')),
+        hasRune: Boolean(strike?.querySelector('.orca-bb-rune')),
+        hasBloom: Boolean(strike?.querySelector('.orca-bb-bloom')),
+        dropCount: strike ? strike.querySelectorAll('.orca-bb-drop').length : 0,
+      };
+    })()`);
+    console.log('[smoke] Bloodborne click strike report:', JSON.stringify(bbStrikeReport));
+    assert.equal(bbStrikeReport.wavesActive, true, 'Bloodborne WebGL2 wave field must excite on click');
+    assert.equal(bbStrikeReport.genericRipples, 0, 'Bloodborne must replace generic neon click circle');
+    assert.ok(bbStrikeReport.bbStrikes >= 1, 'Bloodborne click must spawn .orca-bb-strike');
+    assert.equal(bbStrikeReport.hasSlash, true);
+    assert.equal(bbStrikeReport.hasRune, true);
+    assert.equal(bbStrikeReport.hasBloom, true);
+    assert.equal(bbStrikeReport.dropCount, 7);
+
+    const bloodborneAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const bloodborneAfterPng = decodePngRgba(Buffer.from(bloodborneAfterShot.data, 'base64'));
+    const bloodborneRippleDiff = diffPngRegion(
+      bloodbornePng,
+      bloodborneAfterPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Bloodborne click strike pixel delta:', JSON.stringify(bloodborneRippleDiff));
+    assert.ok(
+      bloodborneRippleDiff.changedPixels >= 20 && bloodborneRippleDiff.maxChannelDiff >= 6,
+      `Bloodborne click strike must visibly change chat viewport pixels (got ${JSON.stringify(bloodborneRippleDiff)})`
+    );
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {
@@ -3589,7 +3831,44 @@ async function main() {
       assert.ok(Math.abs(flatheadUnstacked.bottom - runnerUnstacked.bottom) <= 6, 'unstacked cyber-flathead must return to composer rail');
     }
 
-    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 7 themes
+    // (7) bloodborne (L2 dual pixel-custom: yharnam-hunter + dream-messenger): real drag & piggyback stack + screenshot + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('bloodborne')`);
+    await sleep(260);
+    {
+      const beforeBb = await readMascotDomActors();
+      const hunter = beforeBb.actors.find((a) => a.id === 'yharnam-hunter');
+      const messenger = beforeBb.actors.find((a) => a.id === 'dream-messenger');
+      assert.ok(hunter && messenger, 'bloodborne must mount both yharnam-hunter and dream-messenger');
+      assert.equal(hunter.cursor, 'grab');
+      assert.equal(messenger.cursor, 'grab');
+
+      await performRealMouseDrag(messenger.cx, messenger.cy + 14, hunter.cx, hunter.cy - 12);
+      const stackedBb = await readMascotDomActors();
+      const messengerStacked = stackedBb.actors.find((a) => a.id === 'dream-messenger');
+      const hunterStacked = stackedBb.actors.find((a) => a.id === 'yharnam-hunter');
+      const messengerDbg = stackedBb.debug?.actors?.find((a) => a.id === 'dream-messenger');
+      console.log('[smoke] Bloodborne real drag+stack result:', JSON.stringify({ messengerStacked, hunterStacked, messengerDbg }));
+      assert.equal(messengerStacked?.stacked, '1', 'dream-messenger must get data-stacked="1"');
+      assert.equal(messengerStacked?.stackedOn, 'yharnam-hunter');
+      assert.equal(messengerDbg?.stackedOn, 'yharnam-hunter');
+      assert.ok(messengerStacked.top < hunterStacked.top - 15, `dream-messenger must perch above yharnam-hunter`);
+      assert.ok(Math.abs(messengerStacked.cx - hunterStacked.cx) <= 8, 'dream-messenger must align horizontally over yharnam-hunter');
+
+      const bbStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(SCREENSHOT_BLOODBORNE_STACKED, Buffer.from(bbStackedShot.data, 'base64'));
+      console.log(`[smoke] Saved bloodborne stacked screenshot to ${SCREENSHOT_BLOODBORNE_STACKED}`);
+
+      await performRealMouseDrag(messengerStacked.cx, messengerStacked.cy + 14, hunterStacked.cx - 125, hunterStacked.cy + 14);
+      const unstackedBb = await readMascotDomActors();
+      const messengerUnstacked = unstackedBb.actors.find((a) => a.id === 'dream-messenger');
+      const hunterUnstacked = unstackedBb.actors.find((a) => a.id === 'yharnam-hunter');
+      const messengerUnstackedDbg = unstackedBb.debug?.actors?.find((a) => a.id === 'dream-messenger');
+      assert.equal(messengerUnstacked?.stacked, null, 'dream-messenger must clear data-stacked after dragging off');
+      assert.equal(messengerUnstackedDbg?.stackedOn, null);
+      assert.ok(Math.abs(messengerUnstacked.bottom - hunterUnstacked.bottom) <= 6, 'unstacked dream-messenger must return to composer rail');
+    }
+
+    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 8 themes
     const fxThemesSpec = [
       { id: 'obsidian', fx: 'prism-refraction', selectedAnim: 'orca-fx-prism-breathe' },
       { id: 'vampire', fx: 'blood-moon', selectedAnim: 'orca-fx-blood-heartbeat' },
@@ -3598,6 +3877,7 @@ async function main() {
       { id: 'cyber-jade', fx: 'cyber-scan', selectedAnim: 'orca-fx-jade-sonar' },
       { id: 'aurum-sovereign', fx: 'aurum-gild', selectedAnim: 'orca-fx-aurum-vault' },
       { id: 'cyberpunk-2077', fx: 'cyber-glitch', selectedAnim: 'orca-fx-cyber-glitch-lock' },
+      { id: 'bloodborne', fx: 'paleblood-hunt', selectedAnim: 'orca-fx-paleblood-oath' },
     ];
     const fxSnapshots = [];
 
@@ -3757,13 +4037,31 @@ async function main() {
         const fxCyberShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
         fs.writeFileSync(SCREENSHOT_FX_CYBERPUNK, Buffer.from(fxCyberShot.data, 'base64'));
         console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_CYBERPUNK}`);
+      } else if (spec.id === 'bloodborne') {
+        assert.ok(
+          fxProbe.hoverShadow.includes('196, 164, 112') || fxProbe.hoverBg.includes('200, 211, 230'),
+          `paleblood-hunt hover FX must use tarnished brass & Paleblood silver optics, got shadow=${fxProbe.hoverShadow}`
+        );
+        const fxBbShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_BLOODBORNE, Buffer.from(fxBbShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_BLOODBORNE}`);
       }
     }
 
-    // Verify all 7 themes produce genuinely distinct computed shadows, backgrounds, and animations
-    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 7, 'all 7 themes must have distinct hover boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 7, 'all 7 themes must have distinct selected boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 7, 'all 7 themes must have distinct selected animationName');
+    // Verify switching away from bloodborne tears down Yharnam Gothic Altar & restores generic composer prism rim
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('obsidian')`);
+    await sleep(120);
+    const afterSwitchAwayFromBb = await monitorSession.evaluate(`(() => ({
+      altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+      composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
+    }))()`);
+    assert.equal(afterSwitchAwayFromBb.altarEl, false, 'switching away from bloodborne must tear down #orca-prism-composer-altar');
+    assert.equal(afterSwitchAwayFromBb.composerPrismAttr, '1', 'switching back to obsidian must restore composer prism rim');
+
+    // Verify all 8 themes produce genuinely distinct computed shadows, backgrounds, and animations
+    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 8, 'all 8 themes must have distinct hover boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 8, 'all 8 themes must have distinct selected boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 8, 'all 8 themes must have distinct selected animationName');
 
     // Verify usage pace ::after badges remain 100% intact and aria-expanded="true" alone does not glow
     const paceAndExpandedCheck = await monitorSession.evaluate(`(() => {
@@ -3817,6 +4115,8 @@ async function main() {
       dataOrcaTheme: document.documentElement.getAttribute('data-orca-theme'),
       dataOrcaPrismTheme: document.documentElement.getAttribute('data-orca-prism-theme'),
       dataOrcaFx: document.documentElement.getAttribute('data-orca-prism-fx'),
+      dataClickFx: document.documentElement.getAttribute('data-orca-prism-click-fx'),
+      dataComposerFrame: document.documentElement.getAttribute('data-orca-prism-composer-frame'),
       dataAgStyle: document.documentElement.getAttribute('data-ag-cs-style'),
       fxHoverCount: document.querySelectorAll('[data-orca-fx-hover]').length,
       fxVarCount: Array.from(document.querySelectorAll('*')).filter((n) => n.style && (n.style.getPropertyValue('--orca-mx') || n.style.getPropertyValue('--orca-my'))).length,
@@ -3825,6 +4125,9 @@ async function main() {
       themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
+      bbStrikeCount: document.querySelectorAll('.orca-bb-strike').length,
+      composerAltarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+      composerAltarAttrCount: document.querySelectorAll('[data-orca-prism-composer-altar]').length,
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
@@ -3862,6 +4165,8 @@ async function main() {
     assert.equal(afterRemove.dataOrcaTheme, null);
     assert.equal(afterRemove.dataOrcaPrismTheme, null);
     assert.equal(afterRemove.dataOrcaFx, null, 'data-orca-prism-fx must be removed on destroy');
+    assert.equal(afterRemove.dataClickFx, null, 'data-orca-prism-click-fx must be removed on destroy');
+    assert.equal(afterRemove.dataComposerFrame, null, 'data-orca-prism-composer-frame must be removed on destroy');
     assert.equal(afterRemove.fxHoverCount, 0, 'data-orca-fx-hover must be stripped on destroy');
     assert.equal(afterRemove.fxVarCount, 0, '--orca-mx / --orca-my inline vars must be stripped on destroy');
     assert.equal(afterRemove.dataAgStyle, null);
@@ -3870,6 +4175,9 @@ async function main() {
     assert.equal(afterRemove.themeVarsEl, false, '#orca-prism-theme-vars must be removed on destroy');
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
+    assert.equal(afterRemove.bbStrikeCount, 0, '.orca-bb-strike must be removed on destroy');
+    assert.equal(afterRemove.composerAltarEl, false, '#orca-prism-composer-altar must be removed on destroy');
+    assert.equal(afterRemove.composerAltarAttrCount, 0, '[data-orca-prism-composer-altar] must be removed on destroy');
     assert.equal(afterRemove.pulseBarEl, false);
     assert.equal(afterRemove.quotaVialEl, false, '#orca-prism-quota-vial-popover must be removed on destroy');
     assert.equal(afterRemove.tokPopoverEl, false, '#orca-prism-tok-popover must be removed on destroy');

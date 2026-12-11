@@ -972,11 +972,11 @@ async function main() {
     // Populate real streaming telemetry so pulse bar shows measured tok/s across all theme screenshots
     await simulateRealisticStreamingTurns(session);
 
-    // 1. Capture all 7 built-in themes
-    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077'];
+    // 1. Capture all 8 built-in themes
+    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne'];
     for (const themeId of themeOrder) {
       await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(themeId)})`);
-      await sleep(320);
+      await sleep(themeId === 'bloodborne' ? 400 : 320);
       await exciteBackdropWave(session);
       await captureClippedPng(session, path.join(THEMES_OUT_DIR, `${themeId}.png`));
     }
@@ -1175,7 +1175,65 @@ async function main() {
     assert.equal(fxHoverActive, '1', 'Hovered tab must show data-orca-fx-hover="1"');
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'button-fx.png'), fxTargets.clip);
 
-    console.log('[docs-shot] All 12 screenshots captured cleanly.');
+    // 7. Detail 6: Flagship Bloodborne Click Strike (blood-rune-slash) + Caryll Rune + Yharnam Gothic Altar Composer Frame
+    await session.evaluate(`window.__orcaPrism.applyTheme('bloodborne')`);
+    await sleep(360);
+    await exciteBackdropWave(session);
+    const bbTargets = await session.evaluate(`(() => {
+      const tabHover = document.querySelector('[data-testid="sortable-tab"][data-active="false"]')?.getBoundingClientRect();
+      const reply = document.getElementById('reply-box')?.getBoundingClientRect();
+      const dock = document.querySelector('[data-native-chat-dock]')?.getBoundingClientRect();
+      const pageCol = document.querySelector('[data-app-page-column]')?.getBoundingClientRect();
+      return {
+        tabHover: tabHover ? { x: tabHover.left + tabHover.width * 0.62, y: tabHover.top + tabHover.height * 0.48 } : null,
+        strikeTarget: reply && dock ? { x: (reply.left + reply.right) * 0.5, y: (reply.bottom + dock.top) * 0.44 } : null,
+        clip: pageCol ? {
+          x: Math.max(0, Math.round(pageCol.left) - 16),
+          y: 0,
+          width: Math.min(window.innerWidth - Math.max(0, Math.round(pageCol.left) - 16), Math.round(pageCol.width) + 32),
+          height: window.innerHeight - 24,
+        } : null,
+      };
+    })()`);
+    assert.ok(bbTargets.tabHover && bbTargets.strikeTarget);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(bbTargets.strikeTarget.x),
+      y: Math.round(bbTargets.strikeTarget.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: Math.round(bbTargets.strikeTarget.x),
+      y: Math.round(bbTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: Math.round(bbTargets.strikeTarget.x),
+      y: Math.round(bbTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    }, 3000);
+    await session.evaluate(`document.getElementById('composer-editor')?.focus()`);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(bbTargets.tabHover.x),
+      y: Math.round(bbTargets.tabHover.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await sleep(95);
+    const bbStrikeActive = await session.evaluate(`Boolean(document.querySelector('#orca-prism-click-ripples .orca-bb-strike .orca-bb-rune') && document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state') === 'focus')`);
+    assert.equal(bbStrikeActive, true, 'Bloodborne click strike + focused Yharnam altar must be active for screenshot');
+    await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'bloodborne-fx.png'), bbTargets.clip);
+    await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
+
+    console.log('[docs-shot] All 14 screenshots captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;

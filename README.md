@@ -42,21 +42,29 @@
 
 ---
 
-## 7 Built-in Dark Themes
+## 8 Built-in Dark Themes (Including Flagship APEX Tier)
 
-All 7 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
+All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
 
-| Theme ID | Name | Accent Palette | Mascot &amp; Tier | Exclusive Button FX Signature |
-| :--- | :--- | :--- | :--- | :--- |
-| `obsidian` | **Obsidian Prism** | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
-| `vampire` | **Crimson Nocturne** | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
-| `ember` | **Ember Caldera** | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` Fire Dragon × Erupting Volcano (`pixel-custom`) | `forge-ember` — blazing volcanic lava spotlight, dragon-fire sweep &amp; crimson-orange pulse |
-| `sakura-noir` | **Sakura Noir** | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
-| `cyber-jade` | **Cyber Jade** | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
-| `aurum-sovereign` | **Aurum Sovereign** | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` Aurum Sovereign Mech-Cat × Bullion Holo-Drone (`pixel-custom`) | `aurum-gild` — 24K champagne-gold spotlight, bullion sheen &amp; Sovereign Vault bevel |
-| `cyberpunk-2077` | **Night City 2077** | `#FCEE0A` `#00F0FF` `#FF0055` `#17122B` | `L2` Cyber-Runner × Flathead Spider-Bot (`pixel-custom`) | `cyber-glitch` — electric cyan/yellow spotlight, diagonal RGB glitch sweep &amp; cyberdeck lock rim |
+| Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L2` Yharnam Hunter × Dream Messenger (`pixel-custom`) | **Yharnam Gothic Altar** composer surround + **Blood-Rune Slash** click VFX + `paleblood-hunt` lantern &amp; blood-oath FX |
+| `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
+| `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
+| `ember` | **Ember Caldera** | Standard | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` Fire Dragon × Erupting Volcano (`pixel-custom`) | `forge-ember` — blazing volcanic lava spotlight, dragon-fire sweep &amp; crimson-orange pulse |
+| `sakura-noir` | **Sakura Noir** | Standard | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` Sakura Fox (`pixel-custom`) | `sakura-shimmer` — nocturnal plum &amp; sakura orchid shimmer |
+| `cyber-jade` | **Cyber Jade** | Standard | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` Cyber Koi (`sprite-pack` SVG) | `cyber-scan` — bioluminescent jade sonar pulse |
+| `aurum-sovereign` | **Aurum Sovereign** | Standard | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` Aurum Sovereign Mech-Cat × Bullion Holo-Drone (`pixel-custom`) | `aurum-gild` — 24K champagne-gold spotlight, bullion sheen &amp; Sovereign Vault bevel |
+| `cyberpunk-2077` | **Night City 2077** | Standard | `#FCEE0A` `#00F0FF` `#FF0055` `#17122B` | `L2` Cyber-Runner × Flathead Spider-Bot (`pixel-custom`) | `cyber-glitch` — electric cyan/yellow spotlight, diagonal RGB glitch sweep &amp; cyberdeck lock rim |
 
 <table>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/themes/bloodborne.png" alt="Bloodborne Yharnam Paleblood Flagship Theme" width="84%" />
+      <br />
+      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Rain-drenched cathedral stone, arterial hunter crimson, antique tarnished brass, Paleblood moon-silver mist, bespoke <strong>Yharnam Gothic Altar</strong> composer frame, and dual Yharnam Hunter × Dream Messenger (<code>L2</code>)
+    </td>
+  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/themes/obsidian.png" alt="Obsidian Prism Theme" width="100%" />
@@ -107,6 +115,15 @@ All 7 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 ## Product Details Showcase
 
 <table>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/details/bloodborne-fx.png" alt="Bloodborne Flagship Yharnam Gothic Altar & Blood-Rune Slash FX" width="84%" />
+      <br />
+      <strong>Flagship APEX Architecture: Yharnam Gothic Altar &amp; Blood-Rune Slash Click VFX</strong>
+      <br />
+      <sub>Bespoke wrought-iron &amp; tarnished-brass filigree frame anchored via <code>ResizeObserver</code> with live fog &amp; Blood-Echo ember canvas, Hunter's Mark Caryll Rune crest (focus &amp; streaming rally states), Saw-Cleaver slash click VFX, and <code>paleblood-hunt</code> hover/active optics.</sub>
+    </td>
+  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/details/mascot-stack.png" alt="Draggable & Stackable Mascots" width="100%" />
@@ -310,7 +327,7 @@ Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https:
 
 Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
 - A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
-- **7 built-in dark themes** plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
+- **8 built-in dark themes** (led by Flagship APEX **Yharnam Paleblood**) plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
 - **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
 - **Universal drag-and-stack mascots** across all themes and custom species
 - **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)

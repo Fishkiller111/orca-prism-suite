@@ -42,12 +42,13 @@
 
 ---
 
-## 7 套内置深色主题
+## 8 套内置深色主题
 
 所有内置主题均严格遵循熏黑深色规范（`mode: "dark"`），随附 512×512 液态玻璃圆角方形应用图标（`src/themes/assets/icons/<id>.png`），并通过 `#orca-prism-theme-vars` 实现零闪烁、不中断对话流的原地热切换。
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
+| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L2` 亚楠猎人 × 信使提灯 (`pixel-custom`) | `paleblood-hunt` — **旗舰定制**：全屏锯肉刀血符斩击 + 卡里尔猎人印记，雅南哥特铁艺祭坛作曲框，猎人提灯聚光与血刃斜掠扫光 |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
 | `ember` | **炽焰琥珀** (`Ember Caldera`) | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` 烈焰火龙 × 熔岩火山 (`pixel-custom`) | `forge-ember` — 炽焰熔岩聚光、龙息斜掠光束与猩红橙脉冲描边 |
@@ -94,10 +95,15 @@
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博 2077 主题" width="72%" />
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博 2077 主题" width="100%" />
       <br />
       <strong>赛博 2077 (Night City 2077)</strong> — 赛博高电压黄、黑客电光青与霓虹品红辉光、赛博浪客 × 蜘蛛机甲 (<code>L2</code>)
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/bloodborne.png" alt="血源诅咒典藏版主题" width="100%" />
+      <br />
+      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 动脉深红、做旧黄铜与苍白血月银，雅南哥特铁艺祭坛作曲框、亚楠猎人 × 信使提灯 (<code>L2</code>)
     </td>
   </tr>
 </table>
@@ -107,6 +113,13 @@
 ## 核心细节特写展示
 
 <table>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/details/bloodborne-fx.png" alt="血源诅咒典藏版专属特效：亚楠祭坛作曲框、锯肉刀血符斩击与苍白猎杀光效" width="84%" />
+      <br />
+      <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 定制雅南哥特铁艺祭坛作曲外框（替代通用流光框）、全屏锯肉刀血符斩击与卡里尔印记（<code>blood-rune-slash</code>）、猎人提灯按钮扫光（<code>paleblood-hunt</code>）与双生像素萌宠
+    </td>
+  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/details/mascot-stack.png" alt="可拖拽与叠罗汉萌宠" width="100%" />
@@ -310,7 +323,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **7 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
+- **8 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）

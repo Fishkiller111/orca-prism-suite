@@ -356,6 +356,46 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.44), inset 0 0 18px -10px rgba(0, 240, 255, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.84) !important;
 }
 
+/* Flagship Bloodborne: Paleblood Moon eclipse + cathedral mist + arterial blood vignette */
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root]::before {
+  background:
+    radial-gradient(62% 38% at 50% 98%,
+      rgba(200, 211, 230, 0.24) 0%,
+      rgba(158, 143, 204, 0.14) 32%,
+      rgba(184, 29, 43, 0.18) 58%,
+      transparent 82%),
+    radial-gradient(112% 62% at 50% 100%,
+      rgba(184, 29, 43, 0.26) 0%,
+      rgba(127, 18, 29, 0.16) 36%,
+      rgba(19, 17, 25, 0.08) 62%,
+      transparent 84%),
+    linear-gradient(to top,
+      rgba(127, 18, 29, 0.20) 0%,
+      rgba(196, 164, 112, 0.08) 18%,
+      rgba(200, 211, 230, 0.06) 38%,
+      transparent 68%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface {
+  background-color: color-mix(in srgb, rgba(19, 17, 25, 0.90) 88%, #3B1219 12%) !important;
+  border-color: rgba(196, 164, 112, 0.32) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(196, 164, 112, 0.42),
+    inset 0 0 18px -10px rgba(184, 29, 43, 0.34),
+    0 10px 26px -10px rgba(0, 0, 0, 0.88) !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-composer-frame="yharnam-altar"] .native-chat-composer-card {
+  border-color: rgba(196, 164, 112, 0.34) !important;
+  background-image:
+    radial-gradient(90% 120% at 50% 0%, rgba(200, 211, 230, 0.07), transparent 55%),
+    linear-gradient(178deg, rgba(196, 164, 112, 0.06) 0%, rgba(184, 29, 43, 0.05) 45%, rgba(6, 6, 9, 0.32) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(196, 164, 112, 0.28),
+    inset 0 0 24px -12px rgba(184, 29, 43, 0.28),
+    0 16px 40px -10px rgba(0, 0, 0, 0.88) !important;
+}
+
 html[data-orca-prism="on"] [data-shell-card] {
   border-color: var(--op-hairline) !important;
   box-shadow: var(--op-specular) !important;
@@ -2380,7 +2420,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-grid {
   z-index: 2;
   pointer-events: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
   gap: 10px;
 }
 
@@ -2395,7 +2435,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card {
   width: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 13px;
+  padding: 11px 11px;
   border-radius: 12px;
   border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.085));
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.016));
@@ -2434,6 +2474,28 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-active
     0 0 18px -5px var(--op-accent-glow, rgba(102, 157, 246, 0.5)),
     0 8px 22px -10px rgba(0, 0, 0, 0.7),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-tier="flagship"] {
+  border-color: rgba(196, 164, 112, 0.44);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(184, 29, 43, 0.14), transparent 68%),
+    linear-gradient(180deg, rgba(196, 164, 112, 0.085), rgba(15, 14, 21, 0.48));
+  box-shadow:
+    inset 0 1px 0 rgba(196, 164, 112, 0.34),
+    inset 0 0 0 1px rgba(156, 128, 86, 0.16),
+    0 8px 22px -10px rgba(0, 0, 0, 0.78);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-tier="flagship"][data-active="1"] {
+  border-color: rgba(196, 164, 112, 0.76);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(184, 29, 43, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(196, 164, 112, 0.14), rgba(19, 17, 25, 0.62));
+  box-shadow:
+    0 0 22px -4px rgba(184, 29, 43, 0.56),
+    0 0 12px -4px rgba(196, 164, 112, 0.36),
+    inset 0 1px 0 rgba(242, 223, 184, 0.44);
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card-top {
@@ -2476,8 +2538,15 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-dot {
   flex-shrink: 0;
 }
 
-html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status {
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card-top-right {
   display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status {
+  display: none;
   align-items: center;
   gap: 3px;
   flex-shrink: 0;
@@ -2494,6 +2563,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status {
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status[data-active="1"] {
+  display: inline-flex;
   opacity: 1;
   color: var(--op-accent, #669DF6);
   background: var(--op-accent-soft, rgba(102, 157, 246, 0.18));
@@ -2504,15 +2574,15 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status[data-acti
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card-main {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 9px;
   width: 100%;
   min-width: 0;
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-icon {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   border-radius: 9px;
   object-fit: contain;
@@ -2528,9 +2598,20 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card-info {
   min-width: 0;
 }
 
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-name {
   display: block;
-  font-size: 13px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
   font-weight: 650;
   line-height: 1.25;
   color: var(--op-text-strong, #FAFAFA);
@@ -2582,6 +2663,19 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badge.is-user {
   background: var(--op-accent-soft, rgba(102, 157, 246, 0.18));
   border-color: var(--op-accent-border, rgba(102, 157, 246, 0.36));
   color: var(--op-accent, #669DF6);
+}
+
+html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badge.is-flagship {
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, rgba(196, 164, 112, 0.28) 0%, rgba(156, 128, 86, 0.18) 100%);
+  border: 1px solid rgba(196, 164, 112, 0.64);
+  color: #F2DFB8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.28), 0 0 10px -3px rgba(196, 164, 112, 0.38);
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-footer {
@@ -2789,9 +2883,15 @@ html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-auto[data-active="1"
 
 html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+}
+
+@media (max-width: 560px) {
+  html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile {
@@ -3449,6 +3549,317 @@ html[data-orca-prism="on"] .orca-click-ripple__echo {
   border: 1.5px solid color-mix(in srgb, var(--orca-ripple-secondary) 78%, #8ab4f8);
   opacity: 0;
   animation: orca-click-echo 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards;
+}
+
+/* Flagship Bloodborne Click Strike VFX (clickEffect === "blood-rune-slash") */
+@keyframes orca-bb-bloom-pop {
+  0% { transform: translate(-50%, -50%) scale(0.22); opacity: 0.88; }
+  45% { opacity: 0.56; }
+  100% { transform: translate(-50%, -50%) scale(1.28); opacity: 0; }
+}
+
+@keyframes orca-bb-slash-arc {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(0.18) scaleY(0.7);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  58% {
+    transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(1.04) scaleY(1);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(1.18) scaleY(0.45);
+    opacity: 0;
+  }
+}
+
+@keyframes orca-bb-rune-etch {
+  0% {
+    transform: translate(-50%, -50%) scale(0.55) rotate(-8deg);
+    opacity: 0;
+    filter: drop-shadow(0 0 10px rgba(214, 40, 57, 0.9));
+  }
+  20% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 0.96;
+    filter: drop-shadow(0 0 12px rgba(196, 164, 112, 0.85));
+  }
+  68% {
+    transform: translate(-50%, -50%) scale(1.06) rotate(2deg);
+    opacity: 0.72;
+    filter: drop-shadow(0 0 8px rgba(200, 211, 230, 0.65));
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.22) rotate(4deg);
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+@keyframes orca-bb-drop-fly {
+  0% {
+    transform: translate(-50%, -50%) scale(1.1) rotate(var(--bb-rot, 0deg));
+    opacity: 0.98;
+  }
+  65% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--bb-dx, 24px)), calc(-50% + var(--bb-dy, -24px) + 14px)) scale(0.25) rotate(var(--bb-rot, 0deg));
+    opacity: 0;
+  }
+}
+
+html[data-orca-prism="on"] .orca-bb-strike {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] .orca-bb-bloom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(214, 40, 57, 0.56) 0%,
+    rgba(184, 29, 43, 0.28) 38%,
+    rgba(200, 211, 230, 0.12) 62%,
+    transparent 76%
+  );
+  animation: orca-bb-bloom-pop 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-slash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 136px;
+  height: 50px;
+  pointer-events: none;
+  transform-origin: center center;
+  animation: orca-bb-slash-arc 440ms cubic-bezier(0.12, 0.9, 0.24, 1) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-slash svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(214, 40, 57, 0.88)) drop-shadow(0 0 3px rgba(220, 228, 242, 0.9));
+}
+
+html[data-orca-prism="on"] .orca-bb-slash-trail {
+  fill: rgba(184, 29, 43, 0.72);
+}
+
+html[data-orca-prism="on"] .orca-bb-slash-edge {
+  stroke: #EFE9DE;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
+html[data-orca-prism="on"] .orca-bb-rune {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 68px;
+  pointer-events: none;
+  animation: orca-bb-rune-etch 740ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-rune svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+html[data-orca-prism="on"] .orca-bb-rune-ring {
+  stroke: rgba(196, 164, 112, 0.86);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+}
+
+html[data-orca-prism="on"] .orca-bb-rune-inner {
+  stroke: rgba(184, 29, 43, 0.76);
+  stroke-width: 1.1;
+}
+
+html[data-orca-prism="on"] .orca-bb-rune-mark {
+  stroke: #EFE9DE;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-orca-prism="on"] .orca-bb-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 9px;
+  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  pointer-events: none;
+  animation: orca-bb-drop-fly 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-drop.is-crimson {
+  background: radial-gradient(circle at 40% 35%, #FF4D5E, #B81D2B 68%, #5E0A13);
+  box-shadow: 0 0 7px rgba(214, 40, 57, 0.82);
+}
+
+html[data-orca-prism="on"] .orca-bb-drop.is-insight {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #DCE4F2;
+  box-shadow: 0 0 8px rgba(200, 211, 230, 0.92);
+}
+
+html[data-orca-prism="on"] .orca-bb-drop.is-brass {
+  width: 5px;
+  height: 7px;
+  background: #C4A470;
+  box-shadow: 0 0 6px rgba(196, 164, 112, 0.85);
+}
+
+/* Flagship Yharnam Gothic Altar Composer Surround (#orca-prism-composer-altar) */
+@keyframes orca-bb-altar-rally {
+  0%, 100% {
+    filter: drop-shadow(0 0 6px rgba(184, 29, 43, 0.65)) drop-shadow(0 0 2px rgba(196, 164, 112, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgba(214, 40, 57, 0.95)) drop-shadow(0 0 6px rgba(200, 211, 230, 0.65));
+  }
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar.orca-bb-altar-root {
+  position: fixed !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  overflow: visible !important;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-canvas,
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-iron-rail {
+  stroke: rgba(12, 10, 17, 0.92);
+  stroke-width: 3.2;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-brass-rail {
+  stroke: rgba(196, 164, 112, 0.56);
+  stroke-width: 1.15;
+  transition: stroke 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-engraving {
+  stroke: rgba(156, 128, 86, 0.44);
+  stroke-width: 0.95;
+  stroke-dasharray: 4 2;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-spire {
+  fill: #181520;
+  stroke: #C4A470;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-filigree {
+  stroke: #C4A470;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  transition: stroke 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-gem {
+  fill: #9E1B28;
+  stroke: #C4A470;
+  stroke-width: 0.8;
+  transition: fill 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-aura {
+  fill: rgba(200, 211, 230, 0.16);
+  transition: fill 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-plate {
+  fill: #14121B;
+  stroke: #C4A470;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-bezel {
+  stroke: rgba(200, 211, 230, 0.55);
+  stroke-width: 0.85;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-rune-glyph {
+  stroke: #C8D3E6;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(200, 211, 230, 0.65));
+  transition: stroke 180ms ease, filter 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-brass-rail {
+  stroke: rgba(214, 40, 57, 0.72);
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-filigree {
+  stroke: #DFC089;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-gem {
+  fill: #D62839;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-crest-aura {
+  fill: rgba(184, 29, 43, 0.34);
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-rune-glyph {
+  stroke: #FF4D5E;
+  filter: drop-shadow(0 0 7px rgba(214, 40, 57, 0.92));
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-brass-rail {
+  stroke: rgba(214, 40, 57, 0.88);
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-gem {
+  fill: #FF4D5E;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-crest-aura {
+  fill: rgba(214, 40, 57, 0.46);
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-rune-glyph {
+  stroke: #FFF9F0;
+  animation: orca-bb-altar-rally 1.2s ease-in-out infinite;
 }
 
 /* ============================================================================
@@ -4136,6 +4547,11 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   .orca-click-ripple__flash,
   .orca-click-ripple__ring,
   .orca-click-ripple__echo,
+  .orca-bb-bloom,
+  .orca-bb-slash,
+  .orca-bb-rune,
+  .orca-bb-drop,
+  #orca-prism-composer-altar .orca-bb-altar-rune-glyph,
   [data-orca-prism-usage-bar="1"] > [data-orca-prism-usage-fill="1"]::after,
   #orca-prism-usage-hud,
   #orca-prism-quota-vial-popover,
@@ -4157,6 +4573,11 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
     .orca-click-ripple__flash,
     .orca-click-ripple__ring,
     .orca-click-ripple__echo,
+    .orca-bb-bloom,
+    .orca-bb-slash,
+    .orca-bb-rune,
+    .orca-bb-drop,
+    #orca-prism-composer-altar .orca-bb-altar-rune-glyph,
     [data-orca-prism-usage-bar="1"] > [data-orca-prism-usage-fill="1"]::after,
     #orca-prism-usage-hud,
     #orca-prism-quota-vial-popover,
@@ -4300,6 +4721,24 @@ html[data-orca-prism="on"][data-orca-prism-fx="cyber-glitch"] {
   --op-fx-active-anim: orca-fx-cyber-glitch-lock 2.4s ease-in-out infinite;
 }
 
+html[data-orca-prism="on"][data-orca-prism-fx="paleblood-hunt"] {
+  --op-fx-spot-radius: 138px;
+  --op-fx-spot-0: rgba(200, 211, 230, 0.24);
+  --op-fx-spot-1: rgba(196, 164, 112, 0.24);
+  --op-fx-spot-2: rgba(184, 29, 43, 0.20);
+  --op-fx-hover-wash: linear-gradient(145deg, rgba(196, 164, 112, 0.09) 0%, rgba(184, 29, 43, 0.08) 48%, rgba(10, 9, 15, 0.22) 100%);
+  --op-fx-hover-border: rgba(196, 164, 112, 0.62);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.44), inset 0 0 0 2px rgba(184, 29, 43, 0.24), inset 0 1px 0 rgba(200, 211, 230, 0.34), 0 6px 18px -5px rgba(184, 29, 43, 0.48);
+  --op-fx-hover-lift: none;
+  --op-fx-beam-bg: linear-gradient(128deg, transparent 28%, rgba(184, 29, 43, 0.34) 44%, rgba(239, 233, 222, 0.56) 50%, rgba(196, 164, 112, 0.34) 55%, transparent 70%);
+  --op-fx-beam-size: 250% 100%;
+  --op-fx-beam-anim: orca-fx-blood-slash-sweep 520ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+  --op-fx-active-bg: radial-gradient(120% 90% at 50% 0%, rgba(200, 211, 230, 0.14) 0%, rgba(184, 29, 43, 0.24) 52%, rgba(19, 17, 25, 0.78) 100%), linear-gradient(180deg, rgba(37, 33, 48, 0.64), rgba(12, 11, 16, 0.82));
+  --op-fx-active-border: rgba(196, 164, 112, 0.72);
+  --op-fx-active-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.56), inset 0 0 0 2px rgba(184, 29, 43, 0.36), inset 0 1.5px 0 rgba(200, 211, 230, 0.52), 0 0 18px -3px rgba(184, 29, 43, 0.56), 0 4px 16px -6px rgba(196, 164, 112, 0.34);
+  --op-fx-active-anim: orca-fx-paleblood-oath 3.0s ease-in-out infinite;
+}
+
 @keyframes orca-fx-prism-sweep {
   0% { opacity: 0; background-position: -140% 0%; }
   20% { opacity: 0.95; }
@@ -4426,6 +4865,22 @@ html[data-orca-prism="on"][data-orca-prism-fx="cyber-glitch"] {
   }
   58% {
     box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.66), inset 0 1.5px 0 rgba(252, 238, 10, 0.86), inset -1.5px 0 0 rgba(255, 0, 85, 0.56), 0 0 18px -3px rgba(0, 240, 255, 0.56), 0 0 12px -2px rgba(255, 0, 85, 0.38);
+  }
+}
+
+@keyframes orca-fx-blood-slash-sweep {
+  0% { opacity: 0; background-position: -145% 0%; }
+  16% { opacity: 1; }
+  80% { opacity: 0.76; }
+  100% { opacity: 0; background-position: 190% 0%; }
+}
+
+@keyframes orca-fx-paleblood-oath {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.56), inset 0 0 0 2px rgba(184, 29, 43, 0.34), inset 0 1.5px 0 rgba(200, 211, 230, 0.48), 0 0 16px -4px rgba(184, 29, 43, 0.50), 0 4px 16px -6px rgba(196, 164, 112, 0.30);
+  }
+  42% {
+    box-shadow: inset 0 0 0 1px rgba(220, 228, 242, 0.72), inset 0 0 0 2px rgba(214, 40, 57, 0.54), inset 0 1.5px 0 rgba(255, 249, 240, 0.64), 0 0 24px -2px rgba(214, 40, 57, 0.70), 0 6px 20px -5px rgba(196, 164, 112, 0.44);
   }
 }
 

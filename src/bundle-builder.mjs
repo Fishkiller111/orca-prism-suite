@@ -30,6 +30,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-effort-slider.js',
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
+  'src/orca-composer-altar.js',
   'src/orca-settings-themes.js',
   'src/orca-icon-picker.js',
   'src/orca-button-fx.js',
@@ -311,6 +312,10 @@ export function buildRemoveScript() {
   if (backdrop) backdrop.remove();
   const clickRipples = document.getElementById("orca-prism-click-ripples");
   if (clickRipples) clickRipples.remove();
+  const composerAltar = document.getElementById("orca-prism-composer-altar");
+  if (composerAltar) composerAltar.remove();
+  document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
+  document.querySelectorAll('.orca-bb-strike').forEach((n) => n.remove());
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
   const quotaVialPopover = document.getElementById("orca-prism-quota-vial-popover");
@@ -404,6 +409,8 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-theme");
   document.documentElement?.removeAttribute("data-orca-prism-theme");
   document.documentElement?.removeAttribute("data-orca-prism-fx");
+  document.documentElement?.removeAttribute("data-orca-prism-click-fx");
+  document.documentElement?.removeAttribute("data-orca-prism-composer-frame");
   document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
   return { removed: true, hadInstance };
 })();`;
