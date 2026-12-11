@@ -3880,9 +3880,9 @@ html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-bevel {
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-engraving {
-  stroke: rgba(70, 61, 54, 0.55);
-  stroke-width: 0.95;
-  stroke-dasharray: 4 2.5;
+  stroke: rgba(54, 47, 44, 0.42);
+  stroke-width: 0.78;
+  stroke-dasharray: 6 3;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-spire {
@@ -3891,9 +3891,9 @@ html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-spire {
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-filigree {
-  stroke-width: 1.05;
+  stroke-width: 0.9;
   stroke-linecap: round;
-  opacity: 0.82;
+  opacity: 0.72;
   transition: opacity 180ms ease;
 }
 
