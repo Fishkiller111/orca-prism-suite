@@ -36,7 +36,7 @@ const UNSAFE_SVG_PATTERNS = [
   /<\s*object\b/i,
 ];
 
-const BUILTIN_ORDER = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign'];
+const BUILTIN_ORDER = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077'];
 const VALID_MASCOT_MODES = new Set(['pixel-rig', 'pixel-custom', 'sprite-pack', 'off']);
 export const VALID_INTERACTION_FX = Object.freeze([
   'prism-refraction',
@@ -45,6 +45,7 @@ export const VALID_INTERACTION_FX = Object.freeze([
   'sakura-shimmer',
   'cyber-scan',
   'aurum-gild',
+  'cyber-glitch',
 ]);
 export const DEFAULT_INTERACTION_FX = 'prism-refraction';
 const VALID_INTERACTION_FX_SET = new Set(VALID_INTERACTION_FX);

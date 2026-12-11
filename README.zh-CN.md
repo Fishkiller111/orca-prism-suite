@@ -42,7 +42,7 @@
 
 ---
 
-## 6 套内置深色主题
+## 7 套内置深色主题
 
 所有内置主题均严格遵循熏黑深色规范（`mode: "dark"`），随附 512×512 液态玻璃圆角方形应用图标（`src/themes/assets/icons/<id>.png`），并通过 `#orca-prism-theme-vars` 实现零闪烁、不中断对话流的原地热切换。
 
@@ -54,6 +54,7 @@
 | `sakura-noir` | **樱夜灵狐** (`Sakura Noir`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` 樱狐 (`pixel-custom`) | `sakura-shimmer` — 夜樱紫棠流光微闪 |
 | `cyber-jade` | **翡翠深海** (`Cyber Jade`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` 翡翠锦鲤 (`sprite-pack` SVG) | `cyber-scan` — 深海生物荧光声呐脉冲 |
 | `aurum-sovereign` | **黑金纪元** (`Aurum Sovereign`) | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` 曜金大亨猫 × 黑金星浮艇 (`pixel-custom`) | `aurum-gild` — 24K 香槟金聚光、金砖斜掠高光与主权金库双层倒角 |
+| `cyberpunk-2077` | **赛博 2077** (`Night City 2077`) | `#FCEE0A` `#00F0FF` `#FF0055` `#17122B` | `L2` 赛博浪客 × 蜘蛛机甲 (`pixel-custom`) | `cyber-glitch` — 电光青/赛博黄聚光、对角 RGB 故障扫光与赛博终端锁定描边 |
 
 <table>
   <tr>
@@ -90,6 +91,13 @@
       <img src="docs/assets/themes/aurum-sovereign.png" alt="黑金纪元主题" width="100%" />
       <br />
       <strong>黑金纪元 (Aurum Sovereign)</strong> — 碳黑奢华玻璃与 24K 香槟金辉光、曜金大亨猫 × 黑金星浮艇 (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博 2077 主题" width="72%" />
+      <br />
+      <strong>赛博 2077 (Night City 2077)</strong> — 赛博高电压黄、黑客电光青与霓虹品红辉光、赛博浪客 × 蜘蛛机甲 (<code>L2</code>)
     </td>
   </tr>
 </table>
@@ -294,7 +302,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **6 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
+- **7 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）

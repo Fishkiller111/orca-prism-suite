@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "id": "cyberpunk-2077",
+  "name": "赛博 2077",
+  "nameEn": "Night City 2077",
+  "description": "High-voltage Night City wet-asphalt cyberdeck optics with cyber-yellow, netrunner cyan & neon magenta highlights and dual Edgerunner × Spider-Bot mascots.",
+  "mode": "dark",
+  "interactionFx": "cyber-glitch",
+  "appIcon": "assets/icons/cyberpunk-2077.png",
+  "appIconThumb": "assets/icons/cyberpunk-2077-thumb.png",
+  "previewSwatches": ["#FCEE0A", "#00F0FF", "#FF0055", "#17122B"],
+  "colors": {
+    "bg0": "#07060C",
+    "bg1": "#0C0A14",
+    "bg2": "#131020",
+    "bg3": "#1B162D",
+    "bg4": "#241D3B",
+    "glass": "rgba(14, 11, 24, 0.84)",
+    "glassHover": "rgba(27, 22, 45, 0.86)",
+    "sidebar": "rgba(8, 7, 15, 0.84)",
+    "panel": "rgba(16, 13, 28, 0.82)",
+    "popover": "rgba(13, 10, 23, 0.96)",
+    "popoverDeep": "rgba(8, 6, 14, 0.98)",
+    "well": "rgba(6, 5, 11, 0.95)",
+    "statusBg0": "rgba(12, 10, 20, 0.94)",
+    "statusBg1": "rgba(7, 6, 12, 0.97)",
+    "hairline": "rgba(0, 240, 255, 0.16)",
+    "hairlineStrong": "rgba(252, 238, 10, 0.34)",
+    "text": "#F4F7FF",
+    "textStrong": "#FFFFFF",
+    "textMuted": "#9FAED4",
+    "accent": "#FCEE0A",
+    "accent2": "#00F0FF",
+    "accentGlow": "rgba(252, 238, 10, 0.48)",
+    "accentBorder": "rgba(252, 238, 10, 0.44)",
+    "accentSoft": "rgba(252, 238, 10, 0.14)",
+    "backdropRadial": "rgba(0, 240, 255, 0.24)",
+    "rippleInk": "#00F0FF",
+    "rippleWave": "#FCEE0A",
+    "clickPrimary": "#00F0FF",
+    "clickSecondary": "#FF0055",
+    "tok0": "#FCEE0A",
+    "tok1": "#00F0FF",
+    "tok2": "#FF0055",
+    "vial0": "#150B2E",
+    "vial1": "#FF0055",
+    "vial2": "#00F0FF",
+    "vial3": "#FCEE0A",
+    "effort0": "#150B2E",
+    "effort1": "#FF0055",
+    "effort2": "#00F0FF",
+    "effort3": "#FCEE0A",
+    "hudBg0": "rgba(13, 10, 23, 0.96)",
+    "hudBg1": "rgba(19, 16, 32, 0.95)",
+    "hudBg2": "rgba(7, 6, 12, 0.98)",
+    "hudCloud0": "rgba(0, 240, 255, 0.24)",
+    "hudCloud1": "rgba(255, 0, 85, 0.20)",
+    "hudCloud2": "rgba(252, 238, 10, 0.18)",
+    "hudStar": "rgba(252, 238, 10, 1)",
+    "hudStarHalo": "rgba(0, 240, 255, 1)"
+  },
+  "spectrum": {
+    "stops": ["#FCEE0A", "#00F0FF", "#FF0055", "#17122B"],
+    "horizon": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"],
+    "rimStops": [
+      [0, "rgba(252,238,10,.98)"],
+      [0.24, "#FCEE0A"],
+      [0.5, "#00F0FF"],
+      [0.76, "#FF0055"],
+      [0.92, "#FF2A6D"],
+      [1, "rgba(255,0,85,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"],
+    "starColor": "#FCEE0A"
+  },
+  "mascot": {
+    "mode": "pixel-custom",
+    "species": [
+      {
+        "id": "cyber-runner",
+        "name": "赛博浪客",
+        "px": 3,
+        "fps": 5,
+        "palette": {
+          "k": "#07060c",
+          "d": "#17122b",
+          "s": "#292244",
+          "y": "#fcee0a",
+          "a": "#cfb700",
+          "c": "#00f0ff",
+          "m": "#ff0055",
+          "p": "#ffd6c8",
+          "w": "#ffffff"
+        },
+        "frames": {
+          "idle": [
+            [
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdkcccckdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmmk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ],
+            [
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdkcwcckdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmwk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ]
+          ],
+          "blink": [
+            [
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdksssskdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmmk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ]
+          ],
+          "walk": [
+            [
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdkcccckdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmmk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "...kdd....ddk...",
+              "...ksk....ksk...",
+              "...kk......kk..."
+            ],
+            [
+              "................",
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdkcwcckdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmmk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              ".....kskksk.....",
+              ".....kk..kk....."
+            ]
+          ],
+          "typing": [
+            [
+              "..c..kkkkkk...y.",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdkcwcckdk.c.",
+              "..kykppppppkyk..",
+              ".ckyyyyyyyyyyk..",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmwk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ],
+            [
+              ".y...kkkkkk..c..",
+              "....kddssddk....",
+              "...kddddddddk...",
+              ".c.kdkccwckdk...",
+              "..kykppppppkyk..",
+              "..kyyyyyyyyyykc.",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkwmk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ]
+          ],
+          "working": [
+            [
+              ".w.c.kkkkkk.y.c.",
+              "..y.kddssddk..w.",
+              "...kddddddddk...",
+              ".c.kdkcwcckdk.y.",
+              "..kykppppppkyk..",
+              ".ykyyyyyyyyyykc.",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmwk.",
+              "..kk.kddddk.kk..",
+              "....ckddddky....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ],
+            [
+              ".y.w.kkkkkk.c.w.",
+              "..c.kddssddk..y.",
+              "...kddddddddk...",
+              ".y.kdkccwckdk.c.",
+              "..kykppppppkyk..",
+              ".ckyyyyyyyyyyky.",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkwmk.",
+              "..kk.kddddk.kk..",
+              "....ykddddkc....",
+              "....kddkkddk....",
+              "....kdd..ddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ]
+          ],
+          "sleep": [
+            [
+              ".............c..",
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdksssskdk...",
+              "..kakppppppkak..",
+              "..kaaaaaaaaaak..",
+              ".kaakaaadddakdk.",
+              ".kadkddssddkddk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....ksk..ksk....",
+              "....kk....kk...."
+            ],
+            [
+              "..............y.",
+              "...........c....",
+              ".....kkkkkk.....",
+              "....kddssddk....",
+              "...kddddddddk...",
+              "...kdksssskdk...",
+              "..kakppppppkak..",
+              "..kaaaaaaaaaak..",
+              ".kaakaaadddakdk.",
+              ".kadkddssddkddk.",
+              "..kk.kddddk.kk..",
+              ".....kddddk.....",
+              "....kddkkddk....",
+              "....kk....kk...."
+            ]
+          ],
+          "poke": [
+            [
+              ".w.c.kkkkkk.y.w.",
+              ".y..kddssddk..c.",
+              "...kddddddddk...",
+              ".c.kdkwwwwkdk.y.",
+              "..kykppppppkyk..",
+              ".wkyyyyyyyyyykw.",
+              ".kyykyyaaaaykmk.",
+              ".kyakydssddkmwk.",
+              "..kk.kddddk.kk..",
+              "...c.kddddk.y...",
+              "....kddkkddk....",
+              "...kdd....ddk...",
+              "...ksk....ksk...",
+              "...kk......kk..."
+            ]
+          ]
+        }
+      },
+      {
+        "id": "cyber-flathead",
+        "name": "蜘蛛机甲",
+        "px": 3,
+        "fps": 5,
+        "palette": {
+          "k": "#07060c",
+          "t": "#17122b",
+          "s": "#322952",
+          "y": "#fcee0a",
+          "m": "#ff0055",
+          "r": "#ff4d88",
+          "c": "#00f0ff",
+          "w": "#ffffff"
+        },
+        "frames": {
+          "idle": [
+            [
+              ".......c........",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmmwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..ksk..ksk..tk",
+              "k...ktk..ktk...k",
+              "....kk....kk....",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              ".......c........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmrwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..ksk..ksk..tk",
+              "k...ktk..ktk...k",
+              "....kk....kk....",
+              "................",
+              "................"
+            ]
+          ],
+          "blink": [
+            [
+              "................",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkssssssktk..",
+              ".kskttssssttksk.",
+              "ksk..kttttk..ksk",
+              "kt..ksk..ksk..tk",
+              "k...ktk..ktk...k",
+              "....kk....kk....",
+              "................",
+              "................"
+            ]
+          ],
+          "walk": [
+            [
+              ".......c........",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmmwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt.ksk....ksk.tk",
+              "k..ktk....ktk..k",
+              "...kk......kk...",
+              "................",
+              "................"
+            ],
+            [
+              "................",
+              ".......c........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmrwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              ".kt..kskksk..tk.",
+              ".k...ktkktk...k.",
+              ".....kk..kk.....",
+              "................",
+              "................"
+            ]
+          ],
+          "typing": [
+            [
+              ".......c........",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmrwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..kskccksk..tk",
+              "k...ktkccktk...k",
+              "....kkcccckk....",
+              ".....ccwwcc.....",
+              "................"
+            ],
+            [
+              "......c.c.......",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmmwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..kskccksk..tk",
+              "k...ktkwwktk...k",
+              "....kkcccckk....",
+              "....ccc..ccc....",
+              "................"
+            ]
+          ],
+          "working": [
+            [
+              "......wcw.......",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmrwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..kskccksk..tk",
+              "k...ktkwwktk...k",
+              "....kkcccckk....",
+              "...ccccccccccc..",
+              "..ccwwccccwwcc.."
+            ],
+            [
+              ".....c.w.c......",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmmwrmmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..kskccksk..tk",
+              "k...ktkccktk...k",
+              "....kkwwwwkk....",
+              "..ccccccccccccc.",
+              "...ccwwccwwccc.."
+            ]
+          ],
+          "sleep": [
+            [
+              ".............c..",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktssssssssstk.",
+              "..ktkssmmssktk..",
+              ".kskttssssttksk.",
+              "ksk..kttttk..ksk",
+              "kt..ksk..ksk..tk",
+              "k...ktk..ktk...k",
+              "....kk....kk....",
+              "................",
+              "................"
+            ],
+            [
+              "..............c.",
+              ".......k........",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktssssssssstk.",
+              "..ktkssmmssktk..",
+              ".kskttssssttksk.",
+              "ksk..kttttk..ksk",
+              "kt..ksk..ksk..tk",
+              "k...ktk..ktk...k",
+              "....kk....kk....",
+              "................",
+              "................"
+            ]
+          ],
+          "poke": [
+            [
+              "..y....w....c...",
+              "......ckc.......",
+              "....kkkkkkkk....",
+              "...ktsssssstk...",
+              "..ktyyyyyyyytk..",
+              "..ktkmwwwwmktk..",
+              ".kskttmmmmttksk.",
+              "ksk..kttttk..ksk",
+              "kt..kskccksk..tk",
+              "k...ktkwwktk...k",
+              "....kkcccckk....",
+              "..cccccccccccc..",
+              ".y..wwccccww..y."
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -83,6 +83,7 @@
     'sakura-shimmer',
     'cyber-scan',
     'aurum-gild',
+    'cyber-glitch',
   ]);
   const DEFAULT_INTERACTION_FX = 'prism-refraction';
 

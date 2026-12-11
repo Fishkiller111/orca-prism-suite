@@ -297,6 +297,8 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
       'src/themes/assets/icons/vampire.png',
       'src/themes/aurum-sovereign.json',
       'src/themes/assets/icons/aurum-sovereign.png',
+      'src/themes/cyberpunk-2077.json',
+      'src/themes/assets/icons/cyberpunk-2077.png',
       'vendor/obsidian-prism/vial-core.js',
       'launcher/io.fishkiller.orca-prism.plist',
       'assets/icon.png',
@@ -311,13 +313,14 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true, 'install.sh must copy built-in vampire.json');
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true, 'install.sh must copy built-in aurum-sovereign.json');
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'cyberpunk-2077.json')), true, 'install.sh must copy built-in cyberpunk-2077.json');
     assert.equal(
       fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'cyber-jade', 'idle-0.svg')),
       true,
       'install.sh must recursively copy built-in theme SVG assets'
     );
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
       assert.equal(
         fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)),
         true,
@@ -1771,17 +1774,18 @@ test('clicking .orca-pb-tok opens Token Generation Speed Popover with metrics, h
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('theme-resolver validates all 6 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
+test('theme-resolver validates all 7 built-in themes and resolves cyber-jade SVG assets to data URIs', () => {
   assert.equal(THEME_ID_RE.test('obsidian'), true);
   assert.equal(THEME_ID_RE.test('vampire'), true);
   assert.equal(THEME_ID_RE.test('sakura-noir'), true);
   assert.equal(THEME_ID_RE.test('aurum-sovereign'), true);
+  assert.equal(THEME_ID_RE.test('cyberpunk-2077'), true);
   assert.equal(THEME_ID_RE.test('Bad_Upper'), false);
   assert.equal(THEME_ID_RE.test('../escape'), false);
 
   const builtins = listBuiltInThemes(REPO_ROOT);
   const ids = builtins.map((t) => t.id);
-  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']);
+  assert.deepEqual(ids, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']);
 
   for (const t of builtins) {
     const v = validateThemeObject(t);
@@ -1793,10 +1797,10 @@ test('theme-resolver validates all 6 built-in themes and resolves cyber-jade SVG
   const resolved = resolveActiveTheme({ theme: 'cyber-jade' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: tmpIconsDir });
   assert.equal(resolved.theme.id, 'cyber-jade');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
-  assert.equal(resolved.catalogSummaries.length, 6);
-  assert.equal(resolved.catalogEntries.length, 6);
+  assert.equal(resolved.catalogSummaries.length, 7);
+  assert.equal(resolved.catalogEntries.length, 7);
 
-  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']) {
+  for (const tid of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']) {
     const sum = resolved.catalogSummaries.find((s) => s.id === tid);
     const ent = resolved.catalogEntries.find((e) => e.id === tid);
     assert.ok(sum?.appIconPreview?.startsWith('data:image/png;base64,'), `${tid} summary must include compact PNG appIconPreview`);
@@ -2142,11 +2146,11 @@ test('orca-mascot-adapter supports L1 pixel-rig (non-mutating paletteOverrides/h
   }
 });
 
-test('buildInjectBundle compiles valid bundles for all 6 built-in themes with invariant codeHash and clean remove script', () => {
+test('buildInjectBundle compiles valid bundles for all 7 built-in themes with invariant codeHash and clean remove script', () => {
   const hashes = new Set();
   const themeHashes = new Set();
   const codeHashes = new Set();
-  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']) {
+  for (const themeId of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']) {
     const bundle = buildInjectBundle({ theme: themeId }, { themesDir: null });
     assert.equal(bundle.theme.id, themeId);
     assert.ok(bundle.codeHash && bundle.themeHash);
@@ -2163,8 +2167,8 @@ test('buildInjectBundle compiles valid bundles for all 6 built-in themes with in
     themeHashes.add(bundle.themeHash);
     codeHashes.add(bundle.codeHash);
   }
-  assert.equal(hashes.size, 6, 'each built-in theme must yield a distinct build hash');
-  assert.equal(themeHashes.size, 6, 'each built-in theme must yield a distinct themeHash');
+  assert.equal(hashes.size, 7, 'each built-in theme must yield a distinct build hash');
+  assert.equal(themeHashes.size, 7, 'each built-in theme must yield a distinct themeHash');
   assert.equal(codeHashes.size, 1, 'codeHash must be strictly invariant across theme changes');
 
   const removeScript = buildRemoveScript();
@@ -2325,6 +2329,98 @@ test('aurum-sovereign theme mounts dual non-overlapping L2 black-gold mascots (a
     await dragFakeActor(droneEl, win, unstacked[1].x + 20, 50, tycoonX + 20, 22, 43);
     assert.equal(ctl.getDebugState().actors[1].stackedOn, 'aurum-tycoon');
     await dragFakeActor(tycoonEl, win, tycoonX + 20, 50, tycoonX - 80, 50, 44);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, null);
+  } finally {
+    ctl?.dispose?.();
+  }
+  assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
+});
+
+test('cyberpunk-2077 theme mounts dual non-overlapping L2 Night City mascots (cyber-runner + cyber-flathead) with full interaction, drag & piggyback stack', async () => {
+  const adapter = loadUmdModule('src/orca-mascot-adapter.js');
+  const resolved = resolveActiveTheme({ theme: 'cyberpunk-2077' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(resolved.theme.id, 'cyberpunk-2077');
+  assert.equal(resolved.theme.name, '赛博 2077');
+  assert.equal(resolved.theme.nameEn, 'Night City 2077');
+  assert.equal(resolved.theme.interactionFx, 'cyber-glitch');
+  assert.equal(resolved.theme.colors.accent, '#FCEE0A');
+  assert.equal(resolved.theme.colors.accent2, '#00F0FF');
+  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
+  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.deepEqual(
+    resolved.theme.mascot.species.map((s) => s.id),
+    ['cyber-runner', 'cyber-flathead']
+  );
+
+  for (const sp of resolved.theme.mascot.species) {
+    for (const st of ['idle', 'blink', 'walk', 'typing', 'working', 'sleep', 'poke']) {
+      assert.ok(Array.isArray(sp.frames[st]) && sp.frames[st].length >= 1, `${sp.id} missing state ${st}`);
+      const expectedRows = sp.frames.idle[0].length;
+      for (const frame of sp.frames[st]) {
+        assert.equal(frame.length, expectedRows, `${sp.id}.${st} frame must be ${expectedRows} rows`);
+        for (const row of frame) assert.equal(row.length, 16, `${sp.id}.${st} row must be 16 cols`);
+      }
+    }
+  }
+
+  const doc = createFakeDom();
+  const win = createFakeWin();
+  const stage = doc.createElement('div');
+  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  doc.body.appendChild(stage);
+
+  let ctl = null;
+  try {
+    ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
+    assert.ok(ctl);
+    const dbg = ctl.getDebugState();
+    assert.equal(dbg.actors.length, 2);
+    assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual cyberpunk mascots must have non-overlapping separation');
+
+    const canvases = stage.querySelectorAll('canvas.orca-custom-mascot-canvas');
+    assert.equal(canvases.length, 2);
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#fcee0a'), 'cyber-runner must paint cyber-yellow high-collar jacket');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#00f0ff'), 'cyber-runner must paint neon cyan cyber-visor');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#ff0055'), 'cyber-runner must paint neon magenta cyber-arm glint');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#ff0055'), 'cyber-flathead must paint neon magenta optic eye');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#fcee0a'), 'cyber-flathead must paint electric yellow chassis stripe');
+
+    ctl.onUserType('wake up samurai');
+    assert.equal(ctl.getDebugState().actors[0].state, 'typing');
+    assert.equal(ctl.getDebugState().actors[1].state, 'typing');
+    ctl.setState({ streaming: true });
+    assert.equal(ctl.getDebugState().actors[0].state, 'working');
+    assert.equal(ctl.getDebugState().actors[1].state, 'working');
+    ctl.setState({ streaming: false });
+    ctl.poke('cyber-flathead');
+    assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+
+    // Drag cyber-flathead onto cyber-runner's head & unstack
+    const runnerEl = stage.querySelector('[data-mascot-id="cyber-runner"]');
+    const flatheadEl = stage.querySelector('[data-mascot-id="cyber-flathead"]');
+    const init = ctl.getDebugState().actors;
+    const runnerX = init[0].x;
+    const flatheadX = init[1].x;
+
+    await dragFakeActor(flatheadEl, win, flatheadX + 20, 50, runnerX + 20, 22, 51);
+    const stacked = ctl.getDebugState().actors;
+    assert.equal(stacked[1].stackedOn, 'cyber-runner');
+    assert.equal(stacked[1].x, runnerX);
+    assert.ok(stacked[1].y <= -20 && stacked[1].y >= -45, `flathead y (${stacked[1].y}) should perch cleanly on runner`);
+    assert.equal(flatheadEl.getAttribute('data-stacked'), '1');
+    assert.equal(flatheadEl.getAttribute('data-stacked-on'), 'cyber-runner');
+
+    await dragFakeActor(flatheadEl, win, runnerX + 20, 22, runnerX - 110, 48, 52);
+    const unstacked = ctl.getDebugState().actors;
+    assert.equal(unstacked[1].stackedOn, null);
+    assert.equal(unstacked[1].y, 0);
+    assert.equal(flatheadEl.getAttribute('data-stacked'), null);
+
+    // Ensure carrier drag also detaches safely
+    await dragFakeActor(flatheadEl, win, unstacked[1].x + 20, 50, runnerX + 20, 22, 53);
+    assert.equal(ctl.getDebugState().actors[1].stackedOn, 'cyber-runner');
+    await dragFakeActor(runnerEl, win, runnerX + 20, 50, runnerX - 80, 50, 54);
     assert.equal(ctl.getDebugState().actors[1].stackedOn, null);
   } finally {
     ctl?.dispose?.();
@@ -2780,7 +2876,7 @@ test('composer pulse bar omits theme button/popover, enforces 3-way mutual exclu
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
 });
 
-test('syncExportedThemeIcons exports all 6 built-in PNGs and keeps current.png synced to active theme', async () => {
+test('syncExportedThemeIcons exports all 7 built-in PNGs and keeps current.png synced to active theme', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-icon-sync-'));
   try {
     const iconsDir = path.join(tmpDir, 'icons');
@@ -2791,9 +2887,9 @@ test('syncExportedThemeIcons exports all 6 built-in PNGs and keeps current.png s
       iconsDir,
     });
     assert.equal(res1.iconsDir, iconsDir);
-    assert.equal(res1.exportedCount, 6);
+    assert.equal(res1.exportedCount, 7);
     assert.equal(res1.activeIconPath, path.join(iconsDir, 'vampire.png'));
-    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
+    for (const id of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
       assert.equal(fs.existsSync(path.join(iconsDir, `${id}.png`)), true, `expected ${id}.png exported`);
     }
     assert.equal(
@@ -2803,17 +2899,17 @@ test('syncExportedThemeIcons exports all 6 built-in PNGs and keeps current.png s
 
     const res2 = syncExportedThemeIcons({
       catalogEntries: resolved.catalogEntries,
-      activeThemeId: 'aurum-sovereign',
+      activeThemeId: 'cyberpunk-2077',
       iconsDir,
     });
-    assert.equal(res2.activeIconPath, path.join(iconsDir, 'aurum-sovereign.png'));
+    assert.equal(res2.activeIconPath, path.join(iconsDir, 'cyberpunk-2077.png'));
     assert.equal(
-      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'aurum-sovereign.png'))),
+      fs.readFileSync(path.join(iconsDir, 'current.png')).equals(fs.readFileSync(path.join(iconsDir, 'cyberpunk-2077.png'))),
       true
     );
 
-    // Verify ember & aurum-sovereign icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
-    for (const checkId of ['ember', 'aurum-sovereign']) {
+    // Verify ember, aurum-sovereign & cyberpunk-2077 icon PNG & thumb dimensions + Windows .ico generation + macOS .icns sync
+    for (const checkId of ['ember', 'aurum-sovereign', 'cyberpunk-2077']) {
       const pngBuf = fs.readFileSync(path.join(iconsDir, `${checkId}.png`));
       const thumbBuf = fs.readFileSync(path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', `${checkId}-thumb.png`));
       assert.deepEqual(readPngDimensions(pngBuf).width, 512);
@@ -2925,10 +3021,10 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsBefore = card.querySelectorAll('button.orca-st-card');
   const iconBtnBefore = card.querySelector('button.orca-st-icon-btn');
   assert.ok(iconBtnBefore, '.orca-st-icon-btn must render');
-  assert.equal(btnsBefore.length, 6, 'must render all 6 built-in theme cards');
+  assert.equal(btnsBefore.length, 7, 'must render all 7 built-in theme cards');
   assert.deepEqual(
     btnsBefore.map((b) => b.getAttribute('data-theme-id')),
-    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']
+    ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']
   );
   for (const b of btnsBefore) {
     const img = b.querySelector('img.orca-st-icon');
@@ -2946,8 +3042,8 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   const btnsAfterSync = card.querySelectorAll('button.orca-st-card');
   const iconBtnAfterSync = card.querySelector('button.orca-st-icon-btn');
   assert.strictEqual(iconBtnBefore, iconBtnAfterSync, '.orca-st-icon-btn DOM node identity must survive sync()');
-  assert.equal(btnsAfterSync.length, 6);
-  for (let i = 0; i < 6; i += 1) {
+  assert.equal(btnsAfterSync.length, 7);
+  for (let i = 0; i < 7; i += 1) {
     assert.strictEqual(btnsBefore[i], btnsAfterSync[i], `card[${i}] DOM node identity must survive sync()`);
   }
 
@@ -3005,7 +3101,7 @@ test('Settings Appearance theme switcher (src/orca-settings-themes.js) mounts Re
   });
 
   const dbg = ctl2.getDebugState();
-  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 6, activeThemeId: 'vampire' });
+  assert.deepEqual({ ...dbg }, { mounted: true, cardCount: 7, activeThemeId: 'vampire' });
 
   // Simulate Settings closing & reopening -> clean unmount & re-attach
   appearanceSec.remove();
@@ -3060,9 +3156,10 @@ test('saveConfigPatch writes atomically and CLI theme list/set/validate work end
     });
     const listJson = JSON.parse(listOut);
     assert.equal(listJson.activeThemeId, 'vampire');
-    assert.equal(listJson.themes.length, 6);
+    assert.equal(listJson.themes.length, 7);
     assert.equal(listJson.themes.find((t) => t.id === 'vampire').active, true);
     assert.equal(listJson.themes.some((t) => t.id === 'aurum-sovereign'), true);
+    assert.equal(listJson.themes.some((t) => t.id === 'cyberpunk-2077'), true);
 
     // theme set cyber-jade --json
     const setOut = execFileSync(process.execPath, [cliBin, 'theme', 'set', 'cyber-jade', '--config', cfgPath, '--themes-dir', themesDir, '--json'], {
@@ -3392,7 +3489,7 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
   assert.equal(process.listenerCount('SIGTERM'), sigtermBefore, 'daemon.stop() must remove SIGTERM listener');
 });
 
-test('interactionFx schema: all 6 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
+test('interactionFx schema: all 7 built-in themes have distinct valid values and custom themes default/fallback safely', () => {
   const expected = {
     obsidian: 'prism-refraction',
     vampire: 'blood-moon',
@@ -3400,10 +3497,11 @@ test('interactionFx schema: all 6 built-in themes have distinct valid values and
     'sakura-noir': 'sakura-shimmer',
     'cyber-jade': 'cyber-scan',
     'aurum-sovereign': 'aurum-gild',
+    'cyberpunk-2077': 'cyber-glitch',
   };
 
   const builtIns = listBuiltInThemes(REPO_ROOT);
-  assert.equal(builtIns.length, 6);
+  assert.equal(builtIns.length, 7);
   for (const t of builtIns) {
     assert.equal(t.interactionFx, expected[t.id], `theme ${t.id} must declare interactionFx=${expected[t.id]}`);
     assert.equal(validateThemeObject(t).ok, true);
@@ -3682,6 +3780,7 @@ test('runtime applyTheme updates html[data-orca-prism-fx] live and buildRemoveSc
     ['sakura-noir', 'sakura-shimmer'],
     ['cyber-jade', 'cyber-scan'],
     ['aurum-sovereign', 'aurum-gild'],
+    ['cyberpunk-2077', 'cyber-glitch'],
     ['obsidian', 'prism-refraction'],
   ];
   for (const [themeId, fx] of expectedMap) {
@@ -3760,11 +3859,12 @@ test('launch.sh cold-boot self-bootstraps into isolated HOME and preserves confi
     assert.equal(fs.existsSync(path.join(appSupport, 'bin', 'orca-prism.mjs')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'vampire.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'aurum-sovereign.json')), true);
+    assert.equal(fs.existsSync(path.join(appSupport, 'src', 'themes', 'cyberpunk-2077.json')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'vendor', 'obsidian-prism', 'vial-core.js')), true);
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true);
     assert.equal(fs.existsSync(configPath), true);
     assert.equal(fs.readFileSync(path.join(appSupport, '.runtime-version'), 'utf8').trim(), embeddedVersion);
-    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'current']) {
+    for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'current']) {
       assert.equal(fs.existsSync(path.join(appSupport, 'icons', `${iconName}.png`)), true);
     }
     assert.equal(

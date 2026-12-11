@@ -42,6 +42,9 @@ const SCREENSHOT_FX_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_FX_CYBER_JADE || '
 const SCREENSHOT_AURUM = process.env.ORCA_PRISM_SMOKE_AURUM || '/tmp/orca-prism-smoke-aurum-sovereign.png';
 const SCREENSHOT_AURUM_STACKED = process.env.ORCA_PRISM_SMOKE_AURUM_STACKED || '/tmp/orca-prism-smoke-aurum-sovereign-stacked.png';
 const SCREENSHOT_FX_AURUM = process.env.ORCA_PRISM_SMOKE_FX_AURUM || '/tmp/orca-prism-smoke-fx-aurum-sovereign.png';
+const SCREENSHOT_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_CYBERPUNK || '/tmp/orca-prism-smoke-cyberpunk-2077.png';
+const SCREENSHOT_CYBERPUNK_STACKED = process.env.ORCA_PRISM_SMOKE_CYBERPUNK_STACKED || '/tmp/orca-prism-smoke-cyberpunk-2077-stacked.png';
+const SCREENSHOT_FX_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_FX_CYBERPUNK || '/tmp/orca-prism-smoke-fx-cyberpunk-2077.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -2239,7 +2242,7 @@ async function main() {
     assert.equal(settingsMountReport.cardMountedInSection, true, '#orca-prism-settings-themes must mount inside section[data-settings-section="appearance"]');
     assert.equal(settingsMountReport.cardChildIndex, 1, 'card must mount right after section header (index 1)');
     assert.equal(settingsMountReport.sectionChildCount, 3, 'React header + our card + React body div');
-    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign']);
+    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']);
     for (const item of settingsMountReport.items) {
       assert.equal(item.hasIcon, true, `${item.id} card must render <img class="orca-st-icon">`);
       assert.equal(item.iconComplete, true, `${item.id} card icon must finish loading`);
@@ -2258,7 +2261,7 @@ async function main() {
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
-      cardCount: 6,
+      cardCount: 7,
       activeThemeId: 'obsidian',
     });
 
@@ -2890,6 +2893,165 @@ async function main() {
       `Aurum click ripple must visibly change chat viewport pixels (got ${JSON.stringify(aurumRippleDiff)})`
     );
 
+    // Re-open Settings -> real human click on 'cyberpunk-2077' -> verify Night City palette, dual mascots, cyber-glitch FX & ripple
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await new Promise((r) => setTimeout(r, 220));
+    await performHumanHoldClickOnThemeCard('cyberpunk-2077');
+    const afterCyberpunkClickInSettings = await monitorSession.evaluate(`(() => ({
+      activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+      mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+      interactionFx: window.__orcaPrism?.state?.interactionFx || null,
+      cyberpunkCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="cyberpunk-2077"]')?.getAttribute('data-active') || null,
+      activePillText: document.querySelector('#orca-prism-settings-themes .orca-st-active-pill')?.textContent || '',
+    }))()`);
+    console.log('[smoke] After real human click on cyberpunk-2077 card:', JSON.stringify(afterCyberpunkClickInSettings));
+    assert.equal(afterCyberpunkClickInSettings.activeThemeId, 'cyberpunk-2077');
+    assert.equal(afterCyberpunkClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterCyberpunkClickInSettings.interactionFx, 'cyber-glitch');
+    assert.equal(afterCyberpunkClickInSettings.cyberpunkCardActive, '1');
+    assert.ok(afterCyberpunkClickInSettings.activePillText.includes('赛博 2077'));
+
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await new Promise((r) => setTimeout(r, 240));
+
+    const cyberpunkReport = await monitorSession.evaluate(`((voidX, voidY) => {
+      const html = document.documentElement;
+      const htmlCs = getComputedStyle(html);
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
+      const actorMetrics = canvases.map((cv) => {
+        const ctx = cv.getContext('2d');
+        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
+        let nonZero = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+        return {
+          id: cv.parentElement?.getAttribute('data-mascot-id'),
+          nonZeroAlphaPixels: nonZero,
+        };
+      });
+      const selBg = (sel) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el).backgroundColor : null;
+      };
+      const stack = document.elementsFromPoint(voidX, voidY)
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+        .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
+      return {
+        activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+        dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
+        dataOrcaFx: html.getAttribute('data-orca-prism-fx'),
+        mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+        accent: htmlCs.getPropertyValue('--op-accent').trim(),
+        accent2: htmlCs.getPropertyValue('--op-accent-2').trim(),
+        htmlBackgroundVar: htmlCs.getPropertyValue('--background').trim(),
+        htmlAppCanvasVar: htmlCs.getPropertyValue('--app-canvas').trim(),
+        webgl2Ripple: Boolean(window.__orcaPrism?.state?.webgl2Ripple),
+        turnHistoryCount: window.__orcaPrism?.state?.streamTelemetry?.turnHistory?.length || 0,
+        actorCount: actorMetrics.length,
+        actorMetrics,
+        userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface') || '',
+        opaqueInStack: stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent'),
+      };
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+    console.log('[smoke] Cyberpunk 2077 hot-swap report:', JSON.stringify(cyberpunkReport, null, 2));
+    assert.equal(cyberpunkReport.activeThemeId, 'cyberpunk-2077');
+    assert.equal(cyberpunkReport.dataOrcaTheme, 'cyberpunk-2077');
+    assert.equal(cyberpunkReport.dataOrcaFx, 'cyber-glitch');
+    assert.equal(cyberpunkReport.mascotMode, 'pixel-custom');
+    assert.equal(cyberpunkReport.accent.toUpperCase(), '#FCEE0A');
+    assert.equal(cyberpunkReport.accent2.toUpperCase(), '#00F0FF');
+    assert.equal(cyberpunkReport.htmlBackgroundVar.toUpperCase(), '#0C0A14');
+    assert.equal(cyberpunkReport.htmlAppCanvasVar.toUpperCase(), '#0C0A14');
+    assert.equal(cyberpunkReport.webgl2Ripple, true);
+    assert.equal(cyberpunkReport.turnHistoryCount, preThemeTurns);
+    assert.equal(cyberpunkReport.actorCount, 2, 'cyberpunk-2077 must render both cyber-runner and cyber-flathead');
+    assert.ok(cyberpunkReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'cyber-runner canvas must have painted pixels');
+    assert.ok(cyberpunkReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'cyber-flathead canvas must have painted pixels');
+    assert.deepEqual(cyberpunkReport.opaqueInStack, [], 'cyberpunk-2077 chat void must have zero opaque wrappers above backdrop');
+    {
+      const bgStr = String(cyberpunkReport.userBubbleBg || '');
+      const rgbMatch = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(bgStr);
+      const srgbMatch = /color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i.exec(bgStr);
+      assert.ok(rgbMatch || srgbMatch, `Expected valid RGB or srgb() for .bg-chat-user-surface, got ${bgStr}`);
+      const r = rgbMatch ? Number(rgbMatch[1]) : Number(srgbMatch[1]) * 255;
+      const g = rgbMatch ? Number(rgbMatch[2]) : Number(srgbMatch[2]) * 255;
+      const b = rgbMatch ? Number(rgbMatch[3]) : Number(srgbMatch[3]) * 255;
+      assert.ok(!(Math.round(r) === 23 && Math.round(g) === 30 && Math.round(b) === 46), 'User bubble must not stay native blue');
+      assert.ok(b > g && r < 40 && b < 55, `Under cyberpunk-2077, user bubble must use Night City smoked cyberdeck tint (B > G), got ${bgStr}`);
+    }
+    assert.ok(
+      bridgeEvents.some((e) => e.type === 'set-theme' && e.themeId === 'cyberpunk-2077'),
+      'clicking cyberpunk-2077 in Settings must emit set-theme over __orcaPrismBridge'
+    );
+
+    const cyberpunkBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const cyberpunkBeforeBuf = Buffer.from(cyberpunkBeforeShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_CYBERPUNK, cyberpunkBeforeBuf);
+    console.log(`[smoke] Saved cyberpunk-2077 theme screenshot to ${SCREENSHOT_CYBERPUNK}`);
+
+    const cyberpunkPng = decodePngRgba(cyberpunkBeforeBuf);
+    const cyberpunkTopSample = samplePngRegionRgb(cyberpunkPng, 0.62, 0.08, 0.76, 0.14);
+    const cyberpunkBottomSample = samplePngRegionRgb(cyberpunkPng, 0.22, 0.93, 0.78, 0.965);
+    console.log('[smoke] Cyberpunk 2077 PNG gradient sampling:', JSON.stringify({ top: cyberpunkTopSample, bottom: cyberpunkBottomSample }));
+    assert.ok(
+      cyberpunkBottomSample.luma > cyberpunkTopSample.luma + 5 &&
+        (cyberpunkBottomSample.b > cyberpunkTopSample.b + 8 || cyberpunkBottomSample.g > cyberpunkTopSample.g + 8),
+      `Cyberpunk bottom Night City glow must rise cleanly above dark wet-asphalt void`
+    );
+
+    const cyberpunkGlyphContrast = measurePngLocalContrast(
+      cyberpunkPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Cyberpunk WebGL2 ASCII matrix contrast in open chat void:', JSON.stringify(cyberpunkGlyphContrast));
+    assert.ok(
+      cyberpunkGlyphContrast.maxLocalStep >= 2.0 && cyberpunkGlyphContrast.contrastingEdges >= 6,
+      `Cyberpunk WebGL2 ASCII matrix must shine through chat pane (got ${JSON.stringify(cyberpunkGlyphContrast)})`
+    );
+
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: chatVoidLayout.voidX - 80,
+      y: chatVoidLayout.voidY,
+      button: 'none',
+    });
+    await sleep(25);
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await monitorSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: chatVoidLayout.voidX,
+      y: chatVoidLayout.voidY,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(90);
+    const cyberpunkWavesActive = await monitorSession.evaluate(`Boolean(window.__orcaPrism?.state?.wavesActive)`);
+    assert.equal(cyberpunkWavesActive, true, 'Cyberpunk WebGL2 wave field must excite on chat pointer click');
+    const cyberpunkAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const cyberpunkAfterPng = decodePngRgba(Buffer.from(cyberpunkAfterShot.data, 'base64'));
+    const cyberpunkRippleDiff = diffPngRegion(
+      cyberpunkPng,
+      cyberpunkAfterPng,
+      chatVoidLayout.frac.x0,
+      chatVoidLayout.frac.y0,
+      chatVoidLayout.frac.x1,
+      chatVoidLayout.frac.y1
+    );
+    console.log('[smoke] Cyberpunk chat void click ripple pixel delta:', JSON.stringify(cyberpunkRippleDiff));
+    assert.ok(
+      cyberpunkRippleDiff.changedPixels >= 20 && cyberpunkRippleDiff.maxChannelDiff >= 6,
+      `Cyberpunk click ripple must visibly change chat viewport pixels (got ${JSON.stringify(cyberpunkRippleDiff)})`
+    );
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {
@@ -3161,7 +3323,44 @@ async function main() {
       assert.ok(Math.abs(droneUnstacked.bottom - tycoonUnstacked.bottom) <= 6, 'unstacked aurum-drone must return to composer rail');
     }
 
-    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 6 themes
+    // (6) cyberpunk-2077 (L2 dual pixel-custom: cyber-runner + cyber-flathead): real drag & piggyback stack + screenshot + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('cyberpunk-2077')`);
+    await sleep(260);
+    {
+      const beforeCyber = await readMascotDomActors();
+      const runner = beforeCyber.actors.find((a) => a.id === 'cyber-runner');
+      const flathead = beforeCyber.actors.find((a) => a.id === 'cyber-flathead');
+      assert.ok(runner && flathead, 'cyberpunk-2077 must mount both cyber-runner and cyber-flathead');
+      assert.equal(runner.cursor, 'grab');
+      assert.equal(flathead.cursor, 'grab');
+
+      await performRealMouseDrag(flathead.cx, flathead.cy + 14, runner.cx, runner.cy - 12);
+      const stackedCyber = await readMascotDomActors();
+      const flatheadStacked = stackedCyber.actors.find((a) => a.id === 'cyber-flathead');
+      const runnerStacked = stackedCyber.actors.find((a) => a.id === 'cyber-runner');
+      const flatheadDbg = stackedCyber.debug?.actors?.find((a) => a.id === 'cyber-flathead');
+      console.log('[smoke] Cyberpunk 2077 real drag+stack result:', JSON.stringify({ flatheadStacked, runnerStacked, flatheadDbg }));
+      assert.equal(flatheadStacked?.stacked, '1', 'cyber-flathead must get data-stacked="1"');
+      assert.equal(flatheadStacked?.stackedOn, 'cyber-runner');
+      assert.equal(flatheadDbg?.stackedOn, 'cyber-runner');
+      assert.ok(flatheadStacked.top < runnerStacked.top - 15, `cyber-flathead must perch above cyber-runner (flathead.top=${flatheadStacked.top}, runner.top=${runnerStacked.top})`);
+      assert.ok(Math.abs(flatheadStacked.cx - runnerStacked.cx) <= 8, 'cyber-flathead must align horizontally over cyber-runner');
+
+      const cyberStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(SCREENSHOT_CYBERPUNK_STACKED, Buffer.from(cyberStackedShot.data, 'base64'));
+      console.log(`[smoke] Saved cyberpunk-2077 stacked screenshot to ${SCREENSHOT_CYBERPUNK_STACKED}`);
+
+      await performRealMouseDrag(flatheadStacked.cx, flatheadStacked.cy + 14, runnerStacked.cx - 125, runnerStacked.cy + 14);
+      const unstackedCyber = await readMascotDomActors();
+      const flatheadUnstacked = unstackedCyber.actors.find((a) => a.id === 'cyber-flathead');
+      const runnerUnstacked = unstackedCyber.actors.find((a) => a.id === 'cyber-runner');
+      const flatheadUnstackedDbg = unstackedCyber.debug?.actors?.find((a) => a.id === 'cyber-flathead');
+      assert.equal(flatheadUnstacked?.stacked, null, 'cyber-flathead must clear data-stacked after dragging off');
+      assert.equal(flatheadUnstackedDbg?.stackedOn, null);
+      assert.ok(Math.abs(flatheadUnstacked.bottom - runnerUnstacked.bottom) <= 6, 'unstacked cyber-flathead must return to composer rail');
+    }
+
+    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 7 themes
     const fxThemesSpec = [
       { id: 'obsidian', fx: 'prism-refraction', selectedAnim: 'orca-fx-prism-breathe' },
       { id: 'vampire', fx: 'blood-moon', selectedAnim: 'orca-fx-blood-heartbeat' },
@@ -3169,6 +3368,7 @@ async function main() {
       { id: 'sakura-noir', fx: 'sakura-shimmer', selectedAnim: 'orca-fx-sakura-glow' },
       { id: 'cyber-jade', fx: 'cyber-scan', selectedAnim: 'orca-fx-jade-sonar' },
       { id: 'aurum-sovereign', fx: 'aurum-gild', selectedAnim: 'orca-fx-aurum-vault' },
+      { id: 'cyberpunk-2077', fx: 'cyber-glitch', selectedAnim: 'orca-fx-cyber-glitch-lock' },
     ];
     const fxSnapshots = [];
 
@@ -3302,6 +3502,11 @@ async function main() {
           fxProbe.hoverShadow.includes('255, 84, 28') || fxProbe.hoverBg.includes('255, 84, 28'),
           `forge-ember hover FX must use blazing orange-red optics, got shadow=${fxProbe.hoverShadow}`
         );
+      } else if (spec.id === 'cyberpunk-2077') {
+        assert.ok(
+          fxProbe.hoverShadow.includes('0, 240, 255') || fxProbe.hoverBg.includes('252, 238, 10'),
+          `cyber-glitch hover FX must use high-voltage cyan/yellow optics, got shadow=${fxProbe.hoverShadow}`
+        );
       }
 
       fxSnapshots.push(fxProbe);
@@ -3319,13 +3524,17 @@ async function main() {
         const fxAurumShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
         fs.writeFileSync(SCREENSHOT_FX_AURUM, Buffer.from(fxAurumShot.data, 'base64'));
         console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_AURUM}`);
+      } else if (spec.id === 'cyberpunk-2077') {
+        const fxCyberShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_CYBERPUNK, Buffer.from(fxCyberShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_CYBERPUNK}`);
       }
     }
 
-    // Verify all 6 themes produce genuinely distinct computed shadows, backgrounds, and animations
-    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 6, 'all 6 themes must have distinct hover boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 6, 'all 6 themes must have distinct selected boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 6, 'all 6 themes must have distinct selected animationName');
+    // Verify all 7 themes produce genuinely distinct computed shadows, backgrounds, and animations
+    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 7, 'all 7 themes must have distinct hover boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 7, 'all 7 themes must have distinct selected boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 7, 'all 7 themes must have distinct selected animationName');
 
     // Verify usage pace ::after badges remain 100% intact and aria-expanded="true" alone does not glow
     const paceAndExpandedCheck = await monitorSession.evaluate(`(() => {

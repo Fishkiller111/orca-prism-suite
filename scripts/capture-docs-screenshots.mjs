@@ -931,8 +931,8 @@ async function main() {
     // Populate real streaming telemetry so pulse bar shows measured tok/s across all theme screenshots
     await simulateRealisticStreamingTurns(session);
 
-    // 1. Capture all 6 built-in themes
-    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign'];
+    // 1. Capture all 7 built-in themes
+    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077'];
     for (const themeId of themeOrder) {
       await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(themeId)})`);
       await sleep(320);
@@ -1100,7 +1100,7 @@ async function main() {
     assert.equal(fxHoverActive, '1', 'Hovered tab must show data-orca-fx-hover="1"');
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'button-fx.png'), fxTargets.clip);
 
-    console.log('[docs-shot] All 11 screenshots captured cleanly.');
+    console.log('[docs-shot] All 12 screenshots captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;
