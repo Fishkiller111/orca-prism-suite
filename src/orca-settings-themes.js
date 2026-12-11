@@ -209,7 +209,7 @@
       typeof opts.getUpdateState === 'function'
         ? opts.getUpdateState
         : function () {
-            return { status: 'idle', currentVersion: '1.2.2', hasUpdate: false, autoCheckUpdates: true };
+            return { status: 'idle', currentVersion: '1.3.0', hasUpdate: false, autoCheckUpdates: true };
           };
     var getAutoBridgeColdLaunch =
       typeof opts.getAutoBridgeColdLaunch === 'function'
@@ -552,7 +552,7 @@
       if (!updateBoxEl) return;
       var st = overrideState || safe(getUpdateState) || {};
       var status = st.status || 'idle';
-      var curVer = st.currentVersion || '1.2.2';
+      var curVer = st.currentVersion || '1.3.0';
       var hasUpdate = Boolean(st.hasUpdate && st.latestVersion);
       var busy = status === 'checking' || status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
       var installing = status === 'downloading' || status === 'verifying' || status === 'installing' || status === 'restarting';
