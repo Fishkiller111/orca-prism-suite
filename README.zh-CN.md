@@ -49,13 +49,13 @@
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
 | `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 地府灵 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
+| `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF2A85` `#141022` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：斯安威斯坦残影八角瞄准环 + 全息故障扫描切片点击特效（`sandevistan-glitch`），夜之城军用科技 45° 倒角战术 HUD 底盘（S1 赛博黄 × 电光青 × S2 霓虹品红）、气泡/文件卡 2x 高清 HUD 边角与斯安威斯坦超频光波 |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
 | `ember` | **炽焰琥珀** (`Ember Caldera`) | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` 烈焰火龙 × 熔岩火山 (`pixel-custom`) | `forge-ember` — 炽焰熔岩聚光、龙息斜掠光束与猩红橙脉冲描边 |
 | `sakura-noir` | **樱夜灵狐** (`Sakura Noir`) | `#F472B6` `#C084FC` `#FB7185` `#FDE047` | `L2` 樱狐 (`pixel-custom`) | `sakura-shimmer` — 夜樱紫棠流光微闪 |
 | `cyber-jade` | **翡翠深海** (`Cyber Jade`) | `#2DD4BF` `#38BDF8` `#34D399` `#A7F3D0` | `L3` 翡翠锦鲤 (`sprite-pack` SVG) | `cyber-scan` — 深海生物荧光声呐脉冲 |
 | `aurum-sovereign` | **黑金纪元** (`Aurum Sovereign`) | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` 曜金大亨猫 × 黑金星浮艇 (`pixel-custom`) | `aurum-gild` — 24K 香槟金聚光、金砖斜掠高光与主权金库双层倒角 |
-| `cyberpunk-2077` | **赛博 2077** (`Night City 2077`) | `#FCEE0A` `#00F0FF` `#FF0055` `#17122B` | `L2` 赛博浪客 × 蜘蛛机甲 (`pixel-custom`) | `cyber-glitch` — 电光青/赛博黄聚光、对角 RGB 故障扫光与赛博终端锁定描边 |
 
 <table>
   <tr>
@@ -96,9 +96,9 @@
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博 2077 主题" width="100%" />
+      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博朋克 2077 边缘行者典藏版主题" width="100%" />
       <br />
-      <strong>赛博 2077 (Night City 2077)</strong> — 赛博高电压黄、黑客电光青与霓虹品红辉光、赛博浪客 × 蜘蛛机甲 (<code>L2</code>)
+      <strong>赛博朋克 2077 · 边缘行者 · 典藏 APEX (Edgerunners 1 &amp; 2)</strong> — 融合《边缘行者》1 &amp; 2 赛博黄（<code>#FCEE0A</code>）、黑客电光青（<code>#00F0FF</code>）与 S2 霓虹品红（<code>#FF2A85</code>），定制军用科技 45° 倒角战术 HUD、气泡与文件卡 2x 边角装饰、4 位 L3 立绘伴侣（大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨）
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="血源诅咒典藏版主题" width="100%" />
@@ -114,10 +114,15 @@
 
 <table>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/details/bloodborne-fx.png" alt="血源诅咒典藏版专属特效：亚楠祭坛作曲框、锯肉刀血符斩击与苍白猎杀光效" width="84%" />
+    <td align="center" width="50%">
+      <img src="docs/assets/details/bloodborne-fx.png" alt="血源诅咒典藏版专属特效：亚楠祭坛作曲框、锯肉刀血符斩击与苍白猎杀光效" width="100%" />
       <br />
-      <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 锻铁与氧化古铜雅南哥特祭坛外框、6 条紧扣外框上下穿插缠绕的湿润古神触手与接缝渗血/缓滴动脉血珠、气泡与文件卡四角 2x 高清古神触手与凝血装饰、冷钢锯肉刀血符斩击（<code>blood-rune-slash</code>）、<code>paleblood-hunt</code> 交互光效与 4 位 L3 写实立绘伴侣（炽亮信使提灯 + 梦境人偶 + 地府灵 + 亚楠猎人）
+      <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 锻铁与氧化古铜雅南哥特祭坛外框、6 条紧扣外框上下穿插缠绕的湿润古神触手与接缝渗血/缓滴动脉血珠、气泡与文件卡四角 2x 高清古神触手与凝血装饰、冷钢锯肉刀血符斩击（<code>blood-rune-slash</code>）、<code>paleblood-hunt</code> 交互光效与 4 位 L3 写实立绘伴侣
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/cyberpunk-fx.png" alt="赛博朋克 2077 边缘行者典藏版专属特效：夜之城战术 HUD、斯安威斯坦故障点击特效与四位伴侣" width="100%" />
+      <br />
+      <strong>赛博朋克 2077 · 边缘行者典藏版专属特效（Edgerunners Flagship FX）</strong> — 双通道高精度夜之城战术 HUD 外框与 45° 装甲倒角（赛博黄/电光青/霓虹品红微准星）、斯安威斯坦超频光波、气泡与文件卡 2x 高清边角装饰、斯安威斯坦色差残影与全息扫描切片点击特效（<code>sandevistan-glitch</code>）与 4 位 L3 立绘伴侣（大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨）
     </td>
   </tr>
   <tr>
@@ -323,7 +328,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **8 套内置深色主题**与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
+- **8 套内置深色主题**（双典藏 APEX 旗舰领衔：**血源诅咒** × **赛博朋克 2077 · 边缘行者**）与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）

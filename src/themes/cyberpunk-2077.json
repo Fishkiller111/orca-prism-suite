@@ -1,82 +1,85 @@
 {
   "schemaVersion": 1,
   "id": "cyberpunk-2077",
-  "name": "赛博 2077",
-  "nameEn": "Night City 2077",
-  "description": "High-voltage Night City wet-asphalt cyberdeck optics with cyber-yellow, netrunner cyan & neon magenta highlights and dual Edgerunner × Spider-Bot mascots.",
+  "name": "赛博朋克 2077 · 边缘行者",
+  "nameEn": "Cyberpunk 2077 · Edgerunners",
+  "tier": "flagship",
+  "description": "Flagship APEX Night City Edgerunners 1 & 2 fused optics: deep obsidian & cyber-plum-navy surfaces, Blaze Cyber Yellow (#FCEE0A), Electric Netrunner Cyan (#00F0FF), Intense Neon Magenta (#FF2A85) & surgical Warning Crimson-Orange (#FF3B30), bespoke Militech tactical HUD composer chassis with Sandevistan Overdrive, chamfered chat bubble/card ornaments, Sandevistan Glitch Canvas 2D click VFX, and 4 L3 Edgerunners companions (David Martinez, Lucy, Weak Kingsley & Talia Yang).",
   "mode": "dark",
   "interactionFx": "cyber-glitch",
+  "clickEffect": "sandevistan-glitch",
+  "composerFrame": "nightcity-hud",
   "appIcon": "assets/icons/cyberpunk-2077.png",
   "appIconThumb": "assets/icons/cyberpunk-2077-thumb.png",
-  "previewSwatches": ["#FCEE0A", "#00F0FF", "#FF0055", "#17122B"],
+  "previewSwatches": ["#FCEE0A", "#00F0FF", "#FF2A85", "#141022"],
   "colors": {
-    "bg0": "#07060C",
-    "bg1": "#0C0A14",
-    "bg2": "#131020",
-    "bg3": "#1B162D",
-    "bg4": "#241D3B",
-    "glass": "rgba(14, 11, 24, 0.84)",
-    "glassHover": "rgba(27, 22, 45, 0.86)",
-    "sidebar": "rgba(8, 7, 15, 0.84)",
-    "panel": "rgba(16, 13, 28, 0.82)",
+    "bg0": "#07060D",
+    "bg1": "#0D0A17",
+    "bg2": "#141022",
+    "bg3": "#1D1730",
+    "bg4": "#271F40",
+    "glass": "rgba(13, 10, 23, 0.86)",
+    "glassHover": "rgba(25, 20, 44, 0.88)",
+    "sidebar": "rgba(7, 6, 13, 0.86)",
+    "panel": "rgba(16, 13, 28, 0.84)",
     "popover": "rgba(13, 10, 23, 0.96)",
-    "popoverDeep": "rgba(8, 6, 14, 0.98)",
-    "well": "rgba(6, 5, 11, 0.95)",
-    "statusBg0": "rgba(12, 10, 20, 0.94)",
-    "statusBg1": "rgba(7, 6, 12, 0.97)",
-    "hairline": "rgba(0, 240, 255, 0.16)",
-    "hairlineStrong": "rgba(252, 238, 10, 0.34)",
+    "popoverDeep": "rgba(7, 6, 13, 0.98)",
+    "well": "rgba(7, 6, 13, 0.95)",
+    "statusBg0": "rgba(13, 10, 23, 0.94)",
+    "statusBg1": "rgba(7, 6, 13, 0.97)",
+    "hairline": "rgba(0, 240, 255, 0.18)",
+    "hairlineStrong": "rgba(252, 238, 10, 0.38)",
     "text": "#F4F7FF",
     "textStrong": "#FFFFFF",
     "textMuted": "#9FAED4",
     "accent": "#FCEE0A",
     "accent2": "#00F0FF",
-    "accentGlow": "rgba(252, 238, 10, 0.48)",
-    "accentBorder": "rgba(252, 238, 10, 0.44)",
-    "accentSoft": "rgba(252, 238, 10, 0.14)",
+    "accentGlow": "rgba(252, 238, 10, 0.50)",
+    "accentBorder": "rgba(252, 238, 10, 0.48)",
+    "accentSoft": "rgba(252, 238, 10, 0.15)",
     "backdropRadial": "rgba(0, 240, 255, 0.24)",
     "rippleInk": "#00F0FF",
     "rippleWave": "#FCEE0A",
     "clickPrimary": "#00F0FF",
-    "clickSecondary": "#FF0055",
+    "clickSecondary": "#FF2A85",
     "tok0": "#FCEE0A",
     "tok1": "#00F0FF",
-    "tok2": "#FF0055",
-    "vial0": "#150B2E",
-    "vial1": "#FF0055",
+    "tok2": "#FF2A85",
+    "vial0": "#141022",
+    "vial1": "#FF2A85",
     "vial2": "#00F0FF",
     "vial3": "#FCEE0A",
-    "effort0": "#150B2E",
-    "effort1": "#FF0055",
+    "effort0": "#FF3B30",
+    "effort1": "#FF2A85",
     "effort2": "#00F0FF",
     "effort3": "#FCEE0A",
     "hudBg0": "rgba(13, 10, 23, 0.96)",
-    "hudBg1": "rgba(19, 16, 32, 0.95)",
-    "hudBg2": "rgba(7, 6, 12, 0.98)",
+    "hudBg1": "rgba(20, 16, 34, 0.95)",
+    "hudBg2": "rgba(7, 6, 13, 0.98)",
     "hudCloud0": "rgba(0, 240, 255, 0.24)",
-    "hudCloud1": "rgba(255, 0, 85, 0.20)",
+    "hudCloud1": "rgba(255, 42, 133, 0.22)",
     "hudCloud2": "rgba(252, 238, 10, 0.18)",
     "hudStar": "rgba(252, 238, 10, 1)",
     "hudStarHalo": "rgba(0, 240, 255, 1)"
   },
   "spectrum": {
-    "stops": ["#FCEE0A", "#00F0FF", "#FF0055", "#17122B"],
-    "horizon": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"],
+    "stops": ["#FCEE0A", "#00F0FF", "#FF2A85", "#FF3B30"],
+    "horizon": ["#141022", "#FF2A85", "#00F0FF", "#FCEE0A"],
     "rimStops": [
       [0, "rgba(252,238,10,.98)"],
       [0.24, "#FCEE0A"],
       [0.5, "#00F0FF"],
-      [0.76, "#FF0055"],
-      [0.92, "#FF2A6D"],
-      [1, "rgba(255,0,85,0)"]
+      [0.76, "#FF2A85"],
+      [0.92, "#FF3B30"],
+      [1, "rgba(255,42,133,0)"]
     ]
   },
   "vial": {
-    "stops": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"]
+    "stops": ["#141022", "#FF2A85", "#00F0FF", "#FCEE0A"]
   },
   "effort": {
     "useThemeColors": true,
-    "barStops": ["#150B2E", "#FF0055", "#00F0FF", "#FCEE0A"],
+    "barStops": ["#141022", "#FF2A85", "#00F0FF", "#FCEE0A"],
     "starColor": "#FCEE0A"
   },
   "chat": {
@@ -87,476 +90,228 @@
     "link": "#00F0FF",
     "linkHover": "#FCEE0A",
     "heading": "#FCEE0A",
-    "headingAccent": "rgba(0, 240, 255, 0.58)",
-    "userBg": "rgba(14, 12, 28, 0.88)",
-    "userBorder": "rgba(0, 240, 255, 0.42)",
-    "userBorderHover": "rgba(252, 238, 10, 0.64)",
-    "userTopRim": "rgba(252, 238, 10, 0.46)",
-    "userGlow": "rgba(0, 240, 255, 0.34)",
+    "headingAccent": "rgba(0, 240, 255, 0.60)",
+    "userBg": "rgba(13, 10, 23, 0.90)",
+    "userBorder": "rgba(0, 240, 255, 0.44)",
+    "userBorderHover": "rgba(252, 238, 10, 0.68)",
+    "userTopRim": "rgba(252, 238, 10, 0.48)",
+    "userGlow": "rgba(0, 240, 255, 0.36)",
     "userSpine": "#FCEE0A",
-    "cardBg": "rgba(12, 10, 24, 0.86)",
-    "cardBgHover": "rgba(22, 18, 42, 0.90)",
-    "cardBorder": "rgba(0, 240, 255, 0.30)",
-    "cardBorderHover": "rgba(252, 238, 10, 0.54)",
-    "cardTopRim": "rgba(252, 238, 10, 0.26)",
-    "codeBg": "rgba(7, 6, 14, 0.94)",
-    "codeBorder": "rgba(0, 240, 255, 0.28)",
-    "codeHeaderBg": "rgba(19, 15, 36, 0.92)",
-    "codeForeground": "#EBF4FF",
-    "inlineCodeBg": "rgba(255, 0, 85, 0.24)",
-    "inlineCodeBorder": "rgba(0, 240, 255, 0.42)",
+    "cardBg": "rgba(13, 10, 23, 0.88)",
+    "cardBgHover": "rgba(20, 16, 34, 0.92)",
+    "cardBorder": "rgba(0, 240, 255, 0.32)",
+    "cardBorderHover": "rgba(252, 238, 10, 0.58)",
+    "cardTopRim": "rgba(252, 238, 10, 0.28)",
+    "codeBg": "rgba(7, 6, 13, 0.95)",
+    "codeBorder": "rgba(0, 240, 255, 0.30)",
+    "codeHeaderBg": "rgba(20, 16, 34, 0.94)",
+    "codeForeground": "#EEF4FF",
+    "inlineCodeBg": "rgba(255, 42, 133, 0.24)",
+    "inlineCodeBorder": "rgba(0, 240, 255, 0.44)",
     "inlineCodeForeground": "#67E8F9",
     "blockquoteBg": "rgba(0, 240, 255, 0.10)",
     "blockquoteBorder": "#FCEE0A",
     "marker": "#00F0FF",
     "rail": "rgba(0, 240, 255, 0.32)",
     "railActive": "#FCEE0A",
-    "tableHeaderBg": "rgba(25, 19, 52, 0.70)",
-    "tableBorder": "rgba(0, 240, 255, 0.26)",
+    "tableHeaderBg": "rgba(25, 19, 52, 0.72)",
+    "tableBorder": "rgba(0, 240, 255, 0.28)",
     "selectionBg": "rgba(252, 238, 10, 0.28)",
     "selectionFg": "#FFFFFF",
-    "sheet": "rgba(12, 10, 22, 0.95)",
-    "focusRing": "rgba(0, 240, 255, 0.54)",
-    "textShadow": "0 1px 2px rgba(0, 0, 0, 0.76)"
+    "sheet": "rgba(13, 10, 23, 0.96)",
+    "focusRing": "rgba(0, 240, 255, 0.56)",
+    "textShadow": "0 1px 2px rgba(0, 0, 0, 0.78)"
   },
   "mascot": {
-    "mode": "pixel-custom",
-    "species": [
+    "mode": "sprite-pack",
+    "pixelated": false,
+    "actors": [
       {
-        "id": "cyber-runner",
-        "name": "赛博浪客",
-        "px": 3,
-        "fps": 5,
-        "palette": {
-          "k": "#07060c",
-          "d": "#17122b",
-          "s": "#292244",
-          "y": "#fcee0a",
-          "a": "#cfb700",
-          "c": "#00f0ff",
-          "m": "#ff0055",
-          "p": "#ffd6c8",
-          "w": "#ffffff"
-        },
-        "frames": {
-          "idle": [
-            [
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdkcccckdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmmk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ],
-            [
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdkcwcckdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmwk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ]
-          ],
-          "blink": [
-            [
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdksssskdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmmk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ]
-          ],
-          "walk": [
-            [
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdkcccckdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmmk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "...kdd....ddk...",
-              "...ksk....ksk...",
-              "...kk......kk..."
-            ],
-            [
-              "................",
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdkcwcckdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmmk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              ".....kskksk.....",
-              ".....kk..kk....."
-            ]
-          ],
-          "typing": [
-            [
-              "..c..kkkkkk...y.",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdkcwcckdk.c.",
-              "..kykppppppkyk..",
-              ".ckyyyyyyyyyyk..",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmwk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ],
-            [
-              ".y...kkkkkk..c..",
-              "....kddssddk....",
-              "...kddddddddk...",
-              ".c.kdkccwckdk...",
-              "..kykppppppkyk..",
-              "..kyyyyyyyyyykc.",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkwmk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ]
-          ],
-          "working": [
-            [
-              ".w.c.kkkkkk.y.c.",
-              "..y.kddssddk..w.",
-              "...kddddddddk...",
-              ".c.kdkcwcckdk.y.",
-              "..kykppppppkyk..",
-              ".ykyyyyyyyyyykc.",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmwk.",
-              "..kk.kddddk.kk..",
-              "....ckddddky....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ],
-            [
-              ".y.w.kkkkkk.c.w.",
-              "..c.kddssddk..y.",
-              "...kddddddddk...",
-              ".y.kdkccwckdk.c.",
-              "..kykppppppkyk..",
-              ".ckyyyyyyyyyyky.",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkwmk.",
-              "..kk.kddddk.kk..",
-              "....ykddddkc....",
-              "....kddkkddk....",
-              "....kdd..ddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ]
-          ],
-          "sleep": [
-            [
-              ".............c..",
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdksssskdk...",
-              "..kakppppppkak..",
-              "..kaaaaaaaaaak..",
-              ".kaakaaadddakdk.",
-              ".kadkddssddkddk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....ksk..ksk....",
-              "....kk....kk...."
-            ],
-            [
-              "..............y.",
-              "...........c....",
-              ".....kkkkkk.....",
-              "....kddssddk....",
-              "...kddddddddk...",
-              "...kdksssskdk...",
-              "..kakppppppkak..",
-              "..kaaaaaaaaaak..",
-              ".kaakaaadddakdk.",
-              ".kadkddssddkddk.",
-              "..kk.kddddk.kk..",
-              ".....kddddk.....",
-              "....kddkkddk....",
-              "....kk....kk...."
-            ]
-          ],
-          "poke": [
-            [
-              ".w.c.kkkkkk.y.w.",
-              ".y..kddssddk..c.",
-              "...kddddddddk...",
-              ".c.kdkwwwwkdk.y.",
-              "..kykppppppkyk..",
-              ".wkyyyyyyyyyykw.",
-              ".kyykyyaaaaykmk.",
-              ".kyakydssddkmwk.",
-              "..kk.kddddk.kk..",
-              "...c.kddddk.y...",
-              "....kddkkddk....",
-              "...kdd....ddk...",
-              "...ksk....ksk...",
-              "...kk......kk..."
-            ]
-          ]
+        "id": "david-martinez",
+        "name": "大卫",
+        "nameEn": "David Martinez",
+        "pixelated": false,
+        "width": 22,
+        "height": 64,
+        "anchorFrac": 0.14,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/cyberpunk-2077/david-idle.png"],
+            "fps": 2,
+            "width": 22,
+            "height": 64,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/cyberpunk-2077/david-idle.png"],
+            "fps": 3,
+            "width": 22,
+            "height": 64,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/cyberpunk-2077/david-working.png"],
+            "fps": 3,
+            "width": 22,
+            "height": 64,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/cyberpunk-2077/david-working.png"],
+            "fps": 3,
+            "width": 22,
+            "height": 64,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/cyberpunk-2077/david-working.png"],
+            "fps": 3,
+            "width": 22,
+            "height": 64,
+            "pixelated": false
+          }
         }
       },
       {
-        "id": "cyber-flathead",
-        "name": "蜘蛛机甲",
-        "px": 3,
-        "fps": 5,
-        "palette": {
-          "k": "#07060c",
-          "t": "#17122b",
-          "s": "#322952",
-          "y": "#fcee0a",
-          "m": "#ff0055",
-          "r": "#ff4d88",
-          "c": "#00f0ff",
-          "w": "#ffffff"
-        },
-        "frames": {
-          "idle": [
-            [
-              ".......c........",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmmwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..ksk..ksk..tk",
-              "k...ktk..ktk...k",
-              "....kk....kk....",
-              "................",
-              "................"
-            ],
-            [
-              "................",
-              ".......c........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmrwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..ksk..ksk..tk",
-              "k...ktk..ktk...k",
-              "....kk....kk....",
-              "................",
-              "................"
-            ]
-          ],
-          "blink": [
-            [
-              "................",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkssssssktk..",
-              ".kskttssssttksk.",
-              "ksk..kttttk..ksk",
-              "kt..ksk..ksk..tk",
-              "k...ktk..ktk...k",
-              "....kk....kk....",
-              "................",
-              "................"
-            ]
-          ],
-          "walk": [
-            [
-              ".......c........",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmmwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt.ksk....ksk.tk",
-              "k..ktk....ktk..k",
-              "...kk......kk...",
-              "................",
-              "................"
-            ],
-            [
-              "................",
-              ".......c........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmrwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              ".kt..kskksk..tk.",
-              ".k...ktkktk...k.",
-              ".....kk..kk.....",
-              "................",
-              "................"
-            ]
-          ],
-          "typing": [
-            [
-              ".......c........",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmrwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..kskccksk..tk",
-              "k...ktkccktk...k",
-              "....kkcccckk....",
-              ".....ccwwcc.....",
-              "................"
-            ],
-            [
-              "......c.c.......",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmmwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..kskccksk..tk",
-              "k...ktkwwktk...k",
-              "....kkcccckk....",
-              "....ccc..ccc....",
-              "................"
-            ]
-          ],
-          "working": [
-            [
-              "......wcw.......",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmrwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..kskccksk..tk",
-              "k...ktkwwktk...k",
-              "....kkcccckk....",
-              "...ccccccccccc..",
-              "..ccwwccccwwcc.."
-            ],
-            [
-              ".....c.w.c......",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmmwrmmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..kskccksk..tk",
-              "k...ktkccktk...k",
-              "....kkwwwwkk....",
-              "..ccccccccccccc.",
-              "...ccwwccwwccc.."
-            ]
-          ],
-          "sleep": [
-            [
-              ".............c..",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktssssssssstk.",
-              "..ktkssmmssktk..",
-              ".kskttssssttksk.",
-              "ksk..kttttk..ksk",
-              "kt..ksk..ksk..tk",
-              "k...ktk..ktk...k",
-              "....kk....kk....",
-              "................",
-              "................"
-            ],
-            [
-              "..............c.",
-              ".......k........",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktssssssssstk.",
-              "..ktkssmmssktk..",
-              ".kskttssssttksk.",
-              "ksk..kttttk..ksk",
-              "kt..ksk..ksk..tk",
-              "k...ktk..ktk...k",
-              "....kk....kk....",
-              "................",
-              "................"
-            ]
-          ],
-          "poke": [
-            [
-              "..y....w....c...",
-              "......ckc.......",
-              "....kkkkkkkk....",
-              "...ktsssssstk...",
-              "..ktyyyyyyyytk..",
-              "..ktkmwwwwmktk..",
-              ".kskttmmmmttksk.",
-              "ksk..kttttk..ksk",
-              "kt..kskccksk..tk",
-              "k...ktkwwktk...k",
-              "....kkcccckk....",
-              "..cccccccccccc..",
-              ".y..wwccccww..y."
-            ]
-          ]
+        "id": "lucy-kushinada",
+        "name": "露西",
+        "nameEn": "Lucy",
+        "pixelated": false,
+        "width": 23,
+        "height": 64,
+        "anchorFrac": 0.30,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/cyberpunk-2077/lucy-idle.png"],
+            "fps": 2,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/cyberpunk-2077/lucy-idle.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/cyberpunk-2077/lucy-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/cyberpunk-2077/lucy-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/cyberpunk-2077/lucy-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "weak-kingsley",
+        "name": "微克·金斯利",
+        "nameEn": "Weak Kingsley",
+        "pixelated": false,
+        "width": 25,
+        "height": 66,
+        "anchorFrac": 0.68,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/cyberpunk-2077/weak-idle.png"],
+            "fps": 2,
+            "width": 25,
+            "height": 66,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/cyberpunk-2077/weak-idle.png"],
+            "fps": 3,
+            "width": 25,
+            "height": 66,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/cyberpunk-2077/weak-working.png"],
+            "fps": 3,
+            "width": 25,
+            "height": 66,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/cyberpunk-2077/weak-working.png"],
+            "fps": 3,
+            "width": 25,
+            "height": 66,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/cyberpunk-2077/weak-working.png"],
+            "fps": 3,
+            "width": 25,
+            "height": 66,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "talia-yang",
+        "name": "塔莉娅·杨",
+        "nameEn": "Talia Yang",
+        "pixelated": false,
+        "width": 23,
+        "height": 64,
+        "anchorFrac": 0.85,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/cyberpunk-2077/talia-idle.png"],
+            "fps": 2,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/cyberpunk-2077/talia-idle.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/cyberpunk-2077/talia-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/cyberpunk-2077/talia-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/cyberpunk-2077/talia-working.png"],
+            "fps": 3,
+            "width": 23,
+            "height": 64,
+            "pixelated": false
+          }
         }
       }
     ]

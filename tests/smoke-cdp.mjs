@@ -2509,6 +2509,8 @@ async function main() {
     assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']);
     assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.tier, 'flagship');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.flagshipBadge, '典藏');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'cyberpunk-2077')?.tier, 'flagship');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'cyberpunk-2077')?.flagshipBadge, '典藏');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.tier, 'standard');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.flagshipBadge, null);
     for (const item of settingsMountReport.items) {
@@ -3241,7 +3243,7 @@ async function main() {
       `Aurum click ripple must visibly change chat viewport pixels (got ${JSON.stringify(aurumRippleDiff)})`
     );
 
-    // Re-open Settings -> real human click on 'cyberpunk-2077' -> verify Night City palette, dual mascots, cyber-glitch FX & ripple
+    // Re-open Settings -> real human click on 'cyberpunk-2077' (Flagship APEX) -> verify Night City Tactical HUD, 4 L3 Edgerunners mascots, cyber-glitch FX & Sandevistan click VFX
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
     await new Promise((r) => setTimeout(r, 220));
     await performHumanHoldClickOnThemeCard('cyberpunk-2077');
@@ -3249,32 +3251,78 @@ async function main() {
       activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
       mascotMode: window.__orcaPrism?.state?.mascotMode || null,
       interactionFx: window.__orcaPrism?.state?.interactionFx || null,
+      clickEffect: window.__orcaPrism?.state?.clickEffect || null,
+      composerFrame: window.__orcaPrism?.state?.composerFrame || null,
       cyberpunkCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="cyberpunk-2077"]')?.getAttribute('data-active') || null,
       activePillText: document.querySelector('#orca-prism-settings-themes .orca-st-active-pill')?.textContent || '',
     }))()`);
     console.log('[smoke] After real human click on cyberpunk-2077 card:', JSON.stringify(afterCyberpunkClickInSettings));
     assert.equal(afterCyberpunkClickInSettings.activeThemeId, 'cyberpunk-2077');
-    assert.equal(afterCyberpunkClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterCyberpunkClickInSettings.mascotMode, 'sprite-pack');
     assert.equal(afterCyberpunkClickInSettings.interactionFx, 'cyber-glitch');
+    assert.equal(afterCyberpunkClickInSettings.clickEffect, 'sandevistan-glitch');
+    assert.equal(afterCyberpunkClickInSettings.composerFrame, 'nightcity-hud');
     assert.equal(afterCyberpunkClickInSettings.cyberpunkCardActive, '1');
-    assert.ok(afterCyberpunkClickInSettings.activePillText.includes('赛博 2077'));
+    assert.ok(afterCyberpunkClickInSettings.activePillText.includes('赛博朋克 2077'));
 
     await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
-    await new Promise((r) => setTimeout(r, 240));
+    await new Promise((r) => setTimeout(r, 260));
 
     const cyberpunkReport = await monitorSession.evaluate(`((voidX, voidY) => {
       const html = document.documentElement;
       const htmlCs = getComputedStyle(html);
+      const comp = document.querySelector('.native-chat-composer-card');
+      const compRect = comp?.getBoundingClientRect();
+      const hud = document.getElementById('orca-prism-cyberpunk-hud');
+      const hudRect = hud?.getBoundingClientRect();
+      const hudCanvas = hud?.querySelector('canvas.orca-cp-hud-canvas');
+      let hudNonZero = 0;
+      let hudBorderNonZero = 0;
+      let hudCenterInteriorPixels = 0;
+      if (hudCanvas) {
+        const ctx = hudCanvas.getContext('2d');
+        const w = hudCanvas.width;
+        const h = hudCanvas.height;
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const margin = Math.floor(17 * dpr);
+        const fx = compRect && hudRect ? Math.round((compRect.left - hudRect.left) * dpr) : Math.round(48 * dpr);
+        const fy = compRect && hudRect ? Math.round((compRect.top - hudRect.top) * dpr) : Math.round(30 * dpr);
+        const fw = compRect ? Math.round(compRect.width * dpr) : 0;
+        const fh = compRect ? Math.round(compRect.height * dpr) : 0;
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const a = data[(y * w + x) * 4 + 3];
+            if (a > 6) {
+              hudNonZero += 1;
+              if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
+                hudBorderNonZero += 1;
+              }
+              if (
+                fw > 0 && fh > 36 * dpr &&
+                x >= fx + 18 * dpr && x <= fx + fw - 18 * dpr &&
+                y >= fy + 14 * dpr && y <= fy + fh - 14 * dpr
+              ) {
+                hudCenterInteriorPixels += 1;
+              }
+            }
+          }
+        }
+      }
       const stage = document.querySelector('.orca-prism-custom-mascot-stage');
-      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
-      const actorMetrics = canvases.map((cv) => {
-        const ctx = cv.getContext('2d');
-        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
-        let nonZero = 0;
-        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+      const sprites = Array.from(stage?.querySelectorAll('img.orca-custom-mascot-sprite') || []);
+      const actorMetrics = sprites.map((img) => {
+        const cs = getComputedStyle(img);
+        const actor = img.parentElement;
+        const ar = actor?.getBoundingClientRect();
         return {
-          id: cv.parentElement?.getAttribute('data-mascot-id'),
-          nonZeroAlphaPixels: nonZero,
+          id: actor?.getAttribute('data-mascot-id'),
+          complete: Boolean(img.complete),
+          naturalWidth: img.naturalWidth || 0,
+          naturalHeight: img.naturalHeight || 0,
+          draggable: img.getAttribute('draggable'),
+          imageRendering: cs.imageRendering,
+          cx: ar ? Math.round(ar.left + ar.width * 0.5) : 0,
         };
       });
       const selBg = (sel) => {
@@ -3282,12 +3330,15 @@ async function main() {
         return el ? getComputedStyle(el).backgroundColor : null;
       };
       const stack = document.elementsFromPoint(voidX, voidY)
-        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples'))
+        .filter((el) => el !== document.documentElement && el !== document.body && el.id !== 'orca-prism-backdrop' && el.id !== 'orca-prism-click-ripples' && !el.closest('#orca-prism-click-ripples') && el.id !== 'orca-prism-cyberpunk-hud' && !el.closest('#orca-prism-cyberpunk-hud'))
         .map((el) => ({ tag: el.tagName.toLowerCase(), bgColor: getComputedStyle(el).backgroundColor }));
       return {
         activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
         dataOrcaTheme: html.getAttribute('data-orca-prism-theme'),
         dataOrcaFx: html.getAttribute('data-orca-prism-fx'),
+        dataClickFx: html.getAttribute('data-orca-prism-click-fx'),
+        dataFrame: html.getAttribute('data-orca-prism-frame'),
+        dataComposerFrame: html.getAttribute('data-orca-prism-composer-frame'),
         mascotMode: window.__orcaPrism?.state?.mascotMode || null,
         accent: htmlCs.getPropertyValue('--op-accent').trim(),
         accent2: htmlCs.getPropertyValue('--op-accent-2').trim(),
@@ -3299,22 +3350,78 @@ async function main() {
         actorMetrics,
         userBubbleBg: selBg('[data-native-chat-root] .bg-chat-user-surface') || '',
         opaqueInStack: stack.filter((s) => s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent'),
+        composerPrismAttr: comp?.getAttribute('data-ag-cs-prism-box') || null,
+        composerRimCanvasCount: comp ? comp.querySelectorAll('.ag-cs-prism-rim-cv').length : -1,
+        hudMounted: Boolean(hud),
+        hudVisible: hud?.getAttribute('data-visible'),
+        hudState: hud?.getAttribute('data-hud-state'),
+        hudNonZeroPixels: hudNonZero,
+        hudBorderNonZeroPixels: hudBorderNonZero,
+        hudCenterInteriorPixels,
+        hudDebug: window.__orcaPrism?.state?.cyberpunkHud || null,
+        hudGlobal: window.__orcaCyberpunkHud?.getState?.() || null,
+        clickFxMounted: Boolean(document.getElementById('orca-prism-cyberpunk-click-canvas')),
+        clickFxGlobal: window.__orcaCyberpunkClickFx?.getState?.() || null,
+        cpOrnVars: {
+          bubbleTl: htmlCs.getPropertyValue('--orca-cp-bubble-orn-tl').trim(),
+          bubbleBr: htmlCs.getPropertyValue('--orca-cp-bubble-orn-br').trim(),
+          cardTl: htmlCs.getPropertyValue('--orca-cp-card-orn-tl').trim(),
+          cardBr: htmlCs.getPropertyValue('--orca-cp-card-orn-br').trim(),
+        },
+        compRect: compRect ? { left: Math.round(compRect.left), top: Math.round(compRect.top), width: Math.round(compRect.width), height: Math.round(compRect.height) } : null,
       };
     })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
-    console.log('[smoke] Cyberpunk 2077 hot-swap report:', JSON.stringify(cyberpunkReport, null, 2));
+    console.log('[smoke] Cyberpunk 2077 Edgerunners Flagship report:', JSON.stringify(cyberpunkReport, null, 2));
     assert.equal(cyberpunkReport.activeThemeId, 'cyberpunk-2077');
     assert.equal(cyberpunkReport.dataOrcaTheme, 'cyberpunk-2077');
     assert.equal(cyberpunkReport.dataOrcaFx, 'cyber-glitch');
-    assert.equal(cyberpunkReport.mascotMode, 'pixel-custom');
+    assert.equal(cyberpunkReport.dataClickFx, 'sandevistan-glitch');
+    assert.equal(cyberpunkReport.dataFrame, 'nightcity-hud');
+    assert.equal(cyberpunkReport.dataComposerFrame, 'nightcity-hud');
+    assert.equal(cyberpunkReport.mascotMode, 'sprite-pack');
     assert.equal(cyberpunkReport.accent.toUpperCase(), '#FCEE0A');
     assert.equal(cyberpunkReport.accent2.toUpperCase(), '#00F0FF');
-    assert.equal(cyberpunkReport.htmlBackgroundVar.toUpperCase(), '#0C0A14');
-    assert.equal(cyberpunkReport.htmlAppCanvasVar.toUpperCase(), '#0C0A14');
+    assert.equal(cyberpunkReport.htmlBackgroundVar.toUpperCase(), '#0D0A17');
+    assert.equal(cyberpunkReport.htmlAppCanvasVar.toUpperCase(), '#0D0A17');
     assert.equal(cyberpunkReport.webgl2Ripple, true);
     assert.equal(cyberpunkReport.turnHistoryCount, preThemeTurns);
-    assert.equal(cyberpunkReport.actorCount, 2, 'cyberpunk-2077 must render both cyber-runner and cyber-flathead');
-    assert.ok(cyberpunkReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'cyber-runner canvas must have painted pixels');
-    assert.ok(cyberpunkReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'cyber-flathead canvas must have painted pixels');
+    assert.equal(cyberpunkReport.actorCount, 4, 'cyberpunk-2077 must render all 4 L3 Edgerunners companions');
+    assert.deepEqual(
+      cyberpunkReport.actorMetrics.map((m) => m.id),
+      ['david-martinez', 'lucy-kushinada', 'weak-kingsley', 'talia-yang']
+    );
+    for (const m of cyberpunkReport.actorMetrics) {
+      assert.equal(m.complete, true, `${m.id} must finish loading`);
+      assert.ok(m.naturalWidth > 0 && m.naturalHeight > 0, `${m.id} PNG sprite must load cleanly`);
+      assert.equal(m.imageRendering, 'auto', `${m.id} sprite must use image-rendering: auto`);
+      assert.equal(m.draggable, 'false');
+    }
+    const cpCxs = [...cyberpunkReport.actorMetrics].map((m) => m.cx).sort((a, b) => a - b);
+    for (let i = 0; i < cpCxs.length - 1; i += 1) {
+      assert.ok(cpCxs[i + 1] - cpCxs[i] >= 60, `4 Edgerunners mascots must not overlap: ${JSON.stringify(cpCxs)}`);
+    }
+    const cpCompCenterX = cyberpunkReport.compRect.left + cyberpunkReport.compRect.width * 0.5;
+    const cpById = Object.fromEntries(cyberpunkReport.actorMetrics.map((m) => [m.id, m]));
+    assert.ok(cpById['david-martinez'].cx < cpCompCenterX - 60 && cpById['lucy-kushinada'].cx < cpCompCenterX - 60, 'left pair must avoid center HUD notch');
+    assert.ok(cpById['weak-kingsley'].cx > cpCompCenterX + 60 && cpById['talia-yang'].cx > cpCompCenterX + 60, 'right pair must avoid center HUD notch');
+    assert.equal(cyberpunkReport.composerPrismAttr, null, 'nightcity-hud must suppress generic prism rim attribute on composer');
+    assert.equal(cyberpunkReport.composerRimCanvasCount, 0, 'nightcity-hud must suppress generic prism rim canvas on composer');
+    assert.equal(cyberpunkReport.hudMounted, true);
+    assert.equal(cyberpunkReport.hudVisible, '1');
+    assert.equal(cyberpunkReport.hudDebug?.bracketCount, 4);
+    assert.equal(cyberpunkReport.hudDebug?.hudMode, 'nightcity-hud');
+    assert.equal(cyberpunkReport.hudDebug?.chatOrnamentsReady, true);
+    assert.equal(cyberpunkReport.hudGlobal?.chatOrnamentsReady, true);
+    assert.ok(cyberpunkReport.hudNonZeroPixels > 120, 'Night City HUD canvas must paint chamfered corner brackets');
+    assert.equal(cyberpunkReport.hudBorderNonZeroPixels, 0, 'Night City HUD canvas must have ZERO painted pixels in outer 17px border');
+    assert.equal(cyberpunkReport.hudCenterInteriorPixels, 0, 'Night City HUD canvas must keep center typing interior clear');
+    assert.equal(cyberpunkReport.clickFxMounted, true);
+    assert.equal(cyberpunkReport.clickFxGlobal?.mounted, true);
+    assert.equal(cyberpunkReport.clickFxGlobal?.renderMode, 'canvas-physics');
+    assert.equal(cyberpunkReport.clickFxGlobal?.active, false, 'idle Sandevistan click FX must have active === false (0 idle CPU)');
+    for (const [k, v] of Object.entries(cyberpunkReport.cpOrnVars)) {
+      assert.ok(v.includes('data:image/png;base64,') && v.length > 300, `Cyberpunk chat ornament ${k} must contain real 2x PNG data URI`);
+    }
     assert.deepEqual(cyberpunkReport.opaqueInStack, [], 'cyberpunk-2077 chat void must have zero opaque wrappers above backdrop');
     {
       const bgStr = String(cyberpunkReport.userBubbleBg || '');
@@ -3334,6 +3441,7 @@ async function main() {
 
     const cyberpunkChatStyles = await monitorSession.evaluate(`(() => {
       const htmlCs = getComputedStyle(document.documentElement);
+      const userBubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
       const card = document.querySelector('.group\\\\/chat-card');
       const codeBlk = document.querySelector('[data-native-chat-code-block]');
       const mdH3 = document.querySelector('.native-chat-markdown h3');
@@ -3343,9 +3451,16 @@ async function main() {
       return {
         boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
         linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        userBubbleOverflow: userBubble ? getComputedStyle(userBubble).overflow : '',
+        userBubbleBeforeBg: userBubble ? getComputedStyle(userBubble, '::before').backgroundImage : '',
+        userBubbleAfterBg: userBubble ? getComputedStyle(userBubble, '::after').backgroundImage : '',
         cardBg: card ? getComputedStyle(card).backgroundColor : '',
         cardBorder: card ? getComputedStyle(card).borderColor : '',
+        cardOverflow: card ? getComputedStyle(card).overflow : '',
+        cardBeforeBg: card ? getComputedStyle(card, '::before').backgroundImage : '',
+        cardAfterBg: card ? getComputedStyle(card, '::after').backgroundImage : '',
         codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
+        codePreOverflowX: codeBlk?.querySelector('pre') ? getComputedStyle(codeBlk.querySelector('pre')).overflowX : '',
         h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
         strongColor: mdStrong ? getComputedStyle(mdStrong).color : '',
         inlineCodeBg: mdCode ? getComputedStyle(mdCode).backgroundColor : '',
@@ -3355,6 +3470,12 @@ async function main() {
     console.log('[smoke] Cyberpunk chat transcript styling:', JSON.stringify(cyberpunkChatStyles));
     assert.equal(cyberpunkChatStyles.boldVar.toUpperCase(), '#38F6FF');
     assert.equal(cyberpunkChatStyles.linkVar.toUpperCase(), '#00F0FF');
+    assert.equal(cyberpunkChatStyles.userBubbleOverflow, 'visible', 'cyberpunk-2077 user bubble must set overflow: visible');
+    assert.ok(cyberpunkChatStyles.userBubbleBeforeBg.includes('data:image/png;base64,'));
+    assert.ok(cyberpunkChatStyles.userBubbleAfterBg.includes('data:image/png;base64,'));
+    assert.equal(cyberpunkChatStyles.cardOverflow, 'visible', 'cyberpunk-2077 .group/chat-card must set overflow: visible');
+    assert.ok(cyberpunkChatStyles.cardBeforeBg.includes('data:image/png;base64,'));
+    assert.ok(cyberpunkChatStyles.cardAfterBg.includes('data:image/png;base64,'));
     assert.notEqual(cyberpunkChatStyles.cardBg, 'rgba(0, 0, 0, 0)');
     assert.notEqual(cyberpunkChatStyles.h3Color, obsidianChatStyles.h3Color, 'cyberpunk h3 must differ from obsidian h3');
     assert.notEqual(cyberpunkChatStyles.strongColor, obsidianChatStyles.strongColor, 'cyberpunk strong must differ from obsidian strong');
@@ -3410,9 +3531,14 @@ async function main() {
       button: 'left',
       clickCount: 1,
     });
-    await sleep(90);
-    const cyberpunkWavesActive = await monitorSession.evaluate(`Boolean(window.__orcaPrism?.state?.wavesActive)`);
-    assert.equal(cyberpunkWavesActive, true, 'Cyberpunk WebGL2 wave field must excite on chat pointer click');
+    await sleep(75);
+    const cyberpunkBurstState = await monitorSession.evaluate(`(() => ({
+      wavesActive: Boolean(window.__orcaPrism?.state?.wavesActive),
+      clickFx: window.__orcaCyberpunkClickFx?.getState?.() || null,
+    }))()`);
+    assert.equal(cyberpunkBurstState.wavesActive, true, 'Cyberpunk WebGL2 wave field must excite on chat pointer click');
+    assert.equal(cyberpunkBurstState.clickFx?.active, true, 'Sandevistan click VFX must activate on click');
+    assert.ok((cyberpunkBurstState.clickFx?.lastBurstParticles || 0) >= 24);
     const cyberpunkAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     const cyberpunkAfterPng = decodePngRgba(Buffer.from(cyberpunkAfterShot.data, 'base64'));
     const cyberpunkRippleDiff = diffPngRegion(
@@ -3423,11 +3549,15 @@ async function main() {
       chatVoidLayout.frac.x1,
       chatVoidLayout.frac.y1
     );
-    console.log('[smoke] Cyberpunk chat void click ripple pixel delta:', JSON.stringify(cyberpunkRippleDiff));
+    console.log('[smoke] Cyberpunk Sandevistan click VFX pixel delta:', JSON.stringify(cyberpunkRippleDiff));
     assert.ok(
       cyberpunkRippleDiff.changedPixels >= 20 && cyberpunkRippleDiff.maxChannelDiff >= 6,
-      `Cyberpunk click ripple must visibly change chat viewport pixels (got ${JSON.stringify(cyberpunkRippleDiff)})`
+      `Cyberpunk Sandevistan click VFX must visibly change chat viewport pixels (got ${JSON.stringify(cyberpunkRippleDiff)})`
     );
+    await sleep(720);
+    const cpIdleAfter = await monitorSession.evaluate(`window.__orcaCyberpunkClickFx?.getState?.() || null`);
+    assert.equal(cpIdleAfter?.active, false, 'Sandevistan click VFX must return to 0 idle CPU once burst finishes');
+    assert.equal(cpIdleAfter?.activeBurstCount, 0);
 
     // Re-open Settings -> real human click on 'bloodborne' (Flagship APEX) -> verify Yharnam Gothic Altar, rim suppression, blood-rune-slash click VFX, dual mascots & Paleblood mist
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
@@ -4121,41 +4251,61 @@ async function main() {
       assert.ok(Math.abs(droneUnstacked.bottom - tycoonUnstacked.bottom) <= 6, 'unstacked aurum-drone must return to composer rail');
     }
 
-    // (6) cyberpunk-2077 (L2 dual pixel-custom: cyber-runner + cyber-flathead): real drag & piggyback stack + screenshot + unstack
+    // (6) cyberpunk-2077 (4-actor L3 sprite-pack: david-martinez, lucy-kushinada, weak-kingsley, talia-yang): real drag & 4-actor piggyback stack + screenshot + unstack
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('cyberpunk-2077')`);
     await sleep(260);
     {
       const beforeCyber = await readMascotDomActors();
-      const runner = beforeCyber.actors.find((a) => a.id === 'cyber-runner');
-      const flathead = beforeCyber.actors.find((a) => a.id === 'cyber-flathead');
-      assert.ok(runner && flathead, 'cyberpunk-2077 must mount both cyber-runner and cyber-flathead');
-      assert.equal(runner.cursor, 'grab');
-      assert.equal(flathead.cursor, 'grab');
+      const david = beforeCyber.actors.find((a) => a.id === 'david-martinez');
+      const lucy = beforeCyber.actors.find((a) => a.id === 'lucy-kushinada');
+      const weak = beforeCyber.actors.find((a) => a.id === 'weak-kingsley');
+      const talia = beforeCyber.actors.find((a) => a.id === 'talia-yang');
+      assert.ok(david && lucy && weak && talia, 'cyberpunk-2077 must mount all 4 L3 Edgerunners companions');
+      for (const a of [david, lucy, weak, talia]) {
+        assert.equal(a.mode, 'sprite-pack');
+        assert.equal(a.imgDraggable, 'false');
+        assert.equal(a.cursor, 'grab');
+      }
 
-      await performRealMouseDrag(flathead.cx, flathead.cy + 14, runner.cx, runner.cy - 12);
+      await performRealMouseDrag(lucy.cx, lucy.cy + 14, david.cx, david.cy - 12);
+      const afterPair1 = await readMascotDomActors();
+      const lucyOnDavid = afterPair1.actors.find((a) => a.id === 'lucy-kushinada');
+      const davidBase = afterPair1.actors.find((a) => a.id === 'david-martinez');
+      assert.equal(lucyOnDavid?.stacked, '1');
+      assert.equal(lucyOnDavid?.stackedOn, 'david-martinez');
+      assert.ok(lucyOnDavid.top < davidBase.top - 15);
+
+      await performRealMouseDrag(weak.cx, weak.cy + 14, lucyOnDavid.cx, lucyOnDavid.cy - 10);
+      const after3 = await readMascotDomActors();
+      const weakOnLucy = after3.actors.find((a) => a.id === 'weak-kingsley');
+      assert.equal(weakOnLucy?.stackedOn, 'lucy-kushinada');
+
+      await performRealMouseDrag(talia.cx, talia.cy + 14, weakOnLucy.cx, weakOnLucy.cy - 10);
       const stackedCyber = await readMascotDomActors();
-      const flatheadStacked = stackedCyber.actors.find((a) => a.id === 'cyber-flathead');
-      const runnerStacked = stackedCyber.actors.find((a) => a.id === 'cyber-runner');
-      const flatheadDbg = stackedCyber.debug?.actors?.find((a) => a.id === 'cyber-flathead');
-      console.log('[smoke] Cyberpunk 2077 real drag+stack result:', JSON.stringify({ flatheadStacked, runnerStacked, flatheadDbg }));
-      assert.equal(flatheadStacked?.stacked, '1', 'cyber-flathead must get data-stacked="1"');
-      assert.equal(flatheadStacked?.stackedOn, 'cyber-runner');
-      assert.equal(flatheadDbg?.stackedOn, 'cyber-runner');
-      assert.ok(flatheadStacked.top < runnerStacked.top - 15, `cyber-flathead must perch above cyber-runner (flathead.top=${flatheadStacked.top}, runner.top=${runnerStacked.top})`);
-      assert.ok(Math.abs(flatheadStacked.cx - runnerStacked.cx) <= 8, 'cyber-flathead must align horizontally over cyber-runner');
+      const davidStacked = stackedCyber.actors.find((a) => a.id === 'david-martinez');
+      const lucyStacked = stackedCyber.actors.find((a) => a.id === 'lucy-kushinada');
+      const weakStacked = stackedCyber.actors.find((a) => a.id === 'weak-kingsley');
+      const taliaStacked = stackedCyber.actors.find((a) => a.id === 'talia-yang');
+      console.log('[smoke] Cyberpunk 2077 4-actor stack result:', JSON.stringify({ davidStacked, lucyStacked, weakStacked, taliaStacked }));
+      assert.equal(lucyStacked?.stackedOn, 'david-martinez');
+      assert.equal(weakStacked?.stackedOn, 'lucy-kushinada');
+      assert.equal(taliaStacked?.stackedOn, 'weak-kingsley');
+      assert.ok(taliaStacked.top < weakStacked.top && weakStacked.top < lucyStacked.top && lucyStacked.top < davidStacked.top);
 
       const cyberStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
       fs.writeFileSync(SCREENSHOT_CYBERPUNK_STACKED, Buffer.from(cyberStackedShot.data, 'base64'));
       console.log(`[smoke] Saved cyberpunk-2077 stacked screenshot to ${SCREENSHOT_CYBERPUNK_STACKED}`);
 
-      await performRealMouseDrag(flatheadStacked.cx, flatheadStacked.cy + 14, runnerStacked.cx - 125, runnerStacked.cy + 14);
+      await performRealMouseDrag(taliaStacked.cx, taliaStacked.cy + 14, davidStacked.cx + 260, davidStacked.cy + 14);
+      await performRealMouseDrag(weakStacked.cx, weakStacked.cy + 14, davidStacked.cx + 185, davidStacked.cy + 14);
+      await performRealMouseDrag(lucyStacked.cx, lucyStacked.cy + 14, davidStacked.cx + 95, davidStacked.cy + 14);
       const unstackedCyber = await readMascotDomActors();
-      const flatheadUnstacked = unstackedCyber.actors.find((a) => a.id === 'cyber-flathead');
-      const runnerUnstacked = unstackedCyber.actors.find((a) => a.id === 'cyber-runner');
-      const flatheadUnstackedDbg = unstackedCyber.debug?.actors?.find((a) => a.id === 'cyber-flathead');
-      assert.equal(flatheadUnstacked?.stacked, null, 'cyber-flathead must clear data-stacked after dragging off');
-      assert.equal(flatheadUnstackedDbg?.stackedOn, null);
-      assert.ok(Math.abs(flatheadUnstacked.bottom - runnerUnstacked.bottom) <= 6, 'unstacked cyber-flathead must return to composer rail');
+      for (const id of ['lucy-kushinada', 'weak-kingsley', 'talia-yang']) {
+        const a = unstackedCyber.actors.find((x) => x.id === id);
+        const dbg = unstackedCyber.debug?.actors?.find((x) => x.id === id);
+        assert.equal(a?.stacked, null, `${id} must clear data-stacked after dragging off`);
+        assert.equal(dbg?.stackedOn, null);
+      }
     }
 
     // (7) bloodborne (4-actor L3 sprite-pack: plain-doll, underworld-spirit, dream-messenger, yharnam-hunter): real drag & 4-actor piggyback stack + screenshot + unstack
@@ -4486,6 +4636,7 @@ async function main() {
       dataOrcaPrismTheme: document.documentElement.getAttribute('data-orca-prism-theme'),
       dataOrcaFx: document.documentElement.getAttribute('data-orca-prism-fx'),
       dataClickFx: document.documentElement.getAttribute('data-orca-prism-click-fx'),
+      dataFrame: document.documentElement.getAttribute('data-orca-prism-frame'),
       dataComposerFrame: document.documentElement.getAttribute('data-orca-prism-composer-frame'),
       dataAgStyle: document.documentElement.getAttribute('data-ag-cs-style'),
       fxHoverCount: document.querySelectorAll('[data-orca-fx-hover]').length,
@@ -4494,20 +4645,29 @@ async function main() {
       hasRuntimeGlobal: typeof window.__orcaPrismRuntime !== 'undefined',
       hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
       hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
+      hasCyberpunkClickGlobal: typeof window.__orcaCyberpunkClickFx !== 'undefined',
+      hasCyberpunkHudGlobal: typeof window.__orcaCyberpunkHud !== 'undefined',
       bbGlowCount: document.querySelectorAll('.orca-bb-mascot-glow').length,
       bbOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
       bbOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-br').trim(),
       bbCardOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-card-orn-tl').trim(),
       bbCardOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-card-orn-br').trim(),
+      cpOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-cp-bubble-orn-tl').trim(),
+      cpOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-cp-bubble-orn-br').trim(),
+      cpCardOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-cp-card-orn-tl').trim(),
+      cpCardOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-cp-card-orn-br').trim(),
       styleEl: Boolean(document.getElementById('orca-prism-style')),
       themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
       bloodClickCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+      cyberpunkClickCanvasEl: Boolean(document.getElementById('orca-prism-cyberpunk-click-canvas')),
       bbStrikeCount: document.querySelectorAll('.orca-bb-strike').length,
       bbTentacleCount: document.querySelectorAll('.orca-bb-tentacle').length,
       composerAltarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
       composerAltarAttrCount: document.querySelectorAll('[data-orca-prism-composer-altar]').length,
+      cyberpunkHudEl: Boolean(document.getElementById('orca-prism-cyberpunk-hud')),
+      cyberpunkHudAttrCount: document.querySelectorAll('[data-orca-prism-cyberpunk-hud]').length,
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
       quotaVialEl: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
@@ -4555,6 +4715,7 @@ async function main() {
     assert.equal(afterRemove.dataOrcaPrismTheme, null);
     assert.equal(afterRemove.dataOrcaFx, null, 'data-orca-prism-fx must be removed on destroy');
     assert.equal(afterRemove.dataClickFx, null, 'data-orca-prism-click-fx must be removed on destroy');
+    assert.equal(afterRemove.dataFrame, null, 'data-orca-prism-frame must be removed on destroy');
     assert.equal(afterRemove.dataComposerFrame, null, 'data-orca-prism-composer-frame must be removed on destroy');
     assert.equal(afterRemove.fxHoverCount, 0, 'data-orca-fx-hover must be stripped on destroy');
     assert.equal(afterRemove.fxVarCount, 0, '--orca-mx / --orca-my inline vars must be stripped on destroy');
@@ -4563,11 +4724,20 @@ async function main() {
     assert.equal(afterRemove.hasRuntimeGlobal, false, 'window.__orcaPrismRuntime must be deleted on destroy');
     assert.equal(afterRemove.hasBloodGlobal, false, 'window.__orcaBloodClickFx must be deleted on destroy');
     assert.equal(afterRemove.hasAltarGlobal, false, 'window.__orcaComposerAltar must be deleted on destroy');
+    assert.equal(afterRemove.hasCyberpunkClickGlobal, false, 'window.__orcaCyberpunkClickFx must be deleted on destroy');
+    assert.equal(afterRemove.hasCyberpunkHudGlobal, false, 'window.__orcaCyberpunkHud must be deleted on destroy');
     assert.equal(afterRemove.bbGlowCount, 0, '.orca-bb-mascot-glow must be removed on destroy');
     assert.equal(afterRemove.bbOrnTl, '', '--orca-bb-bubble-orn-tl must be removed on destroy');
     assert.equal(afterRemove.bbOrnBr, '', '--orca-bb-bubble-orn-br must be removed on destroy');
     assert.equal(afterRemove.bbCardOrnTl, '', '--orca-bb-card-orn-tl must be removed on destroy');
     assert.equal(afterRemove.bbCardOrnBr, '', '--orca-bb-card-orn-br must be removed on destroy');
+    assert.equal(afterRemove.cpOrnTl, '', '--orca-cp-bubble-orn-tl must be removed on destroy');
+    assert.equal(afterRemove.cpOrnBr, '', '--orca-cp-bubble-orn-br must be removed on destroy');
+    assert.equal(afterRemove.cpCardOrnTl, '', '--orca-cp-card-orn-tl must be removed on destroy');
+    assert.equal(afterRemove.cpCardOrnBr, '', '--orca-cp-card-orn-br must be removed on destroy');
+    assert.equal(afterRemove.cyberpunkClickCanvasEl, false);
+    assert.equal(afterRemove.cyberpunkHudEl, false);
+    assert.equal(afterRemove.cyberpunkHudAttrCount, 0);
     assert.equal(afterRemove.styleEl, false);
     assert.equal(afterRemove.themeVarsEl, false, '#orca-prism-theme-vars must be removed on destroy');
     assert.equal(afterRemove.backdropEl, false);

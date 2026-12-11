@@ -64,11 +64,11 @@ export const VALID_TIERS = Object.freeze(['standard', 'flagship']);
 export const DEFAULT_TIER = 'standard';
 const VALID_TIER_SET = new Set(VALID_TIERS);
 
-export const VALID_CLICK_EFFECTS = Object.freeze(['default', 'blood-rune-slash']);
+export const VALID_CLICK_EFFECTS = Object.freeze(['default', 'blood-rune-slash', 'sandevistan-glitch']);
 export const DEFAULT_CLICK_EFFECT = 'default';
 const VALID_CLICK_EFFECT_SET = new Set(VALID_CLICK_EFFECTS);
 
-export const VALID_COMPOSER_FRAMES = Object.freeze(['default', 'yharnam-altar']);
+export const VALID_COMPOSER_FRAMES = Object.freeze(['default', 'yharnam-altar', 'nightcity-hud']);
 export const DEFAULT_COMPOSER_FRAME = 'default';
 const VALID_COMPOSER_FRAME_SET = new Set(VALID_COMPOSER_FRAMES);
 

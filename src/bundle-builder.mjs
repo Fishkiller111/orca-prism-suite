@@ -32,6 +32,8 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-mascot-adapter.js',
   'src/orca-composer-altar.js',
   'src/orca-blood-click-fx.js',
+  'src/orca-cyberpunk-hud.js',
+  'src/orca-cyberpunk-click-fx.js',
   'src/orca-settings-themes.js',
   'src/orca-icon-picker.js',
   'src/orca-button-fx.js',
@@ -315,17 +317,28 @@ export function buildRemoveScript() {
   if (clickRipples) clickRipples.remove();
   const bloodClickCanvas = document.getElementById("orca-prism-blood-click-canvas");
   if (bloodClickCanvas) bloodClickCanvas.remove();
+  const cyberpunkClickCanvas = document.getElementById("orca-prism-cyberpunk-click-canvas");
+  if (cyberpunkClickCanvas) cyberpunkClickCanvas.remove();
   const composerAltar = document.getElementById("orca-prism-composer-altar");
   if (composerAltar) composerAltar.remove();
   document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
+  const cyberpunkHud = document.getElementById("orca-prism-cyberpunk-hud");
+  if (cyberpunkHud) cyberpunkHud.remove();
+  document.querySelectorAll('[data-orca-prism-cyberpunk-hud]').forEach((n) => n.remove());
   try { delete window.__orcaBloodClickFx; } catch {}
+  try { delete window.__orcaCyberpunkClickFx; } catch {}
   try { delete window.__orcaComposerAltar; } catch {}
+  try { delete window.__orcaCyberpunkHud; } catch {}
   try { delete window.__orcaPrismRuntime; } catch {}
   if (document.documentElement?.style) {
     document.documentElement.style.removeProperty("--orca-bb-bubble-orn-tl");
     document.documentElement.style.removeProperty("--orca-bb-bubble-orn-br");
     document.documentElement.style.removeProperty("--orca-bb-card-orn-tl");
     document.documentElement.style.removeProperty("--orca-bb-card-orn-br");
+    document.documentElement.style.removeProperty("--orca-cp-bubble-orn-tl");
+    document.documentElement.style.removeProperty("--orca-cp-bubble-orn-br");
+    document.documentElement.style.removeProperty("--orca-cp-card-orn-tl");
+    document.documentElement.style.removeProperty("--orca-cp-card-orn-br");
   }
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
@@ -422,6 +435,7 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-prism-fx");
   document.documentElement?.removeAttribute("data-orca-prism-click-fx");
   document.documentElement?.removeAttribute("data-orca-prism-composer-frame");
+  document.documentElement?.removeAttribute("data-orca-prism-frame");
   document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
   return { removed: true, hadInstance };
 })();`;

@@ -995,7 +995,7 @@ async function main() {
     const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne'];
     for (const themeId of themeOrder) {
       await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(themeId)})`);
-      await sleep(themeId === 'bloodborne' ? 400 : 320);
+      await sleep(themeId === 'bloodborne' || themeId === 'cyberpunk-2077' ? 420 : 320);
       await exciteBackdropWave(session);
       await captureClippedPng(session, path.join(THEMES_OUT_DIR, `${themeId}.png`));
       if (themeId === 'bloodborne' || themeId === 'cyberpunk-2077') {
@@ -1013,6 +1013,42 @@ async function main() {
         if (closeupClip) {
           const outName = themeId === 'bloodborne' ? 'bloodborne-chat-history-closeup.png' : 'cyberpunk-chat-history-closeup.png';
           await captureClippedPng(session, path.join('/tmp', outName), closeupClip);
+        }
+      }
+      if (themeId === 'cyberpunk-2077') {
+        const cpCloseups = await session.evaluate(`(() => {
+          const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface')?.getBoundingClientRect();
+          const card = document.querySelector('.group\\\\/chat-card')?.getBoundingClientRect();
+          const comp = document.querySelector('.native-chat-composer-card')?.getBoundingClientRect();
+          const david = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="david-martinez"]')?.getBoundingClientRect();
+          const lucy = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="lucy-kushinada"]')?.getBoundingClientRect();
+          const weak = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="weak-kingsley"]')?.getBoundingClientRect();
+          const talia = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="talia-yang"]')?.getBoundingClientRect();
+          const unionRect = (a, b, padX = 24, padTop = 28, padBot = 20) => {
+            if (!a && !b) return null;
+            const r1 = a || b;
+            const r2 = b || a;
+            const x = Math.max(0, Math.min(r1.left, r2.left) - padX);
+            const y = Math.max(0, Math.min(r1.top, r2.top) - padTop);
+            const right = Math.min(window.innerWidth, Math.max(r1.right, r2.right) + padX);
+            const bottom = Math.min(window.innerHeight, Math.max(r1.bottom, r2.bottom) + padBot);
+            return { x, y, width: right - x, height: bottom - y, scale: 2 };
+          };
+          const hudChatBottom = comp ? { left: comp.left, right: comp.right, top: comp.top, bottom: comp.bottom } : card;
+          return {
+            s1Mascots: unionRect(david, lucy, 28, 22, 26),
+            s2Mascots: unionRect(weak, talia, 28, 22, 26),
+            hudChat: unionRect(bubble, hudChatBottom, 24, 18, 22),
+          };
+        })()`);
+        if (cpCloseups.s1Mascots) {
+          await captureClippedPng(session, '/tmp/cyberpunk-s1-mascots-closeup.png', cpCloseups.s1Mascots);
+        }
+        if (cpCloseups.s2Mascots) {
+          await captureClippedPng(session, '/tmp/cyberpunk-s2-mascots-closeup.png', cpCloseups.s2Mascots);
+        }
+        if (cpCloseups.hudChat) {
+          await captureClippedPng(session, '/tmp/cyberpunk-hud-chat-closeup.png', cpCloseups.hudChat);
         }
       }
       if (themeId === 'bloodborne') {
@@ -1317,7 +1353,107 @@ async function main() {
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'bloodborne-fx.png'), bbTargets.clip);
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
-    console.log('[docs-shot] All 14 screenshots captured cleanly.');
+    // 8. Detail 7: Flagship Cyberpunk 2077 · Edgerunners Night City HUD + 4 Companions + Sandevistan Glitch Click VFX
+    await session.evaluate(`window.__orcaPrism.applyTheme('cyberpunk-2077')`);
+    await sleep(380);
+    await exciteBackdropWave(session);
+    const cpTargets = await session.evaluate(`(() => {
+      const tabHover = document.querySelector('[data-testid="sortable-tab"][data-active="false"]')?.getBoundingClientRect();
+      const reply = document.getElementById('reply-box')?.getBoundingClientRect();
+      const dock = document.querySelector('[data-native-chat-dock]')?.getBoundingClientRect();
+      const pageCol = document.querySelector('[data-app-page-column]')?.getBoundingClientRect();
+      return {
+        tabHover: tabHover ? { x: tabHover.left + tabHover.width * 0.62, y: tabHover.top + tabHover.height * 0.48 } : null,
+        strikeTarget: reply && dock ? { x: (reply.left + reply.right) * 0.5, y: (reply.bottom + dock.top) * 0.44 } : null,
+        clip: pageCol ? {
+          x: Math.max(0, Math.round(pageCol.left) - 16),
+          y: 0,
+          width: Math.min(window.innerWidth - Math.max(0, Math.round(pageCol.left) - 16), Math.round(pageCol.width) + 32),
+          height: window.innerHeight - 24,
+        } : null,
+      };
+    })()`);
+    assert.ok(cpTargets.tabHover && cpTargets.strikeTarget);
+    await sleep(680);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(cpTargets.strikeTarget.x),
+      y: Math.round(cpTargets.strikeTarget.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: Math.round(cpTargets.strikeTarget.x),
+      y: Math.round(cpTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: Math.round(cpTargets.strikeTarget.x),
+      y: Math.round(cpTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    }, 3000);
+    await session.evaluate(`document.getElementById('composer-editor')?.focus()`);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(cpTargets.tabHover.x),
+      y: Math.round(cpTargets.tabHover.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await sleep(85);
+    const cpStrikeActive = await session.evaluate(`(() => {
+      const fx = window.__orcaCyberpunkClickFx?.getState?.();
+      const hud = window.__orcaCyberpunkHud?.getState?.();
+      return Boolean(
+        document.getElementById('orca-prism-cyberpunk-click-canvas') &&
+        fx?.mounted === true &&
+        fx?.active === true &&
+        fx?.renderMode === 'canvas-physics' &&
+        (fx?.activeBurstCount || 0) >= 1 &&
+        (fx?.lastBurstParticles || 0) >= 24 &&
+        hud?.mounted === true &&
+        hud?.state === 'focus' &&
+        hud?.bracketCount === 4
+      );
+    })()`);
+    assert.equal(cpStrikeActive, true, 'Cyberpunk Sandevistan Canvas 2D click VFX + focused Night City HUD must be active for screenshot');
+    await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'cyberpunk-fx.png'), cpTargets.clip);
+
+    // Wait for prior burst to clear, then dispatch a fresh click & capture 2x close-up right at ~85ms peak
+    await sleep(660);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: Math.round(cpTargets.strikeTarget.x),
+      y: Math.round(cpTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: Math.round(cpTargets.strikeTarget.x),
+      y: Math.round(cpTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    }, 3000);
+    await sleep(85);
+    await captureClippedPng(session, '/tmp/cyberpunk-click-closeup.png', {
+      x: Math.max(0, Math.round(cpTargets.strikeTarget.x) - 115),
+      y: Math.max(0, Math.round(cpTargets.strikeTarget.y) - 90),
+      width: 230,
+      height: 180,
+      scale: 2,
+    });
+    await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
+
+    console.log('[docs-shot] All 15 screenshots + close-ups captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;

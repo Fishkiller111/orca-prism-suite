@@ -88,8 +88,8 @@
     'paleblood-hunt',
   ]);
   const DEFAULT_INTERACTION_FX = 'prism-refraction';
-  const VALID_CLICK_EFFECTS = new Set(['default', 'blood-rune-slash']);
-  const VALID_COMPOSER_FRAMES = new Set(['default', 'yharnam-altar']);
+  const VALID_CLICK_EFFECTS = new Set(['default', 'blood-rune-slash', 'sandevistan-glitch']);
+  const VALID_COMPOSER_FRAMES = new Set(['default', 'yharnam-altar', 'nightcity-hud']);
 
   const isFn = (v) => typeof v === 'function';
   const nowMs = () => (typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now());
@@ -288,6 +288,8 @@
     const mascotAdapter = G.__orcaPrismMascotAdapter || null;
     const composerAltarApi = G.__orcaPrismComposerAltar || null;
     const bloodClickFxApi = G.__orcaPrismBloodClickFx || null;
+    const cyberpunkHudApi = G.__orcaPrismCyberpunkHud || null;
+    const cyberpunkClickFxApi = G.__orcaPrismCyberpunkClickFx || null;
     const vialCoreApi = G.__agVialCore || null;
     const effortVisualsApi = G.__agEffortVisuals || null;
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
@@ -404,6 +406,7 @@
         setAttrIfChanged(html, 'data-orca-prism-fx', interactionFx);
         setAttrIfChanged(html, 'data-orca-prism-click-fx', clickEffect);
         setAttrIfChanged(html, 'data-orca-prism-composer-frame', composerFrame);
+        setAttrIfChanged(html, 'data-orca-prism-frame', composerFrame);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -460,6 +463,8 @@
       composerFrame: resolveComposerFrame(),
       composerAltar: null,
       bloodClickFx: null,
+      cyberpunkHud: null,
+      cyberpunkClickFx: null,
       buttonFxActive: false,
       mascotMode: 'off',
       webgl2Ripple: false,
@@ -1122,9 +1127,10 @@
       });
     }
 
-    // 5. Prism 300Hz Rim Canvas Controller + Flagship Composer Altar
+    // 5. Prism 300Hz Rim Canvas Controller + Flagship Composer Frames (Yharnam Altar / Night City HUD)
     let rimCtl = null;
     let composerAltarCtl = null;
+    let cyberpunkHudCtl = null;
 
     function isComposerCardEl(el) {
       return Boolean(el && el.classList && el.classList.contains('native-chat-composer-card'));
@@ -1168,9 +1174,52 @@
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
     }
 
+    function syncCyberpunkHud() {
+      if (destroyed) return;
+      const frameMode = resolveComposerFrame();
+      if (frameMode !== 'nightcity-hud' || !cyberpunkHudApi || !isFn(cyberpunkHudApi.createCyberpunkHudController)) {
+        if (cyberpunkHudCtl) {
+          safe(() => cyberpunkHudCtl.dispose?.());
+          cyberpunkHudCtl = null;
+        }
+        safe(() => cyberpunkHudApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
+        if (G.__orcaCyberpunkHud) {
+          safe(() => delete G.__orcaCyberpunkHud);
+        }
+        if (win && win !== G && win.__orcaCyberpunkHud) {
+          safe(() => delete win.__orcaCyberpunkHud);
+        }
+        runtimeState.cyberpunkHud = null;
+        return;
+      }
+      const { running } = readOrcaStatus();
+      const rm = isMotionReduced();
+      if (!cyberpunkHudCtl) {
+        cyberpunkHudCtl = cyberpunkHudApi.createCyberpunkHudController({
+          doc,
+          win,
+          streaming: running,
+          reducedMotion: rm,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+        });
+        G.__orcaCyberpunkHud = cyberpunkHudCtl;
+        if (win && win !== G) win.__orcaCyberpunkHud = cyberpunkHudCtl;
+      } else {
+        safe(() => cyberpunkHudCtl.sync?.({ streaming: running, reducedMotion: rm }));
+      }
+      runtimeState.cyberpunkHud = safe(() => cyberpunkHudCtl?.getState?.() || cyberpunkHudCtl?.getDebugState?.()) || null;
+    }
+
+    function syncComposerFrames() {
+      syncComposerAltar();
+      syncCyberpunkHud();
+    }
+
     function tagPrismBoxes() {
       if (destroyed || !config.prismRim) return;
-      const suppressComposerRim = resolveComposerFrame() === 'yharnam-altar';
+      const suppressComposerRim = resolveComposerFrame() !== 'default';
       const desired = new Set();
       for (const el of doc.querySelectorAll(PRISM_BOX_SELECTORS)) {
         if (suppressComposerRim && isComposerCardEl(el)) continue;
@@ -1208,7 +1257,7 @@
         getAccentTone: () => config.accentTone,
         getCustomRimStops,
         canMountRealCanvas: (el) =>
-          Boolean(el && el.isConnected && !(resolveComposerFrame() === 'yharnam-altar' && isComposerCardEl(el))),
+          Boolean(el && el.isConnected && !(resolveComposerFrame() !== 'default' && isComposerCardEl(el))),
         setAttrIfChanged,
         runGuardedMut,
         onComposerRimUpdate: (info) => {
@@ -1368,9 +1417,10 @@
       runtimeState.microInteractionsBound = Boolean(microBinding);
     }
 
-    // 9. Foreground Optical Click-Ripple Overlay (#orca-prism-click-ripples) & Bloodborne Click VFX Canvas
+    // 9. Foreground Optical Click-Ripple Overlay (#orca-prism-click-ripples) & Flagship Click VFX Canvases
     let clickRippleCtl = null;
     let bloodClickFxCtl = null;
+    let cyberpunkClickFxCtl = null;
 
     function syncBloodClickFx() {
       if (destroyed) return;
@@ -1408,6 +1458,47 @@
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
     }
 
+    function syncCyberpunkClickFx() {
+      if (destroyed) return;
+      const clickMode = resolveClickEffect();
+      if (
+        !config.clickRipple ||
+        clickMode !== 'sandevistan-glitch' ||
+        !cyberpunkClickFxApi ||
+        !isFn(cyberpunkClickFxApi.createCyberpunkClickFxController)
+      ) {
+        if (cyberpunkClickFxCtl) {
+          safe(() => cyberpunkClickFxCtl.dispose?.());
+          cyberpunkClickFxCtl = null;
+        }
+        runtimeState.cyberpunkClickFx = null;
+        return;
+      }
+      if (!cyberpunkClickFxCtl) {
+        cyberpunkClickFxCtl = cyberpunkClickFxApi.createCyberpunkClickFxController({
+          doc,
+          win,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+          onBurstSpawn: () => {
+            runtimeState.lastClickRippleAt = Date.now();
+          },
+          onStateChange: () => {
+            runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
+          },
+        });
+      } else {
+        safe(() => cyberpunkClickFxCtl.sync?.());
+      }
+      runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
+    }
+
+    function syncClickEffects() {
+      syncBloodClickFx();
+      syncCyberpunkClickFx();
+    }
+
     function createClickRippleController() {
       if (!config.clickRipple) return null;
       const overlay = doc.createElement('div');
@@ -1433,7 +1524,7 @@
 
       function spawnAt(x, y) {
         if (destroyed || !overlay.isConnected || isMotionReduced()) return;
-        if (resolveClickEffect() === 'blood-rune-slash') {
+        if (resolveClickEffect() !== 'default') {
           return;
         }
         while (activeRings.length >= MAX_RINGS) {
@@ -1503,6 +1594,8 @@
       runtimeState.composerFrame = resolveComposerFrame();
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
+      runtimeState.cyberpunkHud = safe(() => cyberpunkHudCtl?.getState?.() || cyberpunkHudCtl?.getDebugState?.()) || null;
+      runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
       runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
@@ -1520,7 +1613,7 @@
     backdropCtl = createBackdropController();
     rimCtl = createRimController();
     clickRippleCtl = createClickRippleController();
-    syncBloodClickFx();
+    syncClickEffects();
 
     if (streamTelemetryApi && config.streamTelemetry) {
       streamTelemetryCtl = streamTelemetryApi.createStreamTelemetryTracker({
@@ -1762,8 +1855,8 @@
       // 3. Refresh WebGL2 backdrop, rim canvas, composer altar, vial/popovers, effort slider, and usage panel in place
       const themeArg = isCustomThemeActive() ? activeTheme : null;
       tagPrismBoxes();
-      syncComposerAltar();
-      syncBloodClickFx();
+      syncComposerFrames();
+      syncClickEffects();
       safe(() => backdropCtl?.refreshTheme?.(themeArg));
       safe(() => rimCtl?.refreshTheme?.());
       safe(() => contextVialCtl?.refreshTheme?.(themeArg));
@@ -2177,7 +2270,7 @@
     }
 
     tagPrismBoxes();
-    syncComposerAltar();
+    syncComposerFrames();
     syncMascot();
     caretCtl?.queue(false, true, true, false);
     syncPhase2State();
@@ -2208,7 +2301,7 @@
         syncTimer = 0;
         if (destroyed) return;
         tagPrismBoxes();
-        syncComposerAltar();
+        syncComposerFrames();
         syncMascot();
         backdropCtl?.syncStatus?.();
         streamTelemetryCtl?.sync?.();
@@ -2361,6 +2454,14 @@
         safe(() => delete G.__orcaBloodClickFx);
       }
 
+      safe(() => cyberpunkClickFxCtl?.dispose?.());
+      cyberpunkClickFxCtl = null;
+      runtimeState.cyberpunkClickFx = null;
+      doc.getElementById('orca-prism-cyberpunk-click-canvas')?.remove();
+      if (G.__orcaCyberpunkClickFx) {
+        safe(() => delete G.__orcaCyberpunkClickFx);
+      }
+
       clearStreamFade(true);
       safe(() => microBinding?.unbind?.());
       microBinding = null;
@@ -2385,6 +2486,17 @@
         safe(() => delete win.__orcaComposerAltar);
       }
       runtimeState.composerAltar = null;
+
+      safe(() => cyberpunkHudCtl?.dispose?.());
+      cyberpunkHudCtl = null;
+      safe(() => cyberpunkHudApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
+      if (G.__orcaCyberpunkHud) {
+        safe(() => delete G.__orcaCyberpunkHud);
+      }
+      if (win && win !== G && win.__orcaCyberpunkHud) {
+        safe(() => delete win.__orcaCyberpunkHud);
+      }
+      runtimeState.cyberpunkHud = null;
 
       for (const el of taggedPrismBoxes) {
         safe(() => el.removeAttribute?.('data-ag-cs-prism-box'));
@@ -2413,6 +2525,7 @@
           'data-orca-prism-fx',
           'data-orca-prism-click-fx',
           'data-orca-prism-composer-frame',
+          'data-orca-prism-frame',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',
