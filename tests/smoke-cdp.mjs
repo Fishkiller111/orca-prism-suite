@@ -1963,6 +1963,8 @@ async function main() {
       return {
         boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
         linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        linkHoverVar: htmlCs.getPropertyValue('--orca-chat-link-hover').trim(),
+        inlineCodeFgVar: htmlCs.getPropertyValue('--orca-chat-inline-code-fg').trim(),
         inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
         userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
         cardBg: card ? getComputedStyle(card).backgroundColor : '',
@@ -3451,6 +3453,8 @@ async function main() {
       return {
         boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
         linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        linkHoverVar: htmlCs.getPropertyValue('--orca-chat-link-hover').trim(),
+        inlineCodeFgVar: htmlCs.getPropertyValue('--orca-chat-inline-code-fg').trim(),
         userBubbleOverflow: userBubble ? getComputedStyle(userBubble).overflow : '',
         userBubbleBeforeBg: userBubble ? getComputedStyle(userBubble, '::before').backgroundImage : '',
         userBubbleAfterBg: userBubble ? getComputedStyle(userBubble, '::after').backgroundImage : '',
@@ -3469,7 +3473,9 @@ async function main() {
     })()`);
     console.log('[smoke] Cyberpunk chat transcript styling:', JSON.stringify(cyberpunkChatStyles));
     assert.equal(cyberpunkChatStyles.boldVar.toUpperCase(), '#38F6FF');
-    assert.equal(cyberpunkChatStyles.linkVar.toUpperCase(), '#00F0FF');
+    assert.equal(cyberpunkChatStyles.linkVar.toUpperCase(), '#2AF4FF');
+    assert.equal(cyberpunkChatStyles.linkHoverVar.toUpperCase(), '#FF3D9A');
+    assert.equal(cyberpunkChatStyles.inlineCodeFgVar.toUpperCase(), '#FFD0E6');
     assert.equal(cyberpunkChatStyles.userBubbleOverflow, 'visible', 'cyberpunk-2077 user bubble must set overflow: visible');
     assert.ok(cyberpunkChatStyles.userBubbleBeforeBg.includes('data:image/png;base64,'));
     assert.ok(cyberpunkChatStyles.userBubbleAfterBg.includes('data:image/png;base64,'));
@@ -3490,11 +3496,23 @@ async function main() {
     const cyberpunkPng = decodePngRgba(cyberpunkBeforeBuf);
     const cyberpunkTopSample = samplePngRegionRgb(cyberpunkPng, 0.62, 0.08, 0.76, 0.14);
     const cyberpunkBottomSample = samplePngRegionRgb(cyberpunkPng, 0.22, 0.93, 0.78, 0.965);
-    console.log('[smoke] Cyberpunk 2077 PNG gradient sampling:', JSON.stringify({ top: cyberpunkTopSample, bottom: cyberpunkBottomSample }));
+    const cyberpunkLeftBottomSample = samplePngRegionRgb(cyberpunkPng, 0.22, 0.90, 0.44, 0.965);
+    const cyberpunkRightBottomSample = samplePngRegionRgb(cyberpunkPng, 0.58, 0.90, 0.80, 0.965);
+    console.log('[smoke] Cyberpunk 2077 PNG gradient sampling:', JSON.stringify({
+      top: cyberpunkTopSample,
+      bottom: cyberpunkBottomSample,
+      s1LeftBottom: cyberpunkLeftBottomSample,
+      s2RightBottom: cyberpunkRightBottomSample,
+    }));
     assert.ok(
       cyberpunkBottomSample.luma > cyberpunkTopSample.luma + 5 &&
         (cyberpunkBottomSample.b > cyberpunkTopSample.b + 8 || cyberpunkBottomSample.g > cyberpunkTopSample.g + 8),
       `Cyberpunk bottom Night City glow must rise cleanly above dark wet-asphalt void`
+    );
+    assert.ok(
+      cyberpunkRightBottomSample.r > cyberpunkTopSample.r + 12 &&
+        cyberpunkRightBottomSample.r > cyberpunkRightBottomSample.g + 6,
+      `Cyberpunk S2 lower-right must radiate Magenta/Crimson warmth (R > G, got ${JSON.stringify(cyberpunkRightBottomSample)})`
     );
 
     const cyberpunkGlyphContrast = measurePngLocalContrast(
@@ -3775,6 +3793,8 @@ async function main() {
       return {
         boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
         linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
+        linkHoverVar: htmlCs.getPropertyValue('--orca-chat-link-hover').trim(),
+        inlineCodeFgVar: htmlCs.getPropertyValue('--orca-chat-inline-code-fg').trim(),
         inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
         userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
         userBubbleBorder: userBubble ? getComputedStyle(userBubble).borderColor : '',

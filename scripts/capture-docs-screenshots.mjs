@@ -1039,6 +1039,13 @@ async function main() {
             s1Mascots: unionRect(david, lucy, 28, 22, 26),
             s2Mascots: unionRect(weak, talia, 28, 22, 26),
             hudChat: unionRect(bubble, hudChatBottom, 24, 18, 22),
+            interlaceHud: comp ? {
+              x: Math.max(0, comp.left - 44),
+              y: Math.max(0, comp.top - 96),
+              width: Math.min(window.innerWidth - Math.max(0, comp.left - 44), comp.width + 88),
+              height: Math.min(window.innerHeight - Math.max(0, comp.top - 96), comp.height + 150),
+              scale: 2,
+            } : null,
           };
         })()`);
         if (cpCloseups.s1Mascots) {
@@ -1049,6 +1056,9 @@ async function main() {
         }
         if (cpCloseups.hudChat) {
           await captureClippedPng(session, '/tmp/cyberpunk-hud-chat-closeup.png', cpCloseups.hudChat);
+        }
+        if (cpCloseups.interlaceHud) {
+          await captureClippedPng(session, '/tmp/cyberpunk-interlace-hud-closeup.png', cpCloseups.interlaceHud);
         }
       }
       if (themeId === 'bloodborne') {
@@ -1451,6 +1461,20 @@ async function main() {
       height: 180,
       scale: 2,
     });
+    const interlaceChatClip = await session.evaluate(`(() => {
+      const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface')?.getBoundingClientRect();
+      const card = document.querySelector('.group\\\\/chat-card')?.getBoundingClientRect();
+      const chatRoot = document.querySelector('[data-native-chat-root]')?.getBoundingClientRect();
+      if (!bubble || !card) return null;
+      const x = Math.max(0, Math.round((chatRoot?.left ?? bubble.left) + 10));
+      const y = Math.max(0, Math.round(bubble.top - 18));
+      const right = Math.min(window.innerWidth, Math.round((chatRoot?.right ?? card.right) - 10));
+      const bottom = Math.min(window.innerHeight, Math.max(Math.round(card.bottom + 148), ${Math.round(cpTargets.strikeTarget.y) + 82}));
+      return { x, y, width: Math.max(240, right - x), height: Math.max(220, bottom - y), scale: 2 };
+    })()`);
+    if (interlaceChatClip) {
+      await captureClippedPng(session, '/tmp/cyberpunk-interlace-chat-closeup.png', interlaceChatClip);
+    }
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
     console.log('[docs-shot] All 15 screenshots + close-ups captured cleanly.');

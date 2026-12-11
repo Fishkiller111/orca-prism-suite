@@ -202,8 +202,8 @@
         ringEndR: 32,
         ringAngle: 0.25,
         echoes: [
-          { rgb: '0, 240, 255', dx: 0, dy: 0, delay: 0, rot: 0 },
-          { rgb: '252, 238, 10', dx: 0, dy: 0, delay: 0, rot: Math.PI / 4 },
+          { rgb: '0, 240, 255', dx: -1.2, dy: 0, delay: 0, rot: 0 },
+          { rgb: '255, 31, 125', dx: 1.2, dy: 0, delay: 0, rot: Math.PI / 4 },
         ],
         slices: [],
         shards: [],
@@ -215,54 +215,62 @@
       var duration = 610 + Math.random() * 40;
       var baseRot = (clickSeq % 2 === 0 ? 0.14 : -0.14) + (Math.random() - 0.5) * 0.16;
 
-      // 3 Sandevistan chromatic afterimage reticle echoes (Blaze Yellow, Electric Cyan, Neon Magenta)
+      // 4 Sandevistan chromatic afterimage reticle echoes weaving S1 (Yellow + Cyan) with counter-angled S2 (Neon Magenta + Warning Crimson)
       var echoes = [
         {
-          rgb: '252, 238, 10', // Blaze Yellow
-          dx: -3.2 + (Math.random() - 0.5) * 1.4,
-          dy: -2.0 + (Math.random() - 0.5) * 1.2,
+          rgb: '252, 238, 10', // S1 Blaze Yellow
+          dx: -3.6 + (Math.random() - 0.5) * 1.4,
+          dy: -2.2 + (Math.random() - 0.5) * 1.2,
           delay: 0,
           rot: baseRot,
         },
         {
-          rgb: '0, 240, 255', // Electric Cyan
-          dx: 0,
-          dy: 0,
-          delay: 24,
+          rgb: '0, 240, 255', // S1 Electric Cyan
+          dx: -0.8 + (Math.random() - 0.5) * 0.8,
+          dy: 0.6 + (Math.random() - 0.5) * 0.8,
+          delay: 18,
           rot: baseRot + Math.PI / 4,
         },
         {
-          rgb: '255, 42, 133', // Intense Neon Magenta
+          rgb: '255, 31, 125', // S2 Intense Neon Magenta (counter-angled)
           dx: 3.4 + (Math.random() - 0.5) * 1.4,
-          dy: 2.2 + (Math.random() - 0.5) * 1.2,
-          delay: 48,
-          rot: baseRot,
+          dy: -1.6 + (Math.random() - 0.5) * 1.2,
+          delay: 34,
+          rot: baseRot - Math.PI / 8,
+        },
+        {
+          rgb: '255, 59, 48', // S2 Warning Crimson-Orange (counter-angled)
+          dx: 4.0 + (Math.random() - 0.5) * 1.4,
+          dy: 2.4 + (Math.random() - 0.5) * 1.2,
+          delay: 52,
+          rot: baseRot + (3 * Math.PI) / 8,
         },
       ];
 
-      // 4-6 razor-thin (1-1.8px) horizontal holographic glitch scan-slices flashing 0-140ms
+      // 5-7 razor-thin (1-1.8px) horizontal holographic glitch scan-slices interlacing S1 & S2
       var slices = [];
-      var sliceCount = 4 + (clickSeq % 3); // 4, 5, or 6
+      var sliceCount = 5 + (clickSeq % 3); // 5, 6, or 7
+      var slicePalette = ['0, 240, 255', '255, 31, 125', '252, 238, 10', '255, 59, 48'];
       for (var s = 0; s < sliceCount; s += 1) {
         var frac = sliceCount > 1 ? s / (sliceCount - 1) - 0.5 : 0;
         slices.push({
-          dx: (Math.random() - 0.5) * 26,
-          dy: frac * 28 + (Math.random() - 0.5) * 5,
-          w: 24 + Math.random() * 44,
+          dx: (Math.random() - 0.5) * 28,
+          dy: frac * 30 + (Math.random() - 0.5) * 5,
+          w: 24 + Math.random() * 46,
           h: 1.0 + Math.random() * 0.8,
-          life: 105 + Math.random() * 35,
-          delay: s * 10,
-          rgb: s % 3 === 0 ? '0, 240, 255' : s % 3 === 1 ? '252, 238, 10' : '255, 42, 133',
+          life: 110 + Math.random() * 35,
+          delay: s * 9,
+          rgb: slicePalette[s % slicePalette.length],
         });
       }
 
-      // 18-26 ballistic Netrunner micro data-shards & sparks in Yellow/Cyan/Magenta
+      // 22-27 ballistic Netrunner micro data-shards & sparks across S1 (Yellow/Cyan) & S2 (Magenta/Crimson)
       var shards = [];
-      var shardCount = 20 + (clickSeq % 6); // 20..25 shards
-      var palette = ['252, 238, 10', '0, 240, 255', '255, 42, 133'];
+      var shardCount = 22 + (clickSeq % 6); // 22..27 shards
+      var palette = ['252, 238, 10', '0, 240, 255', '255, 31, 125', '255, 59, 48'];
       for (var i = 0; i < shardCount; i += 1) {
-        var ang = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.34;
-        var speed = 2.1 + Math.random() * 4.4;
+        var ang = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.32;
+        var speed = 2.1 + Math.random() * 4.5;
         var startDist = 3 + Math.random() * 6;
         var isRectShard = i % 3 !== 2;
         shards.push({
@@ -271,11 +279,11 @@
           vx: Math.cos(ang) * speed,
           vy: Math.sin(ang) * speed,
           drag: 0.885 - Math.random() * 0.025,
-          len: isRectShard ? 3.5 + Math.random() * 5.0 : 1.5 + Math.random() * 1.4,
-          thick: isRectShard ? 1.1 + Math.random() * 1.1 : 1.1 + Math.random() * 0.8,
+          len: isRectShard ? 3.8 + Math.random() * 5.2 : 1.5 + Math.random() * 1.4,
+          thick: isRectShard ? 1.15 + Math.random() * 1.1 : 1.1 + Math.random() * 0.8,
           isRect: isRectShard,
           life: 360 + Math.random() * 230,
-          rgb: i === 0 ? '255, 59, 48' : palette[i % palette.length],
+          rgb: palette[i % palette.length],
         });
       }
 
@@ -287,9 +295,9 @@
         duration: duration,
         reduced: false,
         reticleStartR: 6,
-        reticleEndR: 32 + Math.random() * 6,
+        reticleEndR: 33 + Math.random() * 6,
         ringStartR: 12,
-        ringEndR: 48 + Math.random() * 8,
+        ringEndR: 49 + Math.random() * 8,
         ringAngle: baseRot,
         echoes: echoes,
         slices: slices,
@@ -301,16 +309,16 @@
       if (!ctx || t > 110) return;
       var u = clamp(t / 110, 0, 1);
       var a = (burst.reduced ? 0.55 : 0.92) * Math.pow(1 - u, 1.4);
-      var r = lerp(2.5, 9.0, easeOutCubic(u));
+      var r = lerp(2.5, 9.5, easeOutCubic(u));
       if (a <= 0.01) return;
 
       ctx.save();
       if (isFn(ctx.createRadialGradient)) {
         var g = ctx.createRadialGradient(burst.x, burst.y, 0, burst.x, burst.y, r);
         g.addColorStop(0, 'rgba(255, 255, 255, ' + a.toFixed(3) + ')');
-        g.addColorStop(0.32, 'rgba(255, 59, 48, ' + (a * 0.88).toFixed(3) + ')'); // Pinpoint Warning Red #FF3B30
-        g.addColorStop(0.70, 'rgba(255, 42, 133, ' + (a * 0.36).toFixed(3) + ')');
-        g.addColorStop(1, 'rgba(255, 42, 133, 0)');
+        g.addColorStop(0.32, 'rgba(255, 59, 48, ' + (a * 0.88).toFixed(3) + ')'); // S2 Warning Crimson-Orange #FF3B30
+        g.addColorStop(0.68, 'rgba(255, 31, 125, ' + (a * 0.44).toFixed(3) + ')'); // S2 Intense Neon Magenta #FF1F7D
+        g.addColorStop(1, 'rgba(0, 240, 255, 0)');
         ctx.fillStyle = g;
       } else {
         ctx.fillStyle = 'rgba(255, 59, 48, ' + a.toFixed(3) + ')';
@@ -323,7 +331,7 @@
 
     function drawSandevistanReticle(burst, t) {
       if (!ctx || !burst.echoes || burst.echoes.length === 0) return;
-      var retLife = burst.reduced ? 300 : 380;
+      var retLife = burst.reduced ? 300 : 390;
       for (var i = 0; i < burst.echoes.length; i += 1) {
         var ec = burst.echoes[i];
         var lt = t - ec.delay;
@@ -331,7 +339,7 @@
         var u = clamp(lt / retLife, 0, 1);
         var e = easeOutCubic(u);
         var r = lerp(burst.reticleStartR, burst.reticleEndR, e);
-        var alpha = (u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.5)) * (i === 1 ? 0.92 : 0.72);
+        var alpha = (u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.5)) * (i === 1 || i === 2 ? 0.90 : 0.74);
         if (alpha <= 0.01) continue;
 
         ctx.save();
@@ -339,7 +347,7 @@
         ctx.rotate(ec.rot);
         traceChamferedOctagon(ctx, 0, 0, r, 0.36);
         ctx.strokeStyle = 'rgba(' + ec.rgb + ', ' + alpha.toFixed(3) + ')';
-        ctx.lineWidth = i === 1 ? 1.55 : 1.15;
+        ctx.lineWidth = i === 1 || i === 2 ? 1.5 : 1.15;
         ctx.stroke();
 
         // Crisp diamond corner ticks
@@ -363,16 +371,16 @@
       if (t > ringLife) return;
       var u = clamp(t / ringLife, 0, 1);
       var r = lerp(burst.ringStartR, burst.ringEndR, easeOutCubic(u));
-      var alpha = (u < 0.10 ? u / 0.10 : Math.pow(1 - (u - 0.10) / 0.90, 1.45)) * 0.68;
+      var alpha = (u < 0.10 ? u / 0.10 : Math.pow(1 - (u - 0.10) / 0.90, 1.45)) * 0.74;
       if (alpha <= 0.01) return;
 
       ctx.save();
-      ctx.lineWidth = 0.75;
+      ctx.lineWidth = 0.9;
       var arcSpans = [
         [0.12, 1.18, '0, 240, 255'],
-        [1.58, 2.66, '252, 238, 10'],
-        [3.24, 4.32, '255, 42, 133'],
-        [4.74, 5.82, '0, 240, 255'],
+        [1.58, 2.66, '255, 31, 125'],
+        [3.24, 4.32, '252, 238, 10'],
+        [4.74, 5.82, '255, 59, 48'],
       ];
       for (var i = 0; i < arcSpans.length; i += 1) {
         var sp = arcSpans[i];
@@ -380,6 +388,25 @@
         ctx.arc(burst.x, burst.y, r, sp[0] + burst.ringAngle + u * 0.35, sp[1] + burst.ringAngle + u * 0.35);
         ctx.strokeStyle = 'rgba(' + sp[2] + ', ' + alpha.toFixed(3) + ')';
         ctx.stroke();
+      }
+
+      // Inner counter-rotating S2/S1 interlaced ring
+      if (!burst.reduced) {
+        var innerR = r * 0.62;
+        ctx.lineWidth = 0.75;
+        var innerArcs = [
+          [0.4, 1.5, '255, 59, 48'],
+          [2.1, 3.1, '0, 240, 255'],
+          [3.6, 4.6, '255, 31, 125'],
+          [5.1, 6.0, '252, 238, 10'],
+        ];
+        for (var j = 0; j < innerArcs.length; j += 1) {
+          var isp = innerArcs[j];
+          ctx.beginPath();
+          ctx.arc(burst.x, burst.y, innerR, isp[0] - burst.ringAngle - u * 0.5, isp[1] - burst.ringAngle - u * 0.5);
+          ctx.strokeStyle = 'rgba(' + isp[2] + ', ' + (alpha * 0.72).toFixed(3) + ')';
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }

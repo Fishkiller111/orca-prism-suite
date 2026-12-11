@@ -146,7 +146,7 @@
     ctx.closePath?.();
   }
 
-  // Draw a 45-degree chamfered corner bracket plate + primary neon edge + magenta micro-reticle
+  // Draw a 45-degree chamfered corner bracket plate + interlaced neon edge + micro-reticle
   function drawCornerBracket(ctx, cx, cy, sx, sy, opts) {
     var armH = opts.armH;
     var armV = opts.armV;
@@ -154,8 +154,10 @@
     var thick = opts.thick;
     var ch = opts.chamfer;
     var isYellow = opts.primary === 'yellow';
-    var primaryRgb = isYellow ? '252, 238, 10' : '0, 240, 255';
-    var secondaryRgb = isYellow ? '0, 240, 255' : '252, 238, 10';
+    var primaryRgb = opts.primaryRgb || (isYellow ? '252, 238, 10' : '0, 240, 255');
+    var secondaryRgb = opts.secondaryRgb || (isYellow ? '0, 240, 255' : '252, 238, 10');
+    var reticleRgb = opts.reticleRgb || '255, 31, 125';
+    var hazardTicks = Boolean(opts.hazardTicks);
     var intensity = opts.intensity;
 
     var ox = cx - sx * out;
@@ -163,7 +165,7 @@
     var ix = cx + sx * thick;
     var iy = cy + sy * thick;
 
-    // 1. Dark brushed gunmetal armored chamfer flange
+    // 1. Dark brushed gunmetal / nocturnal-plum armored chamfer flange
     ctx.save?.();
     ctx.beginPath?.();
     ctx.moveTo?.(ox, oy + sy * ch);
@@ -178,8 +180,8 @@
 
     if (isFn(ctx.createLinearGradient)) {
       var mg = ctx.createLinearGradient(ox, oy, ox + sx * armH * 0.7, oy + sy * armV * 0.7);
-      mg.addColorStop(0, '#241E38');
-      mg.addColorStop(0.5, '#141022');
+      mg.addColorStop(0, hazardTicks ? '#29102E' : '#241E38');
+      mg.addColorStop(0.5, hazardTicks ? '#18091E' : '#141022');
       mg.addColorStop(1, '#090710');
       ctx.fillStyle = mg;
     } else {
@@ -191,16 +193,25 @@
     ctx.strokeStyle = 'rgba(130, 152, 198, ' + (0.28 + intensity * 0.18).toFixed(3) + ')';
     ctx.stroke?.();
 
-    // 2. Razor-sharp primary neon chamfered edge (Blaze Yellow TL/BR, Electric Cyan TR/BL)
+    // 2. Razor-sharp dual-tone chamfered edge (S1 Yellow<->Cyan on left, S2 Magenta<->Crimson on right)
+    var edgeAlpha = (0.76 + intensity * 0.24).toFixed(3);
     ctx.beginPath?.();
     ctx.moveTo?.(ox, oy + sy * (armV - 4.5));
     ctx.lineTo?.(ox, oy + sy * ch);
     ctx.lineTo?.(ox + sx * ch, oy);
     ctx.lineTo?.(ox + sx * (armH - 5), oy);
-    ctx.lineWidth = 2.0 + intensity * 0.45;
+    ctx.lineWidth = 2.1 + intensity * 0.45;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
-    ctx.strokeStyle = 'rgba(' + primaryRgb + ', ' + (0.72 + intensity * 0.26).toFixed(3) + ')';
+    if (isFn(ctx.createLinearGradient)) {
+      var eg = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
+      eg.addColorStop(0, 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')');
+      eg.addColorStop(0.55, 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')');
+      eg.addColorStop(1, 'rgba(' + secondaryRgb + ', ' + edgeAlpha + ')');
+      ctx.strokeStyle = eg;
+    } else {
+      ctx.strokeStyle = 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')';
+    }
     ctx.stroke?.();
 
     // Subtle crisp inner highlight wire
@@ -211,15 +222,27 @@
     ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.28 + intensity * 0.30).toFixed(3) + ')';
     ctx.stroke?.();
 
-    // 3. Tactical corner notch & Neon Magenta (#FF2A85) micro-reticle
+    // 3. Tactical corner notch + S2 hazard micro-ticks or S1 calibration tick + micro-reticle
     var notchX = ox + sx * (armH + 4.5);
     var notchY = oy + sy * 0.6;
     ctx.beginPath?.();
     ctx.moveTo?.(notchX, notchY);
     ctx.lineTo?.(notchX + sx * 5.5, notchY);
     ctx.lineWidth = 1.6;
-    ctx.strokeStyle = 'rgba(255, 42, 133, ' + (0.68 + intensity * 0.30).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + reticleRgb + ', ' + (0.72 + intensity * 0.26).toFixed(3) + ')';
     ctx.stroke?.();
+
+    if (hazardTicks) {
+      // Two crisp S2 angled warning hazard micro-ticks along the horizontal rail edge
+      ctx.beginPath?.();
+      ctx.moveTo?.(notchX + sx * 8.0, notchY + sy * 0.2);
+      ctx.lineTo?.(notchX + sx * 10.4, notchY - sy * 2.0);
+      ctx.moveTo?.(notchX + sx * 12.0, notchY + sy * 0.2);
+      ctx.lineTo?.(notchX + sx * 14.4, notchY - sy * 2.0);
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.68 + intensity * 0.28).toFixed(3) + ')';
+      ctx.stroke?.();
+    }
 
     // Micro-reticle crosshair outside the 45-deg chamfer
     var rx = ox - sx * 3.8;
@@ -229,8 +252,8 @@
     ctx.lineTo?.(rx + sx * 2.2, ry);
     ctx.moveTo?.(rx, ry - sy * 2.2);
     ctx.lineTo?.(rx, ry + sy * 2.2);
-    ctx.lineWidth = 1.05;
-    ctx.strokeStyle = 'rgba(255, 42, 133, ' + (0.62 + intensity * 0.34).toFixed(3) + ')';
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(' + reticleRgb + ', ' + (0.68 + intensity * 0.30).toFixed(3) + ')';
     ctx.stroke?.();
 
     // Secondary vertical flank calibration tick
@@ -238,7 +261,7 @@
     ctx.moveTo?.(ox + sx * 0.8, oy + sy * (armV + 3.5));
     ctx.lineTo?.(ox + sx * 0.8, oy + sy * (armV + 7.5));
     ctx.lineWidth = 1.3;
-    ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.48 + intensity * 0.36).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.54 + intensity * 0.34).toFixed(3) + ')';
     ctx.stroke?.();
 
     ctx.restore?.();
@@ -266,14 +289,19 @@
         thick: cfg.thick,
         chamfer: cfg.chamfer,
         primary: cfg.primary,
-        intensity: 0.72,
+        primaryRgb: cfg.primaryRgb,
+        secondaryRgb: cfg.secondaryRgb,
+        reticleRgb: cfg.reticleRgb,
+        hazardTicks: cfg.hazardTicks,
+        intensity: 0.78,
       });
 
       // Tiny HUD telemetry dash segments extending cleanly along horizontal rail
       var sx = cfg.sx;
       var sy = cfg.sy;
-      var dashStartX = cfg.cornerX + sx * (cfg.armH + 8);
+      var dashStartX = cfg.cornerX + sx * (cfg.armH + (cfg.hazardTicks ? 17 : 8));
       var dashY = cfg.cornerY - sy * (cfg.out - 0.5);
+      var dashPalette = cfg.dashPalette || ['0, 240, 255', '252, 238, 10', '255, 31, 125'];
       c.lineWidth = 1.1;
       for (var i = 0; i < 3; i += 1) {
         var dx = dashStartX + sx * (i * 5.5);
@@ -281,12 +309,7 @@
         c.beginPath?.();
         c.moveTo?.(dx, dashY);
         c.lineTo?.(dx + sx * 3.0, dashY);
-        c.strokeStyle =
-          i === 0
-            ? 'rgba(0, 240, 255, 0.72)'
-            : i === 1
-              ? 'rgba(252, 238, 10, 0.72)'
-              : 'rgba(255, 42, 133, 0.70)';
+        c.strokeStyle = 'rgba(' + dashPalette[i % dashPalette.length] + ', 0.76)';
         c.stroke?.();
       }
 
@@ -303,7 +326,7 @@
 
   function buildChatOrnamentDataUris(doc) {
     if (!doc || !isFn(doc.createElement)) return null;
-    // User Bubble Top-Left (84x42 @ 2x, protrudes 8px outside top/left corner)
+    // User Bubble Top-Left (84x42 @ 2x, S1 Blaze Yellow -> Electric Cyan + cyan reticle)
     var bubbleTl = renderCornerOrnamentDataUri(doc, {
       w: 84,
       h: 42,
@@ -317,9 +340,14 @@
       thick: 2.2,
       chamfer: 8.0,
       primary: 'yellow',
+      primaryRgb: '252, 238, 10',
+      secondaryRgb: '0, 240, 255',
+      reticleRgb: '0, 240, 255',
+      hazardTicks: false,
+      dashPalette: ['0, 240, 255', '252, 238, 10', '255, 31, 125'],
     });
 
-    // User Bubble Bottom-Right (84x42 @ 2x, protrudes 8px outside bottom/right corner)
+    // User Bubble Bottom-Right (84x42 @ 2x, S2 Intense Neon Magenta -> Warning Crimson + crimson-magenta reticle)
     var bubbleBr = renderCornerOrnamentDataUri(doc, {
       w: 84,
       h: 42,
@@ -332,10 +360,15 @@
       out: 2.2,
       thick: 2.2,
       chamfer: 8.0,
-      primary: 'cyan',
+      primary: 'magenta',
+      primaryRgb: '255, 31, 125',
+      secondaryRgb: '255, 59, 48',
+      reticleRgb: '255, 59, 48',
+      hazardTicks: true,
+      dashPalette: ['255, 59, 48', '255, 31, 125', '0, 240, 255'],
     });
 
-    // Changed-Files Card Top-Left (68x36 @ 2x, protrudes 6px outside top/left corner)
+    // Changed-Files Card Top-Left (68x36 @ 2x, counter-interlaced S1 Electric Cyan -> Blaze Yellow)
     var cardTl = renderCornerOrnamentDataUri(doc, {
       w: 68,
       h: 36,
@@ -348,10 +381,15 @@
       out: 1.8,
       thick: 1.9,
       chamfer: 6.5,
-      primary: 'yellow',
+      primary: 'cyan',
+      primaryRgb: '0, 240, 255',
+      secondaryRgb: '252, 238, 10',
+      reticleRgb: '252, 238, 10',
+      hazardTicks: false,
+      dashPalette: ['252, 238, 10', '0, 240, 255', '255, 31, 125'],
     });
 
-    // Changed-Files Card Bottom-Right (68x36 @ 2x, protrudes 6px outside bottom/right corner)
+    // Changed-Files Card Bottom-Right (68x36 @ 2x, counter-interlaced S2 Warning Crimson -> Intense Neon Magenta)
     var cardBr = renderCornerOrnamentDataUri(doc, {
       w: 68,
       h: 36,
@@ -364,7 +402,12 @@
       out: 1.8,
       thick: 1.9,
       chamfer: 6.5,
-      primary: 'cyan',
+      primary: 'crimson',
+      primaryRgb: '255, 59, 48',
+      secondaryRgb: '255, 31, 125',
+      reticleRgb: '255, 31, 125',
+      hazardTicks: true,
+      dashPalette: ['255, 31, 125', '255, 59, 48', '0, 240, 255'],
     });
 
     return {
@@ -538,26 +581,50 @@
 
         ctx.beginPath?.();
         traceRoundedRect(ctx, fx - 3.6, fy - 3.6, fw + 7.2, fh + 7.2, 15.0);
-        ctx.lineWidth = 0.85;
-        ctx.strokeStyle = isStream
-          ? 'rgba(0, 240, 255, 0.46)'
-          : isFocus
-            ? 'rgba(252, 238, 10, 0.34)'
-            : 'rgba(0, 240, 255, 0.22)';
+        ctx.lineWidth = 0.95;
+        if (isFn(ctx.createLinearGradient)) {
+          var bezelGrad = ctx.createLinearGradient(fx - 3.6, fy, fx + fw + 3.6, fy + fh);
+          var bzA = isStream ? 0.56 : isFocus ? 0.42 : 0.28;
+          bezelGrad.addColorStop(0, 'rgba(252, 238, 10, ' + bzA.toFixed(3) + ')');
+          bezelGrad.addColorStop(0.28, 'rgba(0, 240, 255, ' + bzA.toFixed(3) + ')');
+          bezelGrad.addColorStop(0.52, 'rgba(123, 31, 162, ' + (bzA * 0.85).toFixed(3) + ')');
+          bezelGrad.addColorStop(0.76, 'rgba(255, 31, 125, ' + bzA.toFixed(3) + ')');
+          bezelGrad.addColorStop(1, 'rgba(255, 59, 48, ' + bzA.toFixed(3) + ')');
+          ctx.strokeStyle = bezelGrad;
+        } else {
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.30)';
+        }
         ctx.stroke?.();
 
-        // Compact exterior side telemetry rails (left & right flanks, clear of composer)
+        // Compact exterior side telemetry rails (left S1 Yellow->Cyan, right S2 Magenta->Crimson)
         var flankTop = fy + 24;
         var flankBot = fy + fh - 24;
         if (flankBot > flankTop + 8) {
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = 'rgba(0, 240, 255, ' + (0.24 + intensity * 0.28).toFixed(3) + ')';
+          var flAlpha = (0.34 + intensity * 0.36).toFixed(3);
+          ctx.lineWidth = 1.6;
+          if (isFn(ctx.createLinearGradient)) {
+            var leftFlankGrad = ctx.createLinearGradient(fx - 5.5, flankTop, fx - 5.5, flankBot);
+            leftFlankGrad.addColorStop(0, 'rgba(252, 238, 10, ' + flAlpha + ')');
+            leftFlankGrad.addColorStop(0.5, 'rgba(0, 240, 255, ' + flAlpha + ')');
+            leftFlankGrad.addColorStop(1, 'rgba(0, 240, 255, ' + flAlpha + ')');
+            ctx.strokeStyle = leftFlankGrad;
+          } else {
+            ctx.strokeStyle = 'rgba(0, 240, 255, ' + flAlpha + ')';
+          }
           ctx.beginPath?.();
           ctx.moveTo?.(fx - 5.5, flankTop);
           ctx.lineTo?.(fx - 5.5, flankBot);
           ctx.stroke?.();
 
-          ctx.strokeStyle = 'rgba(252, 238, 10, ' + (0.24 + intensity * 0.28).toFixed(3) + ')';
+          if (isFn(ctx.createLinearGradient)) {
+            var rightFlankGrad = ctx.createLinearGradient(fx + fw + 5.5, flankTop, fx + fw + 5.5, flankBot);
+            rightFlankGrad.addColorStop(0, 'rgba(255, 31, 125, ' + flAlpha + ')');
+            rightFlankGrad.addColorStop(0.55, 'rgba(255, 31, 125, ' + flAlpha + ')');
+            rightFlankGrad.addColorStop(1, 'rgba(255, 59, 48, ' + flAlpha + ')');
+            ctx.strokeStyle = rightFlankGrad;
+          } else {
+            ctx.strokeStyle = 'rgba(255, 31, 125, ' + flAlpha + ')';
+          }
           ctx.beginPath?.();
           ctx.moveTo?.(fx + fw + 5.5, flankTop);
           ctx.lineTo?.(fx + fw + 5.5, flankBot);
@@ -581,15 +648,27 @@
           ctx.clip();
         }
 
-        // 1. Living outer rail pulse & calibration ticks
+        // 1. Counter-interlaced horizontal dual-signal rails & calibration ticks
         var breath = 0.5 + 0.5 * Math.sin(tSec * (isStream ? 5.2 : 2.1));
-        var notchHalfW = 26;
+        var notchHalfW = 30;
         var topRailY = fy - 1.5;
         var botRailY = fy + fh + 1.5;
+        var topAlpha = (0.36 + breath * 0.16 + (isFocus ? 0.22 : 0) + (isStream ? 0.20 : 0)).toFixed(3);
+        var botAlpha = (0.34 + breath * 0.16 + (isFocus ? 0.22 : 0) + (isStream ? 0.20 : 0)).toFixed(3);
 
-        // Top & bottom thin calibration rails (leaving 50% X notch cleanly framed)
-        ctx.lineWidth = 1.0;
-        ctx.strokeStyle = 'rgba(0, 240, 255, ' + (0.26 + breath * 0.14 + (isFocus ? 0.18 : 0)).toFixed(3) + ')';
+        // Top rail: S1 Yellow -> S1 Cyan -> Violet bridge -> S2 Neon Magenta -> S2 Warning Crimson
+        ctx.lineWidth = 1.25;
+        if (isFn(ctx.createLinearGradient)) {
+          var topRailGrad = ctx.createLinearGradient(fx + 38, topRailY, fx + fw - 38, topRailY);
+          topRailGrad.addColorStop(0.0, 'rgba(252, 238, 10, ' + topAlpha + ')');
+          topRailGrad.addColorStop(0.28, 'rgba(0, 240, 255, ' + topAlpha + ')');
+          topRailGrad.addColorStop(0.50, 'rgba(123, 31, 162, ' + topAlpha + ')');
+          topRailGrad.addColorStop(0.72, 'rgba(255, 31, 125, ' + topAlpha + ')');
+          topRailGrad.addColorStop(1.0, 'rgba(255, 59, 48, ' + topAlpha + ')');
+          ctx.strokeStyle = topRailGrad;
+        } else {
+          ctx.strokeStyle = 'rgba(0, 240, 255, ' + topAlpha + ')';
+        }
         ctx.beginPath?.();
         ctx.moveTo?.(fx + 38, topRailY);
         ctx.lineTo?.(midX - notchHalfW - 4, topRailY);
@@ -597,26 +676,37 @@
         ctx.lineTo?.(fx + fw - 38, topRailY);
         ctx.stroke?.();
 
-        ctx.strokeStyle = 'rgba(252, 238, 10, ' + (0.24 + breath * 0.14 + (isFocus ? 0.18 : 0)).toFixed(3) + ')';
+        // Bottom rail (counter-interlaced phase): S1 Cyan -> S2 Magenta-Violet -> S1 Yellow-Amber -> S2 Crimson-Magenta
+        if (isFn(ctx.createLinearGradient)) {
+          var botRailGrad = ctx.createLinearGradient(fx + 38, botRailY, fx + fw - 38, botRailY);
+          botRailGrad.addColorStop(0.0, 'rgba(0, 240, 255, ' + botAlpha + ')');
+          botRailGrad.addColorStop(0.32, 'rgba(190, 28, 138, ' + botAlpha + ')');
+          botRailGrad.addColorStop(0.66, 'rgba(252, 200, 18, ' + botAlpha + ')');
+          botRailGrad.addColorStop(1.0, 'rgba(255, 42, 92, ' + botAlpha + ')');
+          ctx.strokeStyle = botRailGrad;
+        } else {
+          ctx.strokeStyle = 'rgba(255, 31, 125, ' + botAlpha + ')';
+        }
         ctx.beginPath?.();
         ctx.moveTo?.(fx + 38, botRailY);
         ctx.lineTo?.(fx + fw - 38, botRailY);
         ctx.stroke?.();
 
-        // Subtle idle/focus rail scan glint OR SANDEVISTAN OVERDRIVE chromatic wave pulses along outer chassis edges
+        // Idle/focus counter-interlaced calibration ticks OR SANDEVISTAN OVERDRIVE colliding S1 + S2 waves
         if (isStream) {
-          var wavePos = (tSec * 0.72) % 1;
-          var segSpan = Math.max(46, fw * 0.22);
-          var sweepX = fx + 12 + wavePos * Math.max(20, fw - 24);
-          var xA = clamp(sweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
-          var xB = clamp(sweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
+          var segSpan = Math.max(52, fw * 0.24);
+          // Top rail S1 pulse (L -> R: Yellow -> Cyan -> Violet)
+          var s1Wave = (tSec * 0.72) % 1;
+          var s1SweepX = fx + 14 + s1Wave * Math.max(20, fw - 28);
+          var xA = clamp(s1SweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
+          var xB = clamp(s1SweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
           if (xB > xA + 4 && isFn(ctx.createLinearGradient)) {
             var tg = ctx.createLinearGradient(xA, topRailY, xB, topRailY);
-            tg.addColorStop(0, 'rgba(255, 42, 133, 0)');
-            tg.addColorStop(0.28, 'rgba(255, 42, 133, 0.92)');
-            tg.addColorStop(0.54, 'rgba(0, 240, 255, 0.96)');
-            tg.addColorStop(0.78, 'rgba(252, 238, 10, 0.96)');
-            tg.addColorStop(1, 'rgba(252, 238, 10, 0)');
+            tg.addColorStop(0, 'rgba(252, 238, 10, 0)');
+            tg.addColorStop(0.28, 'rgba(252, 238, 10, 0.94)');
+            tg.addColorStop(0.56, 'rgba(0, 240, 255, 0.96)');
+            tg.addColorStop(0.84, 'rgba(123, 31, 162, 0.86)');
+            tg.addColorStop(1, 'rgba(123, 31, 162, 0)');
             ctx.lineWidth = 2.2;
             ctx.strokeStyle = tg;
             ctx.beginPath?.();
@@ -625,17 +715,38 @@
             ctx.stroke?.();
           }
 
+          // Top rail S2 counter-pulse (R -> L: Crimson -> Magenta -> Violet) colliding with S1!
+          var s2Wave = 1 - ((tSec * 0.72 + 0.18) % 1);
+          var s2SweepX = fx + 14 + s2Wave * Math.max(20, fw - 28);
+          var xC = clamp(s2SweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
+          var xD = clamp(s2SweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
+          if (xD > xC + 4 && isFn(ctx.createLinearGradient)) {
+            var tg2 = ctx.createLinearGradient(xC, topRailY, xD, topRailY);
+            tg2.addColorStop(0, 'rgba(123, 31, 162, 0)');
+            tg2.addColorStop(0.24, 'rgba(255, 31, 125, 0.92)');
+            tg2.addColorStop(0.58, 'rgba(255, 59, 48, 0.96)');
+            tg2.addColorStop(0.85, 'rgba(255, 31, 125, 0.84)');
+            tg2.addColorStop(1, 'rgba(255, 31, 125, 0)');
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = tg2;
+            ctx.beginPath?.();
+            ctx.moveTo?.(xC, topRailY);
+            ctx.lineTo?.(xD, topRailY);
+            ctx.stroke?.();
+          }
+
+          // Bottom rail counter-interlaced S1 + S2 dual wave
           var botPos = 1 - ((tSec * 0.72 + 0.5) % 1);
-          var botSweepX = fx + 12 + botPos * Math.max(20, fw - 24);
+          var botSweepX = fx + 14 + botPos * Math.max(20, fw - 28);
           var bxA = clamp(botSweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
           var bxB = clamp(botSweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
           if (bxB > bxA + 4 && isFn(ctx.createLinearGradient)) {
             var bg = ctx.createLinearGradient(bxA, botRailY, bxB, botRailY);
-            bg.addColorStop(0, 'rgba(252, 238, 10, 0)');
-            bg.addColorStop(0.28, 'rgba(252, 238, 10, 0.94)');
-            bg.addColorStop(0.55, 'rgba(0, 240, 255, 0.96)');
-            bg.addColorStop(0.80, 'rgba(255, 42, 133, 0.90)');
-            bg.addColorStop(1, 'rgba(255, 42, 133, 0)');
+            bg.addColorStop(0, 'rgba(0, 240, 255, 0)');
+            bg.addColorStop(0.25, 'rgba(0, 240, 255, 0.92)');
+            bg.addColorStop(0.50, 'rgba(255, 31, 125, 0.96)');
+            bg.addColorStop(0.78, 'rgba(252, 238, 10, 0.94)');
+            bg.addColorStop(1, 'rgba(255, 59, 48, 0)');
             ctx.lineWidth = 2.2;
             ctx.strokeStyle = bg;
             ctx.beginPath?.();
@@ -644,28 +755,49 @@
             ctx.stroke?.();
           }
         } else {
-          // Gentle rail scan glint + subtle breathing calibration ticks
+          // Gentle rail scan glint + S1 left / S2 right top ticks & counter-interlaced bottom ticks
           var glintX = fx + 44 + ((tSec * 0.16) % 1) * Math.max(20, fw - 88);
-          var tickCount = 6;
+          var tickCount = 8;
           for (var ti = 0; ti < tickCount; ti += 1) {
             var tx = lerp(fx + 52, fx + fw - 52, ti / (tickCount - 1));
-            if (Math.abs(tx - midX) < notchHalfW + 8) continue;
-            var nearGlint = Math.max(0, 1 - Math.abs(tx - glintX) / 48);
-            var ta = 0.24 + 0.16 * breath + nearGlint * 0.42 + (isFocus ? 0.20 : 0);
+            var nearGlint = Math.max(0, 1 - Math.abs(tx - glintX) / 54);
+            var ta = clamp(0.28 + 0.16 * breath + nearGlint * 0.42 + (isFocus ? 0.22 : 0), 0, 0.95);
+            if (Math.abs(tx - midX) >= notchHalfW + 8) {
+              var isRightSide = tx > midX;
+              ctx.beginPath?.();
+              if (isRightSide) {
+                // Subtle S2 warning hazard micro-ticks (angled)
+                ctx.moveTo?.(tx - 1.2, topRailY + 0.4);
+                ctx.lineTo?.(tx + 1.4, topRailY - 2.6);
+                ctx.strokeStyle = ti % 2 === 0
+                  ? 'rgba(255, 31, 125, ' + ta.toFixed(3) + ')'
+                  : 'rgba(255, 59, 48, ' + ta.toFixed(3) + ')';
+              } else {
+                // Crisp S1 vertical tactical calibration ticks
+                ctx.moveTo?.(tx, topRailY - 2.4);
+                ctx.lineTo?.(tx, topRailY + 0.4);
+                ctx.strokeStyle = ti % 2 === 0
+                  ? 'rgba(252, 238, 10, ' + ta.toFixed(3) + ')'
+                  : 'rgba(0, 240, 255, ' + ta.toFixed(3) + ')';
+              }
+              ctx.lineWidth = 1.1;
+              ctx.stroke?.();
+            }
+
+            // Counter-interlaced bottom ticks (Cyan -> Magenta-Violet -> Yellow-Amber -> Crimson-Magenta)
+            var bColors = ['0, 240, 255', '190, 28, 138', '252, 200, 18', '255, 42, 92'];
             ctx.beginPath?.();
-            ctx.moveTo?.(tx, topRailY - 2.2);
-            ctx.lineTo?.(tx, topRailY + 0.4);
-            ctx.lineWidth = 1.05;
-            ctx.strokeStyle = ti % 2 === 0
-              ? 'rgba(0, 240, 255, ' + clamp(ta, 0, 0.95).toFixed(3) + ')'
-              : 'rgba(252, 238, 10, ' + clamp(ta, 0, 0.95).toFixed(3) + ')';
+            ctx.moveTo?.(tx, botRailY - 0.3);
+            ctx.lineTo?.(tx, botRailY + 2.2);
+            ctx.lineWidth = 1.0;
+            ctx.strokeStyle = 'rgba(' + bColors[Math.floor((ti / tickCount) * 4) % 4] + ', ' + (ta * 0.85).toFixed(3) + ')';
             ctx.stroke?.();
           }
         }
 
-        // 2. Compact low-profile top-center cybernetic HUD notch (50% X) with micro LED telemetry bar
-        // Stays tightly centered within +/-26px of midX so all 4 Edgerunners mascots flank cleanly with zero overlap
-        var notchTop = fy - 6.0;
+        // 2. Top-center S1 // S2 tactical notch (50% X): twin-channel optical bridge
+        // Stays tightly centered within +/-30px of midX so all 4 Edgerunners mascots flank cleanly with zero overlap
+        var notchTop = fy - 6.5;
         var notchBot = fy + 1.6;
         ctx.beginPath?.();
         ctx.moveTo?.(midX - notchHalfW, notchBot);
@@ -675,54 +807,102 @@
         ctx.closePath?.();
         ctx.fillStyle = '#0D0A17';
         ctx.fill?.();
-        ctx.lineWidth = 1.1;
-        ctx.strokeStyle = isStream
-          ? 'rgba(255, 42, 133, 0.88)'
-          : isFocus
-            ? 'rgba(252, 238, 10, 0.82)'
-            : 'rgba(0, 240, 255, 0.56)';
+        ctx.lineWidth = 1.15;
+        if (isFn(ctx.createLinearGradient)) {
+          var notchStrokeGrad = ctx.createLinearGradient(midX - notchHalfW, notchTop, midX + notchHalfW, notchTop);
+          var nAlpha = isStream ? 0.94 : isFocus ? 0.86 : 0.64;
+          notchStrokeGrad.addColorStop(0.0, 'rgba(252, 238, 10, ' + nAlpha.toFixed(3) + ')');
+          notchStrokeGrad.addColorStop(0.32, 'rgba(0, 240, 255, ' + nAlpha.toFixed(3) + ')');
+          notchStrokeGrad.addColorStop(0.50, 'rgba(123, 31, 162, ' + nAlpha.toFixed(3) + ')');
+          notchStrokeGrad.addColorStop(0.68, 'rgba(255, 31, 125, ' + nAlpha.toFixed(3) + ')');
+          notchStrokeGrad.addColorStop(1.0, 'rgba(255, 59, 48, ' + nAlpha.toFixed(3) + ')');
+          ctx.strokeStyle = notchStrokeGrad;
+        } else {
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.72)';
+        }
         ctx.stroke?.();
 
-        // Micro 3-LED telemetry bar inside top-center HUD notch (Yellow / Cyan / Magenta)
-        var ledColors = [
-          [252, 238, 10],
-          [0, 240, 255],
-          [255, 42, 133],
+        // Twin-channel S1 // S2 4-LED optical bridge inside top-center HUD notch
+        // Left pair: S1 Blaze Yellow + Electric Cyan; Right pair: S2 Neon Magenta + Warning Crimson
+        var ledSpec = [
+          { xOff: -20.5, rgb: [252, 238, 10] },
+          { xOff: -12.0, rgb: [0, 240, 255] },
+          { xOff: 6.5, rgb: [255, 31, 125] },
+          { xOff: 15.0, rgb: [255, 59, 48] },
         ];
-        var activeLed = isStream ? Math.floor(tSec * 7.5) % 3 : -1;
-        for (var li = 0; li < 3; li += 1) {
-          var lx = midX - 11 + li * 8;
-          var ly = notchTop + 2.6;
+        var activeLed = isStream ? Math.floor(tSec * 8.5) % 4 : -1;
+        for (var li = 0; li < ledSpec.length; li += 1) {
+          var ls = ledSpec[li];
+          var lx = midX + ls.xOff;
+          var ly = notchTop + 2.7;
           var lAlpha = isStream
-            ? (li === activeLed ? 0.98 : 0.58)
+            ? (li === activeLed || li === (3 - activeLed) ? 0.98 : 0.60)
             : isFocus
-              ? 0.86
-              : 0.42 + 0.22 * breath;
+              ? 0.90
+              : 0.48 + 0.24 * breath;
           ctx.fillStyle =
-            'rgba(' + ledColors[li][0] + ', ' + ledColors[li][1] + ', ' + ledColors[li][2] + ', ' + lAlpha.toFixed(3) + ')';
+            'rgba(' + ls.rgb[0] + ', ' + ls.rgb[1] + ', ' + ls.rgb[2] + ', ' + lAlpha.toFixed(3) + ')';
           ctx.beginPath?.();
           ctx.moveTo?.(lx, ly);
-          ctx.lineTo?.(lx + 6, ly);
-          ctx.lineTo?.(lx + 5.2, ly + 2.2);
-          ctx.lineTo?.(lx - 0.8, ly + 2.2);
+          ctx.lineTo?.(lx + 5.6, ly);
+          ctx.lineTo?.(lx + 4.8, ly + 2.3);
+          ctx.lineTo?.(lx - 0.8, ly + 2.3);
           ctx.closePath?.();
           ctx.fill?.();
         }
+        // Center '//' optical bridge micro-bars between S1 & S2 LEDs
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = isStream ? 'rgba(255, 255, 255, 0.90)' : 'rgba(186, 120, 235, 0.78)';
+        ctx.beginPath?.();
+        ctx.moveTo?.(midX - 2.2, notchTop + 5.0);
+        ctx.lineTo?.(midX - 0.2, notchTop + 2.4);
+        ctx.moveTo?.(midX + 0.6, notchTop + 5.0);
+        ctx.lineTo?.(midX + 2.6, notchTop + 2.4);
+        ctx.stroke?.();
 
         // 3. Four 45-degree chamfered Militech/Edgerunners armored corner brackets
-        // Blaze Yellow (#FCEE0A) on TL & BR; Electric Cyan (#00F0FF) on TR & BL; Neon Magenta micro-reticles
+        // Left half (S1 flanking David & Lucy): TL Blaze Yellow <-> Cyan; BL Electric Cyan <-> Yellow
+        // Right half (S2 flanking Weak Kingsley & Talia Yang): TR Neon Magenta <-> Warning Crimson; BR Warning Crimson <-> Neon Magenta
         var bracketCfg = {
-          armH: 30,
+          armH: 32,
           armV: 19,
-          out: 2.2,
+          out: 2.3,
           thick: 2.0,
           chamfer: 8.2,
           intensity: intensity,
         };
-        drawCornerBracket(ctx, fx, fy, 1, 1, { ...bracketCfg, primary: 'yellow' });
-        drawCornerBracket(ctx, fx + fw, fy, -1, 1, { ...bracketCfg, primary: 'cyan' });
-        drawCornerBracket(ctx, fx, fy + fh, 1, -1, { ...bracketCfg, primary: 'cyan' });
-        drawCornerBracket(ctx, fx + fw, fy + fh, -1, -1, { ...bracketCfg, primary: 'yellow' });
+        drawCornerBracket(ctx, fx, fy, 1, 1, {
+          ...bracketCfg,
+          primary: 'yellow',
+          primaryRgb: '252, 238, 10',
+          secondaryRgb: '0, 240, 255',
+          reticleRgb: '0, 240, 255',
+          hazardTicks: false,
+        });
+        drawCornerBracket(ctx, fx, fy + fh, 1, -1, {
+          ...bracketCfg,
+          primary: 'cyan',
+          primaryRgb: '0, 240, 255',
+          secondaryRgb: '252, 238, 10',
+          reticleRgb: '252, 238, 10',
+          hazardTicks: false,
+        });
+        drawCornerBracket(ctx, fx + fw, fy, -1, 1, {
+          ...bracketCfg,
+          primary: 'magenta',
+          primaryRgb: '255, 31, 125',
+          secondaryRgb: '255, 59, 48',
+          reticleRgb: '255, 59, 48',
+          hazardTicks: true,
+        });
+        drawCornerBracket(ctx, fx + fw, fy + fh, -1, -1, {
+          ...bracketCfg,
+          primary: 'crimson',
+          primaryRgb: '255, 59, 48',
+          secondaryRgb: '255, 31, 125',
+          reticleRgb: '255, 31, 125',
+          hazardTicks: true,
+        });
 
         ctx.restore?.();
         ctx.restore?.();

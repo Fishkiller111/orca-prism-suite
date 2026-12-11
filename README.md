@@ -49,7 +49,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Underworld Spirit × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
-| `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF2A85` `#141022` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with **Sandevistan Overdrive** + **Chamfered Chat Bubble &amp; File Card Corner Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
+| `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
 | `ember` | **Ember Caldera** | Standard | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` Fire Dragon × Erupting Volcano (`pixel-custom`) | `forge-ember` — blazing volcanic lava spotlight, dragon-fire sweep &amp; crimson-orange pulse |
@@ -67,7 +67,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/themes/cyberpunk-2077.png" alt="Cyberpunk 2077 Edgerunners Flagship Theme" width="100%" />
       <br />
-      <strong>Flagship APEX — Cyberpunk 2077 · Edgerunners (S1 &amp; S2)</strong> — Night City obsidian &amp; cyber-plum-navy glass fused with Blaze Yellow (<code>#FCEE0A</code>), Netrunner Cyan (<code>#00F0FF</code>) &amp; Neon Magenta (<code>#FF2A85</code>), bespoke <strong>Night City Tactical HUD</strong> with 45-deg chamfered brackets, chat bubble/card ornaments, and 4 L3 companions (David Martinez, Lucy, Weak Kingsley &amp; Talia Yang)
+      <strong>Flagship APEX — Cyberpunk 2077 · Edgerunners (S1 × S2 Interlaced)</strong> — Night City obsidian &amp; nocturnal plum-violet (<code>#6B188A</code> / <code>#19071A</code>) aurora seamlessly interlacing Season 1 Blaze Yellow (<code>#FCEE0A</code>) &amp; Netrunner Cyan (<code>#00F0FF</code>) with Season 2 Intense Neon Magenta (<code>#FF1F7D</code>) &amp; Warning Crimson-Orange (<code>#FF3B30</code>), counter-interlaced <strong>Night City Tactical HUD</strong>, diagonal chat bubble/card ornaments, and 4 L3 companions (David Martinez, Lucy, Weak Kingsley &amp; Talia Yang)
     </td>
   </tr>
   <tr>
@@ -126,7 +126,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
       <br />
       <strong>Flagship APEX: Night City Tactical HUD &amp; Sandevistan Glitch</strong>
       <br />
-      <sub>Two-pass Canvas Militech/Edgerunners 1x2 HUD chassis with 45-deg chamfered gunmetal brackets (Blaze Yellow, Netrunner Cyan &amp; Neon Magenta micro-reticles), Sandevistan Overdrive rail pulse, 2x PNG bubble/card corner ornaments, chromatic Sandevistan afterimage click VFX, and 4 L3 Edgerunners companions (David Martinez, Lucy, Weak Kingsley &amp; Talia Yang).</sub>
+      <sub>Two-pass Canvas Militech/Edgerunners 1×2 HUD chassis with counter-interlaced S1 (Yellow/Cyan) &amp; S2 (Neon Magenta/Warning Crimson) dual-signal rails, twin-channel S1 // S2 bridge notch, 2x diagonal S1 ↔ S2 bubble/card corner ornaments, S2 magenta inline code pills, interlaced Sandevistan Glitch click VFX, and 4 L3 Edgerunners companions (David Martinez, Lucy, Weak Kingsley &amp; Talia Yang).</sub>
     </td>
   </tr>
   <tr>
