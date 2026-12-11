@@ -48,7 +48,7 @@
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
-| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L2` 亚楠猎人 × 信使提灯 (`pixel-custom`) | `paleblood-hunt` — **旗舰定制**：锯肉刀血符斩击 + 古神伊碧塔斯先兆触手鞭（`blood-rune-slash`），雅南哥特铁艺祭坛作曲框与 6 条涌动古神触手，苍白秘境微光与血誓光效 |
+| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 亚楠猎人 × 信使提灯 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁做旧古铜雅南哥特祭坛作曲框与 6 条立体湿润古神触手 |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
 | `ember` | **炽焰琥珀** (`Ember Caldera`) | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` 烈焰火龙 × 熔岩火山 (`pixel-custom`) | `forge-ember` — 炽焰熔岩聚光、龙息斜掠光束与猩红橙脉冲描边 |
@@ -103,7 +103,7 @@
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="血源诅咒典藏版主题" width="100%" />
       <br />
-      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 动脉深红、做旧黄铜与苍白血月银，雅南哥特铁艺祭坛作曲框与涌动古神触手、亚楠猎人 × 信使提灯 (<code>L2</code>)
+      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 午夜黑曜与凝血深红明暗对比、锻铁做旧古铜雅南哥特祭坛作曲框与 6 条立体湿润古神触手、写实手绘亚楠猎人 × 信使提灯双生立绘萌宠 (<code>L3</code>)
     </td>
   </tr>
 </table>
@@ -117,7 +117,7 @@
     <td align="center" colspan="2">
       <img src="docs/assets/details/bloodborne-fx.png" alt="血源诅咒典藏版专属特效：亚楠祭坛作曲框、锯肉刀血符斩击与苍白猎杀光效" width="84%" />
       <br />
-      <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 定制雅南哥特铁艺祭坛作曲外框与 6 条实时涌动古神触手（聚焦收拢 / 流式 99 灵视狂涌）、锯肉刀血符斩击与伊碧塔斯先兆触手鞭（<code>blood-rune-slash</code>）、苍白灵视微光按钮扫光（<code>paleblood-hunt</code>）与古神触手像素双生萌宠
+      <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 锻铁与氧化古铜雅南哥特祭坛外框、6 条立体湿润古神触手（聚焦收拢 / 流式暗红余烬涌动）、冷钢锯肉刀血符斩击与暗黑触手鞭（<code>blood-rune-slash</code>）、<code>paleblood-hunt</code> 交互光效与 L3 写实立绘双生萌宠
     </td>
   </tr>
   <tr>

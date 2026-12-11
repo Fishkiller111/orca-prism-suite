@@ -4,7 +4,7 @@
   "name": "血源诅咒",
   "nameEn": "Yharnam Paleblood",
   "tier": "flagship",
-  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with arterial hunter crimson, tarnished antique brass, Paleblood moon-silver mist, bespoke Yharnam Gothic Altar composer frame, Blood-Rune slash click VFX, and dual Yharnam Hunter × Dream Messenger mascots.",
+  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with deep congealed arterial crimson, dark hammered wrought-iron & oxidized bronze, photorealistic Yharnam Gothic Altar with 6 volumetric wet-flesh Eldritch tentacles, Blood-Rune slash click VFX, and dual L3 painted Yharnam Hunter × Dream Messenger miniatures.",
   "mode": "dark",
   "interactionFx": "paleblood-hunt",
   "clickEffect": "blood-rune-slash",
@@ -37,7 +37,7 @@
     "accentGlow": "rgba(184, 29, 43, 0.48)",
     "accentBorder": "rgba(196, 164, 112, 0.44)",
     "accentSoft": "rgba(184, 29, 43, 0.16)",
-    "backdropRadial": "rgba(200, 211, 230, 0.18)",
+    "backdropRadial": "rgba(110, 14, 24, 0.24)",
     "rippleInk": "#C8D3E6",
     "rippleWave": "#B81D2B",
     "clickPrimary": "#D62839",
@@ -56,11 +56,11 @@
     "hudBg0": "rgba(14, 13, 20, 0.96)",
     "hudBg1": "rgba(19, 17, 25, 0.95)",
     "hudBg2": "rgba(6, 6, 9, 0.98)",
-    "hudCloud0": "rgba(200, 211, 230, 0.20)",
-    "hudCloud1": "rgba(184, 29, 43, 0.22)",
-    "hudCloud2": "rgba(196, 164, 112, 0.16)",
+    "hudCloud0": "rgba(138, 17, 30, 0.24)",
+    "hudCloud1": "rgba(184, 29, 43, 0.20)",
+    "hudCloud2": "rgba(136, 112, 79, 0.16)",
     "hudStar": "#EFE9DE",
-    "hudStarHalo": "rgba(200, 211, 230, 0.72)"
+    "hudStarHalo": "rgba(200, 211, 230, 0.56)"
   },
   "spectrum": {
     "stops": ["#B81D2B", "#C4A470", "#C8D3E6", "#9E8FCC"],
@@ -83,430 +83,81 @@
     "starColor": "#DCE4F2"
   },
   "mascot": {
-    "mode": "pixel-custom",
-    "species": [
+    "mode": "sprite-pack",
+    "pixelated": false,
+    "actors": [
       {
         "id": "yharnam-hunter",
         "name": "亚楠猎人",
-        "px": 3,
-        "fps": 5,
-        "palette": {
-          "k": "#09080e",
-          "t": "#1a1822",
-          "s": "#2b2738",
-          "r": "#b81d2b",
-          "d": "#7f121d",
-          "f": "#d6cfc4",
-          "e": "#c8d3e6",
-          "g": "#c4a470",
-          "m": "#a9b4c4",
-          "w": "#eef4ff",
-          "v": "#6b509c",
-          "p": "#b8a6ea"
-        },
-        "frames": {
-          "idle": [
-            [
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfeffefk....",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmmk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ],
-            [
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfeffefk....",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmwk.",
-              "..kttgtddtgktmmk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "blink": [
-            [
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kftfftfk....",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmmk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "walk": [
-            [
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfeffefk....",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmmk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "...kttk..kttk...",
-              "...kkk....kkk..."
-            ],
-            [
-              "................",
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfeffefk....",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmmk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "....ktkttktk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "typing": [
-            [
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk.w.",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfwffwfk....",
-              "...krrrrrrrrk.r.",
-              "..kdrttttttdmwk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkrmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ],
-            [
-              "......kkkk....r.",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kfeffefk..w.",
-              "...krrrrrrrrk...",
-              "..kdrttttttdmmk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmmk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "working": [
-            [
-              ".p....kkkk...w..",
-              "pvk.kkttttkk..r.",
-              ".pvkttssssstkmwk",
-              "vpvtttggggttkmrk",
-              "kvpkkffffffkkmmk",
-              ".vpvkfwffwfkrk..",
-              ".kvkrrrrrrrrk...",
-              "..pvrttttttdk...",
-              "..kttgtddtgktk..",
-              "..kttttddttkk...",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ],
-            [
-              "p..w..kkkk..r...",
-              ".pvvkkttttkk.w..",
-              "vpvkttssssstk...",
-              ".pvtttggggtttkk.",
-              "pvpkkffffffkkk..",
-              ".vkvkfwffwfk....",
-              ".pvkrrrrrrrrkrw.",
-              "..pvrttttttdmrk.",
-              "..kttgtddtgktmwk",
-              "..kttttddttkmrk.",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "....kttkktkk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "sleep": [
-            [
-              "................",
-              "......kkkk......",
-              "....kkttttkk....",
-              "...kttssssstk...",
-              ".kktttggggtttkk.",
-              "..kkkffffffkkk..",
-              "....kftfftfk....",
-              "...kddddddddk...",
-              "..ktttttttttdk..",
-              "..kttgtddtgkmk..",
-              "..ksssttttssmk..",
-              "...kttttttttk...",
-              "....kkkkkkkk....",
-              "....kkk..kkk...."
-            ]
-          ],
-          "poke": [
-            [
-              "p.w...kkkk...r..",
-              "pvv.kkttttkk..w.",
-              ".pvkttssssstkmwk",
-              "vpvtttggggttkmrk",
-              "kvpkkffffffkkmmk",
-              ".vpvkfwffwfkrk..",
-              ".kvkrrrrrrrrk...",
-              "..pvrttttttdk...",
-              "..kttgtddtgktk..",
-              "..kttttddttkk...",
-              "..ksssttttsskk..",
-              "...ktkttttktk...",
-              "...kttk..kttk...",
-              "...kkk....kkk..."
-            ]
-          ]
+        "pixelated": false,
+        "width": 30,
+        "height": 76,
+        "states": {
+          "idle": {
+            "frames": ["assets/bloodborne/hunter-idle.png"],
+            "fps": 2,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          }
         }
       },
       {
         "id": "dream-messenger",
         "name": "信使提灯",
-        "px": 3,
-        "fps": 5,
-        "palette": {
-          "k": "#0b0a10",
-          "i": "#e8e2d5",
-          "h": "#fff8ec",
-          "v": "#8b8399",
-          "g": "#c4a470",
-          "b": "#8c7044",
-          "l": "#c8d3e6",
-          "p": "#9e8fcc",
-          "r": "#d62839",
-          "d": "#1b1823",
-          "u": "#6b509c",
-          "e": "#b8a6ea"
-        },
-        "frames": {
-          "idle": [
-            [
-              "...........p....",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kglplgk",
-              ".kihiik..kglrglk",
-              ".kivivk..kglplgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ],
-            [
-              "..........r.....",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kgplpgk",
-              ".kihiik..kgprlgk",
-              ".kivivk..kgplpgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "blink": [
-            [
-              "...........p....",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kglplgk",
-              ".kihiik..kglrglk",
-              ".kiihik..kglplgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "walk": [
-            [
-              "...........p....",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kglplgk",
-              ".kihiik..kglrglk",
-              ".kivivk..kglplgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              "..kddddkkkddddk.",
-              "..kkkkkkkkkkkk.."
-            ],
-            [
-              "................",
-              "...........p....",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kgplpgk",
-              ".kihiik..kglrglk",
-              ".kivivk..kgplpgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "typing": [
-            [
-              ".....l....p..r..",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kglrlgk",
-              ".kihiik..kgrhrgk",
-              ".kivivk..kglrlgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ],
-            [
-              "........r....l..",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kgplpgk",
-              ".kihiik..kgprpgk",
-              ".kivivk..kgplpgk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "working": [
-            [
-              "..l..e..p...e.r.",
-              ".....eup..kggkp.",
-              "..kkkk.eukggggke",
-              ".kihhhk.ukglrlge",
-              ".kihiik.ekgrhrgp",
-              ".kivivk.ukgprpgk",
-              ".kiiivk.ekgggggk",
-              "..kiik..epkkbkke",
-              ".kiihik..eukbkp.",
-              ".kiiiik...ukbke.",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ],
-            [
-              "...p...e..l..e..",
-              "......pue.kggk.e",
-              "..kkkk.pukggggkp",
-              ".kihhhkpekgrlrgp",
-              ".kihiik.ukghrhge",
-              ".kivivk.ekglplgu",
-              ".kiiivk.ukgggggk",
-              "..kiik..pukkbkke",
-              ".kiihik..pukbke.",
-              ".kiiiik...ekbkp.",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "sleep": [
-            [
-              "................",
-              "..........kggk..",
-              "..kkkk...kggggk.",
-              ".kihhhk..kgddggk",
-              ".kihiik..kgdpdgk",
-              ".kiihik..kgddggk",
-              ".kiiivk..kgggggk",
-              "..kiik....kkbkk.",
-              ".kiihik....kbk..",
-              ".kiiiik....kbk..",
-              "..kdddk...kkbkk.",
-              ".kdddddk..kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ],
-          "poke": [
-            [
-              ".e..p...l..e..r.",
-              ".....eupl.kggke.",
-              "..kkkk.eukggggkp",
-              ".kihhhkeukgrhrge",
-              ".kihiik.ekghrhgp",
-              ".kivivk.ukgrlrgu",
-              ".kiiivk.ekgggggk",
-              "..kiik..epkkbkke",
-              ".kiihik..eukbkp.",
-              ".kiiiik...ukbke.",
-              "..kivik...kkbkk.",
-              "..kdddk...kdddk.",
-              ".kdddddkkkdddddk",
-              ".kkkkkkkkkkkkkkk"
-            ]
-          ]
+        "pixelated": false,
+        "width": 34,
+        "height": 78,
+        "states": {
+          "idle": {
+            "frames": ["assets/bloodborne/lantern-idle.png"],
+            "fps": 2,
+            "width": 34,
+            "height": 78,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/bloodborne/lantern-working.png"],
+            "fps": 3,
+            "width": 34,
+            "height": 78,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/bloodborne/lantern-working.png"],
+            "fps": 3,
+            "width": 34,
+            "height": 78,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/bloodborne/lantern-working.png"],
+            "fps": 3,
+            "width": 34,
+            "height": 78,
+            "pixelated": false
+          }
         }
       }
     ]

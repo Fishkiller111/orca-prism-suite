@@ -3321,7 +3321,7 @@ async function main() {
     }))()`);
     console.log('[smoke] After real human click on bloodborne card:', JSON.stringify(afterBloodborneClickInSettings));
     assert.equal(afterBloodborneClickInSettings.activeThemeId, 'bloodborne');
-    assert.equal(afterBloodborneClickInSettings.mascotMode, 'pixel-custom');
+    assert.equal(afterBloodborneClickInSettings.mascotMode, 'sprite-pack');
     assert.equal(afterBloodborneClickInSettings.interactionFx, 'paleblood-hunt');
     assert.equal(afterBloodborneClickInSettings.clickEffect, 'blood-rune-slash');
     assert.equal(afterBloodborneClickInSettings.composerFrame, 'yharnam-altar');
@@ -3339,21 +3339,38 @@ async function main() {
       const altar = document.getElementById('orca-prism-composer-altar');
       const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
       let altarNonZero = 0;
+      let altarBorderNonZero = 0;
       if (altarCanvas) {
         const ctx = altarCanvas.getContext('2d');
-        const data = ctx ? ctx.getImageData(0, 0, altarCanvas.width, altarCanvas.height).data : [];
-        for (let i = 3; i < data.length; i += 4) if (data[i] > 6) altarNonZero += 1;
+        const w = altarCanvas.width;
+        const h = altarCanvas.height;
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const margin = Math.floor(17 * dpr);
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const a = data[(y * w + x) * 4 + 3];
+            if (a > 6) {
+              altarNonZero += 1;
+              if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
+                altarBorderNonZero += 1;
+              }
+            }
+          }
+        }
       }
       const stage = document.querySelector('.orca-prism-custom-mascot-stage');
-      const canvases = Array.from(stage?.querySelectorAll('canvas.orca-custom-mascot-canvas') || []);
-      const actorMetrics = canvases.map((cv) => {
-        const ctx = cv.getContext('2d');
-        const data = ctx ? ctx.getImageData(0, 0, cv.width, cv.height).data : [];
-        let nonZero = 0;
-        for (let i = 3; i < data.length; i += 4) if (data[i] > 10) nonZero += 1;
+      const sprites = Array.from(stage?.querySelectorAll('img.orca-custom-mascot-sprite') || []);
+      const actorMetrics = sprites.map((img) => {
+        const cs = getComputedStyle(img);
         return {
-          id: cv.parentElement?.getAttribute('data-mascot-id'),
-          nonZeroAlphaPixels: nonZero,
+          id: img.parentElement?.getAttribute('data-mascot-id'),
+          complete: Boolean(img.complete),
+          naturalWidth: img.naturalWidth || 0,
+          naturalHeight: img.naturalHeight || 0,
+          draggable: img.getAttribute('draggable'),
+          imageRendering: cs.imageRendering,
+          filter: cs.filter,
         };
       });
       const selBg = (sel) => {
@@ -3387,6 +3404,7 @@ async function main() {
         altarCorners: altar ? altar.querySelectorAll('.orca-bb-altar-corner').length : 0,
         altarRune: Boolean(altar?.querySelector('.orca-bb-altar-rune-glyph')),
         altarNonZeroPixels: altarNonZero,
+        altarBorderNonZeroPixels: altarBorderNonZero,
         altarDebug: window.__orcaPrism?.state?.composerAltar || null,
         compRect: compRect ? { left: Math.round(compRect.left), top: Math.round(compRect.top), width: Math.round(compRect.width), height: Math.round(compRect.height) } : null,
       };
@@ -3397,15 +3415,23 @@ async function main() {
     assert.equal(bloodborneReport.dataOrcaFx, 'paleblood-hunt');
     assert.equal(bloodborneReport.dataClickFx, 'blood-rune-slash');
     assert.equal(bloodborneReport.dataComposerFrame, 'yharnam-altar');
-    assert.equal(bloodborneReport.mascotMode, 'pixel-custom');
+    assert.equal(bloodborneReport.mascotMode, 'sprite-pack');
     assert.equal(bloodborneReport.accent.toUpperCase(), '#B81D2B');
     assert.equal(bloodborneReport.accent2.toUpperCase(), '#C4A470');
     assert.equal(bloodborneReport.htmlBackgroundVar.toUpperCase(), '#0C0B10');
     assert.equal(bloodborneReport.webgl2Ripple, true);
     assert.equal(bloodborneReport.turnHistoryCount, preThemeTurns);
     assert.equal(bloodborneReport.actorCount, 2, 'bloodborne must render both yharnam-hunter and dream-messenger');
-    assert.ok(bloodborneReport.actorMetrics[0].nonZeroAlphaPixels > 200, 'yharnam-hunter canvas must have painted pixels');
-    assert.ok(bloodborneReport.actorMetrics[1].nonZeroAlphaPixels > 200, 'dream-messenger canvas must have painted pixels');
+    assert.equal(bloodborneReport.actorMetrics[0].complete, true);
+    assert.ok(bloodborneReport.actorMetrics[0].naturalWidth > 0 && bloodborneReport.actorMetrics[0].naturalHeight > 0, 'yharnam-hunter PNG sprite must load cleanly');
+    assert.equal(bloodborneReport.actorMetrics[0].imageRendering, 'auto', 'yharnam-hunter painted sprite must use smooth image-rendering: auto');
+    assert.equal(bloodborneReport.actorMetrics[0].draggable, 'false');
+    assert.ok(bloodborneReport.actorMetrics[0].filter.includes('drop-shadow'), 'yharnam-hunter sprite must render grounded contact drop-shadow');
+    assert.equal(bloodborneReport.actorMetrics[1].complete, true);
+    assert.ok(bloodborneReport.actorMetrics[1].naturalWidth > 0 && bloodborneReport.actorMetrics[1].naturalHeight > 0, 'dream-messenger PNG sprite must load cleanly');
+    assert.equal(bloodborneReport.actorMetrics[1].imageRendering, 'auto', 'dream-messenger painted sprite must use smooth image-rendering: auto');
+    assert.equal(bloodborneReport.actorMetrics[1].draggable, 'false');
+    assert.ok(bloodborneReport.actorMetrics[1].filter.includes('drop-shadow'), 'dream-messenger sprite must render grounded contact drop-shadow');
     assert.deepEqual(bloodborneReport.opaqueInStack, [], 'bloodborne chat void must have zero opaque wrappers above backdrop');
     assert.equal(bloodborneReport.composerPrismAttr, null, 'bloodborne must suppress generic prism rim attribute on composer');
     assert.equal(bloodborneReport.composerRimCanvasCount, 0, 'bloodborne must suppress generic prism rim canvas on composer');
@@ -3413,7 +3439,8 @@ async function main() {
     assert.equal(bloodborneReport.altarVisible, '1');
     assert.equal(bloodborneReport.altarCorners, 4);
     assert.equal(bloodborneReport.altarRune, true);
-    assert.ok(bloodborneReport.altarNonZeroPixels > 120, 'Yharnam altar perimeter canvas must paint atmospheric fog & Blood-Echo embers');
+    assert.ok(bloodborneReport.altarNonZeroPixels > 120, 'Yharnam altar perimeter canvas must paint volumetric Eldritch tentacles');
+    assert.equal(bloodborneReport.altarBorderNonZeroPixels, 0, 'Yharnam altar canvas must have ZERO painted pixels in outer 17px border (zero fog/tentacle clipping)');
     assert.ok((bloodborneReport.altarDebug?.tentacleCount || 0) >= 4, 'Yharnam altar must render >= 4 Eldritch Great One tentacles');
     assert.equal(bloodborneReport.altarDebug?.tentacleCount, 6);
     assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
@@ -3835,7 +3862,7 @@ async function main() {
       assert.ok(Math.abs(flatheadUnstacked.bottom - runnerUnstacked.bottom) <= 6, 'unstacked cyber-flathead must return to composer rail');
     }
 
-    // (7) bloodborne (L2 dual pixel-custom: yharnam-hunter + dream-messenger): real drag & piggyback stack + screenshot + unstack
+    // (7) bloodborne (L3 dual sprite-pack: yharnam-hunter + dream-messenger): real drag & piggyback stack + screenshot + unstack
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('bloodborne')`);
     await sleep(260);
     {
@@ -3843,6 +3870,10 @@ async function main() {
       const hunter = beforeBb.actors.find((a) => a.id === 'yharnam-hunter');
       const messenger = beforeBb.actors.find((a) => a.id === 'dream-messenger');
       assert.ok(hunter && messenger, 'bloodborne must mount both yharnam-hunter and dream-messenger');
+      assert.equal(hunter.mode, 'sprite-pack');
+      assert.equal(messenger.mode, 'sprite-pack');
+      assert.equal(hunter.imgDraggable, 'false');
+      assert.equal(messenger.imgDraggable, 'false');
       assert.equal(hunter.cursor, 'grab');
       assert.equal(messenger.cursor, 'grab');
 

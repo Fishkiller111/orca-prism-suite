@@ -328,6 +328,16 @@ test('isolated install.sh and uninstall.sh create valid app bundle, icns, and pl
       true,
       'install.sh must recursively copy built-in theme SVG assets'
     );
+    assert.equal(
+      fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'bloodborne', 'hunter-idle.png')),
+      true,
+      'install.sh must recursively copy built-in Bloodborne L3 sprite PNG assets'
+    );
+    assert.equal(
+      fs.existsSync(path.join(appSupport, 'src', 'themes', 'assets', 'bloodborne', 'lantern-idle.png')),
+      true,
+      'install.sh must recursively copy built-in Bloodborne lantern L3 sprite PNG assets'
+    );
     assert.equal(fs.existsSync(path.join(appSupport, 'themes')), true, 'install.sh must create user themes directory');
     for (const iconName of ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'current']) {
       assert.equal(
@@ -6487,7 +6497,7 @@ test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-i
   }
 });
 
-test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (yharnam-hunter + dream-messenger) with full interaction, drag & piggyback stack', async () => {
+test('bloodborne flagship theme mounts dual non-overlapping L3 painted Yharnam mascots (yharnam-hunter + dream-messenger) with full interaction, drag & piggyback stack', async () => {
   const adapter = loadUmdModule('src/orca-mascot-adapter.js');
   const resolved = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
   assert.equal(resolved.theme.id, 'bloodborne');
@@ -6499,20 +6509,22 @@ test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (
   assert.equal(resolved.theme.composerFrame, 'yharnam-altar');
   assert.equal(resolved.theme.colors.accent, '#B81D2B');
   assert.equal(resolved.theme.colors.accent2, '#C4A470');
-  assert.equal(resolved.theme.mascot.mode, 'pixel-custom');
-  assert.equal(resolved.theme.mascot.species.length, 2);
+  assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
+  assert.equal(resolved.theme.mascot.pixelated, false);
+  assert.equal(resolved.catalogSummaries.find((s) => s.id === 'bloodborne')?.mascotTier, 'L3');
+  assert.equal(resolved.theme.mascot.actors.length, 2);
   assert.deepEqual(
-    resolved.theme.mascot.species.map((s) => s.id),
+    resolved.theme.mascot.actors.map((a) => a.id),
     ['yharnam-hunter', 'dream-messenger']
   );
 
-  for (const sp of resolved.theme.mascot.species) {
-    for (const st of ['idle', 'blink', 'walk', 'typing', 'working', 'sleep', 'poke']) {
-      assert.ok(Array.isArray(sp.frames[st]) && sp.frames[st].length >= 1, `${sp.id} missing state ${st}`);
-      const expectedRows = sp.frames.idle[0].length;
-      for (const frame of sp.frames[st]) {
-        assert.equal(frame.length, expectedRows, `${sp.id}.${st} frame must be ${expectedRows} rows`);
-        for (const row of frame) assert.equal(row.length, 16, `${sp.id}.${st} row must be 16 cols`);
+  for (const actorDef of resolved.theme.mascot.actors) {
+    assert.equal(actorDef.pixelated, false, `${actorDef.id} must disable pixelated scaling`);
+    for (const st of ['idle', 'typing', 'working', 'poke']) {
+      const stDef = actorDef.states[st];
+      assert.ok(Array.isArray(stDef?.frames) && stDef.frames.length >= 1, `${actorDef.id} missing state ${st}`);
+      for (const frameUri of stDef.frames) {
+        assert.ok(frameUri.startsWith('data:image/png;base64,'), `${actorDef.id}.${st} must resolve to PNG data URI`);
       }
     }
   }
@@ -6527,16 +6539,19 @@ test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (
   try {
     ctl = adapter.mountMascotStage(stage, resolved.theme.mascot, { doc, win, reducedMotion: true });
     assert.ok(ctl);
+    assert.equal(ctl.mode, 'sprite-pack');
     const dbg = ctl.getDebugState();
     assert.equal(dbg.actors.length, 2);
     assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual Bloodborne mascots must have non-overlapping separation');
 
-    const canvases = stage.querySelectorAll('canvas.orca-custom-mascot-canvas');
-    assert.equal(canvases.length, 2);
-    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#b81d2b'), 'yharnam-hunter must paint arterial crimson neck scarf');
-    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#c4a470'), 'yharnam-hunter must paint tarnished brass tricorn buckle');
-    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#c4a470'), 'dream-messenger must paint tarnished brass Yharnam lantern');
-    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#e8e2d5'), 'dream-messenger must paint pale ivory messenger');
+    const imgs = stage.querySelectorAll('img.orca-custom-mascot-sprite');
+    assert.equal(imgs.length, 2);
+    assert.equal(imgs[0].getAttribute('draggable'), 'false');
+    assert.equal(imgs[1].getAttribute('draggable'), 'false');
+    assert.equal(imgs[0].style.imageRendering, 'auto');
+    assert.equal(imgs[1].style.imageRendering, 'auto');
+    assert.equal(imgs[0].getAttribute('src'), resolved.theme.mascot.actors[0].states.idle.frames[0]);
+    assert.equal(imgs[1].getAttribute('src'), resolved.theme.mascot.actors[1].states.idle.frames[0]);
 
     ctl.onUserType('fear the old blood');
     assert.equal(ctl.getDebugState().actors[0].state, 'typing');
@@ -6544,10 +6559,8 @@ test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (
     ctl.setState({ streaming: true });
     assert.equal(ctl.getDebugState().actors[0].state, 'working');
     assert.equal(ctl.getDebugState().actors[1].state, 'working');
-    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#6b509c'), 'yharnam-hunter working state must paint Augur eldritch violet tentacle burst');
-    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#b8a6ea'), 'yharnam-hunter working state must paint Paleblood lavender-silver tentacle flare');
-    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#6b509c'), 'dream-messenger working state must paint cosmic violet tendrils behind lantern');
-    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#b8a6ea'), 'dream-messenger working state must paint Paleblood lavender-silver tendrils');
+    assert.equal(imgs[0].getAttribute('src'), resolved.theme.mascot.actors[0].states.working.frames[0]);
+    assert.equal(imgs[1].getAttribute('src'), resolved.theme.mascot.actors[1].states.working.frames[0]);
     ctl.setState({ streaming: false });
     ctl.poke('dream-messenger');
     assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
@@ -6563,7 +6576,7 @@ test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (
     const stacked = ctl.getDebugState().actors;
     assert.equal(stacked[1].stackedOn, 'yharnam-hunter');
     assert.equal(stacked[1].x, hunterX);
-    assert.ok(stacked[1].y <= -20 && stacked[1].y >= -45, `messenger y (${stacked[1].y}) should perch cleanly on hunter`);
+    assert.ok(stacked[1].y <= -35 && stacked[1].y >= -80, `messenger y (${stacked[1].y}) should perch cleanly on hunter`);
     assert.equal(messengerEl.getAttribute('data-stacked'), '1');
     assert.equal(messengerEl.getAttribute('data-stacked-on'), 'yharnam-hunter');
 
@@ -6645,6 +6658,35 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.ok(altarEl.querySelector('.orca-bb-altar-canvas'), 'must render atmospheric perimeter canvas');
   assert.equal(altarEl.querySelectorAll('.orca-bb-altar-corner').length, 4, 'must render 4 gothic corner brackets');
   assert.ok(altarEl.querySelector('.orca-bb-altar-rune-glyph'), 'must render top-center Caryll Rune medallion crest');
+
+  // Verify zero white-fog ellipse / fillRect clipping and strict >= 18px canvas interior margin
+  const altarCanvas = altarEl.querySelector('.orca-bb-altar-canvas');
+  const boxW = altarCanvas.width;
+  const boxH = altarCanvas.height;
+  const mockCtx = altarCanvas.getContext('2d');
+  let ellipseCalls = 0;
+  let fillRectCalls = 0;
+  const outOfMargin = [];
+  mockCtx.ellipse = () => { ellipseCalls += 1; };
+  mockCtx.fillRect = () => { fillRectCalls += 1; };
+  const origMoveTo = mockCtx.moveTo;
+  const origLineTo = mockCtx.lineTo;
+  const origArc = mockCtx.arc;
+  const checkPt = (x, y) => {
+    if (x < 17 || x > boxW - 17 || y < 17 || y > boxH - 17) outOfMargin.push([x, y]);
+  };
+  mockCtx.moveTo = (x, y) => { checkPt(x, y); return origMoveTo.call(mockCtx, x, y); };
+  mockCtx.lineTo = (x, y) => { checkPt(x, y); return origLineTo.call(mockCtx, x, y); };
+  mockCtx.arc = (x, y, r, ...rest) => {
+    if (x - r < 17 || x + r > boxW - 17 || y - r < 17 || y + r > boxH - 17) outOfMargin.push([x, y, r]);
+    return origArc.call(mockCtx, x, y, r, ...rest);
+  };
+  ctl.setState({ streaming: true });
+  ctl.sync({ streaming: true });
+  assert.equal(ellipseCalls, 0, 'altar canvas must never paint stretched horizontal fog ellipses');
+  assert.equal(fillRectCalls, 0, 'altar canvas must never paint rectangular fog fillRects');
+  assert.deepEqual(outOfMargin, [], 'all altar canvas strokes/arcs must stay strictly inside 18px interior safety margin');
+  ctl.setState({ streaming: false });
 
   // Focus state transition
   doc.activeElement = editor;

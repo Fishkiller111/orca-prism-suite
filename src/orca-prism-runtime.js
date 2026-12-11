@@ -1410,10 +1410,37 @@
         const slashAngle = seq % 2 === 0 ? -34 : 32;
         slash.style.setProperty('--bb-slash-angle', `${slashAngle}deg`);
         const slashSvg = createSvgChild('svg', { viewBox: '0 0 140 52', 'aria-hidden': 'true' });
+        const slashDefs = createSvgChild('defs');
+        const slashTrailGrad = createSvgChild('linearGradient', {
+          id: `orca-bb-slash-trail-g-${seq}`,
+          x1: '0%',
+          y1: '60%',
+          x2: '100%',
+          y2: '25%',
+        });
+        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#120508', 'stop-opacity': '0.15' }));
+        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '42%', 'stop-color': '#6E0E19', 'stop-opacity': '0.82' }));
+        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '78%', 'stop-color': '#8C1522', 'stop-opacity': '0.72' }));
+        slashTrailGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#180B10', 'stop-opacity': '0' }));
+        const slashEdgeGrad = createSvgChild('linearGradient', {
+          id: `orca-bb-slash-edge-g-${seq}`,
+          x1: '0%',
+          y1: '50%',
+          x2: '100%',
+          y2: '30%',
+        });
+        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#566070', 'stop-opacity': '0.2' }));
+        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '48%', 'stop-color': '#D8DEE9', 'stop-opacity': '0.94' }));
+        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '84%', 'stop-color': '#9B1624', 'stop-opacity': '0.78' }));
+        slashEdgeGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#16090D', 'stop-opacity': '0' }));
+        slashDefs.appendChild(slashTrailGrad);
+        slashDefs.appendChild(slashEdgeGrad);
+        slashSvg.appendChild(slashDefs);
         slashSvg.appendChild(
           createSvgChild('path', {
             class: 'orca-bb-slash-trail',
             d: 'M 4 36 Q 68 4 136 16 Q 74 20 8 44 Z',
+            fill: `url(#orca-bb-slash-trail-g-${seq})`,
           })
         );
         slashSvg.appendChild(
@@ -1421,6 +1448,7 @@
             class: 'orca-bb-slash-edge',
             d: 'M 6 35 Q 70 8 134 16',
             fill: 'none',
+            stroke: `url(#orca-bb-slash-edge-g-${seq})`,
           })
         );
         slash.appendChild(slashSvg);
@@ -1457,40 +1485,40 @@
 
         wrap.appendChild(bloom);
 
-        // 3 sinuous Augur of Ebrietas Eldritch Tentacle Tendrils whipping outward from the rune seal
+        // 3 dark wet-obsidian & bruised-crimson shaded Eldritch tendril wisps
         const tentacleAngles = seq % 2 === 0 ? [-124, 16, 128] : [-52, 68, -166];
         const tentaclePaths = [
           {
             body: 'M 2 22 C 20 13, 36 28, 56 17 C 70 9, 82 14, 92 6 C 81 17, 68 15, 55 22 C 37 32, 20 19, 2 26 Z',
-            rim: 'M 2 22 C 20 13, 36 28, 56 17 C 70 9, 82 14, 92 6',
+            rim: 'M 4 22.5 C 21 15, 36 27.5, 55 18 C 69 10.5, 80 14, 90 7',
             vein: 'M 6 24 C 22 17, 36 29, 54 20 C 67 13, 77 15, 86 10',
             nodes: [
-              [22, 21, 1.5],
-              [40, 24, 1.3],
-              [58, 19, 1.1],
-              [74, 14, 0.9],
+              [22, 21, 1.35],
+              [40, 24, 1.15],
+              [58, 19, 0.95],
+              [74, 14, 0.8],
             ],
           },
           {
             body: 'M 2 20 C 22 29, 40 12, 58 23 C 72 31, 84 22, 92 29 C 81 26, 70 34, 56 26 C 38 17, 22 33, 2 24 Z',
-            rim: 'M 2 20 C 22 29, 40 12, 58 23 C 72 31, 84 22, 92 29',
+            rim: 'M 4 21 C 22 28.5, 40 14, 57 23.5 C 71 30.5, 82 23, 90 28.5',
             vein: 'M 6 22 C 23 29, 40 15, 57 24 C 69 30, 79 25, 86 28',
             nodes: [
-              [20, 25, 1.45],
-              [38, 19, 1.25],
-              [56, 24, 1.05],
-              [72, 27, 0.85],
+              [20, 25, 1.3],
+              [38, 19, 1.1],
+              [56, 24, 0.95],
+              [72, 27, 0.75],
             ],
           },
           {
             body: 'M 2 21 C 18 14, 34 11, 52 20 C 67 27, 80 12, 91 10 C 81 17, 67 30, 50 24 C 34 16, 18 19, 2 25 Z',
-            rim: 'M 2 21 C 18 14, 34 11, 52 20 C 67 27, 80 12, 91 10',
+            rim: 'M 4 21.5 C 18 15.5, 34 12.5, 51 20.5 C 66 27, 79 13.5, 89 10.5',
             vein: 'M 6 23 C 20 17, 34 14, 51 22 C 66 28, 77 17, 86 13',
             nodes: [
-              [21, 17, 1.45],
-              [39, 17, 1.25],
-              [57, 23, 1.05],
-              [75, 17, 0.85],
+              [21, 17, 1.3],
+              [39, 17, 1.1],
+              [57, 23, 0.95],
+              [75, 17, 0.75],
             ],
           },
         ];
@@ -1501,7 +1529,21 @@
           tendril.style.setProperty('--bb-tentacle-angle', `${tentacleAngles[t]}deg`);
           tendril.style.setProperty('--bb-tentacle-delay', `${t * 28}ms`);
           const tSvg = createSvgChild('svg', { viewBox: '0 0 96 42', 'aria-hidden': 'true' });
-          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-body', d: spec.body }));
+          const tDefs = createSvgChild('defs');
+          const tGrad = createSvgChild('linearGradient', {
+            id: `orca-bb-ten-g-${seq}-${t}`,
+            x1: '0%',
+            y1: '50%',
+            x2: '100%',
+            y2: '50%',
+          });
+          tGrad.appendChild(createSvgChild('stop', { offset: '0%', 'stop-color': '#070509', 'stop-opacity': '0.96' }));
+          tGrad.appendChild(createSvgChild('stop', { offset: '55%', 'stop-color': '#1A0F16', 'stop-opacity': '0.92' }));
+          tGrad.appendChild(createSvgChild('stop', { offset: '86%', 'stop-color': '#2C141B', 'stop-opacity': '0.78' }));
+          tGrad.appendChild(createSvgChild('stop', { offset: '100%', 'stop-color': '#12070B', 'stop-opacity': '0' }));
+          tDefs.appendChild(tGrad);
+          tSvg.appendChild(tDefs);
+          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-body', d: spec.body, fill: `url(#orca-bb-ten-g-${seq}-${t})` }));
           tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-rim', d: spec.rim, fill: 'none' }));
           tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-vein', d: spec.vein, fill: 'none' }));
           for (let n = 0; n < spec.nodes.length; n += 1) {
@@ -1523,13 +1565,13 @@
         wrap.appendChild(rune);
 
         const dropSpecs = [
-          { dx: -44, dy: -28, rot: -26, kind: 'crimson' },
-          { dx: 46, dy: -32, rot: 28, kind: 'insight' },
-          { dx: -52, dy: 14, rot: -42, kind: 'crimson' },
-          { dx: 54, dy: 18, rot: 36, kind: 'crimson' },
-          { dx: -22, dy: -46, rot: -15, kind: 'brass' },
-          { dx: 24, dy: 44, rot: 22, kind: 'insight' },
-          { dx: -14, dy: 48, rot: -18, kind: 'crimson' },
+          { dx: -44, dy: -28, rot: -26, kind: 'crimson', scale: '1.12' },
+          { dx: 46, dy: -32, rot: 28, kind: 'insight', scale: '0.85' },
+          { dx: -52, dy: 14, rot: -42, kind: 'crimson', scale: '0.92' },
+          { dx: 54, dy: 18, rot: 36, kind: 'crimson', scale: '1.18' },
+          { dx: -22, dy: -46, rot: -15, kind: 'brass', scale: '0.88' },
+          { dx: 24, dy: 44, rot: 22, kind: 'insight', scale: '0.78' },
+          { dx: -14, dy: 48, rot: -18, kind: 'crimson', scale: '0.96' },
         ];
         for (let i = 0; i < dropSpecs.length; i += 1) {
           const sp = dropSpecs[i];
@@ -1538,6 +1580,7 @@
           drop.style.setProperty('--bb-dx', `${sp.dx}px`);
           drop.style.setProperty('--bb-dy', `${sp.dy}px`);
           drop.style.setProperty('--bb-rot', `${sp.rot}deg`);
+          drop.style.setProperty('--bb-scale', sp.scale);
           wrap.appendChild(drop);
         }
 

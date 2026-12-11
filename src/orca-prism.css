@@ -356,53 +356,47 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.44), inset 0 0 18px -10px rgba(0, 240, 255, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.84) !important;
 }
 
-/* Flagship Bloodborne: Paleblood Moon eclipse + cathedral mist + eldritch abyssal violet-silver + arterial blood vignette */
+/* Flagship Bloodborne: Deep wet Yharnam midnight obsidian + congealed arterial crimson chiaroscuro (zero milky haze) */
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root]::before {
   background:
-    radial-gradient(62% 38% at 50% 98%,
-      rgba(200, 211, 230, 0.24) 0%,
-      rgba(158, 143, 204, 0.20) 30%,
-      rgba(184, 29, 43, 0.18) 58%,
-      transparent 82%),
-    radial-gradient(88% 46% at 22% 94%,
-      rgba(48, 30, 82, 0.26) 0%,
-      rgba(158, 143, 204, 0.12) 38%,
-      transparent 72%),
-    radial-gradient(88% 46% at 78% 94%,
-      rgba(48, 30, 82, 0.26) 0%,
-      rgba(182, 166, 232, 0.11) 38%,
-      transparent 72%),
-    radial-gradient(112% 62% at 50% 100%,
-      rgba(184, 29, 43, 0.26) 0%,
-      rgba(127, 18, 29, 0.16) 36%,
-      rgba(28, 19, 46, 0.14) 62%,
-      transparent 84%),
+    radial-gradient(76% 44% at 50% 100%,
+      rgba(96, 12, 20, 0.24) 0%,
+      rgba(52, 8, 14, 0.16) 42%,
+      rgba(12, 10, 16, 0.12) 72%,
+      transparent 92%),
+    radial-gradient(64% 38% at 18% 96%,
+      rgba(48, 8, 14, 0.22) 0%,
+      rgba(14, 12, 18, 0.12) 48%,
+      transparent 78%),
+    radial-gradient(64% 38% at 82% 96%,
+      rgba(48, 8, 14, 0.22) 0%,
+      rgba(14, 12, 18, 0.12) 48%,
+      transparent 78%),
     linear-gradient(to top,
-      rgba(127, 18, 29, 0.20) 0%,
-      rgba(158, 143, 204, 0.10) 16%,
-      rgba(196, 164, 112, 0.07) 26%,
-      rgba(200, 211, 230, 0.06) 42%,
-      transparent 68%);
+      rgba(56, 8, 14, 0.22) 0%,
+      rgba(22, 10, 16, 0.14) 22%,
+      rgba(8, 7, 11, 0.08) 46%,
+      transparent 74%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(19, 17, 25, 0.90) 88%, #3B1219 12%) !important;
-  border-color: rgba(196, 164, 112, 0.32) !important;
+  background-color: color-mix(in srgb, rgba(16, 14, 20, 0.92) 88%, #340D14 12%) !important;
+  border-color: rgba(136, 112, 79, 0.34) !important;
   box-shadow:
-    inset 0 1px 0 rgba(196, 164, 112, 0.42),
-    inset 0 0 18px -10px rgba(184, 29, 43, 0.34),
-    0 10px 26px -10px rgba(0, 0, 0, 0.88) !important;
+    inset 0 1px 0 rgba(196, 204, 220, 0.18),
+    inset 0 0 18px -10px rgba(138, 17, 30, 0.32),
+    0 10px 26px -10px rgba(0, 0, 0, 0.90) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-composer-frame="yharnam-altar"] .native-chat-composer-card {
-  border-color: rgba(196, 164, 112, 0.34) !important;
+  border-color: rgba(70, 61, 54, 0.72) !important;
   background-image:
-    radial-gradient(90% 120% at 50% 0%, rgba(200, 211, 230, 0.07), transparent 55%),
-    linear-gradient(178deg, rgba(196, 164, 112, 0.06) 0%, rgba(184, 29, 43, 0.05) 45%, rgba(6, 6, 9, 0.32) 100%) !important;
+    radial-gradient(88% 110% at 50% 0%, rgba(196, 204, 220, 0.045), transparent 52%),
+    linear-gradient(178deg, rgba(36, 31, 30, 0.28) 0%, rgba(62, 10, 16, 0.10) 48%, rgba(5, 4, 8, 0.48) 100%) !important;
   box-shadow:
-    inset 0 1px 0 rgba(196, 164, 112, 0.28),
-    inset 0 0 24px -12px rgba(184, 29, 43, 0.28),
-    0 16px 40px -10px rgba(0, 0, 0, 0.88) !important;
+    inset 0 1px 0 rgba(196, 204, 220, 0.16),
+    inset 0 0 24px -12px rgba(96, 12, 20, 0.30),
+    0 18px 42px -10px rgba(0, 0, 0, 0.92) !important;
 }
 
 html[data-orca-prism="on"] [data-shell-card] {
@@ -746,12 +740,22 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-s
   position: relative;
   z-index: 1;
   display: block;
+  image-rendering: auto;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
   background-repeat: no-repeat;
   transition: filter 180ms ease;
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] .orca-prism-custom-mascot-stage .orca-custom-mascot-sprite {
+  image-rendering: auto;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.75));
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor[data-streaming="1"] .orca-custom-mascot-sprite {
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 7px rgba(155, 22, 36, 0.50));
 }
 
 html[data-orca-prism="on"][data-ag-cs-motion="off"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor {
@@ -3562,9 +3566,9 @@ html[data-orca-prism="on"] .orca-click-ripple__echo {
 
 /* Flagship Bloodborne Click Strike VFX (clickEffect === "blood-rune-slash") */
 @keyframes orca-bb-bloom-pop {
-  0% { transform: translate(-50%, -50%) scale(0.22); opacity: 0.88; }
-  45% { opacity: 0.56; }
-  100% { transform: translate(-50%, -50%) scale(1.28); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.24); opacity: 0.84; }
+  45% { opacity: 0.48; }
+  100% { transform: translate(-50%, -50%) scale(1.22); opacity: 0; }
 }
 
 @keyframes orca-bb-slash-arc {
@@ -3573,74 +3577,74 @@ html[data-orca-prism="on"] .orca-click-ripple__echo {
     opacity: 0;
   }
   18% {
-    opacity: 1;
+    opacity: 0.96;
   }
   58% {
     transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(1.04) scaleY(1);
-    opacity: 0.92;
+    opacity: 0.90;
   }
   100% {
-    transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(1.18) scaleY(0.45);
+    transform: translate(-50%, -50%) rotate(var(--bb-slash-angle, -34deg)) scaleX(1.16) scaleY(0.42);
     opacity: 0;
   }
 }
 
 @keyframes orca-bb-rune-etch {
   0% {
-    transform: translate(-50%, -50%) scale(0.55) rotate(-8deg);
+    transform: translate(-50%, -50%) scale(0.58) rotate(-6deg);
     opacity: 0;
-    filter: drop-shadow(0 0 10px rgba(214, 40, 57, 0.9));
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 6px rgba(155, 22, 36, 0.65));
   }
   20% {
     transform: translate(-50%, -50%) scale(1) rotate(0deg);
-    opacity: 0.96;
-    filter: drop-shadow(0 0 12px rgba(196, 164, 112, 0.85));
+    opacity: 0.94;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 5px rgba(159, 133, 94, 0.45));
   }
   68% {
-    transform: translate(-50%, -50%) scale(1.06) rotate(2deg);
-    opacity: 0.72;
-    filter: drop-shadow(0 0 8px rgba(200, 211, 230, 0.65));
+    transform: translate(-50%, -50%) scale(1.05) rotate(1.5deg);
+    opacity: 0.70;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.84));
   }
   100% {
-    transform: translate(-50%, -50%) scale(1.22) rotate(4deg);
+    transform: translate(-50%, -50%) scale(1.18) rotate(3deg);
     opacity: 0;
-    filter: blur(2px);
+    filter: blur(1.5px);
   }
 }
 
 @keyframes orca-bb-drop-fly {
   0% {
-    transform: translate(-50%, -50%) scale(1.1) rotate(var(--bb-rot, 0deg));
-    opacity: 0.98;
+    transform: translate(-50%, -50%) scale(var(--bb-scale, 1)) rotate(var(--bb-rot, 0deg));
+    opacity: 0.96;
   }
   65% {
-    opacity: 0.82;
+    opacity: 0.80;
   }
   100% {
-    transform: translate(calc(-50% + var(--bb-dx, 24px)), calc(-50% + var(--bb-dy, -24px) + 14px)) scale(0.25) rotate(var(--bb-rot, 0deg));
+    transform: translate(calc(-50% + var(--bb-dx, 24px)), calc(-50% + var(--bb-dy, -24px) + 14px)) scale(0.28) rotate(var(--bb-rot, 0deg));
     opacity: 0;
   }
 }
 
 @keyframes orca-bb-tentacle-whip {
   0% {
-    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.18) scaleY(0.65);
+    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.18) scaleY(0.68);
     opacity: 0;
-    filter: drop-shadow(0 0 8px rgba(184, 166, 234, 0.9));
+    filter: drop-shadow(0 3px 4px rgba(2, 1, 4, 0.82));
   }
   20% {
-    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.95) scaleY(1.04);
+    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.95) scaleY(1.02);
     opacity: 0.96;
   }
   52% {
-    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 4deg)) scaleX(1.08) scaleY(0.98);
+    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 4deg)) scaleX(1.06) scaleY(0.96);
     opacity: 0.86;
-    filter: drop-shadow(0 0 10px rgba(214, 40, 57, 0.72));
+    filter: drop-shadow(0 3px 5px rgba(2, 1, 4, 0.85)) drop-shadow(0 0 4px rgba(122, 13, 24, 0.36));
   }
   100% {
-    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 9deg)) scaleX(1.18) scaleY(0.55);
+    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 8deg)) scaleX(1.14) scaleY(0.54);
     opacity: 0;
-    filter: blur(1.5px);
+    filter: blur(1.2px);
   }
 }
 
@@ -3667,15 +3671,15 @@ html[data-orca-prism="on"] .orca-bb-bloom {
   position: absolute;
   left: 0;
   top: 0;
-  width: 92px;
-  height: 92px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(214, 40, 57, 0.56) 0%,
-    rgba(184, 29, 43, 0.28) 38%,
-    rgba(200, 211, 230, 0.12) 62%,
-    transparent 76%
+    rgba(122, 13, 24, 0.44) 0%,
+    rgba(62, 10, 16, 0.24) 42%,
+    rgba(14, 10, 16, 0.10) 68%,
+    transparent 80%
   );
   animation: orca-bb-bloom-pop 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -3696,16 +3700,16 @@ html[data-orca-prism="on"] .orca-bb-slash svg {
   height: 100%;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 0 8px rgba(214, 40, 57, 0.88)) drop-shadow(0 0 3px rgba(220, 228, 242, 0.9));
+  filter: drop-shadow(0 2px 5px rgba(2, 1, 4, 0.88)) drop-shadow(0 0 4px rgba(140, 21, 34, 0.56));
 }
 
 html[data-orca-prism="on"] .orca-bb-slash-trail {
-  fill: rgba(184, 29, 43, 0.72);
+  fill: rgba(140, 21, 34, 0.78);
 }
 
 html[data-orca-prism="on"] .orca-bb-slash-edge {
-  stroke: #EFE9DE;
-  stroke-width: 2.3;
+  stroke: #D8DEE9;
+  stroke-width: 1.85;
   stroke-linecap: round;
 }
 
@@ -3726,19 +3730,19 @@ html[data-orca-prism="on"] .orca-bb-rune svg {
 }
 
 html[data-orca-prism="on"] .orca-bb-rune-ring {
-  stroke: rgba(196, 164, 112, 0.86);
-  stroke-width: 1.4;
+  stroke: rgba(159, 133, 94, 0.78);
+  stroke-width: 1.15;
   stroke-dasharray: 5 3;
 }
 
 html[data-orca-prism="on"] .orca-bb-rune-inner {
-  stroke: rgba(184, 29, 43, 0.76);
-  stroke-width: 1.1;
+  stroke: rgba(155, 22, 36, 0.80);
+  stroke-width: 0.95;
 }
 
 html[data-orca-prism="on"] .orca-bb-rune-mark {
-  stroke: #EFE9DE;
-  stroke-width: 2.2;
+  stroke: #B8AE9E;
+  stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -3747,31 +3751,32 @@ html[data-orca-prism="on"] .orca-bb-drop {
   position: absolute;
   left: 0;
   top: 0;
-  width: 6px;
-  height: 9px;
-  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  width: 5px;
+  height: 8px;
+  border-radius: 44% 56% 62% 38% / 28% 36% 64% 72%;
   pointer-events: none;
   animation: orca-bb-drop-fly 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 html[data-orca-prism="on"] .orca-bb-drop.is-crimson {
-  background: radial-gradient(circle at 40% 35%, #FF4D5E, #B81D2B 68%, #5E0A13);
-  box-shadow: 0 0 7px rgba(214, 40, 57, 0.82);
+  background: radial-gradient(circle at 38% 34%, #A81626, #7A0D18 58%, #280408 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 html[data-orca-prism="on"] .orca-bb-drop.is-insight {
-  width: 5px;
-  height: 5px;
+  width: 3.5px;
+  height: 4.5px;
   border-radius: 50%;
-  background: #DCE4F2;
-  box-shadow: 0 0 8px rgba(200, 211, 230, 0.92);
+  background: radial-gradient(circle at 35% 35%, #D8DEE9, #7A8699 75%, #242A34);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
 }
 
 html[data-orca-prism="on"] .orca-bb-drop.is-brass {
-  width: 5px;
-  height: 7px;
-  background: #C4A470;
-  box-shadow: 0 0 6px rgba(196, 164, 112, 0.85);
+  width: 4px;
+  height: 6px;
+  border-radius: 48% 52% 40% 60% / 35% 35% 65% 65%;
+  background: radial-gradient(circle at 38% 32%, #9F855E, #564531 72%, #1E1711);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.82);
 }
 
 html[data-orca-prism="on"] .orca-bb-tentacle {
@@ -3790,16 +3795,16 @@ html[data-orca-prism="on"] .orca-bb-tentacle svg {
   height: 100%;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 0 6px rgba(184, 166, 234, 0.72)) drop-shadow(0 0 4px rgba(214, 40, 57, 0.56));
+  filter: drop-shadow(0 2px 4px rgba(2, 1, 4, 0.88));
 }
 
 html[data-orca-prism="on"] .orca-bb-tentacle-body {
-  fill: rgba(24, 16, 42, 0.90);
+  fill: rgba(24, 13, 19, 0.94);
 }
 
 html[data-orca-prism="on"] .orca-bb-tentacle-rim {
-  stroke: #B8A6EA;
-  stroke-width: 1.75;
+  stroke: rgba(196, 204, 220, 0.34);
+  stroke-width: 0.95;
   stroke-linecap: round;
   stroke-dasharray: 136;
   stroke-dashoffset: 136;
@@ -3807,8 +3812,8 @@ html[data-orca-prism="on"] .orca-bb-tentacle-rim {
 }
 
 html[data-orca-prism="on"] .orca-bb-tentacle-vein {
-  stroke: #D62839;
-  stroke-width: 1.15;
+  stroke: rgba(116, 18, 28, 0.65);
+  stroke-width: 1.05;
   stroke-linecap: round;
   stroke-dasharray: 120;
   stroke-dashoffset: 120;
@@ -3816,18 +3821,18 @@ html[data-orca-prism="on"] .orca-bb-tentacle-vein {
 }
 
 html[data-orca-prism="on"] .orca-bb-tentacle-node {
-  fill: #D62839;
-  stroke: #B8A6EA;
-  stroke-width: 0.55;
+  fill: #0B0609;
+  stroke: rgba(128, 42, 56, 0.52);
+  stroke-width: 0.45;
 }
 
 /* Flagship Yharnam Gothic Altar Composer Surround (#orca-prism-composer-altar) */
 @keyframes orca-bb-altar-rally {
   0%, 100% {
-    filter: drop-shadow(0 0 6px rgba(184, 29, 43, 0.65)) drop-shadow(0 0 2px rgba(196, 164, 112, 0.5));
+    filter: drop-shadow(0 0 3px rgba(138, 17, 30, 0.55));
   }
   50% {
-    filter: drop-shadow(0 0 14px rgba(214, 40, 57, 0.95)) drop-shadow(0 0 6px rgba(200, 211, 230, 0.65));
+    filter: drop-shadow(0 0 7px rgba(184, 26, 42, 0.82));
   }
 }
 
@@ -3851,105 +3856,101 @@ html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-svg {
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-iron-rail {
-  stroke: rgba(12, 10, 17, 0.92);
-  stroke-width: 3.2;
+  stroke-width: 3.4;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-brass-rail {
-  stroke: rgba(196, 164, 112, 0.56);
   stroke-width: 1.15;
-  transition: stroke 180ms ease;
+  opacity: 0.86;
+  transition: opacity 180ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-bevel {
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-engraving {
-  stroke: rgba(156, 128, 86, 0.44);
+  stroke: rgba(70, 61, 54, 0.55);
   stroke-width: 0.95;
-  stroke-dasharray: 4 2;
+  stroke-dasharray: 4 2.5;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-spire {
-  fill: #181520;
-  stroke: #C4A470;
-  stroke-width: 1.1;
+  stroke-width: 1.05;
   stroke-linejoin: round;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-filigree {
-  stroke: #C4A470;
-  stroke-width: 1.25;
+  stroke-width: 1.05;
   stroke-linecap: round;
-  transition: stroke 180ms ease;
+  opacity: 0.82;
+  transition: opacity 180ms ease;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-gem {
-  fill: #9E1B28;
-  stroke: #C4A470;
-  stroke-width: 0.8;
-  transition: fill 180ms ease;
-}
-
-html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-aura {
-  fill: rgba(200, 211, 230, 0.16);
-  transition: fill 180ms ease;
+  fill: #1A1619;
+  stroke: #6E5A42;
+  stroke-width: 0.75;
+  transition: fill 180ms ease, stroke 180ms ease;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-plate {
-  fill: #14121B;
-  stroke: #C4A470;
-  stroke-width: 1.25;
+  stroke-width: 1.15;
   stroke-linejoin: round;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-crest-bezel {
-  stroke: rgba(200, 211, 230, 0.55);
   stroke-width: 0.85;
+  stroke-linejoin: round;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-rune-recess {
+  stroke: #030204;
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-rune-glyph {
-  stroke: #C8D3E6;
-  stroke-width: 1.65;
+  stroke: #7E8796;
+  stroke-width: 1.35;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 4px rgba(200, 211, 230, 0.65));
   transition: stroke 180ms ease, filter 180ms ease;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-brass-rail {
-  stroke: rgba(214, 40, 57, 0.72);
+  opacity: 0.96;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-filigree {
-  stroke: #DFC089;
+  opacity: 0.94;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-gem {
-  fill: #D62839;
-}
-
-html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-crest-aura {
-  fill: rgba(184, 29, 43, 0.34);
+  fill: #8A111E;
+  stroke: #88704F;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="focus"] .orca-bb-altar-rune-glyph {
-  stroke: #FF4D5E;
-  filter: drop-shadow(0 0 7px rgba(214, 40, 57, 0.92));
+  stroke: #9E1826;
+  filter: drop-shadow(0 0 3px rgba(138, 17, 30, 0.72));
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-brass-rail {
-  stroke: rgba(214, 40, 57, 0.88);
+  opacity: 1;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-gem {
-  fill: #FF4D5E;
-}
-
-html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-crest-aura {
-  fill: rgba(214, 40, 57, 0.46);
+  fill: #B81A2A;
+  stroke: #88704F;
 }
 
 html[data-orca-prism="on"] #orca-prism-composer-altar[data-altar-state="streaming"] .orca-bb-altar-rune-glyph {
-  stroke: #FFF9F0;
-  animation: orca-bb-altar-rally 1.2s ease-in-out infinite;
+  stroke: #B81A2A;
+  animation: orca-bb-altar-rally 1.4s ease-in-out infinite;
 }
 
 /* ============================================================================

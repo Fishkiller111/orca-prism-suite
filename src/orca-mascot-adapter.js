@@ -1300,8 +1300,9 @@
               }
               const fIdx = actor.frameIdx % Math.max(1, totalFrames);
               const flipTransform = flip ? 'scaleX(-1)' : 'scaleX(1)';
+              const baseContactShadow = !spec.pixelated ? 'drop-shadow(0 4px 6px rgba(0, 0, 0, 0.75))' : '';
               const rimGlow = rimLight.active && rimLight.strength > 0.02
-                ? `drop-shadow(0 0 ${Math.round(4 + rimLight.strength * 8)}px var(--op-accent-glow, rgba(102, 157, 246, 0.55)))`
+                ? `${baseContactShadow ? `${baseContactShadow} ` : ''}drop-shadow(0 0 ${Math.round(4 + rimLight.strength * 8)}px var(--op-accent-glow, rgba(102, 157, 246, 0.55)))`
                 : '';
 
               const key = `${effectiveState}|${spec.kind}|${fIdx}|${flip ? 1 : 0}|${rimGlow}`;
