@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
+import { getDefaultOrcaPortFile } from './cdp-client.mjs';
 import { getAppSupportDir, getIconsDir } from './config.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -818,4 +819,173 @@ Write-Output ($updated -join [Environment]::NewLine)
       updatedShortcuts: [],
     };
   }
+}
+
+export function getOrcaCustomIconPath(opts = {}) {
+  const platform = opts.platform || process.platform;
+  const p = platform === 'win32' ? path.win32 : platform === process.platform ? path : path.posix;
+  if (typeof opts.customIconPath === 'string' && opts.customIconPath.trim()) {
+    return p.resolve(opts.customIconPath.trim());
+  }
+  if (typeof opts.orcaUserDataDir === 'string' && opts.orcaUserDataDir.trim()) {
+    return p.join(p.resolve(opts.orcaUserDataDir.trim()), 'app-icon', 'custom.png');
+  }
+  const portFile = getDefaultOrcaPortFile(opts);
+  return p.join(p.dirname(portFile), 'app-icon', 'custom.png');
+}
+
+export function writeOrcaCustomIcon(sourcePngPath, opts = {}) {
+  const customIconPath = getOrcaCustomIconPath(opts);
+  try {
+    if (typeof sourcePngPath !== 'string' || !sourcePngPath.trim()) {
+      return { ok: false, customIconPath, error: 'Missing source PNG path' };
+    }
+    const resolvedSrc = path.resolve(sourcePngPath.trim());
+    if (!fs.existsSync(resolvedSrc)) {
+      return { ok: false, customIconPath, error: `Source icon PNG not found: ${resolvedSrc}` };
+    }
+    const st = fs.statSync(resolvedSrc);
+    if (!st.isFile() || st.size === 0) {
+      return { ok: false, customIconPath, error: `Source icon is not a non-empty regular file: ${resolvedSrc}` };
+    }
+    const buf = fs.readFileSync(resolvedSrc);
+    const meta = readPngDimensions(buf);
+    if (meta.width !== meta.height) {
+      return {
+        ok: false,
+        customIconPath,
+        error: `App icon PNG must be square (got ${meta.width}x${meta.height})`,
+      };
+    }
+
+    const dir = path.dirname(customIconPath);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmpPath = path.join(
+      dir,
+      `.custom.png.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+    );
+    try {
+      fs.writeFileSync(tmpPath, buf);
+      fs.renameSync(tmpPath, customIconPath);
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.rmSync(tmpPath, { force: true });
+      } catch {}
+      throw err;
+    }
+
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    return {
+      ok: true,
+      customIconPath,
+      sha256,
+      width: meta.width,
+      height: meta.height,
+      byteLength: buf.length,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      customIconPath,
+      error: err?.message || String(err),
+    };
+  }
+}
+
+export function detectActiveOrcaIconThemeId({
+  iconsDir = getIconsDir(),
+  themes = [],
+  catalogEntries = [],
+  customIconPath = null,
+  ...opts
+} = {}) {
+  const targetCustomPath = customIconPath ? path.resolve(customIconPath) : getOrcaCustomIconPath(opts);
+  let customSha256 = null;
+  try {
+    if (!fs.existsSync(targetCustomPath) || !fs.statSync(targetCustomPath).isFile()) {
+      return null;
+    }
+    customSha256 = crypto.createHash('sha256').update(fs.readFileSync(targetCustomPath)).digest('hex');
+  } catch {
+    return null;
+  }
+
+  const seenPaths = new Set();
+  const candidates = [];
+  const pushCandidate = (id, filePath) => {
+    if (!id || typeof filePath !== 'string' || !filePath.trim()) return;
+    const abs = path.resolve(filePath.trim());
+    const key = `${id}::${abs}`;
+    if (seenPaths.has(key)) return;
+    seenPaths.add(key);
+    candidates.push({ id, filePath: abs });
+  };
+
+  const lists = [
+    ...(Array.isArray(catalogEntries) ? catalogEntries : []),
+    ...(Array.isArray(themes) ? themes : []),
+  ];
+  for (const entry of lists) {
+    if (!entry || typeof entry !== 'object' || !entry.id) continue;
+    if (entry.exportedIconPath) pushCandidate(entry.id, entry.exportedIconPath);
+    if (iconsDir) pushCandidate(entry.id, path.join(iconsDir, `${entry.id}.png`));
+    if (entry.appIconPath) pushCandidate(entry.id, entry.appIconPath);
+    if (entry.appIconAbsPath) pushCandidate(entry.id, entry.appIconAbsPath);
+  }
+
+  if (candidates.length === 0 && iconsDir && fs.existsSync(iconsDir)) {
+    try {
+      const files = fs.readdirSync(iconsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+      for (const ent of files) {
+        if (!ent.isFile() || !ent.name.endsWith('.png')) continue;
+        if (ent.name === 'current.png' || ent.name.endsWith('-thumb.png')) continue;
+        const id = ent.name.slice(0, -4);
+        pushCandidate(id, path.join(iconsDir, ent.name));
+      }
+    } catch {}
+  }
+
+  for (const cand of candidates) {
+    try {
+      if (!fs.existsSync(cand.filePath) || !fs.statSync(cand.filePath).isFile()) continue;
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(cand.filePath)).digest('hex');
+      if (hash === customSha256) {
+        return cand.id;
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
+export function getOrcaCustomIconState({
+  iconsDir = getIconsDir(),
+  themes = [],
+  catalogEntries = [],
+  customIconPath = null,
+  ...opts
+} = {}) {
+  const resolvedCustomPath = customIconPath ? path.resolve(customIconPath) : getOrcaCustomIconPath(opts);
+  let customIconExists = false;
+  let customIconSha256 = null;
+  try {
+    if (fs.existsSync(resolvedCustomPath) && fs.statSync(resolvedCustomPath).isFile()) {
+      const buf = fs.readFileSync(resolvedCustomPath);
+      if (buf.length > 0) {
+        customIconExists = true;
+        customIconSha256 = crypto.createHash('sha256').update(buf).digest('hex');
+      }
+    }
+  } catch {}
+
+  const activeIconThemeId = customIconExists
+    ? detectActiveOrcaIconThemeId({ iconsDir, themes, catalogEntries, customIconPath: resolvedCustomPath, ...opts })
+    : null;
+
+  return {
+    customIconPath: resolvedCustomPath,
+    customIconExists,
+    customIconSha256,
+    activeIconThemeId,
+  };
 }

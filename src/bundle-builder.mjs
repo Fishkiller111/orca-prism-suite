@@ -31,6 +31,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
   'src/orca-settings-themes.js',
+  'src/orca-icon-picker.js',
   'src/orca-button-fx.js',
   'src/orca-prism-runtime.js',
 ]);
@@ -77,6 +78,17 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
           progress: null,
           error: null,
           autoCheckUpdates: config.autoCheckUpdates !== false,
+        };
+  const initialIconState =
+    opts.iconState && typeof opts.iconState === 'object'
+      ? opts.iconState
+      : {
+          activeIconThemeId: null,
+          autoSyncOrcaIcon: config.autoSyncOrcaIcon !== false,
+          customIconExists: false,
+          lastAppliedAt: null,
+          busy: false,
+          error: null,
         };
   const { vendorSources, runtimeSources, css } = readSourceFiles(rootDir);
   const resolved = resolveActiveTheme(config, {
@@ -134,6 +146,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     `  const __ORCA_PRISM_APP_VERSION__ = ${JSON.stringify(appVersion)};`,
     `  const __ORCA_PRISM_THEMES_DIR_DISPLAY__ = ${JSON.stringify(themesDirDisplay)};`,
     `  const __ORCA_PRISM_UPDATE_STATE__ = ${JSON.stringify(initialUpdateState)};`,
+    `  const __ORCA_PRISM_ICON_STATE__ = ${JSON.stringify(initialIconState)};`,
     `  const __ORCA_PRISM_CONFIG__ = ${JSON.stringify(config)};`,
     `  const __ORCA_PRISM_CSS__ = ${JSON.stringify(css)};`,
     `  const __ORCA_PRISM_THEME__ = ${JSON.stringify(resolved.theme)};`,
@@ -174,6 +187,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('      appVersion: __ORCA_PRISM_APP_VERSION__,');
   parts.push('      themesDirDisplay: __ORCA_PRISM_THEMES_DIR_DISPLAY__,');
   parts.push('      updateState: __ORCA_PRISM_UPDATE_STATE__,');
+  parts.push('      iconState: __ORCA_PRISM_ICON_STATE__,');
   parts.push('    });');
   parts.push('    if (api) {');
   parts.push('      api.__buildHash = __ORCA_PRISM_BUILD_HASH__;');
@@ -248,6 +262,20 @@ export function buildAutoBridgeStateScript(enabled) {
 })();`;
 }
 
+export function buildIconStateScript(iconStateOrResult) {
+  return `(function () {
+  "use strict";
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { updated: false, reason: "no-dom" };
+  }
+  const api = window.__orcaPrism;
+  if (!api || typeof api.setIconSyncState !== "function" || document.documentElement?.getAttribute("data-orca-prism") !== "on") {
+    return { updated: false, reason: "not-mounted" };
+  }
+  return api.setIconSyncState(${JSON.stringify(iconStateOrResult || null)});
+})();`;
+}
+
 export function buildApplyThemeScript(payload) {
   return `(function () {
   "use strict";
@@ -291,6 +319,20 @@ export function buildRemoveScript() {
   if (tokPopover) tokPopover.remove();
   const settingsThemes = document.getElementById("orca-prism-settings-themes");
   if (settingsThemes) settingsThemes.remove();
+  const iconPicker = document.getElementById("orca-prism-icon-picker");
+  if (iconPicker) iconPicker.remove();
+  document.querySelectorAll('[data-orca-prism-icon-picker]').forEach((n) => n.remove());
+  document.querySelectorAll('[data-orca-prism-icon-tile]').forEach((n) => n.removeAttribute("data-orca-prism-icon-tile"));
+  document.querySelectorAll('[data-orca-prism-icon-auto]').forEach((n) => n.removeAttribute("data-orca-prism-icon-auto"));
+  document.querySelectorAll('[data-orca-prism-icon-preview-override]').forEach((n) => {
+    if (n.hasAttribute("data-orca-prism-icon-orig-src")) {
+      const orig = n.getAttribute("data-orca-prism-icon-orig-src");
+      if (orig) n.setAttribute("src", orig);
+      else n.removeAttribute("src");
+      n.removeAttribute("data-orca-prism-icon-orig-src");
+    }
+    n.removeAttribute("data-orca-prism-icon-preview-override");
+  });
   document.querySelectorAll('[data-orca-prism-settings-themes]').forEach((n) => n.removeAttribute("data-orca-prism-settings-themes"));
   document.querySelectorAll('[data-orca-prism-update-check]').forEach((n) => n.removeAttribute("data-orca-prism-update-check"));
   document.querySelectorAll('[data-orca-prism-update-install]').forEach((n) => n.removeAttribute("data-orca-prism-update-install"));

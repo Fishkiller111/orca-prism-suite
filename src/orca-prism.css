@@ -2674,6 +2674,245 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-icon-feedback[da
 }
 
 /* ============================================================================
+ * 9b. Direct In-Card App Icon Picker (#orca-prism-icon-picker)
+ * ============================================================================ */
+
+html[data-orca-prism="on"] #orca-prism-icon-picker.orca-ip-root {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.1));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--op-text, #E4E4E7);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Segoe UI", sans-serif;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--op-text-strong, #FAFAFA);
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--op-text-muted, #A1A1AA);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.09));
+  white-space: nowrap;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-status[data-status="applied"] {
+  color: var(--op-accent, #669DF6);
+  background: var(--op-accent-soft, rgba(102, 157, 246, 0.16));
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.4));
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-status[data-status="busy"] {
+  color: var(--op-text-strong, #FAFAFA);
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.4));
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-status[data-status="error"] {
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.38);
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-auto {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--op-text, #E4E4E7);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-auto-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-auto[data-enabled="1"] .orca-ip-auto-dot,
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-auto[data-active="1"] .orca-ip-auto-dot {
+  background: var(--op-accent, #669DF6);
+  box-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.7));
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 6px 8px;
+  border-radius: 13px;
+  border: 1px solid var(--op-hairline, rgba(255, 255, 255, 0.09));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: inherit;
+  text-align: center;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.032));
+  border-color: var(--op-hairline-strong, rgba(255, 255, 255, 0.18));
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile:active {
+  transform: scale(0.97);
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile:focus-visible {
+  outline: 2px solid var(--op-accent, #669DF6);
+  outline-offset: 2px;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile[data-active="1"] {
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--op-accent-soft, rgba(102, 157, 246, 0.2)), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  border-color: var(--op-accent-border, rgba(102, 157, 246, 0.52));
+  box-shadow:
+    0 0 16px -4px var(--op-accent-glow, rgba(102, 157, 246, 0.52)),
+    0 6px 16px -8px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-thumb-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-thumb,
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-thumb-fallback {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.58));
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-check {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: #090B10;
+  background: var(--op-accent, #669DF6);
+  box-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.7));
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 140ms ease, transform 140ms ease;
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile[data-active="1"] .orca-ip-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-label {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--op-text, #E4E4E7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+html[data-orca-prism="on"] #orca-prism-icon-picker .orca-ip-tile[data-active="1"] .orca-ip-label {
+  color: var(--op-text-strong, #FAFAFA);
+}
+
+/* ============================================================================
  * 10. Reasoning Effort Starfield & Claude Dither Capsule Slider
  * ============================================================================ */
 
@@ -4213,6 +4452,8 @@ html[data-orca-prism="on"] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4250,6 +4491,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4274,6 +4517,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4305,6 +4550,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4316,6 +4563,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
 /* Safe light-beam sweep layer (never touches ctx-styled::after, pace::after, or popover triggers) */
 html[data-orca-prism="on"] :is(
   button.orca-st-card,
+  button.orca-ip-tile,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4329,6 +4577,7 @@ html[data-orca-prism="on"] :is(
 
 html[data-orca-prism="on"] :is(
   button.orca-st-card,
+  button.orca-ip-tile,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4348,6 +4597,7 @@ html[data-orca-prism="on"] :is(
 
 html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-card,
+  button.orca-ip-tile,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4385,6 +4635,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4432,6 +4684,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4478,6 +4732,8 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4522,6 +4778,8 @@ html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4529,6 +4787,7 @@ html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="
 ),
 html[data-orca-prism="on"]:is([data-ag-cs-motion="off"], [data-ag-cs-perf-mode="performance"]) :is(
   button.orca-st-card,
+  button.orca-ip-tile,
   button.orca-pb-quota,
   button.orca-pb-tok,
   [data-worktree-card-surface],
@@ -4562,6 +4821,8 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   button.orca-st-update-install-btn,
   button.orca-st-update-auto,
   button.orca-st-auto-bridge,
+  button.orca-ip-tile,
+  button.orca-ip-auto,
   [data-orca-prism-usage-chip],
   [data-orca-prism-usage-tab],
   [data-orca-prism-usage-toggle],
@@ -4593,7 +4854,9 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
     button.orca-st-update-btn,
     button.orca-st-update-install-btn,
     button.orca-st-update-auto,
-  button.orca-st-auto-bridge,
+    button.orca-st-auto-bridge,
+    button.orca-ip-tile,
+    button.orca-ip-auto,
     [data-orca-prism-usage-chip],
     [data-orca-prism-usage-tab],
     [data-orca-prism-usage-toggle],
@@ -4605,6 +4868,7 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   }
   html[data-orca-prism="on"] :is(
     button.orca-st-card,
+    button.orca-ip-tile,
     button.orca-pb-quota,
     button.orca-pb-tok,
     [data-worktree-card-surface],

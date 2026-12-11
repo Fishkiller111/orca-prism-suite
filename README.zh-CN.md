@@ -140,12 +140,19 @@
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/details/settings-appearance.png" alt="设置外观面板" width="84%" />
+    <td align="center" width="50%">
+      <img src="docs/assets/details/settings-appearance.png" alt="设置外观面板" width="100%" />
       <br />
-      <strong>设置 → 外观面板（主题切换、应用图标同步与自动更新）</strong>
+      <strong>设置 → 外观面板（主题切换与自动更新）</strong>
       <br />
-      <sub>零闪烁原地切换主题卡片、一键 <strong>设为 Orca 图标...</strong> 复制导出路径，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+      <sub>零闪烁原地切换主题卡片、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/icon-picker.png" alt="卡片内直选 Orca 应用图标" width="100%" />
+      <br />
+      <strong>原生卡片内直选主题图标（免文件弹窗）</strong>
+      <br />
+      <sub>直接嵌入 Orca 原生「应用图标」卡片内：点击任意主题图标零弹窗直改 Dock 与窗口图标，支持 <strong>跟随主题自动切换</strong> 开关。</sub>
     </td>
   </tr>
 </table>
@@ -271,7 +278,8 @@ node bin/orca-prism.mjs theme icon [--json]
   "includePrereleases": false,
   "orcaExePath": "",
   "autoBridgeColdLaunch": true,
-  "coldLaunchWindowSeconds": 15
+  "coldLaunchWindowSeconds": 15,
+  "autoSyncOrcaIcon": true
 }
 ```
 

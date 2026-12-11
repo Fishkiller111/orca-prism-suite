@@ -50,11 +50,20 @@ export function isEligibleOrcaTarget(target, opts = {}) {
 
 export function findDefaultPortFile(opts = {}) {
   const env = opts.env || process.env;
-  if (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) {
-    return path.resolve(env.ORCA_DEVTOOLS_PORT_FILE.trim());
+  const platform = opts.platform || process.platform;
+  const p = platform === 'win32' ? path.win32 : platform === process.platform ? path : path.posix;
+  if (typeof opts.portFile === 'string' && opts.portFile.trim()) {
+    return p.resolve(opts.portFile.trim());
+  }
+  const explicit =
+    (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) ||
+    (typeof env?.ORCA_PORT_FILE === 'string' && env.ORCA_PORT_FILE.trim()) ||
+    '';
+  if (explicit) {
+    return p.resolve(explicit);
   }
   const candidates = getOrcaUserDataCandidates({
-    platform: opts.platform || process.platform,
+    platform,
     env,
     homeDir: opts.homeDir || os.homedir(),
   });
@@ -68,6 +77,10 @@ export function findDefaultPortFile(opts = {}) {
 }
 
 export function getDefaultPortFile(opts = {}) {
+  return findDefaultPortFile(opts);
+}
+
+export function getDefaultOrcaPortFile(opts = {}) {
   return findDefaultPortFile(opts);
 }
 

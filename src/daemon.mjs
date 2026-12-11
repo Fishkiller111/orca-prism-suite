@@ -13,10 +13,17 @@ import {
   redactText,
   saveConfigPatch,
 } from './config.mjs';
-import { syncExportedThemeIcons, syncWindowsShortcutIcons, syncWrapperAppIcon } from './app-icon-sync.mjs';
+import {
+  getOrcaCustomIconState,
+  syncExportedThemeIcons,
+  syncWindowsShortcutIcons,
+  syncWrapperAppIcon,
+  writeOrcaCustomIcon,
+} from './app-icon-sync.mjs';
 import {
   buildApplyThemeScript,
   buildAutoBridgeStateScript,
+  buildIconStateScript,
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
@@ -324,22 +331,96 @@ export async function startWatchDaemon(opts = {}) {
     });
   }
 
-  const buildCurrentBundle = () =>
-    buildInjectBundle(loadConfig(configPath), {
+  const customIconOpts = {
+    portFile: opts.portFile,
+    orcaUserDataDir: opts.orcaUserDataDir,
+    customIconPath: opts.customIconPath,
+    env: opts.env || process.env,
+    platform: opts.platform || process.platform,
+    homeDir: opts.homeDir,
+  };
+  let lastIconAppliedAt = null;
+  let currentIconState = {
+    activeIconThemeId: null,
+    autoSyncOrcaIcon: loadConfig(configPath).autoSyncOrcaIcon !== false,
+    customIconExists: false,
+    lastAppliedAt: null,
+    busy: false,
+    error: null,
+  };
+
+  function refreshCurrentIconState(bundle = currentBundle, extra = {}) {
+    const cfgNow = loadConfig(configPath);
+    const diskState = getOrcaCustomIconState({
+      iconsDir,
+      catalogEntries: bundle?.catalogEntries || [],
+      ...customIconOpts,
+    });
+    currentIconState = {
+      activeIconThemeId: diskState.activeIconThemeId,
+      autoSyncOrcaIcon: cfgNow.autoSyncOrcaIcon !== false,
+      customIconExists: diskState.customIconExists,
+      lastAppliedAt: lastIconAppliedAt,
+      busy: false,
+      error: null,
+      ...extra,
+    };
+    return currentIconState;
+  }
+
+  const buildCurrentBundle = () => {
+    const cfgNow = loadConfig(configPath);
+    const bundle = buildInjectBundle(cfgNow, {
       rootDir: opts.rootDir,
       themesDir,
       themesDirDisplay: opts.themesDirDisplay,
       iconsDir,
       appVersion,
       updateState: currentUpdateState,
+      iconState: currentIconState,
     });
+    return bundle;
+  };
   let currentBundle = buildCurrentBundle();
+  refreshCurrentIconState(currentBundle);
+  currentBundle = buildCurrentBundle();
   let lastPort = null;
   // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string, needsVerify: boolean, reloadEpoch: number, verifyPromise: Promise<void> | null, cleanupListeners: () => void }>
   const attached = new Map();
 
   let lastIconSyncKey = '';
   let iconSyncChain = Promise.resolve();
+
+  function enqueuePlatformWrapperIconSync(themeId, activeIconPath, activeIcoPath = null) {
+    if (!activeIconPath && !activeIcoPath) return;
+    iconSyncChain = iconSyncChain
+      .then(async () => {
+        if (stopped) return;
+        if (process.platform === 'win32') {
+          const res = await syncWindowsShortcutIcons({
+            iconIcoPath: activeIcoPath,
+            iconPngPath: activeIconPath,
+            shortcutPaths: opts.shortcutPaths,
+            appSupportDir: appDir,
+          });
+          if (res.updated) {
+            logger.info(`Updated Windows shortcut icon(s) (${themeId}) -> ${res.icoPath}`);
+          }
+        } else if (activeIconPath) {
+          const res = await syncWrapperAppIcon({
+            iconPngPath: activeIconPath,
+            appBundlePath: opts.appBundlePath,
+          });
+          if (res.updated) {
+            logger.info(`Updated wrapper app icon (${themeId}) -> ${res.icnsPath}`);
+          }
+        }
+      })
+      .catch((err) => {
+        logger.warn(`Wrapper app icon sync skipped: ${err?.message || err}`);
+      });
+  }
+
   function scheduleIconSync(bundle) {
     if (stopped || !bundle) return;
     const activeThemeId = bundle.theme?.id || 'obsidian';
@@ -362,33 +443,9 @@ export async function startWatchDaemon(opts = {}) {
       logger.warn(`Theme icon export warning: ${err?.message || err}`);
     }
 
-    if (activeIconPath || activeIcoPath) {
-      iconSyncChain = iconSyncChain
-        .then(async () => {
-          if (stopped) return;
-          if (process.platform === 'win32') {
-            const res = await syncWindowsShortcutIcons({
-              iconIcoPath: activeIcoPath,
-              iconPngPath: activeIconPath,
-              shortcutPaths: opts.shortcutPaths,
-              appSupportDir: appDir,
-            });
-            if (res.updated) {
-              logger.info(`Updated Windows shortcut icon(s) (${activeThemeId}) -> ${res.icoPath}`);
-            }
-          } else if (activeIconPath) {
-            const res = await syncWrapperAppIcon({
-              iconPngPath: activeIconPath,
-              appBundlePath: opts.appBundlePath,
-            });
-            if (res.updated) {
-              logger.info(`Updated wrapper app icon (${activeThemeId}) -> ${res.icnsPath}`);
-            }
-          }
-        })
-        .catch((err) => {
-          logger.warn(`Wrapper app icon sync skipped: ${err?.message || err}`);
-        });
+    const cfgNow = loadConfig(configPath);
+    if (cfgNow.autoSyncOrcaIcon !== false) {
+      enqueuePlatformWrapperIconSync(activeThemeId, activeIconPath, activeIcoPath);
     }
   }
 
@@ -441,6 +498,23 @@ export async function startWatchDaemon(opts = {}) {
         entry.session.evaluate(script, { timeoutMs: 2000 }).catch((err) => {
           if (!stopped && !entry.session.closed) {
             logger.warn(`Failed to push auto-bridge state to ${targetId}: ${err?.message || err}`);
+          }
+        })
+      );
+    }
+    await Promise.all(promises);
+  }
+
+  async function pushIconStateToAttached(nextIconState, excludeTargetId = null) {
+    currentBundle = buildCurrentBundle();
+    const script = buildIconStateScript(nextIconState);
+    const promises = [];
+    for (const [targetId, entry] of [...attached.entries()]) {
+      if (stopped || !entry || entry.session.closed || targetId === excludeTargetId) continue;
+      promises.push(
+        entry.session.evaluate(script, { timeoutMs: 2000 }).catch((err) => {
+          if (!stopped && !entry.session.closed) {
+            logger.warn(`Failed to push icon state to ${targetId}: ${err?.message || err}`);
           }
         })
       );
@@ -556,6 +630,7 @@ export async function startWatchDaemon(opts = {}) {
           await entry.session
             .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
             .catch(() => {});
+          await entry.session.evaluate(buildIconStateScript(currentIconState), { timeoutMs: 2000 }).catch(() => {});
           continue;
         } catch {}
       }
@@ -657,6 +732,145 @@ export async function startWatchDaemon(opts = {}) {
         } catch (err) {
           logger.error(`Failed to persist cold-launch-set: ${err?.message || err}`);
         }
+      } else if (msg.type === 'apply-orca-icon') {
+        const themeId = typeof msg.themeId === 'string' ? msg.themeId.trim() : '';
+        const requestId = typeof msg.requestId === 'string' ? msg.requestId : '';
+        const sendResult = async (resultObj) => {
+          const entry = attached.get(pageId);
+          if (!stopped && entry && !entry.session.closed) {
+            await entry.session.evaluate(buildIconStateScript(resultObj), { timeoutMs: 3000 }).catch((err) => {
+              if (!stopped && !entry.session.closed) {
+                logger.warn(`Failed to push icon-apply-result to ${pageId}: ${err?.message || err}`);
+              }
+            });
+          }
+        };
+        if (!THEME_ID_RE.test(themeId)) {
+          await sendResult({
+            type: 'icon-apply-result',
+            requestId,
+            ok: false,
+            themeId,
+            previewDataUrl: null,
+            error: `Invalid theme ID: ${themeId}`,
+            iconState: currentIconState,
+          });
+          return;
+        }
+        const catEntry = (currentBundle?.catalogEntries || []).find((e) => e && e.id === themeId) || null;
+        if (!catEntry) {
+          await sendResult({
+            type: 'icon-apply-result',
+            requestId,
+            ok: false,
+            themeId,
+            previewDataUrl: null,
+            error: `Unknown theme: ${themeId}`,
+            iconState: currentIconState,
+          });
+          return;
+        }
+        try {
+          const exportedPng = path.join(iconsDir, `${themeId}.png`);
+          let sourcePngPath = fs.existsSync(exportedPng) ? exportedPng : catEntry.appIconPath || catEntry.appIconAbsPath || null;
+          if ((!sourcePngPath || !fs.existsSync(sourcePngPath)) && catEntry.appIconPath) {
+            sourcePngPath = catEntry.appIconPath;
+          }
+          if (sourcePngPath && fs.existsSync(sourcePngPath) && sourcePngPath !== exportedPng) {
+            try {
+              syncExportedThemeIcons({
+                catalogEntries: currentBundle.catalogEntries || [],
+                activeThemeId: themeId,
+                iconsDir,
+              });
+              if (fs.existsSync(exportedPng)) sourcePngPath = exportedPng;
+            } catch {}
+          }
+          if (!sourcePngPath || !fs.existsSync(sourcePngPath)) {
+            await sendResult({
+              type: 'icon-apply-result',
+              requestId,
+              ok: false,
+              themeId,
+              previewDataUrl: null,
+              error: `Theme "${themeId}" does not define a PNG app icon`,
+              iconState: currentIconState,
+            });
+            return;
+          }
+          const writeRes = writeOrcaCustomIcon(sourcePngPath, customIconOpts);
+          if (!writeRes.ok) {
+            await sendResult({
+              type: 'icon-apply-result',
+              requestId,
+              ok: false,
+              themeId,
+              previewDataUrl: null,
+              error: writeRes.error || 'Failed to write custom.png',
+              iconState: refreshCurrentIconState(currentBundle),
+            });
+            return;
+          }
+          let previewDataUrl = catEntry.appIconPreview || null;
+          try {
+            const rawPng = fs.readFileSync(sourcePngPath);
+            previewDataUrl = `data:image/png;base64,${rawPng.toString('base64')}`;
+          } catch {}
+          lastIconAppliedAt = new Date().toISOString();
+          refreshCurrentIconState(currentBundle, {
+            activeIconThemeId: themeId,
+            customIconExists: true,
+            lastAppliedAt: lastIconAppliedAt,
+            busy: false,
+            error: null,
+          });
+          currentBundle = buildCurrentBundle();
+          enqueuePlatformWrapperIconSync(
+            themeId,
+            sourcePngPath,
+            process.platform === 'win32' ? path.join(iconsDir, `${themeId}.ico`) : null
+          );
+          logger.info(`Applied Orca custom icon (${themeId}) -> ${writeRes.customIconPath}`);
+          await sendResult({
+            type: 'icon-apply-result',
+            requestId,
+            ok: true,
+            themeId,
+            previewDataUrl,
+            error: null,
+            iconState: currentIconState,
+          });
+          await pushIconStateToAttached(currentIconState, pageId);
+        } catch (err) {
+          logger.error(`Failed to apply Orca icon (${themeId}): ${err?.message || err}`);
+          await sendResult({
+            type: 'icon-apply-result',
+            requestId,
+            ok: false,
+            themeId,
+            previewDataUrl: null,
+            error: err?.message || String(err),
+            iconState: refreshCurrentIconState(currentBundle),
+          });
+        }
+      } else if (msg.type === 'set-auto-sync-orca-icon') {
+        const enabled = msg.enabled !== false;
+        try {
+          saveConfigPatch({ autoSyncOrcaIcon: enabled }, configPath);
+          refreshCurrentIconState(currentBundle, { autoSyncOrcaIcon: enabled });
+          await pushIconStateToAttached(currentIconState);
+          await syncBundleAcrossAttached(currentBundle, null);
+          logger.info(`Persisted autoSyncOrcaIcon=${enabled} from ${pageId}`);
+        } catch (err) {
+          logger.error(`Failed to persist set-auto-sync-orca-icon: ${err?.message || err}`);
+        }
+      } else if (msg.type === 'refresh-orca-icon-state') {
+        try {
+          refreshCurrentIconState(currentBundle);
+          await pushIconStateToAttached(currentIconState);
+        } catch (err) {
+          logger.warn(`Failed to refresh icon state: ${err?.message || err}`);
+        }
       }
     };
     session.on('Runtime.bindingCalled', onBindingCalled);
@@ -748,6 +962,7 @@ export async function startWatchDaemon(opts = {}) {
         await existing.session
           .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
           .catch(() => {});
+        await existing.session.evaluate(buildIconStateScript(currentIconState), { timeoutMs: 2000 }).catch(() => {});
         return;
       } catch {}
     }

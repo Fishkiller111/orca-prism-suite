@@ -140,12 +140,19 @@ All 7 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/details/settings-appearance.png" alt="Settings Appearance Hub" width="84%" />
+    <td align="center" width="50%">
+      <img src="docs/assets/details/settings-appearance.png" alt="Settings Appearance Hub" width="100%" />
       <br />
-      <strong>Settings → Appearance Hub (Theme Switcher, Icon Sync &amp; Auto-Updater)</strong>
+      <strong>Settings → Appearance Hub (Theme Switcher &amp; Auto-Updater)</strong>
       <br />
-      <sub>Zero-flash in-place theme switching, 1-click <strong>Set as Orca Icon...</strong> clipboard path export, and built-in SHA-256 auto-update controls.</sub>
+      <sub>Zero-flash in-place theme switching, 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/icon-picker.png" alt="Direct In-Card App Icon Picker" width="100%" />
+      <br />
+      <strong>Direct 1-Click App Icon Picker (Zero Dialog)</strong>
+      <br />
+      <sub>Mounted right inside Orca's native App Icon card: click any theme logo to update the Dock &amp; window icon immediately with zero file dialog, plus <strong>Auto-sync with theme</strong>.</sub>
     </td>
   </tr>
 </table>
@@ -271,7 +278,8 @@ Stored at `~/Library/Application Support/orca-prism/config.json` (macOS) or `%AP
   "includePrereleases": false,
   "orcaExePath": "",
   "autoBridgeColdLaunch": true,
-  "coldLaunchWindowSeconds": 15
+  "coldLaunchWindowSeconds": 15,
+  "autoSyncOrcaIcon": true
 }
 ```
 

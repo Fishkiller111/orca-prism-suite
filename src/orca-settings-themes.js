@@ -72,7 +72,11 @@
         userBadge: '自定义',
         gridLabel: '可用主题列表',
         hint: '自定义主题目录：' + dirHint + '（支持 L1/L2/L3 与 PNG/SVG 宠物）',
-        importIconBtn: '设为 Orca 图标...',
+        importIconBtn: '设为 Orca 图标',
+        importIconBtnFallback: '设为 Orca 图标...',
+        importIconApplying: '正在直设 Orca 应用图标…',
+        importIconDirectAppliedPrefix: '已直设 Orca 图标 · ',
+        importIconDirectFailedPrefix: '设置图标失败：',
         importIconCopiedPrefix: '已复制路径 ',
         importIconCopiedSuffix: isWin ? '，在文件选择框按 Ctrl+V 粘贴选择即可' : '，在弹窗按 ⌘⇧G 粘贴选择即可',
         importIconApplied: '已导入并应用当前主题 Orca 图标',
@@ -106,7 +110,11 @@
       userBadge: 'Custom',
       gridLabel: 'Available themes',
       hint: 'Custom themes dir: ' + dirHint + ' (supports L1/L2/L3 & PNG/SVG mascots)',
-      importIconBtn: 'Set as Orca Icon...',
+      importIconBtn: 'Set as Orca Icon',
+      importIconBtnFallback: 'Set as Orca Icon...',
+      importIconApplying: 'Applying Orca app icon…',
+      importIconDirectAppliedPrefix: 'Applied Orca icon · ',
+      importIconDirectFailedPrefix: 'Failed to apply icon: ',
       importIconCopiedPrefix: 'Copied path ',
       importIconCopiedSuffix: isWin ? ' — press Ctrl+V in the file dialog to paste' : ' — press ⌘⇧G in the dialog to paste',
       importIconApplied: 'Custom Orca icon imported and applied',
@@ -207,6 +215,7 @@
             return true;
           };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
+    var onApplyThemeIcon = typeof opts.onApplyThemeIcon === 'function' ? opts.onApplyThemeIcon : null;
     var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
     var onInstallUpdate = typeof opts.onInstallUpdate === 'function' ? opts.onInstallUpdate : null;
     var onToggleAutoCheckUpdates =
@@ -617,7 +626,12 @@
       setAttrIfChanged(gridEl, 'aria-label', str.gridLabel);
       setTextIfChanged(hintEl, str.hint);
       if (iconBtnEl) {
-        setTextIfChanged(iconBtnEl, str.importIconBtn);
+        var canDirect = Boolean(
+          onApplyThemeIcon &&
+            typeof (win && win.api && win.api.settings && win.api.settings.set) === 'function' &&
+            typeof (win && win.__orcaPrismBridge) === 'function'
+        );
+        setTextIfChanged(iconBtnEl, canDirect ? str.importIconBtn : str.importIconBtnFallback);
         setAttrIfChanged(iconBtnEl, 'data-icon-path', activeIconPath);
         if (activeIconPath) {
           setAttrIfChanged(iconBtnEl, 'title', activeIconPath);
@@ -911,12 +925,47 @@
           var actItem = findActiveCatalogItem(list, actId);
           var iconPath =
             (actItem && actItem.exportedIconPath) || iconBtn.getAttribute?.('data-icon-path') || '';
+          var hasIcon = Boolean(iconPath || (actItem && actItem.appIconPreview));
+
+          if (!hasIcon) {
+            setFeedback(strNow.importIconMissing);
+            return;
+          }
+
+          var settingsSet = win && win.api && win.api.settings && win.api.settings.set;
+          var hasBridge = typeof (win && win.__orcaPrismBridge) === 'function';
+
+          // Direct zero-dialog Orca icon apply when settings.set + __orcaPrismBridge are available
+          if (onApplyThemeIcon && typeof settingsSet === 'function' && hasBridge) {
+            var actName = actItem
+              ? zhNow
+                ? actItem.name || actItem.id
+                : actItem.nameEn || actItem.name || actItem.id
+              : actId;
+            setFeedback(strNow.importIconApplying);
+            Promise.resolve(onApplyThemeIcon(actId))
+              .then(function (res) {
+                if (destroyed) return;
+                if (res && res.ok) {
+                  setFeedback(strNow.importIconDirectAppliedPrefix + actName);
+                } else {
+                  setFeedback(strNow.importIconDirectFailedPrefix + ((res && res.error) || 'unknown'));
+                }
+              })
+              .catch(function (err) {
+                if (!destroyed) {
+                  setFeedback(strNow.importIconDirectFailedPrefix + ((err && err.message) || 'unknown'));
+                }
+              });
+            return;
+          }
 
           if (!iconPath) {
             setFeedback(strNow.importIconMissing);
             return;
           }
 
+          // Fallback ONLY when settings.set or __orcaPrismBridge is unavailable
           setFeedback(strNow.importIconCopiedPrefix + iconPath + strNow.importIconCopiedSuffix);
 
           Promise.resolve()
@@ -933,7 +982,6 @@
             })
             .then(function (res) {
               if (!res || !res.ok || destroyed) return null;
-              var settingsSet = win && win.api && win.api.settings && win.api.settings.set;
               if (typeof settingsSet === 'function') {
                 return Promise.resolve(settingsSet({ appIcon: 'custom' })).then(function () {
                   if (!destroyed) setFeedback(strNow.importIconApplied);

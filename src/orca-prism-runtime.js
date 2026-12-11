@@ -43,6 +43,7 @@
     orcaExePath: '',
     autoBridgeColdLaunch: true,
     coldLaunchWindowSeconds: 15,
+    autoSyncOrcaIcon: true,
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -159,6 +160,7 @@
         Number.isFinite(Number(src.coldLaunchWindowSeconds))
           ? clamp(Math.round(Number(src.coldLaunchWindowSeconds)), 3, 60)
           : DEFAULT_CONFIG.coldLaunchWindowSeconds,
+      autoSyncOrcaIcon: src.autoSyncOrcaIcon !== false,
     };
   }
 
@@ -247,6 +249,20 @@
       };
     }
     let updateState = normalizeUpdateState(themePayload?.updateState);
+    function normalizeIconSyncState(raw) {
+      const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      return {
+        activeIconThemeId: typeof s.activeIconThemeId === 'string' && s.activeIconThemeId ? s.activeIconThemeId : null,
+        autoSyncOrcaIcon:
+          s.autoSyncOrcaIcon !== undefined ? s.autoSyncOrcaIcon !== false : config.autoSyncOrcaIcon !== false,
+        customIconExists: Boolean(s.customIconExists),
+        lastAppliedAt: typeof s.lastAppliedAt === 'string' ? s.lastAppliedAt : null,
+        busy: Boolean(s.busy),
+        error: typeof s.error === 'string' && s.error ? s.error : null,
+        orcaAppIcon: typeof s.orcaAppIcon === 'string' && s.orcaAppIcon ? s.orcaAppIcon : null,
+      };
+    }
+    let iconSyncState = normalizeIconSyncState(themePayload?.iconState);
     let destroyed = false;
     let guardedDepth = 0;
     let windowBlurred = false;
@@ -274,6 +290,7 @@
     const effortSliderApi = G.__orcaPrismEffortSlider || null;
     const usagePanelApi = G.__orcaPrismUsagePanel || null;
     const settingsThemesApi = G.__orcaPrismSettingsThemes || null;
+    const iconPickerApi = G.__orcaPrismIconPicker || null;
     const buttonFxApi = G.__orcaPrismButtonFx || null;
 
     const setAttrIfChanged = (el, key, val) => {
@@ -442,6 +459,8 @@
       effortSlider: null,
       usagePanel: null,
       settingsThemes: null,
+      iconPicker: null,
+      iconState: { ...iconSyncState },
       updateState,
     };
 
@@ -1364,6 +1383,7 @@
     let effortSliderCtl = null;
     let usagePanelCtl = null;
     let settingsThemesCtl = null;
+    let iconPickerCtl = null;
     let buttonFxCtl = null;
 
     function syncPhase2State() {
@@ -1375,6 +1395,8 @@
       runtimeState.effortSlider = effortSliderCtl?.getDebugState?.() || null;
       runtimeState.usagePanel = usagePanelCtl?.getState?.() || null;
       runtimeState.settingsThemes = settingsThemesCtl?.getDebugState?.() || null;
+      runtimeState.iconPicker = iconPickerCtl?.getDebugState?.() || null;
+      runtimeState.iconState = { ...iconSyncState };
       runtimeState.mascotDebug = safe(() => mascotCtl?.getDebugState?.()) || null;
       runtimeState.appVersion = appVersion;
       runtimeState.updateState = { ...updateState };
@@ -1537,6 +1559,7 @@
       safe(() => effortSliderCtl?.refreshTheme?.(themeArg));
       safe(() => usagePanelCtl?.refreshTheme?.(themeArg));
       safe(() => settingsThemesCtl?.refreshTheme?.(themeArg));
+      safe(() => iconPickerCtl?.refreshTheme?.(themeArg));
 
       // 4. Smoothly update mascot (never touches streamTelemetryCtl!)
       syncMascot(true);
@@ -1563,6 +1586,203 @@
       };
     }
 
+    let iconApplyMutex = Promise.resolve();
+    let iconRequestSeq = 0;
+    const pendingIconApplies = new Map();
+
+    function getIconSyncState() {
+      return { ...iconSyncState };
+    }
+
+    function setIconSyncState(payload) {
+      if (destroyed) return { updated: false, reason: 'destroyed' };
+      if (payload && typeof payload === 'object' && payload.type === 'icon-apply-result') {
+        if (payload.iconState && typeof payload.iconState === 'object') {
+          iconSyncState = normalizeIconSyncState({
+            ...iconSyncState,
+            ...payload.iconState,
+            orcaAppIcon: payload.ok ? 'custom' : iconSyncState.orcaAppIcon,
+          });
+          config = { ...config, autoSyncOrcaIcon: iconSyncState.autoSyncOrcaIcon !== false };
+        }
+        const reqId = typeof payload.requestId === 'string' ? payload.requestId : '';
+        const pending = reqId ? pendingIconApplies.get(reqId) : null;
+        if (pending) {
+          pendingIconApplies.delete(reqId);
+          clearTimeout(pending.timer);
+          pending.resolve(payload);
+        }
+        safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+        syncPhase2State();
+        return { updated: true, resolvedRequest: Boolean(pending), state: getIconSyncState() };
+      }
+
+      iconSyncState = normalizeIconSyncState({ ...iconSyncState, ...(payload || {}) });
+      config = { ...config, autoSyncOrcaIcon: iconSyncState.autoSyncOrcaIcon !== false };
+      safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+      syncPhase2State();
+      return { updated: true, state: getIconSyncState() };
+    }
+
+    async function runApplyOrcaIcon(themeId) {
+      if (destroyed) return { ok: false, error: 'destroyed' };
+      const cleanId = typeof themeId === 'string' ? themeId.trim() : '';
+      if (!cleanId) return { ok: false, error: 'missing-theme-id' };
+      if (typeof win.__orcaPrismBridge !== 'function') {
+        return { ok: false, error: 'no-bridge' };
+      }
+      const settingsApi = win?.api?.settings;
+      if (!settingsApi || typeof settingsApi.set !== 'function') {
+        return { ok: false, error: 'no-settings-api' };
+      }
+
+      iconSyncState = { ...iconSyncState, busy: true, error: null };
+      safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+      syncPhase2State();
+
+      try {
+        // Step A: Read previous appIcon setting & delete cached custom.png (dt++) FIRST
+        let prevSettings = null;
+        if (typeof settingsApi.get === 'function') {
+          prevSettings = await Promise.resolve(settingsApi.get()).catch(() => null);
+        }
+        const wasCustom =
+          prevSettings && typeof prevSettings.appIcon === 'string'
+            ? prevSettings.appIcon === 'custom'
+            : Boolean(iconPickerCtl?.isNativeCustomActive?.());
+
+        const removeCustomFn = win?.api?.appIcon?.removeCustom;
+        if (typeof removeCustomFn === 'function') {
+          await Promise.resolve(removeCustomFn());
+        }
+
+        // Step B: Ask daemon via __orcaPrismBridge to write custom.png and wait for confirmation
+        const requestId = `icon_${Date.now()}_${++iconRequestSeq}`;
+        const bridgeRes = await new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            pendingIconApplies.delete(requestId);
+            resolve({
+              type: 'icon-apply-result',
+              requestId,
+              ok: false,
+              themeId: cleanId,
+              error: 'daemon-timeout',
+            });
+          }, 8000);
+          if (typeof timer.unref === 'function') timer.unref();
+          pendingIconApplies.set(requestId, { resolve, timer });
+          const sent = sendBridgeMessage({ type: 'apply-orca-icon', themeId: cleanId, requestId });
+          if (!sent) {
+            clearTimeout(timer);
+            pendingIconApplies.delete(requestId);
+            resolve({
+              type: 'icon-apply-result',
+              requestId,
+              ok: false,
+              themeId: cleanId,
+              error: 'bridge-send-failed',
+            });
+          }
+        });
+
+        if (destroyed) return { ok: false, error: 'destroyed' };
+        if (!bridgeRes || !bridgeRes.ok) {
+          const errMsg = (bridgeRes && bridgeRes.error) || 'Failed to apply Orca icon';
+          iconSyncState = { ...iconSyncState, busy: false, error: errMsg };
+          safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+          syncPhase2State();
+          return { ok: false, themeId: cleanId, error: errMsg };
+        }
+
+        // Step D: Force Orca main process to reload custom.png (after dt++ above)
+        if (wasCustom) {
+          await Promise.resolve(settingsApi.set({ appIcon: 'classic' }));
+          await Promise.resolve(settingsApi.set({ appIcon: 'custom' }));
+        } else {
+          await Promise.resolve(settingsApi.set({ appIcon: 'custom' }));
+        }
+
+        let customPreviewRes = null;
+        const readPreviewFn = win?.api?.appIcon?.readCustomPreview;
+        if (typeof readPreviewFn === 'function') {
+          customPreviewRes = await Promise.resolve(readPreviewFn()).catch(() => null);
+        }
+
+        const catItem = themeCatalog.find((t) => t && t.id === cleanId) || null;
+        const previewUrl =
+          bridgeRes.previewDataUrl ||
+          (catItem && catItem.appIconPreview) ||
+          (customPreviewRes && customPreviewRes.dataUrl) ||
+          null;
+
+        iconSyncState = normalizeIconSyncState({
+          ...iconSyncState,
+          ...(bridgeRes.iconState || {}),
+          activeIconThemeId: cleanId,
+          customIconExists: true,
+          orcaAppIcon: 'custom',
+          busy: false,
+          error: null,
+        });
+
+        if (previewUrl) {
+          safe(() => iconPickerCtl?.applyPreviewOverride?.(previewUrl));
+        }
+        safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+        syncPhase2State();
+
+        return { ok: true, themeId: cleanId, previewDataUrl: previewUrl, iconState: getIconSyncState() };
+      } catch (err) {
+        const errMsg = err?.message || String(err);
+        iconSyncState = { ...iconSyncState, busy: false, error: errMsg };
+        safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+        syncPhase2State();
+        return { ok: false, themeId: cleanId, error: errMsg };
+      }
+    }
+
+    function applyOrcaIcon(themeId) {
+      if (destroyed) return Promise.resolve({ ok: false, error: 'destroyed' });
+      const run = () => runApplyOrcaIcon(themeId);
+      const next = iconApplyMutex.then(run, run);
+      iconApplyMutex = next.catch(() => {});
+      return next;
+    }
+
+    function setAutoSyncOrcaIcon(enabled) {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const nextEnabled = Boolean(enabled);
+      config = { ...config, autoSyncOrcaIcon: nextEnabled };
+      iconSyncState = { ...iconSyncState, autoSyncOrcaIcon: nextEnabled };
+      safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+      syncPhase2State();
+      const sent = sendBridgeMessage({ type: 'set-auto-sync-orca-icon', enabled: nextEnabled });
+      return { ok: true, enabled: nextEnabled, dispatched: sent, iconState: getIconSyncState() };
+    }
+
+    function handleNativeAppIconChanged(appIcon, meta = {}) {
+      if (destroyed) return;
+      const nextIcon = typeof appIcon === 'string' && appIcon ? appIcon : null;
+      if (meta && meta.removedCustom) {
+        iconSyncState = {
+          ...iconSyncState,
+          orcaAppIcon: nextIcon || 'classic',
+          activeIconThemeId: null,
+          customIconExists: false,
+          error: null,
+        };
+        sendBridgeMessage({ type: 'refresh-orca-icon-state' });
+      } else {
+        iconSyncState = {
+          ...iconSyncState,
+          orcaAppIcon: nextIcon,
+          error: null,
+        };
+      }
+      safe(() => iconPickerCtl?.refreshIconState?.(getIconSyncState()));
+      syncPhase2State();
+    }
+
     function handleUiSelectTheme(themeId) {
       const res = applyTheme(themeId);
       if (res && res.applied) {
@@ -1571,6 +1791,16 @@
             win.__orcaPrismBridge(JSON.stringify({ type: 'set-theme', themeId: res.activeThemeId }));
           }
         });
+        if (
+          config.autoSyncOrcaIcon !== false &&
+          typeof win.__orcaPrismBridge === 'function' &&
+          typeof win?.api?.settings?.set === 'function'
+        ) {
+          const item = themeCatalog.find((t) => t && t.id === res.activeThemeId);
+          if (item && (item.appIconPreview || item.exportedIconPath)) {
+            applyOrcaIcon(res.activeThemeId).catch(() => {});
+          }
+        }
       }
       return res;
     }
@@ -1698,10 +1928,25 @@
         getUpdateState,
         getAutoBridgeColdLaunch: () => config.autoBridgeColdLaunch !== false,
         onSelectTheme: handleUiSelectTheme,
+        onApplyThemeIcon: applyOrcaIcon,
         onCheckUpdates: checkForUpdates,
         onInstallUpdate: installUpdate,
         onToggleAutoCheckUpdates: setAutoCheckUpdates,
         onToggleAutoBridgeColdLaunch: setAutoBridgeColdLaunch,
+        onStateChange: syncPhase2State,
+        runGuardedMut,
+      });
+    }
+
+    if (iconPickerApi) {
+      iconPickerCtl = iconPickerApi.createIconPickerController({
+        doc,
+        win,
+        getThemeCatalog: getThemesCatalogInfo,
+        getIconState: getIconSyncState,
+        onSelectIcon: applyOrcaIcon,
+        onToggleAutoSync: setAutoSyncOrcaIcon,
+        onNativeAppIconChanged: handleNativeAppIconChanged,
         onStateChange: syncPhase2State,
         runGuardedMut,
       });
@@ -1756,6 +2001,7 @@
         effortSliderCtl?.sync?.();
         usagePanelCtl?.sync?.();
         settingsThemesCtl?.sync?.();
+        iconPickerCtl?.sync?.();
         syncPhase2State();
       }, 65);
     };
@@ -1860,6 +2106,15 @@
         safe(fn);
       }
 
+      for (const pending of pendingIconApplies.values()) {
+        clearTimeout(pending.timer);
+        safe(() => pending.resolve({ ok: false, error: 'destroyed' }));
+      }
+      pendingIconApplies.clear();
+
+      safe(() => iconPickerCtl?.dispose?.());
+      iconPickerCtl = null;
+
       safe(() => settingsThemesCtl?.dispose?.());
       settingsThemesCtl = null;
 
@@ -1963,6 +2218,7 @@
           config: { ...config },
           state: { ...runtimeState },
           updateState: getUpdateState(),
+          iconState: getIconSyncState(),
         };
       },
       getUpdateState,
@@ -1972,6 +2228,10 @@
       setAutoCheckUpdates,
       setAutoBridgeState,
       setAutoBridgeColdLaunch,
+      getIconSyncState,
+      setIconSyncState,
+      applyOrcaIcon,
+      setAutoSyncOrcaIcon,
       refresh() {
         if (destroyed) return;
         applyRootAttributes();
@@ -1983,6 +2243,7 @@
         effortSliderCtl?.sync?.();
         usagePanelCtl?.refresh?.();
         settingsThemesCtl?.sync?.();
+        iconPickerCtl?.sync?.();
         caretCtl?.queue(false, true, true, false);
         syncPhase2State();
       },

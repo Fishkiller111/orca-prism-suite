@@ -47,6 +47,7 @@ function loadUmdModule(relPath) {
 
 import {
   buildApplyThemeScript,
+  buildIconStateScript,
   buildInjectBundle,
   buildRemoveScript,
   buildStatusScript,
@@ -76,6 +77,7 @@ import {
 import {
   CdpSession,
   findDefaultPortFile,
+  getDefaultOrcaPortFile,
   isEligibleOrcaTarget,
   readDevToolsActivePort,
 } from '../src/cdp-client.mjs';
@@ -111,13 +113,17 @@ import {
 } from '../src/cold-launch-guard.mjs';
 import {
   buildIcoFromPngBuffer,
+  detectActiveOrcaIconThemeId,
   encodePngToIcoBuffer,
   getDefaultWindowsShortcutPaths,
   getDefaultWrapperBundlePath,
+  getOrcaCustomIconPath,
+  getOrcaCustomIconState,
   readPngDimensions,
   syncExportedThemeIcons,
   syncWindowsShortcutIcons,
   syncWrapperAppIcon,
+  writeOrcaCustomIcon,
 } from '../src/app-icon-sync.mjs';
 import { acquireDaemonLock, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
@@ -5841,6 +5847,616 @@ test('daemon runStatusOnce exposes autoBridgeColdLaunch & coldLaunchWindowSecond
     assert.equal(status.autoBridgeColdLaunch, false);
     assert.equal(status.coldLaunchWindowSeconds, 25);
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('getOrcaCustomIconPath, writeOrcaCustomIcon, detectActiveOrcaIconThemeId, and autoSyncOrcaIcon config isolate cleanly via ORCA_PORT_FILE', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-icon-sync-'));
+  try {
+    const fakeOrcaUserData = path.join(tmpDir, 'orca-user-data');
+    const fakePortFile = path.join(fakeOrcaUserData, 'DevToolsActivePort');
+    const cfgPath = path.join(tmpDir, 'prism', 'config.json');
+    const iconsDir = path.join(tmpDir, 'prism', 'icons');
+
+    // 1. Config default & persistence for autoSyncOrcaIcon
+    assert.equal(DEFAULT_CONFIG.autoSyncOrcaIcon, true);
+    assert.equal(mergeConfig({}).autoSyncOrcaIcon, true);
+    assert.equal(mergeConfig({ autoSyncOrcaIcon: false }).autoSyncOrcaIcon, false);
+    const saved = saveConfigPatch({ autoSyncOrcaIcon: false }, cfgPath);
+    assert.equal(saved.autoSyncOrcaIcon, false);
+    assert.equal(loadConfig(cfgPath).autoSyncOrcaIcon, false);
+
+    // 2. ORCA_PORT_FILE isolation (macOS + Windows paths)
+    assert.equal(
+      getDefaultOrcaPortFile({ env: { ORCA_PORT_FILE: fakePortFile } }),
+      fakePortFile
+    );
+    assert.equal(
+      getOrcaCustomIconPath({ env: { ORCA_PORT_FILE: fakePortFile } }),
+      path.join(fakeOrcaUserData, 'app-icon', 'custom.png')
+    );
+    assert.equal(
+      getOrcaCustomIconPath({
+        platform: 'win32',
+        env: { ORCA_PORT_FILE: 'C:\\Users\\Alice\\AppData\\Roaming\\orca\\DevToolsActivePort' },
+      }),
+      'C:\\Users\\Alice\\AppData\\Roaming\\orca\\app-icon\\custom.png'
+    );
+
+    // 3. Export built-in PNGs and test atomic write + SHA-256 detection
+    const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir });
+    syncExportedThemeIcons({ catalogEntries: resolved.catalogEntries, activeThemeId: 'obsidian', iconsDir });
+
+    const vampirePng = path.join(iconsDir, 'vampire.png');
+    const writeRes = writeOrcaCustomIcon(vampirePng, { env: { ORCA_PORT_FILE: fakePortFile } });
+    assert.equal(writeRes.ok, true);
+    assert.equal(writeRes.customIconPath, path.join(fakeOrcaUserData, 'app-icon', 'custom.png'));
+    assert.equal(writeRes.width, writeRes.height);
+    assert.ok(writeRes.sha256 && writeRes.sha256.length === 64);
+    assert.equal(fs.existsSync(writeRes.customIconPath), true);
+    assert.equal(
+      fs.readdirSync(path.dirname(writeRes.customIconPath)).some((f) => f.endsWith('.tmp')),
+      false,
+      'no leftover .tmp files after atomic rename'
+    );
+
+    // SHA-256 match
+    const detected = detectActiveOrcaIconThemeId({
+      iconsDir,
+      catalogEntries: resolved.catalogEntries,
+      env: { ORCA_PORT_FILE: fakePortFile },
+    });
+    assert.equal(detected, 'vampire');
+
+    // Mismatch when custom.png differs from all theme icons (valid square PNG with different bytes)
+    const customOnlyPng = path.join(tmpDir, 'other-square.png');
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(32, 0);
+    ihdr.writeUInt32BE(32, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const ihdrLen = Buffer.alloc(4);
+    ihdrLen.writeUInt32BE(13, 0);
+    const dummyPng = Buffer.concat([
+      pngSig,
+      ihdrLen,
+      Buffer.from('IHDR'),
+      ihdr,
+      Buffer.alloc(4),
+      Buffer.alloc(4),
+      Buffer.from('IEND'),
+      Buffer.alloc(4),
+    ]);
+    fs.writeFileSync(customOnlyPng, dummyPng);
+    const writeCustomOnly = writeOrcaCustomIcon(customOnlyPng, { env: { ORCA_PORT_FILE: fakePortFile } });
+    assert.equal(writeCustomOnly.ok, true);
+    assert.equal(
+      detectActiveOrcaIconThemeId({ iconsDir, catalogEntries: resolved.catalogEntries, env: { ORCA_PORT_FILE: fakePortFile } }),
+      null
+    );
+
+    // 4. Reject invalid, missing, and non-square PNGs without overwriting existing custom.png
+    const missingRes = writeOrcaCustomIcon(path.join(tmpDir, 'does-not-exist.png'), {
+      env: { ORCA_PORT_FILE: fakePortFile },
+    });
+    assert.equal(missingRes.ok, false);
+    assert.ok(missingRes.error);
+
+    const badTextFile = path.join(tmpDir, 'not-a-png.png');
+    fs.writeFileSync(badTextFile, 'not actually a png');
+    const badRes = writeOrcaCustomIcon(badTextFile, { env: { ORCA_PORT_FILE: fakePortFile } });
+    assert.equal(badRes.ok, false);
+    assert.match(badRes.error, /PNG/i);
+
+    const nonSquarePng = path.join(tmpDir, 'non-square.png');
+    const rectIhdr = Buffer.alloc(13);
+    rectIhdr.writeUInt32BE(64, 0);
+    rectIhdr.writeUInt32BE(32, 4);
+    rectIhdr[8] = 8;
+    rectIhdr[9] = 6;
+    fs.writeFileSync(
+      nonSquarePng,
+      Buffer.concat([pngSig, ihdrLen, Buffer.from('IHDR'), rectIhdr, Buffer.alloc(4), Buffer.alloc(4), Buffer.from('IEND'), Buffer.alloc(4)])
+    );
+    const nonSquareRes = writeOrcaCustomIcon(nonSquarePng, { env: { ORCA_PORT_FILE: fakePortFile } });
+    assert.equal(nonSquareRes.ok, false);
+    assert.match(nonSquareRes.error, /square/i);
+
+    // Existing custom.png remains intact after rejected writes
+    const stateAfterReject = getOrcaCustomIconState({ iconsDir, env: { ORCA_PORT_FILE: fakePortFile } });
+    assert.equal(stateAfterReject.customIconExists, true);
+    assert.equal(stateAfterReject.customIconSha256, writeCustomOnly.sha256);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Direct in-card icon picker (src/orca-icon-picker.js) mounts inside EN & ZH AppIconSelector, tracks native </>/remove, and cleans up', async () => {
+  const iconPickerMod = loadUmdModule('src/orca-icon-picker.js');
+  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null });
+
+  for (const locale of ['zh', 'en']) {
+    const doc = createFakeDom();
+    doc.documentElement.setAttribute('lang', locale === 'zh' ? 'zh-CN' : 'en-US');
+    const sec = doc.createElement('section');
+    sec.id = 'appearance';
+    sec.setAttribute('data-settings-section', 'appearance');
+    const header = doc.createElement('header');
+    header.textContent = locale === 'zh' ? '外观' : 'Appearance';
+    const body = doc.createElement('div');
+    body.className = 'flex flex-col gap-8';
+
+    // Outer card mimicking Orca's Settings -> Appearance App Icon card
+    const outerCard = doc.createElement('div');
+    outerCard.className = 'rounded-xl border p-4';
+    const cardTitle = doc.createElement('div');
+    cardTitle.textContent = locale === 'zh' ? '应用图标' : 'App Icon';
+    const selectorBox = doc.createElement('div');
+    selectorBox.className = 'flex flex-col items-center gap-3';
+    const previewRow = doc.createElement('div');
+    previewRow.className = 'flex items-center justify-center gap-2';
+    const prevBtn = doc.createElement('button');
+    prevBtn.setAttribute('aria-label', locale === 'zh' ? '上一个图标' : 'Previous icon');
+    const previewImg = doc.createElement('img');
+    previewImg.className = 'size-24 rounded-2xl object-contain';
+    previewImg.setAttribute('alt', locale === 'zh' ? '选中的应用图标' : 'Selected app icon');
+    previewImg.setAttribute('src', 'data:image/png;base64,NATIVE_CLASSIC');
+    const nextBtn = doc.createElement('button');
+    nextBtn.setAttribute('aria-label', locale === 'zh' ? '下一个图标' : 'Next icon');
+    previewRow.appendChild(prevBtn);
+    previewRow.appendChild(previewImg);
+    previewRow.appendChild(nextBtn);
+
+    const btnRow = doc.createElement('div');
+    btnRow.className = 'flex items-center gap-2';
+    const replaceBtn = doc.createElement('button');
+    replaceBtn.textContent = locale === 'zh' ? '替换自定义图标…' : 'Replace custom icon…';
+    const removeBtn = doc.createElement('button');
+    removeBtn.textContent = locale === 'zh' ? '移除自定义图标' : 'Remove custom icon';
+    btnRow.appendChild(replaceBtn);
+    btnRow.appendChild(removeBtn);
+
+    selectorBox.appendChild(previewRow);
+    selectorBox.appendChild(btnRow);
+    outerCard.appendChild(cardTitle);
+    outerCard.appendChild(selectorBox);
+    body.appendChild(outerCard);
+    sec.appendChild(header);
+    sec.appendChild(body);
+    doc.body.appendChild(sec);
+
+    let iconState = {
+      activeIconThemeId: 'vampire',
+      autoSyncOrcaIcon: true,
+      customIconExists: true,
+      busy: false,
+      error: null,
+    };
+    let currentSettings = { appIcon: 'custom' };
+    let settingsChangedCb = null;
+    const selectedIcons = [];
+    const autoToggles = [];
+    const nativeChanges = [];
+
+    const win = {
+      navigator: { language: locale === 'zh' ? 'zh-CN' : 'en-US' },
+      api: {
+        settings: {
+          get: () => Promise.resolve({ ...currentSettings }),
+          onChanged: (cb) => {
+            settingsChangedCb = cb;
+            return () => {
+              settingsChangedCb = null;
+            };
+          },
+        },
+      },
+    };
+
+    const ctl = iconPickerMod.createIconPickerController({
+      doc,
+      win,
+      getThemeCatalog: () => ({ activeThemeId: 'obsidian', catalog: resolved.catalogSummaries }),
+      getIconState: () => iconState,
+      onSelectIcon: (id) => selectedIcons.push(id),
+      onToggleAutoSync: (en) => {
+        autoToggles.push(en);
+        iconState = { ...iconState, autoSyncOrcaIcon: en };
+      },
+      onNativeAppIconChanged: (appIcon, meta) => {
+        nativeChanges.push({ appIcon, meta });
+        if (meta?.removedCustom) {
+          iconState = { ...iconState, activeIconThemeId: null, customIconExists: false };
+        }
+      },
+    });
+
+    await new Promise((r) => setTimeout(r, 10));
+
+    // Mounted inside outerCard right after selectorBox without touching React nodes
+    assert.equal(outerCard.children.length, 3);
+    assert.strictEqual(outerCard.children[0], cardTitle);
+    assert.strictEqual(outerCard.children[1], selectorBox);
+    assert.equal(outerCard.children[2].id, 'orca-prism-icon-picker');
+    assert.equal(outerCard.children[2].getAttribute('data-orca-prism-owned'), '1');
+    assert.equal(outerCard.children[2].getAttribute('data-orca-prism-icon-picker'), '1');
+
+    const pickerEl = doc.getElementById('orca-prism-icon-picker');
+    const expectedTitle = locale === 'zh' ? 'Orca Prism 主题图标' : 'Orca Prism Theme Logos';
+    assert.equal(pickerEl.querySelector('.orca-ip-title').textContent, expectedTitle);
+
+    const tilesBefore = pickerEl.querySelectorAll('button.orca-ip-tile');
+    assert.equal(tilesBefore.length, 7);
+    assert.equal(pickerEl.querySelector('button.orca-ip-tile[data-theme-id="vampire"]').getAttribute('data-active'), '1');
+
+    // Repeated sync() preserves DOM node identity
+    ctl.sync();
+    ctl.sync();
+    const tilesAfter = pickerEl.querySelectorAll('button.orca-ip-tile');
+    for (let i = 0; i < tilesBefore.length; i += 1) {
+      assert.strictEqual(tilesBefore[i], tilesAfter[i], `${locale} tile[${i}] node identity must survive sync()`);
+    }
+
+    // Clicking tile fires onSelectIcon; clicking auto toggle fires onToggleAutoSync
+    tilesAfter[4].click();
+    assert.deepEqual(selectedIcons, ['cyber-jade']);
+    const autoBtn = pickerEl.querySelector('button.orca-ip-auto');
+    autoBtn.click();
+    assert.deepEqual(autoToggles, [false]);
+    assert.equal(autoBtn.getAttribute('data-enabled'), '0');
+
+    // Preview override + native < click clears preview override & active highlight
+    ctl.applyPreviewOverride('data:image/png;base64,FRESH_PRISM_ICON');
+    assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,FRESH_PRISM_ICON');
+    assert.equal(previewImg.getAttribute('data-orca-prism-icon-preview-override'), '1');
+
+    currentSettings = { appIcon: 'classic' };
+    prevBtn.click();
+    await new Promise((r) => setTimeout(r, 35));
+    assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,NATIVE_CLASSIC');
+    assert.equal(previewImg.getAttribute('data-orca-prism-icon-preview-override'), null);
+    assert.equal(pickerEl.querySelector('button.orca-ip-tile[data-theme-id="vampire"]').getAttribute('data-active'), '0');
+
+    // Switching back via settings.onChanged('custom') re-highlights, then Remove custom icon clears it
+    settingsChangedCb({ appIcon: 'custom' });
+    assert.equal(pickerEl.querySelector('button.orca-ip-tile[data-theme-id="vampire"]').getAttribute('data-active'), '1');
+    ctl.applyPreviewOverride('data:image/png;base64,FRESH_PRISM_ICON');
+    removeBtn.click();
+    assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,NATIVE_CLASSIC');
+    assert.equal(pickerEl.querySelector('button.orca-ip-tile[data-theme-id="vampire"]').getAttribute('data-active'), '0');
+    assert.ok(nativeChanges.some((c) => c.meta?.removedCustom === true));
+
+    // Dispose removes #orca-prism-icon-picker cleanly and leaves React children untouched
+    ctl.dispose();
+    assert.equal(doc.getElementById('orca-prism-icon-picker'), null);
+    assert.equal(outerCard.children.length, 2);
+    assert.strictEqual(outerCard.children[0], cardTitle);
+    assert.strictEqual(outerCard.children[1], selectorBox);
+  }
+});
+
+test('Runtime applyOrcaIcon runs serialized zero-dialog IPC sequence, auto-syncs on theme switch, and buildRemoveScript removes all icon-picker residue', async () => {
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  // Build native Settings -> Appearance + AppIconSelector DOM
+  const sec = doc.createElement('section');
+  sec.id = 'appearance';
+  sec.setAttribute('data-settings-section', 'appearance');
+  const hdr = doc.createElement('header');
+  hdr.textContent = 'Appearance';
+  const body = doc.createElement('div');
+  const outerCard = doc.createElement('div');
+  const selectorBox = doc.createElement('div');
+  selectorBox.className = 'flex flex-col items-center gap-3';
+  const prevBtn = doc.createElement('button');
+  prevBtn.setAttribute('aria-label', 'Previous icon');
+  const previewImg = doc.createElement('img');
+  previewImg.className = 'size-24 rounded-2xl object-contain';
+  previewImg.setAttribute('src', 'data:image/png;base64,OLD_CUSTOM');
+  const nextBtn = doc.createElement('button');
+  nextBtn.setAttribute('aria-label', 'Next icon');
+  const customBtn = doc.createElement('button');
+  customBtn.textContent = 'Replace custom icon…';
+  selectorBox.appendChild(prevBtn);
+  selectorBox.appendChild(previewImg);
+  selectorBox.appendChild(nextBtn);
+  selectorBox.appendChild(customBtn);
+  outerCard.appendChild(selectorBox);
+  body.appendChild(outerCard);
+  sec.appendChild(hdr);
+  sec.appendChild(body);
+  doc.body.appendChild(sec);
+
+  const ipcOrder = [];
+  let currentOrcaAppIcon = 'classic';
+  const bundle = buildInjectBundle({ theme: 'obsidian', homeRipple: false, convAura: false, mascot: 'off' }, { themesDir: null });
+
+  let ctx;
+  ctx = {
+    document: doc,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Promise,
+    JSON,
+    RegExp,
+    Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'en-US' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    api: {
+      appIcon: {
+        removeCustom: async () => {
+          ipcOrder.push('removeCustom');
+          return { ok: true };
+        },
+        readCustomPreview: async () => {
+          ipcOrder.push('readCustomPreview');
+          return { ok: true, dataUrl: 'data:image/png;base64,DISK_PREVIEW' };
+        },
+      },
+      settings: {
+        get: async () => {
+          ipcOrder.push(`settings.get(${currentOrcaAppIcon})`);
+          return { appIcon: currentOrcaAppIcon };
+        },
+        set: async (patch) => {
+          ipcOrder.push(`settings.set(${patch.appIcon})`);
+          currentOrcaAppIcon = patch.appIcon;
+          return { ok: true };
+        },
+      },
+    },
+    __orcaPrismBridge: (raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.type === 'apply-orca-icon') {
+        ipcOrder.push(`bridge.apply(${msg.themeId})`);
+        setTimeout(() => {
+          ctx.__orcaPrism.setIconSyncState({
+            type: 'icon-apply-result',
+            requestId: msg.requestId,
+            ok: true,
+            themeId: msg.themeId,
+            previewDataUrl: `data:image/png;base64,PRISM_${msg.themeId}`,
+            error: null,
+            iconState: {
+              activeIconThemeId: msg.themeId,
+              autoSyncOrcaIcon: true,
+              customIconExists: true,
+              lastAppliedAt: '2026-12-11T00:00:00.000Z',
+              busy: false,
+              error: null,
+            },
+          });
+        }, 8);
+      } else {
+        ipcOrder.push(`bridge.${msg.type}`);
+      }
+    },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  vm.runInNewContext(bundle.script, ctx, { filename: 'inject-bundle.js' });
+  const api = ctx.__orcaPrism;
+  assert.ok(api);
+  await new Promise((r) => setTimeout(r, 15));
+  ipcOrder.length = 0;
+
+  // 1. Apply from 'classic' -> direct settings.set('custom')
+  const r1 = await api.applyOrcaIcon('vampire');
+  assert.equal(r1.ok, true);
+  assert.deepEqual(ipcOrder, [
+    'settings.get(classic)',
+    'removeCustom',
+    'bridge.apply(vampire)',
+    'settings.set(custom)',
+    'readCustomPreview',
+  ]);
+  assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,PRISM_vampire');
+
+  // 2. Apply while ALREADY 'custom' + test mutex serialization across rapid calls
+  ipcOrder.length = 0;
+  const pA = api.applyOrcaIcon('ember');
+  const pB = api.applyOrcaIcon('cyber-jade');
+  const [resA, resB] = await Promise.all([pA, pB]);
+  assert.equal(resA.ok, true);
+  assert.equal(resB.ok, true);
+  assert.deepEqual(ipcOrder, [
+    'settings.get(custom)',
+    'removeCustom',
+    'bridge.apply(ember)',
+    'settings.set(classic)',
+    'settings.set(custom)',
+    'readCustomPreview',
+    'settings.get(custom)',
+    'removeCustom',
+    'bridge.apply(cyber-jade)',
+    'settings.set(classic)',
+    'settings.set(custom)',
+    'readCustomPreview',
+  ]);
+  assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,PRISM_cyber-jade');
+  assert.equal(api.getIconSyncState().activeIconThemeId, 'cyber-jade');
+
+  // 3. Clicking upper Settings theme card with autoSyncOrcaIcon=true automatically applies icon
+  ipcOrder.length = 0;
+  doc.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="sakura-noir"]').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(ipcOrder.includes('bridge.apply(sakura-noir)'));
+  assert.equal(api.getIconSyncState().activeIconThemeId, 'sakura-noir');
+
+  // 4. Turning auto-sync off prevents upper theme card click from changing icon
+  api.setAutoSyncOrcaIcon(false);
+  ipcOrder.length = 0;
+  doc.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="obsidian"]').click();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(ipcOrder.includes('bridge.apply(obsidian)'), false);
+  assert.equal(api.getIconSyncState().activeIconThemeId, 'sakura-noir');
+
+  // 5. buildRemoveScript strips #orca-prism-icon-picker and restores preview <img> src
+  const removeScript = buildRemoveScript();
+  vm.runInNewContext(removeScript, ctx, { filename: 'remove-script.js' });
+  assert.equal(doc.getElementById('orca-prism-icon-picker'), null);
+  assert.equal(doc.querySelectorAll('[data-orca-prism-icon-picker]').length, 0);
+  assert.equal(doc.querySelectorAll('[data-orca-prism-icon-tile]').length, 0);
+  assert.equal(doc.querySelectorAll('[data-orca-prism-icon-auto]').length, 0);
+  assert.equal(previewImg.getAttribute('src'), 'data:image/png;base64,OLD_CUSTOM');
+  assert.equal(previewImg.getAttribute('data-orca-prism-icon-preview-override'), null);
+});
+
+test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-icon, and pushes iconState via CDP', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-daemon-icon-bridge-'));
+  const cfgPath = path.join(tmpDir, 'config.json');
+  const lockPath = path.join(tmpDir, 'daemon.lock');
+  const logPath = path.join(tmpDir, 'daemon.log');
+  const iconsDir = path.join(tmpDir, 'icons');
+  const portFile = path.join(tmpDir, 'orca-user', 'DevToolsActivePort');
+  fs.mkdirSync(path.dirname(portFile), { recursive: true });
+
+  const evaluatedScripts = [];
+  let wsSocket = null;
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      const addr = server.address();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([
+        {
+          id: 'PAGE_ICON_1',
+          type: 'page',
+          title: 'Orca',
+          url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/index.html',
+          webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_ICON_1`,
+        },
+      ]));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key'];
+    const accept = crypto
+      .createHash('sha1')
+      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    );
+    wsSocket = socket;
+    let recvBuf = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      recvBuf = Buffer.concat([recvBuf, chunk]);
+      const parsed = parseWsFrames(recvBuf, (raw) => {
+        const msg = JSON.parse(raw);
+        let result = {};
+        if (msg.method === 'Page.addScriptToEvaluateOnNewDocument') {
+          result = { identifier: 'SCRIPT_ICON_1' };
+        } else if (msg.method === 'Runtime.evaluate') {
+          const expr = String(msg.params?.expression || '');
+          evaluatedScripts.push(expr);
+          result = { result: { value: { updated: true } } };
+        }
+        socket.write(createWsFrame(JSON.stringify({ id: msg.id, result })));
+      });
+      recvBuf = parsed.remaining;
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  fs.writeFileSync(portFile, `${port}\n/devtools/browser/MOCK\n`, 'utf8');
+
+  let daemon = null;
+  try {
+    daemon = await startWatchDaemon({
+      configPath: cfgPath,
+      lockPath,
+      logPath,
+      iconsDir,
+      portFile,
+      pollIntervalMs: 500,
+      silent: true,
+      disableAutoUpdateCheck: true,
+    });
+    assert.ok(wsSocket, 'daemon must connect to mock CDP target');
+
+    // Emit apply-orca-icon over Runtime.bindingCalled
+    wsSocket.write(createWsFrame(JSON.stringify({
+      method: 'Runtime.bindingCalled',
+      params: {
+        name: '__orcaPrismBridge',
+        payload: JSON.stringify({ type: 'apply-orca-icon', themeId: 'cyber-jade', requestId: 'req_42' }),
+      },
+    })));
+
+    const expectedCustomPng = path.join(path.dirname(portFile), 'app-icon', 'custom.png');
+    for (let i = 0; i < 40 && !fs.existsSync(expectedCustomPng); i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(fs.existsSync(expectedCustomPng), true, 'daemon must atomically write custom.png into orcaUserData/app-icon');
+    assert.equal(
+      fs.readFileSync(expectedCustomPng).equals(fs.readFileSync(path.join(iconsDir, 'cyber-jade.png'))),
+      true,
+      'custom.png bytes must match cyber-jade.png'
+    );
+
+    for (let i = 0; i < 40 && !evaluatedScripts.some((s) => s.includes('req_42')); i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const resultScript = evaluatedScripts.find((s) => s.includes('req_42'));
+    assert.ok(resultScript, 'daemon must push icon-apply-result with requestId back to page');
+    assert.ok(resultScript.includes('"ok":true'));
+    assert.ok(resultScript.includes('"themeId":"cyber-jade"'));
+    assert.ok(resultScript.includes('data:image/png;base64,'));
+
+    // Emit set-auto-sync-orca-icon false
+    wsSocket.write(createWsFrame(JSON.stringify({
+      method: 'Runtime.bindingCalled',
+      params: {
+        name: '__orcaPrismBridge',
+        payload: JSON.stringify({ type: 'set-auto-sync-orca-icon', enabled: false }),
+      },
+    })));
+    for (let i = 0; i < 40 && loadConfig(cfgPath).autoSyncOrcaIcon !== false; i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(loadConfig(cfgPath).autoSyncOrcaIcon, false);
+  } finally {
+    daemon?.stop();
+    try { wsSocket?.destroy(); } catch {}
+    await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

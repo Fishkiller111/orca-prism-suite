@@ -199,7 +199,8 @@ Orca Prism — macOS 快速使用指南 / Quick Start Guide
      * 翡翠深海 (cyber-jade)
      * 黑金纪元 (aurum-sovereign)
      * 赛博 2077 (cyberpunk-2077)
-   - 点击「设为 Orca 图标...」/ "Set as Orca Icon..." 按钮可复制当前主题 PNG 图标路径并打开 Orca 原生自定义图标选择器（⌘⇧G 粘贴路径即可更新 Orca Dock 图标）。
+   - 在 Orca 设置 → 外观「应用图标」卡片内直接点击任意主题图标即可零弹窗一键切换 Orca Dock 与窗口图标（默认开启「跟随主题自动切换」，也可点击「设为 Orca 图标」直设当前主题图标）。
+   - Click any theme logo directly inside Orca's Settings → Appearance "App Icon" card for instant zero-dialog Dock & window icon switching (with "Auto-sync with theme" enabled by default, or click "Set as Orca Icon").
 
 4. 自定义主题与卸载 / Custom Themes & Uninstall
    - 自定义主题目录 / Custom themes directory:

@@ -34,6 +34,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   orcaExePath: '',
   autoBridgeColdLaunch: true,
   coldLaunchWindowSeconds: 15,
+  autoSyncOrcaIcon: true,
 });
 
 function resolvePathLib(platform) {
@@ -176,8 +177,12 @@ export function getOrcaUserDataCandidates(homeDirOrOpts = {}) {
 export function getOrcaDevToolsPortPath(homeDirOrOpts = {}) {
   const { platform, env } = normalizePathOpts(homeDirOrOpts);
   const p = resolvePathLib(platform);
-  if (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) {
-    return p.resolve(env.ORCA_DEVTOOLS_PORT_FILE.trim());
+  const explicit =
+    (typeof env?.ORCA_DEVTOOLS_PORT_FILE === 'string' && env.ORCA_DEVTOOLS_PORT_FILE.trim()) ||
+    (typeof env?.ORCA_PORT_FILE === 'string' && env.ORCA_PORT_FILE.trim()) ||
+    '';
+  if (explicit) {
+    return p.resolve(explicit);
   }
   const candidates = getOrcaUserDataCandidates(homeDirOrOpts);
   for (const cand of candidates) {
@@ -226,6 +231,7 @@ export function mergeConfig(userConfig = {}) {
     orcaExePath: typeof src.orcaExePath === 'string' ? src.orcaExePath.trim() : '',
     autoBridgeColdLaunch: src.autoBridgeColdLaunch !== false,
     coldLaunchWindowSeconds: normalizeColdLaunchWindowSeconds(src.coldLaunchWindowSeconds),
+    autoSyncOrcaIcon: src.autoSyncOrcaIcon !== false,
   };
   return merged;
 }

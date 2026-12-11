@@ -13,6 +13,17 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import {
+  buildIconStateScript,
+  buildInjectBundle,
+  REPO_ROOT,
+} from '../src/bundle-builder.mjs';
+import {
+  getOrcaCustomIconPath,
+  syncExportedThemeIcons,
+  writeOrcaCustomIcon,
+} from '../src/app-icon-sync.mjs';
+import { resolveActiveTheme } from '../src/theme-resolver.mjs';
+import {
   CdpSession,
   listEligibleOrcaPages,
   readDevToolsActivePort,
@@ -34,6 +45,7 @@ const SCREENSHOT_EFFORT = process.env.ORCA_PRISM_SMOKE_EFFORT || '/tmp/orca-pris
 const SCREENSHOT_USAGE = process.env.ORCA_PRISM_SMOKE_USAGE || '/tmp/orca-prism-smoke-usage.png';
 const SCREENSHOT_USAGE_MENU = process.env.ORCA_PRISM_SMOKE_USAGE_MENU || '/tmp/orca-prism-smoke-usage-menu.png';
 const SCREENSHOT_SETTINGS_THEMES = process.env.ORCA_PRISM_SMOKE_SETTINGS_THEMES || '/tmp/orca-prism-smoke-settings-themes.png';
+const SCREENSHOT_ICON_PICKER = process.env.ORCA_PRISM_SMOKE_ICON_PICKER || '/tmp/orca-prism-smoke-icon-picker.png';
 const SCREENSHOT_VAMPIRE = process.env.ORCA_PRISM_SMOKE_VAMPIRE || '/tmp/orca-prism-smoke-vampire.png';
 const SCREENSHOT_VAMPIRE_STACKED = process.env.ORCA_PRISM_SMOKE_VAMPIRE_STACKED || '/tmp/orca-prism-smoke-vampire-stacked.png';
 const SCREENSHOT_CYBER_JADE = process.env.ORCA_PRISM_SMOKE_CYBER_JADE || '/tmp/orca-prism-smoke-cyber-jade.png';
@@ -600,6 +612,23 @@ function buildOrcaFixtureHtml() {
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
       color: #e4e4e7;
     }
+    .size-24 { width: 96px; height: 96px; }
+    .rounded-2xl { border-radius: 18px; }
+    .object-contain { object-fit: contain; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .gap-3 { gap: 12px; }
+    .native-icon-nav-btn {
+      width: 30px; height: 30px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: #e4e4e7; font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .native-icon-action-btn {
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: #e4e4e7; font-size: 11.5px; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -1001,6 +1030,37 @@ function buildOrcaFixtureHtml() {
           status: 'unavailable',
         },
       };
+      var NATIVE_CLASSIC_ICON =
+        'data:image/svg+xml;utf8,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">' +
+            '<rect width="96" height="96" rx="22" fill="#182032"/>' +
+            '<circle cx="48" cy="48" r="24" fill="#60A5FA" opacity="0.9"/>' +
+            '<circle cx="48" cy="48" r="11" fill="#0F172A"/>' +
+          '</svg>'
+        );
+      window.__mockOrcaAppIcon = 'classic';
+      window.__mockRemoveCustomCalls = 0;
+      window.__mockReadCustomPreviewCalls = 0;
+      window.__mockSettingsSetCalls = [];
+      var settingsChangedListeners = [];
+      function syncNativeAppIconDom() {
+        var img = document.getElementById('native-app-icon-img');
+        var rmBtn = document.getElementById('native-remove-icon-btn');
+        if (img && window.__mockOrcaAppIcon !== 'custom') {
+          img.setAttribute('src', NATIVE_CLASSIC_ICON);
+        }
+        if (rmBtn) {
+          rmBtn.style.display = window.__mockOrcaAppIcon === 'custom' ? '' : 'none';
+        }
+      }
+      function notifySettingsChanged() {
+        syncNativeAppIconDom();
+        var snap = { appIcon: window.__mockOrcaAppIcon };
+        settingsChangedListeners.slice().forEach(function (fn) {
+          try { fn(snap); } catch (e) {}
+        });
+      }
       window.api = {
         rateLimits: {
           get: function () { return Promise.resolve(payload); },
@@ -1011,12 +1071,34 @@ function buildOrcaFixtureHtml() {
             window.__mockImportCustomCalls = (window.__mockImportCustomCalls || 0) + 1;
             return Promise.resolve({ ok: true, path: '/tmp/mock-imported.png' });
           },
+          removeCustom: function () {
+            window.__mockRemoveCustomCalls = (window.__mockRemoveCustomCalls || 0) + 1;
+            window.__mockCustomPngDataUrl = null;
+            return Promise.resolve({ ok: true });
+          },
+          readCustomPreview: function () {
+            window.__mockReadCustomPreviewCalls = (window.__mockReadCustomPreviewCalls || 0) + 1;
+            return Promise.resolve({ ok: Boolean(window.__mockCustomPngDataUrl), dataUrl: window.__mockCustomPngDataUrl || null });
+          },
         },
         settings: {
+          get: function () {
+            return Promise.resolve({ appIcon: window.__mockOrcaAppIcon });
+          },
           set: function (patch) {
             window.__mockSettingsSetCalls = window.__mockSettingsSetCalls || [];
             window.__mockSettingsSetCalls.push(patch);
+            if (patch && typeof patch.appIcon === 'string') {
+              window.__mockOrcaAppIcon = patch.appIcon;
+              notifySettingsChanged();
+            }
             return Promise.resolve({ ok: true });
+          },
+          onChanged: function (cb) {
+            if (typeof cb === 'function') settingsChangedListeners.push(cb);
+            return function () {
+              settingsChangedListeners = settingsChangedListeners.filter(function (fn) { return fn !== cb; });
+            };
           },
         },
       };
@@ -1033,20 +1115,53 @@ function buildOrcaFixtureHtml() {
               '<section id="appearance" data-settings-section="appearance">' +
                 '<header class="settings-sec-head">' +
                   '<h2>外观</h2>' +
-                  '<p>自定义深色界面风格、字体密度和终端视觉。</p>' +
+                  '<p>自定义深色界面风格、应用图标与终端视觉。</p>' +
                 '</header>' +
                 '<div class="flex flex-col gap-8">' +
+                  '<div class="settings-group" data-settings-group-card="1" id="native-app-icon-card">' +
+                    '<div class="settings-group-title">应用图标</div>' +
+                    '<div class="flex flex-col items-center gap-3" id="native-app-icon-selector">' +
+                      '<div class="flex items-center justify-center gap-2">' +
+                        '<button type="button" id="native-prev-icon" class="native-icon-nav-btn" aria-label="上一个图标">‹</button>' +
+                        '<img id="native-app-icon-img" alt="选中的应用图标" class="size-24 rounded-2xl object-contain" src="' + NATIVE_CLASSIC_ICON + '" />' +
+                        '<button type="button" id="native-next-icon" class="native-icon-nav-btn" aria-label="下一个图标">›</button>' +
+                      '</div>' +
+                      '<div class="flex items-center gap-2">' +
+                        '<button type="button" id="native-replace-icon-btn" class="native-icon-action-btn">替换自定义图标…</button>' +
+                        '<button type="button" id="native-remove-icon-btn" class="native-icon-action-btn" style="display:none">移除自定义图标</button>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
                   '<div class="settings-group" data-settings-group-card="1">' +
                     '<div class="settings-group-title">界面</div>' +
                     '<div class="settings-row"><span>配色模式</span><span class="settings-pill">深色 (Dark)</span></div>' +
                     '<div class="settings-row"><span>窗口材质</span><span class="settings-pill">烟熏玻璃</span></div>' +
                   '</div>' +
-                  '<div class="settings-group" data-settings-group-card="1">' +
-                    '<div class="settings-group-title">终端</div>' +
-                    '<div class="settings-row"><span>字体</span><span class="settings-pill">JetBrains Mono · 13px</span></div>' +
-                  '</div>' +
                 '</div>' +
               '</section>';
+            var prevBtn = document.getElementById('native-prev-icon');
+            var nextBtn = document.getElementById('native-next-icon');
+            var rmBtn = document.getElementById('native-remove-icon-btn');
+            if (prevBtn) {
+              prevBtn.addEventListener('click', function () {
+                window.__mockOrcaAppIcon = 'classic';
+                notifySettingsChanged();
+              });
+            }
+            if (nextBtn) {
+              nextBtn.addEventListener('click', function () {
+                window.__mockOrcaAppIcon = 'watercolor';
+                notifySettingsChanged();
+              });
+            }
+            if (rmBtn) {
+              rmBtn.addEventListener('click', function () {
+                window.__mockOrcaAppIcon = 'classic';
+                window.__mockCustomPngDataUrl = null;
+                notifySettingsChanged();
+              });
+            }
+            syncNativeAppIconDom();
           }
         } else {
           overlay.setAttribute('data-open', 'false');
@@ -1234,6 +1349,10 @@ async function main() {
 
     const smokeIconsDir = path.join(tmpDir, 'icons');
     const smokeConfigPath = path.join(tmpDir, 'config.json');
+    const smokeOrcaUserDir = path.join(tmpDir, 'orca-user-data');
+    const smokeOrcaPortFile = path.join(smokeOrcaUserDir, 'DevToolsActivePort');
+    const smokeResolvedThemes = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: smokeIconsDir });
+    syncExportedThemeIcons({ catalogEntries: smokeResolvedThemes.catalogEntries, activeThemeId: 'obsidian', iconsDir: smokeIconsDir });
 
     // 0. Verify real-Orca opaque shell blockers exist BEFORE injection (without [data-window-material] / [data-theme-background])
     const preInjectBlockers = await monitorSession.evaluate(`(() => {
@@ -2159,13 +2278,44 @@ async function main() {
     assert.equal(composerCleanCheck.hasQuotaBtn, true);
     assert.equal(composerCleanCheck.hasTokBtn, true);
 
-    // Register CDP Runtime.addBinding to verify UI theme clicks fire __orcaPrismBridge
+    // Register CDP Runtime.addBinding to verify UI theme & icon clicks fire __orcaPrismBridge
     const bridgeEvents = [];
     await monitorSession.send('Runtime.addBinding', { name: '__orcaPrismBridge' }, 3000);
     monitorSession.on('Runtime.bindingCalled', (params) => {
       if (params?.name === '__orcaPrismBridge') {
         try {
-          bridgeEvents.push(JSON.parse(params.payload));
+          const msg = JSON.parse(params.payload);
+          bridgeEvents.push(msg);
+          if (msg && msg.type === 'apply-orca-icon' && msg.themeId) {
+            const pngPath = path.join(smokeIconsDir, `${msg.themeId}.png`);
+            const writeRes = writeOrcaCustomIcon(pngPath, { portFile: smokeOrcaPortFile });
+            let previewDataUrl = null;
+            if (writeRes.ok) {
+              previewDataUrl = `data:image/png;base64,${fs.readFileSync(pngPath).toString('base64')}`;
+            }
+            const resultPayload = {
+              type: 'icon-apply-result',
+              requestId: msg.requestId || '',
+              ok: writeRes.ok,
+              themeId: msg.themeId,
+              previewDataUrl,
+              error: writeRes.error || null,
+              iconState: {
+                activeIconThemeId: writeRes.ok ? msg.themeId : null,
+                autoSyncOrcaIcon: true,
+                customIconExists: writeRes.ok,
+                lastAppliedAt: new Date().toISOString(),
+                busy: false,
+                error: writeRes.error || null,
+              },
+            };
+            monitorSession
+              .evaluate(
+                `(function(){ window.__mockCustomPngDataUrl = ${JSON.stringify(previewDataUrl)}; return true; })()`
+              )
+              .then(() => monitorSession.evaluate(buildIconStateScript(resultPayload)))
+              .catch(() => {});
+          }
         } catch {}
       }
     });
@@ -2235,6 +2385,15 @@ async function main() {
         ),
         appVersion: window.__orcaPrism?.appVersion || null,
         stateSettingsThemes: window.__orcaPrism?.state?.settingsThemes || null,
+        iconPickerMounted: Boolean(document.getElementById('orca-prism-icon-picker')),
+        iconPickerInsideCard: Boolean(
+          document.getElementById('native-app-icon-card') &&
+          document.getElementById('orca-prism-icon-picker')?.parentElement === document.getElementById('native-app-icon-card')
+        ),
+        iconPickerTiles: Array.from(document.querySelectorAll('#orca-prism-icon-picker button.orca-ip-tile')).map((b) => ({
+          id: b.getAttribute('data-theme-id'),
+          active: b.getAttribute('data-active'),
+        })),
       };
     })()`);
     console.log('[smoke] Settings → Appearance theme switcher report:', JSON.stringify(settingsMountReport, null, 2));
@@ -2242,6 +2401,12 @@ async function main() {
     assert.equal(settingsMountReport.cardMountedInSection, true, '#orca-prism-settings-themes must mount inside section[data-settings-section="appearance"]');
     assert.equal(settingsMountReport.cardChildIndex, 1, 'card must mount right after section header (index 1)');
     assert.equal(settingsMountReport.sectionChildCount, 3, 'React header + our card + React body div');
+    assert.equal(settingsMountReport.iconPickerMounted, true, '#orca-prism-icon-picker must mount inside native App Icon card');
+    assert.equal(settingsMountReport.iconPickerInsideCard, true, '#orca-prism-icon-picker must be appended directly inside #native-app-icon-card');
+    assert.deepEqual(
+      settingsMountReport.iconPickerTiles.map((t) => t.id),
+      ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']
+    );
     assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077']);
     for (const item of settingsMountReport.items) {
       assert.equal(item.hasIcon, true, `${item.id} card must render <img class="orca-st-icon">`);
@@ -2678,22 +2843,86 @@ async function main() {
 
     await performHumanHoldClickOnThemeCard('cyber-jade');
 
-    // Verify .orca-st-icon-btn click copies active icon path, triggers importCustom(), and sets appIcon: 'custom'
+    // Verify direct in-card icon picker tiles + .orca-st-icon-btn zero-dialog IPC flow (zero importCustom() calls!)
     await monitorSession.evaluate(`(() => {
+      window.__mockImportCustomCalls = 0;
+      window.__mockRemoveCustomCalls = 0;
+      window.__mockSettingsSetCalls = [];
+      const cardEl = document.getElementById('native-app-icon-card');
+      cardEl?.scrollIntoView({ block: 'center' });
+      document.querySelector('#orca-prism-icon-picker button.orca-ip-tile[data-theme-id="cyberpunk-2077"]')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 240));
+
+    const customIconDiskPath = getOrcaCustomIconPath({ portFile: smokeOrcaPortFile });
+    const afterTileClick = await monitorSession.evaluate(`(() => {
+      const previewImg = document.getElementById('native-app-icon-img');
+      const cyberTile = document.querySelector('#orca-prism-icon-picker button.orca-ip-tile[data-theme-id="cyberpunk-2077"]');
+      return {
+        importCustomCalls: Number(window.__mockImportCustomCalls || 0),
+        removeCustomCalls: Number(window.__mockRemoveCustomCalls || 0),
+        settingsSetCalls: window.__mockSettingsSetCalls || [],
+        mockAppIcon: window.__mockOrcaAppIcon,
+        cyberTileActive: cyberTile?.getAttribute('data-active') || null,
+        previewSrc: previewImg?.getAttribute('src') || '',
+        iconState: window.__orcaPrism?.getIconSyncState?.() || null,
+      };
+    })()`);
+    console.log('[smoke] Direct in-card icon tile click report:', JSON.stringify({
+      ...afterTileClick,
+      previewSrcPrefix: afterTileClick.previewSrc.slice(0, 32),
+    }));
+    assert.equal(afterTileClick.importCustomCalls, 0, 'direct in-card tile click must NOT trigger native file picker dialog');
+    assert.ok(afterTileClick.removeCustomCalls >= 1, 'direct apply must call removeCustom() first');
+    assert.equal(afterTileClick.mockAppIcon, 'custom');
+    assert.equal(afterTileClick.cyberTileActive, '1');
+    assert.ok(afterTileClick.previewSrc.startsWith('data:image/png;base64,'));
+    assert.equal(fs.existsSync(customIconDiskPath), true, 'isolated custom.png must exist on disk');
+    assert.equal(
+      fs.readFileSync(customIconDiskPath).equals(fs.readFileSync(path.join(smokeIconsDir, 'cyberpunk-2077.png'))),
+      true
+    );
+
+    // Capture Settings Appearance screenshot showing native App Icon card + 7 Prism logo picker tiles
+    const iconPickerShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_ICON_PICKER, Buffer.from(iconPickerShot.data, 'base64'));
+    console.log(`[smoke] Saved Settings App Icon Picker screenshot to ${SCREENSHOT_ICON_PICKER}`);
+
+    // Clicking native '<' clears Prism active-logo highlight and restores native icon preview
+    await monitorSession.evaluate(`document.getElementById('native-prev-icon')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const afterPrevClick = await monitorSession.evaluate(`(() => ({
+      mockAppIcon: window.__mockOrcaAppIcon,
+      cyberTileActive: document.querySelector('#orca-prism-icon-picker button.orca-ip-tile[data-theme-id="cyberpunk-2077"]')?.getAttribute('data-active') || null,
+      previewSrc: document.getElementById('native-app-icon-img')?.getAttribute('src') || '',
+    }))()`);
+    assert.equal(afterPrevClick.mockAppIcon, 'classic');
+    assert.equal(afterPrevClick.cyberTileActive, '0', 'clicking native < must clear Prism active-logo highlight');
+    assert.ok(afterPrevClick.previewSrc.startsWith('data:image/svg+xml'), 'clicking native < must restore native preview icon');
+
+    // Verify upgraded .orca-st-icon-btn click ALSO runs zero-dialog apply (when settings.set + bridge exist)
+    await monitorSession.evaluate(`(() => {
+      window.__mockImportCustomCalls = 0;
+      window.__mockRemoveCustomCalls = 0;
+      window.__mockSettingsSetCalls = [];
       document.querySelector('#orca-prism-settings-themes button.orca-st-icon-btn')?.click();
     })()`);
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 220));
     const iconBtnReport = await monitorSession.evaluate(`(() => ({
       importCustomCalls: Number(window.__mockImportCustomCalls || 0),
+      removeCustomCalls: Number(window.__mockRemoveCustomCalls || 0),
       settingsSetCalls: window.__mockSettingsSetCalls || [],
       feedbackVisible: document.querySelector('#orca-prism-settings-themes .orca-st-icon-feedback')?.getAttribute('data-visible') || null,
       feedbackText: document.querySelector('#orca-prism-settings-themes .orca-st-icon-feedback')?.textContent || '',
       iconPathAttr: document.querySelector('#orca-prism-settings-themes button.orca-st-icon-btn')?.getAttribute('data-icon-path') || '',
+      jadeTileActive: document.querySelector('#orca-prism-icon-picker button.orca-ip-tile[data-theme-id="cyber-jade"]')?.getAttribute('data-active') || null,
     }))()`);
-    console.log('[smoke] Settings icon import button report:', JSON.stringify(iconBtnReport));
-    assert.equal(iconBtnReport.importCustomCalls, 1, 'clicking .orca-st-icon-btn must invoke window.api.appIcon.importCustom()');
-    assert.deepEqual(iconBtnReport.settingsSetCalls, [{ appIcon: 'custom' }], 'successful importCustom must call window.api.settings.set({ appIcon: "custom" })');
+    console.log('[smoke] Settings icon direct-apply button report:', JSON.stringify(iconBtnReport));
+    assert.equal(iconBtnReport.importCustomCalls, 0, 'upgraded .orca-st-icon-btn must NOT open file picker when direct apply is available');
+    assert.ok(iconBtnReport.removeCustomCalls >= 1);
+    assert.deepEqual(iconBtnReport.settingsSetCalls, [{ appIcon: 'custom' }], 'direct apply from classic must call window.api.settings.set({ appIcon: "custom" })');
     assert.equal(iconBtnReport.feedbackVisible, '1');
+    assert.equal(iconBtnReport.jadeTileActive, '1');
     assert.ok(iconBtnReport.iconPathAttr.endsWith('/icons/cyber-jade.png'), `expected exported cyber-jade.png path, got ${iconBtnReport.iconPathAttr}`);
 
     // Close Settings so the Jade Koi + teal smoked glass shine unobstructed
@@ -3601,6 +3830,8 @@ async function main() {
       tokPopoverEl: Boolean(document.getElementById('orca-prism-tok-popover')),
       settingsThemesEl: Boolean(document.getElementById('orca-prism-settings-themes')),
       settingsThemesAttrCount: document.querySelectorAll('[data-orca-prism-settings-themes], [data-orca-prism-update-check], [data-orca-prism-update-install], [data-orca-prism-update-auto], [data-orca-prism-auto-bridge]').length,
+      iconPickerEl: Boolean(document.getElementById('orca-prism-icon-picker')),
+      iconPickerAttrCount: document.querySelectorAll('[data-orca-prism-icon-picker], [data-orca-prism-icon-tile], [data-orca-prism-icon-auto], [data-orca-prism-icon-preview-override], [data-orca-prism-icon-orig-src]').length,
       pbOpenCount: document.querySelectorAll('[data-orca-pb-open]').length,
       ownedCount: document.querySelectorAll('[data-orca-prism-owned="1"]').length,
       nativeHiddenCount: document.querySelectorAll('[data-orca-prism-native-hidden]').length,
@@ -3644,6 +3875,8 @@ async function main() {
     assert.equal(afterRemove.tokPopoverEl, false, '#orca-prism-tok-popover must be removed on destroy');
     assert.equal(afterRemove.settingsThemesEl, false, '#orca-prism-settings-themes must be removed on destroy');
     assert.equal(afterRemove.settingsThemesAttrCount, 0, 'data-orca-prism-settings-themes must be stripped on destroy');
+    assert.equal(afterRemove.iconPickerEl, false, '#orca-prism-icon-picker must be removed on destroy');
+    assert.equal(afterRemove.iconPickerAttrCount, 0, 'all data-orca-prism-icon-* attrs must be stripped on destroy');
     assert.equal(afterRemove.pbOpenCount, 0, 'data-orca-pb-open must be stripped on destroy');
     assert.equal(afterRemove.ownedCount, 0);
     assert.equal(afterRemove.nativeHiddenCount, 0);

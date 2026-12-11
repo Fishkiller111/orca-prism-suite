@@ -39,6 +39,8 @@
     'button.orca-st-update-install-btn',
     'button.orca-st-update-auto',
     'button.orca-st-auto-bridge',
+    'button.orca-ip-tile',
+    'button.orca-ip-auto',
     '[data-orca-prism-usage-chip]',
     '[data-orca-prism-usage-tab]',
     '[data-orca-prism-usage-toggle]',

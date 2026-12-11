@@ -408,6 +408,24 @@ function buildShowcaseFixtureHtml() {
       background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
       color: #e4e4e7;
     }
+    .size-24 { width: 96px; height: 96px; }
+    .rounded-2xl { border-radius: 18px; }
+    .object-contain { object-fit: contain; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .native-icon-nav-btn {
+      width: 30px; height: 30px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: #e4e4e7; font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .native-icon-action-btn {
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: #e4e4e7; font-size: 11.5px; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -638,6 +656,7 @@ function buildShowcaseFixtureHtml() {
         cursor: { status: 'ok', monthly: { usedPercent: 100, windowMinutes: 43200 } },
         claude: { status: 'unavailable' },
       };
+      window.__mockAppIcon = 'custom';
       window.api = {
         rateLimits: {
           get: function () { return Promise.resolve(payload); },
@@ -645,9 +664,16 @@ function buildShowcaseFixtureHtml() {
         },
         appIcon: {
           importCustom: function () { return Promise.resolve({ ok: true }); },
+          removeCustom: function () { return Promise.resolve({ ok: true }); },
+          readCustomPreview: function () { return Promise.resolve({ ok: true, dataUrl: '' }); },
         },
         settings: {
-          set: function () { return Promise.resolve({ ok: true }); },
+          get: function () { return Promise.resolve({ appIcon: window.__mockAppIcon }); },
+          set: function (patch) {
+            if (patch && patch.appIcon) window.__mockAppIcon = patch.appIcon;
+            return Promise.resolve({ ok: true });
+          },
+          onChanged: function () { return function () {}; },
         },
       };
 
@@ -665,6 +691,20 @@ function buildShowcaseFixtureHtml() {
                   '<p>Customize dark surface optics, window material, and theme identity.</p>' +
                 '</header>' +
                 '<div class="flex flex-col gap-8">' +
+                  '<div class="settings-group" data-settings-group-card="1" id="native-app-icon-card">' +
+                    '<div class="settings-group-title">App Icon</div>' +
+                    '<div class="flex flex-col items-center gap-3">' +
+                      '<div class="flex items-center justify-center gap-2">' +
+                        '<button type="button" class="native-icon-nav-btn" aria-label="Previous icon">‹</button>' +
+                        '<img id="native-app-icon-img" alt="Selected app icon" class="size-24 rounded-2xl object-contain" src="" />' +
+                        '<button type="button" class="native-icon-nav-btn" aria-label="Next icon">›</button>' +
+                      '</div>' +
+                      '<div class="flex items-center gap-2">' +
+                        '<button type="button" class="native-icon-action-btn">Replace custom icon…</button>' +
+                        '<button type="button" class="native-icon-action-btn">Remove custom icon</button>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
                   '<div class="settings-group" data-settings-group-card="1">' +
                     '<div class="settings-group-title">Interface</div>' +
                     '<div class="settings-row"><span>Color Scheme</span><span class="settings-pill">Dark (Smoked Obsidian)</span></div>' +
@@ -888,6 +928,7 @@ async function main() {
     session = await CdpSession.connect(pages[0].webSocketDebuggerUrl, 5000);
     await session.send('Runtime.enable');
     await session.send('Page.enable');
+    await session.send('Runtime.addBinding', { name: '__orcaPrismBridge' }).catch(() => {});
     await session.send('Emulation.setDeviceMetricsOverride', {
       width: VIEWPORT.width,
       height: VIEWPORT.height,
@@ -1017,7 +1058,7 @@ async function main() {
     await session.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await sleep(160);
 
-    // 5. Detail 4: Settings -> Appearance Hub
+    // 5. Detail 4: Settings -> Appearance Hub + Direct In-Card Icon Picker
     await session.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       x: 8,
@@ -1027,6 +1068,25 @@ async function main() {
     }, 3000);
     await session.evaluate(`window.__setSettingsOpen(true)`);
     await sleep(320);
+    const obsidianPngDataUrl = `data:image/png;base64,${fs.readFileSync(
+      path.join(REPO_ROOT, 'src', 'themes', 'assets', 'icons', 'obsidian.png')
+    ).toString('base64')}`;
+    await session.evaluate(`(async () => {
+      const img = document.getElementById('native-app-icon-img');
+      if (img) {
+        img.setAttribute('src', ${JSON.stringify(obsidianPngDataUrl)});
+        try { await img.decode(); } catch {}
+      }
+      window.__orcaPrism?.setIconSyncState?.({
+        activeIconThemeId: 'obsidian',
+        autoSyncOrcaIcon: true,
+        customIconExists: true,
+        orcaAppIcon: 'custom',
+        busy: false,
+        error: null,
+      });
+    })()`, { awaitPromise: true });
+    await sleep(160);
     const settingsClip = await session.evaluate(`(() => {
       const nav = document.querySelector('.settings-nav')?.getBoundingClientRect();
       const card = document.getElementById('orca-prism-settings-themes')?.getBoundingClientRect();
@@ -1038,6 +1098,21 @@ async function main() {
       return { x, y, width: right - x, height: bottom - y };
     })()`);
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'settings-appearance.png'), settingsClip);
+
+    // Scroll to App Icon card & capture icon-picker.png
+    const iconPickerClip = await session.evaluate(`(() => {
+      const iconCard = document.getElementById('native-app-icon-card');
+      iconCard?.scrollIntoView({ block: 'center' });
+      const r = iconCard?.getBoundingClientRect();
+      if (!r) return null;
+      const x = Math.max(0, r.left - 24);
+      const y = Math.max(0, r.top - 20);
+      const right = Math.min(window.innerWidth, r.right + 24);
+      const bottom = Math.min(window.innerHeight, r.bottom + 20);
+      return { x, y, width: right - x, height: bottom - y };
+    })()`);
+    await sleep(120);
+    await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'icon-picker.png'), iconPickerClip);
     await session.evaluate(`window.__setSettingsOpen(false)`);
     await sleep(220);
 
