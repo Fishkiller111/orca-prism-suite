@@ -136,8 +136,8 @@
     }
     const list = Array.isArray(pack.actors) ? pack.actors : Array.isArray(pack.species) ? pack.species : null;
     if (list) {
-      if (list.length === 0 || list.length > 2) {
-        return { ok: false, errors: ['sprite-pack actors/species must contain 1 or 2 entries'] };
+      if (list.length === 0 || list.length > 4) {
+        return { ok: false, errors: ['sprite-pack actors/species must contain 1 to 4 entries'] };
       }
       const errors = [];
       for (let i = 0; i < list.length; i++) {
@@ -154,6 +154,8 @@
     if (rect && Number.isFinite(rect.width) && rect.width >= 120) return rect.width;
     const cw = Number(hostEl?.clientWidth || hostEl?.parentElement?.clientWidth || 0);
     if (Number.isFinite(cw) && cw >= 120) return cw;
+    const pRect = safe(() => hostEl?.parentElement?.getBoundingClientRect?.());
+    if (pRect && Number.isFinite(pRect.width) && pRect.width >= 120) return pRect.width;
     return 460;
   }
 
@@ -299,18 +301,23 @@
       const sw = resolveStageWidth(hostEl);
       const minX = 8;
       const maxX = Math.max(minX + 16, Math.round(sw - 104));
-      const patrolMinX = clamp(Math.round(sw - (actorDefs.length > 1 ? 300 : 240)), minX, maxX);
+      const patrolMinX = actorDefs.length > 2
+        ? minX
+        : clamp(Math.round(sw - (actorDefs.length > 1 ? 300 : 240)), minX, maxX);
       return { sw, minX, maxX, patrolMinX };
     }
 
     const { sw: initSw, minX: initMinX, maxX: initMaxX } = stageBounds();
     const PAIR_SPACING = 88;
+    const MULTI_ANCHORS_4 = [0.14, 0.30, 0.68, 0.85];
+    const MULTI_ANCHORS_3 = [0.16, 0.50, 0.84];
     const actors = actorDefs.map((def, idx) => {
       const actorEl = doc.createElement('div');
       actorEl.className = 'orca-custom-mascot-actor';
       actorEl.setAttribute('data-orca-prism-owned', '1');
       actorEl.setAttribute('data-no-press-spring', '1');
       actorEl.setAttribute('data-mascot-id', def.id);
+      actorEl.setAttribute('data-mascot-actor', def.id);
       actorEl.setAttribute('data-mascot-mode', mode);
       actorEl.setAttribute('data-mascot-state', 'idle');
       actorEl.setAttribute('role', 'button');
@@ -324,11 +331,25 @@
       const view = def.mountDom(actorEl, dpr);
       hostEl.appendChild(actorEl);
 
-      const baseX = clamp(Math.round(initSw - 118 - idx * PAIR_SPACING), initMinX, initMaxX);
+      let rawBaseX;
+      if (typeof def.anchorFrac === 'number' && Number.isFinite(def.anchorFrac)) {
+        rawBaseX = Math.round(initSw * def.anchorFrac - 48);
+      } else if (actorDefs.length === 4) {
+        rawBaseX = Math.round(initSw * (MULTI_ANCHORS_4[idx] ?? 0.5) - 48);
+      } else if (actorDefs.length === 3) {
+        rawBaseX = Math.round(initSw * (MULTI_ANCHORS_3[idx] ?? 0.5) - 48);
+      } else {
+        rawBaseX = Math.round(initSw - 118 - idx * PAIR_SPACING);
+      }
+      const baseX = clamp(rawBaseX, initMinX, initMaxX);
+      const anchorFrac = typeof def.anchorFrac === 'number' && Number.isFinite(def.anchorFrac)
+        ? def.anchorFrac
+        : (actorDefs.length === 4 ? MULTI_ANCHORS_4[idx] : actorDefs.length === 3 ? MULTI_ANCHORS_3[idx] : null);
       return {
         id: def.id,
         name: def.name,
         spec: def.spec || null,
+        anchorFrac,
         metrics: def.metrics || { topFromBottom: 42, bottomFromBottom: 6 },
         supportsBlink: Boolean(def.supportsBlink),
         el: actorEl,
@@ -340,7 +361,7 @@
         vy: 0,
         rot: 0,
         balRot: 0,
-        dir: idx % 2 === 0 ? 1 : -1,
+        dir: anchorFrac !== null ? (anchorFrac < 0.5 ? 1 : -1) : (idx % 2 === 0 ? 1 : -1),
         dragging: false,
         ballisticActive: false,
         stackedOn: null,
@@ -485,29 +506,57 @@
         (a) => !a.stackedOn && !a.dragging && !a.ballisticActive && Math.abs(a.y) < 3
       );
       if (grounded.length < 2) return;
-      const minSep = 74;
-      const a0 = grounded[0];
-      const a1 = grounded[1];
-      const diff = a0.x - a1.x;
-      if (Math.abs(diff) >= minSep) return;
-      const need = minSep - Math.abs(diff);
-      const sign = diff >= 0 ? 1 : -1;
-      if (a0.id === lockedId) {
-        a1.x = clamp(a0.x - sign * minSep, minX, maxX);
-      } else if (a1.id === lockedId) {
-        a0.x = clamp(a1.x + sign * minSep, minX, maxX);
-      } else {
-        const push = need / 2;
-        if (sign >= 0) {
-          a0.x = clamp(a0.x + push, minX + minSep, maxX);
-          a1.x = clamp(a1.x - push, minX, maxX - minSep);
-          a0.dir = 1;
-          a1.dir = -1;
+      if (grounded.length === 2) {
+        const minSep = 74;
+        const a0 = grounded[0];
+        const a1 = grounded[1];
+        const diff = a0.x - a1.x;
+        if (Math.abs(diff) >= minSep) return;
+        const need = minSep - Math.abs(diff);
+        const sign = diff >= 0 ? 1 : -1;
+        if (a0.id === lockedId) {
+          a1.x = clamp(a0.x - sign * minSep, minX, maxX);
+        } else if (a1.id === lockedId) {
+          a0.x = clamp(a1.x + sign * minSep, minX, maxX);
         } else {
-          a0.x = clamp(a0.x - push, minX, maxX - minSep);
-          a1.x = clamp(a1.x + push, minX + minSep, maxX);
-          a0.dir = -1;
-          a1.dir = 1;
+          const push = need / 2;
+          if (sign >= 0) {
+            a0.x = clamp(a0.x + push, minX + minSep, maxX);
+            a1.x = clamp(a1.x - push, minX, maxX - minSep);
+            a0.dir = 1;
+            a1.dir = -1;
+          } else {
+            a0.x = clamp(a0.x - push, minX, maxX - minSep);
+            a1.x = clamp(a1.x + push, minX + minSep, maxX);
+            a0.dir = -1;
+            a1.dir = 1;
+          }
+        }
+        syncStack();
+        return;
+      }
+
+      // Multi-actor (>= 3) relaxation pass ensuring zero horizontal overlap within bounds
+      const maxFitSep = Math.max(40, Math.floor((maxX - minX) / Math.max(1, grounded.length - 1)) - 2);
+      const minSep = Math.min(72, maxFitSep);
+      const orderIdx = new Map(actors.map((a, idx) => [a.id, idx]));
+      grounded.sort((a, b) => (a.x - b.x) || ((orderIdx.get(a.id) ?? 0) - (orderIdx.get(b.id) ?? 0)));
+      for (let pass = 0; pass < 4; pass += 1) {
+        for (let i = 0; i < grounded.length - 1; i += 1) {
+          const leftA = grounded[i];
+          const rightA = grounded[i + 1];
+          const gap = rightA.x - leftA.x;
+          if (gap >= minSep) continue;
+          const need = minSep - gap;
+          if (leftA.id === lockedId) {
+            rightA.x = clamp(leftA.x + minSep, minX, maxX);
+          } else if (rightA.id === lockedId) {
+            leftA.x = clamp(rightA.x - minSep, minX, maxX);
+          } else {
+            const half = need * 0.5;
+            leftA.x = clamp(leftA.x - half, minX, maxX);
+            rightA.x = clamp(rightA.x + half, minX, maxX);
+          }
         }
       }
       syncStack();
@@ -633,8 +682,9 @@
         const drag = Math.pow(0.985, k);
         vx *= drag;
         vy *= drag;
+        const maxLiftY = actors.length > 2 ? -250 : -180;
         ent.x += vx * k;
-        ent.y = Math.max(-180, (ent.y || 0) + vy * k);
+        ent.y = Math.max(maxLiftY, (ent.y || 0) + vy * k);
         if (ent.x < minX) {
           ent.x = minX;
           vx = -0.45 * vx;
@@ -802,8 +852,9 @@
         lastMoveT = now;
 
         const { minX, maxX } = stageBounds();
+        const maxLiftY = actors.length > 2 ? -250 : -180;
         actor.x = clamp(startX + dxTotal, minX, maxX);
-        actor.y = clamp(startY + dyTotal, -180, 0);
+        actor.y = clamp(startY + dyTotal, maxLiftY, 0);
         drawActor(actor, now);
       };
 
@@ -879,7 +930,7 @@
       const now = nowMs();
       tickCount += 1;
 
-      const { minX, maxX, patrolMinX } = stageBounds();
+      const { sw, minX, maxX, patrolMinX } = stageBounds();
       for (const a of actors) {
         a.prevX = a.x;
         if (a.dragging || a.ballisticActive || a.stackedOn) continue;
@@ -888,18 +939,30 @@
             a.blinkUntil = now + 220;
             a.nextBlinkAt = now + 2800 + Math.random() * 3200;
           }
+          // When >= 3 actors have left/right flank anchors, keep autonomous patrol gently on their respective flank
+          let zoneMin = patrolMinX;
+          let zoneMax = maxX;
+          if (actors.length > 2 && typeof a.anchorFrac === 'number') {
+            if (a.anchorFrac < 0.5) {
+              zoneMin = minX;
+              zoneMax = clamp(Math.round(sw * 0.42 - 48), minX + 20, maxX);
+            } else {
+              zoneMin = clamp(Math.round(sw * 0.58 - 48), minX, maxX - 20);
+              zoneMax = maxX;
+            }
+          }
           if (now >= a.nextWalkAt && now >= a.typingUntil) {
             a.walkingUntil = now + 1800 + Math.random() * 1400;
             a.nextWalkAt = a.walkingUntil + 5200 + Math.random() * 4800;
-            if (a.x < patrolMinX) a.dir = 1;
-            else if (a.x <= patrolMinX + 10) a.dir = 1;
-            else if (a.x >= maxX - 10) a.dir = -1;
+            if (a.x < zoneMin) a.dir = 1;
+            else if (a.x <= zoneMin + 10) a.dir = 1;
+            else if (a.x >= zoneMax - 10) a.dir = -1;
             else if (Math.random() < 0.45) a.dir = -a.dir;
           }
           if (now < a.walkingUntil) {
             a.x = clamp(a.x + a.dir * 3.4, minX, maxX);
-            if (a.x <= minX) a.dir = 1;
-            else if (a.x >= maxX) a.dir = -1;
+            if (a.x <= minX || a.x <= zoneMin) a.dir = 1;
+            else if (a.x >= maxX || a.x >= zoneMax) a.dir = -1;
           }
         } else {
           a.x = clamp(a.x, minX, maxX);
@@ -1233,9 +1296,9 @@
     if (!validateSpritePack(cfg).ok) return null;
 
     const rawActors = Array.isArray(cfg.actors)
-      ? cfg.actors.slice(0, 2)
+      ? cfg.actors.slice(0, 4)
       : Array.isArray(cfg.species)
-      ? cfg.species.slice(0, 2)
+      ? cfg.species.slice(0, 4)
       : [cfg];
 
     const actorDefs = [];
@@ -1252,10 +1315,19 @@
       const spriteH = idleSpec.kind === 'frames' ? idleSpec.height : idleSpec.displayHeight;
       const actorId = String(item.id || (rawActors.length > 1 ? `sprite-mascot-${i + 1}` : 'sprite-mascot'));
       const actorName = String(item.name || item.id || `Sprite Mascot ${i + 1}`);
+      const bobMode = item.bobMode || (actorId === 'underworld-spirit' ? 'levitate' : actorId === 'dream-messenger' ? 'still' : 'gentle');
+      const glowCfg = item.glow && typeof item.glow === 'object'
+        ? item.glow
+        : actorId === 'dream-messenger'
+        ? { kind: 'lantern-flame', cxPct: 74.2, cyPct: 32.9 }
+        : actorId === 'underworld-spirit'
+        ? { kind: 'spirit-censer', cxPct: 10.1, cyPct: 68.4 }
+        : null;
 
       actorDefs.push({
         id: actorId,
         name: actorName,
+        anchorFrac: typeof item.anchorFrac === 'number' ? item.anchorFrac : undefined,
         metrics: {
           topFromBottom: 6 + Math.round(spriteH * 0.86),
           bottomFromBottom: 6 + Math.round(spriteH * 0.08),
@@ -1279,12 +1351,35 @@
           sheetEl.className = 'orca-custom-mascot-sheet';
           sheetEl.setAttribute('aria-hidden', 'true');
 
+          let glowEl = null;
+          if (glowCfg && glowCfg.kind) {
+            actorEl.setAttribute('data-has-glow', glowCfg.kind);
+            glowEl = doc.createElement('span');
+            glowEl.className = glowCfg.kind === 'lantern-flame'
+              ? 'orca-bb-mascot-glow orca-bb-lantern-glow'
+              : 'orca-bb-mascot-glow orca-bb-spirit-censer-glow';
+            glowEl.setAttribute('data-glow-kind', glowCfg.kind);
+            glowEl.setAttribute('data-orca-prism-owned', '1');
+            glowEl.setAttribute('aria-hidden', 'true');
+            const coreEl = doc.createElement('span');
+            coreEl.className = 'orca-bb-mascot-glow-core';
+            coreEl.setAttribute('aria-hidden', 'true');
+            glowEl.appendChild(coreEl);
+            actorEl.appendChild(glowEl);
+          }
+
           actorEl.appendChild(imgEl);
           actorEl.appendChild(sheetEl);
 
           return {
             idleBob(now) {
-              return Math.round(Math.sin(now * 0.004) * 1.5);
+              if (bobMode === 'levitate') {
+                return Math.round(Math.sin(now * 0.0028 + i * 1.1) * 3 - 4);
+              }
+              if (bobMode === 'still') {
+                return 0;
+              }
+              return Math.round(Math.sin(now * 0.004 + i * 1.4) * 1.3);
             },
             render(actor, rawState, now, _tickCount, flip, rimLight, streaming, reducedMotion) {
               const spec = states[rawState] || states.idle;
@@ -1304,6 +1399,18 @@
               const rimGlow = rimLight.active && rimLight.strength > 0.02
                 ? `${baseContactShadow ? `${baseContactShadow} ` : ''}drop-shadow(0 0 ${Math.round(4 + rimLight.strength * 8)}px var(--op-accent-glow, rgba(102, 157, 246, 0.55)))`
                 : '';
+
+              if (glowEl && glowEl.style) {
+                const sw = spec.kind === 'frames' ? spec.width : spec.displayWidth;
+                const sh = spec.kind === 'frames' ? spec.height : spec.displayHeight;
+                const cxPct = Number(glowCfg.cxPct ?? 50);
+                const cyPct = Number(glowCfg.cyPct ?? 50);
+                const effCx = flip ? 100 - cxPct : cxPct;
+                const gx = (96 - sw) * 0.5 + sw * (effCx / 100);
+                const gy = (84 - 6 - sh) + sh * (cyPct / 100);
+                glowEl.style.left = `${gx.toFixed(1)}px`;
+                glowEl.style.top = `${gy.toFixed(1)}px`;
+              }
 
               const key = `${effectiveState}|${spec.kind}|${fIdx}|${flip ? 1 : 0}|${rimGlow}`;
               if (actor.lastRenderKey === key) return;

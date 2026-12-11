@@ -6510,7 +6510,7 @@ test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-i
   }
 });
 
-test('bloodborne flagship theme mounts dual non-overlapping L3 painted Yharnam mascots (yharnam-hunter + dream-messenger) with full interaction, drag & piggyback stack', async () => {
+test('bloodborne flagship theme mounts 4 non-overlapping L3 painted Yharnam mascots (plain-doll, underworld-spirit, dream-messenger, yharnam-hunter) with lantern glow, drag & 4-actor piggyback stack', async () => {
   const adapter = loadUmdModule('src/orca-mascot-adapter.js');
   const resolved = resolveActiveTheme({ theme: 'bloodborne' }, { rootDir: REPO_ROOT, themesDir: null });
   assert.equal(resolved.theme.id, 'bloodborne');
@@ -6525,10 +6525,10 @@ test('bloodborne flagship theme mounts dual non-overlapping L3 painted Yharnam m
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
   assert.equal(resolved.theme.mascot.pixelated, false);
   assert.equal(resolved.catalogSummaries.find((s) => s.id === 'bloodborne')?.mascotTier, 'L3');
-  assert.equal(resolved.theme.mascot.actors.length, 2);
+  assert.equal(resolved.theme.mascot.actors.length, 4);
   assert.deepEqual(
     resolved.theme.mascot.actors.map((a) => a.id),
-    ['yharnam-hunter', 'dream-messenger']
+    ['plain-doll', 'underworld-spirit', 'dream-messenger', 'yharnam-hunter']
   );
 
   for (const actorDef of resolved.theme.mascot.actors) {
@@ -6545,7 +6545,7 @@ test('bloodborne flagship theme mounts dual non-overlapping L3 painted Yharnam m
   const doc = createFakeDom();
   const win = createFakeWin();
   const stage = doc.createElement('div');
-  stage._rect = { left: 0, top: 0, width: 560, height: 84 };
+  stage._rect = { left: 0, top: 0, width: 680, height: 84 };
   doc.body.appendChild(stage);
 
   let ctl = null;
@@ -6554,55 +6554,78 @@ test('bloodborne flagship theme mounts dual non-overlapping L3 painted Yharnam m
     assert.ok(ctl);
     assert.equal(ctl.mode, 'sprite-pack');
     const dbg = ctl.getDebugState();
-    assert.equal(dbg.actors.length, 2);
-    assert.ok(Math.abs(dbg.actors[0].x - dbg.actors[1].x) >= 74, 'dual Bloodborne mascots must have non-overlapping separation');
+    assert.equal(dbg.actors.length, 4);
+    const sortedX = [...dbg.actors].map((a) => a.x).sort((a, b) => a - b);
+    for (let i = 0; i < sortedX.length - 1; i += 1) {
+      assert.ok(sortedX[i + 1] - sortedX[i] >= 65, `Bloodborne mascots must not overlap: ${JSON.stringify(sortedX)}`);
+    }
+    // Left pair avoids center Hunter Mark crest (~340px); right pair sits to right of crest
+    const byId = Object.fromEntries(dbg.actors.map((a) => [a.id, a]));
+    assert.ok(byId['plain-doll'].x + 48 < 300, 'plain-doll should start on left flank');
+    assert.ok(byId['underworld-spirit'].x + 48 < 300, 'underworld-spirit should start on left flank');
+    assert.ok(byId['dream-messenger'].x + 48 > 380, 'dream-messenger should start on right flank');
+    assert.ok(byId['yharnam-hunter'].x + 48 > 380, 'yharnam-hunter should start on right flank');
 
     const imgs = stage.querySelectorAll('img.orca-custom-mascot-sprite');
-    assert.equal(imgs.length, 2);
-    assert.equal(imgs[0].getAttribute('draggable'), 'false');
-    assert.equal(imgs[1].getAttribute('draggable'), 'false');
-    assert.equal(imgs[0].style.imageRendering, 'auto');
-    assert.equal(imgs[1].style.imageRendering, 'auto');
-    assert.equal(imgs[0].getAttribute('src'), resolved.theme.mascot.actors[0].states.idle.frames[0]);
-    assert.equal(imgs[1].getAttribute('src'), resolved.theme.mascot.actors[1].states.idle.frames[0]);
+    assert.equal(imgs.length, 4);
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal(imgs[i].getAttribute('draggable'), 'false');
+      assert.equal(imgs[i].style.imageRendering, 'auto');
+      assert.equal(imgs[i].getAttribute('src'), resolved.theme.mascot.actors[i].states.idle.frames[0]);
+    }
+
+    const messengerEl = stage.querySelector('[data-mascot-actor="dream-messenger"]');
+    const spiritEl = stage.querySelector('[data-mascot-actor="underworld-spirit"]');
+    assert.ok(messengerEl?.querySelector('.orca-bb-lantern-glow'), 'dream-messenger must mount .orca-bb-lantern-glow halo');
+    assert.ok(spiritEl?.querySelector('.orca-bb-spirit-censer-glow'), 'underworld-spirit must mount .orca-bb-spirit-censer-glow');
 
     ctl.onUserType('fear the old blood');
-    assert.equal(ctl.getDebugState().actors[0].state, 'typing');
-    assert.equal(ctl.getDebugState().actors[1].state, 'typing');
+    assert.ok(ctl.getDebugState().actors.every((a) => a.state === 'typing'));
     ctl.setState({ streaming: true });
-    assert.equal(ctl.getDebugState().actors[0].state, 'working');
-    assert.equal(ctl.getDebugState().actors[1].state, 'working');
-    assert.equal(imgs[0].getAttribute('src'), resolved.theme.mascot.actors[0].states.working.frames[0]);
-    assert.equal(imgs[1].getAttribute('src'), resolved.theme.mascot.actors[1].states.working.frames[0]);
+    assert.ok(ctl.getDebugState().actors.every((a) => a.state === 'working'));
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal(imgs[i].getAttribute('src'), resolved.theme.mascot.actors[i].states.working.frames[0]);
+    }
     ctl.setState({ streaming: false });
     ctl.poke('dream-messenger');
-    assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
-    assert.equal(ctl.getDebugState().actors[1].state, 'poke');
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.state, 'poke');
 
+    const dollEl = stage.querySelector('[data-mascot-id="plain-doll"]');
+    const spiritActorEl = stage.querySelector('[data-mascot-id="underworld-spirit"]');
     const hunterEl = stage.querySelector('[data-mascot-id="yharnam-hunter"]');
-    const messengerEl = stage.querySelector('[data-mascot-id="dream-messenger"]');
-    const init = ctl.getDebugState().actors;
-    const hunterX = init[0].x;
-    const messengerX = init[1].x;
 
-    await dragFakeActor(messengerEl, win, messengerX + 20, 50, hunterX + 20, 22, 61);
-    const stacked = ctl.getDebugState().actors;
-    assert.equal(stacked[1].stackedOn, 'yharnam-hunter');
-    assert.equal(stacked[1].x, hunterX);
-    assert.ok(stacked[1].y <= -35 && stacked[1].y >= -80, `messenger y (${stacked[1].y}) should perch cleanly on hunter`);
-    assert.equal(messengerEl.getAttribute('data-stacked'), '1');
-    assert.equal(messengerEl.getAttribute('data-stacked-on'), 'yharnam-hunter');
+    // Stack all 4 actors into a 4-tier piggyback tower:
+    // spirit on doll -> messenger on spirit -> hunter on messenger
+    const dollX = byId['plain-doll'].x;
+    await dragFakeActor(spiritActorEl, win, byId['underworld-spirit'].x + 20, 50, dollX + 20, 20, 61);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, 'plain-doll');
 
-    await dragFakeActor(messengerEl, win, hunterX + 20, 22, hunterX - 110, 48, 62);
-    const unstacked = ctl.getDebugState().actors;
-    assert.equal(unstacked[1].stackedOn, null);
-    assert.equal(unstacked[1].y, 0);
-    assert.equal(messengerEl.getAttribute('data-stacked'), null);
+    const spiritTopY = ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit').y;
+    await dragFakeActor(messengerEl, win, byId['dream-messenger'].x + 20, 50, dollX + 20, 48 + spiritTopY - 35, 62);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'underworld-spirit');
 
-    await dragFakeActor(messengerEl, win, unstacked[1].x + 20, 50, hunterX + 20, 22, 63);
-    assert.equal(ctl.getDebugState().actors[1].stackedOn, 'yharnam-hunter');
-    await dragFakeActor(hunterEl, win, hunterX + 20, 50, hunterX - 80, 50, 64);
-    assert.equal(ctl.getDebugState().actors[1].stackedOn, null);
+    const msgTopY = ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger').y;
+    await dragFakeActor(hunterEl, win, byId['yharnam-hunter'].x + 20, 50, dollX + 20, 48 + msgTopY - 35, 63);
+    const tower = Object.fromEntries(ctl.getDebugState().actors.map((a) => [a.id, a]));
+    assert.equal(tower['underworld-spirit'].stackedOn, 'plain-doll');
+    assert.equal(tower['dream-messenger'].stackedOn, 'underworld-spirit');
+    assert.equal(tower['yharnam-hunter'].stackedOn, 'dream-messenger');
+    assert.ok(tower['yharnam-hunter'].y < tower['dream-messenger'].y && tower['dream-messenger'].y < tower['underworld-spirit'].y);
+    assert.equal(hunterEl.getAttribute('data-stacked'), '1');
+    assert.equal(hunterEl.getAttribute('data-stacked-on'), 'dream-messenger');
+
+    // Unstack top rider & bottom carrier cleanly
+    await dragFakeActor(hunterEl, win, dollX + 20, 20, dollX + 180, 48, 64);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'yharnam-hunter')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'yharnam-hunter')?.y, 0);
+
+    await dragFakeActor(dollEl, win, dollX + 20, 50, dollX + 90, 50, 65);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, 'underworld-spirit');
+    await dragFakeActor(spiritActorEl, win, dollX + 20, 50, dollX + 360, 48, 66);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'underworld-spirit')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'dream-messenger')?.stackedOn, null);
   } finally {
     ctl?.dispose?.();
   }
@@ -6844,6 +6867,10 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(api.state.composerAltar?.tentacleCount, 6, 'bloodborne runtime must report 6 Eldritch tentacles on composer altar');
   assert.equal(api.state.composerAltar?.coilingMode, 'wrapped', 'bloodborne runtime must report coilingMode === "wrapped"');
   assert.ok((api.state.composerAltar?.bloodDropCount || 0) >= 4, 'bloodborne runtime must report >= 4 arterial blood drops');
+  assert.equal(ctx2.__orcaComposerAltar?.getState?.()?.chatOrnamentsReady, true, 'window.__orcaComposerAltar.getState().chatOrnamentsReady must be true');
+  for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
+    assert.ok(doc2.documentElement.style.getPropertyValue(prop).includes('data:image/png;base64,'), `${prop} must be populated under bloodborne`);
+  }
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
 
   // Switch back to obsidian -> altar & blood click canvas tear down cleanly & composer prism rim returns
@@ -6851,6 +6878,10 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'switching away from bloodborne must tear down composer altar');
   assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'switching away from bloodborne must tear down blood click canvas');
   assert.equal(ctx2.__orcaBloodClickFx, undefined, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaComposerAltar, undefined, 'switching away from bloodborne must delete window.__orcaComposerAltar');
+  for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
+    assert.equal(doc2.documentElement.style.getPropertyValue(prop), '', `${prop} must be removed when switching away from bloodborne`);
+  }
   assert.equal(api.state.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
   assert.equal(api.getState().bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'switching back to obsidian must restore composer prism rim');
@@ -6876,7 +6907,11 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null);
   assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'buildRemoveScript must remove #orca-prism-blood-click-canvas');
   assert.equal(ctx2.__orcaBloodClickFx, undefined, 'buildRemoveScript must delete window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaComposerAltar, undefined, 'buildRemoveScript must delete window.__orcaComposerAltar');
   assert.equal(ctx2.__orcaPrismRuntime, undefined, 'buildRemoveScript must delete window.__orcaPrismRuntime');
+  for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
+    assert.equal(doc2.documentElement.style.getPropertyValue(prop), '', `buildRemoveScript must clear ${prop}`);
+  }
   assert.equal(doc2.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
   assert.equal(doc2.querySelectorAll('.orca-bb-strike').length, 0);
   assert.equal(doc2.querySelectorAll('.orca-bb-tentacle').length, 0);

@@ -1015,6 +1015,40 @@ async function main() {
           await captureClippedPng(session, path.join('/tmp', outName), closeupClip);
         }
       }
+      if (themeId === 'bloodborne') {
+        const bbCloseups = await session.evaluate(`(() => {
+          const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface')?.getBoundingClientRect();
+          const card = document.querySelector('.group\\\\/chat-card')?.getBoundingClientRect();
+          const doll = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="plain-doll"]')?.getBoundingClientRect();
+          const spirit = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="underworld-spirit"]')?.getBoundingClientRect();
+          const messenger = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="dream-messenger"]')?.getBoundingClientRect();
+          const hunter = document.querySelector('.orca-custom-mascot-actor[data-mascot-id="yharnam-hunter"]')?.getBoundingClientRect();
+          const unionRect = (a, b, padX = 24, padTop = 28, padBot = 20) => {
+            if (!a && !b) return null;
+            const r1 = a || b;
+            const r2 = b || a;
+            const x = Math.max(0, Math.min(r1.left, r2.left) - padX);
+            const y = Math.max(0, Math.min(r1.top, r2.top) - padTop);
+            const right = Math.min(window.innerWidth, Math.max(r1.right, r2.right) + padX);
+            const bottom = Math.min(window.innerHeight, Math.max(r1.bottom, r2.bottom) + padBot);
+            return { x, y, width: right - x, height: bottom - y, scale: 2 };
+          };
+          return {
+            chatTentacles: unionRect(bubble, card, 22, 18, 20),
+            lanternGlow: unionRect(messenger, hunter, 26, 36, 18),
+            newMascots: unionRect(doll, spirit, 26, 26, 18),
+          };
+        })()`);
+        if (bbCloseups.chatTentacles) {
+          await captureClippedPng(session, '/tmp/bloodborne-chat-tentacles-closeup.png', bbCloseups.chatTentacles);
+        }
+        if (bbCloseups.lanternGlow) {
+          await captureClippedPng(session, '/tmp/bloodborne-lantern-glow-closeup.png', bbCloseups.lanternGlow);
+        }
+        if (bbCloseups.newMascots) {
+          await captureClippedPng(session, '/tmp/bloodborne-new-mascots-closeup.png', bbCloseups.newMascots);
+        }
+      }
     }
 
     // 2. Detail 1: Draggable & Stackable Mascots (Vampire Bat stacked on Vampire Count)

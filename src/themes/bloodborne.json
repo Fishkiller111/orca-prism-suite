@@ -4,7 +4,7 @@
   "name": "血源诅咒",
   "nameEn": "Yharnam Paleblood",
   "tier": "flagship",
-  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with deep congealed arterial crimson, dark hammered wrought-iron & oxidized bronze, photorealistic Yharnam Gothic Altar with 6 volumetric wet-flesh Eldritch tentacles, Blood-Rune slash click VFX, and dual L3 painted Yharnam Hunter × Dream Messenger miniatures.",
+  "description": "Flagship Victorian Gothic Yharnam cathedral-stone optics with deep congealed arterial crimson, dark hammered wrought-iron & oxidized bronze, photorealistic Yharnam Gothic Altar & chat bubble/card corner ornaments with volumetric wet-flesh Eldritch tentacles & dark oxblood seepage, Blood-Rune slash click VFX, and 4 L3 painted Yharnam companions (Plain Doll, Underworld Spirit, glowing Dream Messenger Lantern & Yharnam Hunter).",
   "mode": "dark",
   "interactionFx": "paleblood-hunt",
   "clickEffect": "blood-rune-slash",
@@ -127,38 +127,86 @@
     "pixelated": false,
     "actors": [
       {
-        "id": "yharnam-hunter",
-        "name": "亚楠猎人",
+        "id": "plain-doll",
+        "name": "梦境人偶",
+        "nameEn": "Plain Doll",
         "pixelated": false,
-        "width": 30,
-        "height": 76,
+        "width": 27,
+        "height": 72,
+        "anchorFrac": 0.14,
+        "bobMode": "gentle",
         "states": {
           "idle": {
-            "frames": ["assets/bloodborne/hunter-idle.png"],
+            "frames": ["assets/bloodborne/doll-idle.png"],
             "fps": 2,
-            "width": 30,
-            "height": 76,
+            "width": 27,
+            "height": 72,
             "pixelated": false
           },
           "typing": {
-            "frames": ["assets/bloodborne/hunter-working.png"],
+            "frames": ["assets/bloodborne/doll-working.png"],
             "fps": 3,
-            "width": 30,
-            "height": 76,
+            "width": 27,
+            "height": 72,
             "pixelated": false
           },
           "working": {
-            "frames": ["assets/bloodborne/hunter-working.png"],
+            "frames": ["assets/bloodborne/doll-working.png"],
             "fps": 3,
-            "width": 30,
-            "height": 76,
+            "width": 27,
+            "height": 72,
             "pixelated": false
           },
           "poke": {
-            "frames": ["assets/bloodborne/hunter-working.png"],
+            "frames": ["assets/bloodborne/doll-working.png"],
             "fps": 3,
-            "width": 30,
-            "height": 76,
+            "width": 27,
+            "height": 72,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "underworld-spirit",
+        "name": "地府灵",
+        "nameEn": "Underworld Spirit",
+        "pixelated": false,
+        "width": 45,
+        "height": 72,
+        "anchorFrac": 0.30,
+        "bobMode": "levitate",
+        "glow": {
+          "kind": "spirit-censer",
+          "cxPct": 10.1,
+          "cyPct": 68.4
+        },
+        "states": {
+          "idle": {
+            "frames": ["assets/bloodborne/spirit-idle.png"],
+            "fps": 2,
+            "width": 45,
+            "height": 72,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/bloodborne/spirit-working.png"],
+            "fps": 3,
+            "width": 45,
+            "height": 72,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/bloodborne/spirit-working.png"],
+            "fps": 3,
+            "width": 45,
+            "height": 72,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/bloodborne/spirit-working.png"],
+            "fps": 3,
+            "width": 45,
+            "height": 72,
             "pixelated": false
           }
         }
@@ -166,9 +214,17 @@
       {
         "id": "dream-messenger",
         "name": "信使提灯",
+        "nameEn": "Dream Messenger",
         "pixelated": false,
         "width": 34,
         "height": 78,
+        "anchorFrac": 0.68,
+        "bobMode": "still",
+        "glow": {
+          "kind": "lantern-flame",
+          "cxPct": 74.2,
+          "cyPct": 32.9
+        },
         "states": {
           "idle": {
             "frames": ["assets/bloodborne/lantern-idle.png"],
@@ -196,6 +252,46 @@
             "fps": 3,
             "width": 34,
             "height": 78,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "yharnam-hunter",
+        "name": "亚楠猎人",
+        "nameEn": "Yharnam Hunter",
+        "pixelated": false,
+        "width": 30,
+        "height": 76,
+        "anchorFrac": 0.85,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/bloodborne/hunter-idle.png"],
+            "fps": 2,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/bloodborne/hunter-working.png"],
+            "fps": 3,
+            "width": 30,
+            "height": 76,
             "pixelated": false
           }
         }

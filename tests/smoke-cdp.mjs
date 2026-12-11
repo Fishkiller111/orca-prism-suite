@@ -1759,8 +1759,8 @@ async function main() {
       const inner = document.querySelector('.native-chat-inner-pane')?.getBoundingClientRect();
       const voidTop = Math.round((reply?.bottom || 380) + 12);
       const voidBottom = Math.round((comp?.top || 720) - 12);
-      // Use left-center above composer so it is completely clear of the right-aligned dual mascots
-      const voidX = Math.round((inner?.left || 360) + (inner?.width || 700) * 0.28);
+      // Use center open void above composer so it is clear of both 2-actor right-aligned and 4-actor flank mascots
+      const voidX = Math.round((inner?.left || 360) + (inner?.width || 700) * 0.50);
       const voidY = Math.round((voidTop + voidBottom) * 0.5);
       const boxW = 160;
       const boxH = Math.max(36, Math.min(64, voidBottom - voidTop - 8));
@@ -3510,14 +3510,24 @@ async function main() {
       const sprites = Array.from(stage?.querySelectorAll('img.orca-custom-mascot-sprite') || []);
       const actorMetrics = sprites.map((img) => {
         const cs = getComputedStyle(img);
+        const actor = img.parentElement;
+        const ar = actor?.getBoundingClientRect();
+        const lanternGlow = actor?.querySelector('.orca-bb-lantern-glow');
+        const spiritGlow = actor?.querySelector('.orca-bb-spirit-censer-glow');
         return {
-          id: img.parentElement?.getAttribute('data-mascot-id'),
+          id: actor?.getAttribute('data-mascot-id'),
+          actorAttr: actor?.getAttribute('data-mascot-actor'),
           complete: Boolean(img.complete),
           naturalWidth: img.naturalWidth || 0,
           naturalHeight: img.naturalHeight || 0,
           draggable: img.getAttribute('draggable'),
           imageRendering: cs.imageRendering,
           filter: cs.filter,
+          overflow: actor ? getComputedStyle(actor).overflow : '',
+          cx: ar ? Math.round(ar.left + ar.width * 0.5) : 0,
+          hasLanternGlow: Boolean(lanternGlow),
+          lanternGlowBg: lanternGlow ? getComputedStyle(lanternGlow).backgroundImage : '',
+          hasSpiritGlow: Boolean(spiritGlow),
         };
       });
       const selBg = (sel) => {
@@ -3555,6 +3565,13 @@ async function main() {
         altarCornerCoilingPixels,
         altarCenterInteriorPixels,
         altarDebug: window.__orcaPrism?.state?.composerAltar || null,
+        chatOrnamentsReady: Boolean(window.__orcaComposerAltar?.getState?.()?.chatOrnamentsReady),
+        bbOrnVars: {
+          bubbleTl: htmlCs.getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
+          bubbleBr: htmlCs.getPropertyValue('--orca-bb-bubble-orn-br').trim(),
+          cardTl: htmlCs.getPropertyValue('--orca-bb-card-orn-tl').trim(),
+          cardBr: htmlCs.getPropertyValue('--orca-bb-card-orn-br').trim(),
+        },
         compRect: compRect ? { left: Math.round(compRect.left), top: Math.round(compRect.top), width: Math.round(compRect.width), height: Math.round(compRect.height) } : null,
       };
     })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
@@ -3570,17 +3587,34 @@ async function main() {
     assert.equal(bloodborneReport.htmlBackgroundVar.toUpperCase(), '#0C0B10');
     assert.equal(bloodborneReport.webgl2Ripple, true);
     assert.equal(bloodborneReport.turnHistoryCount, preThemeTurns);
-    assert.equal(bloodborneReport.actorCount, 2, 'bloodborne must render both yharnam-hunter and dream-messenger');
-    assert.equal(bloodborneReport.actorMetrics[0].complete, true);
-    assert.ok(bloodborneReport.actorMetrics[0].naturalWidth > 0 && bloodborneReport.actorMetrics[0].naturalHeight > 0, 'yharnam-hunter PNG sprite must load cleanly');
-    assert.equal(bloodborneReport.actorMetrics[0].imageRendering, 'auto', 'yharnam-hunter painted sprite must use smooth image-rendering: auto');
-    assert.equal(bloodborneReport.actorMetrics[0].draggable, 'false');
-    assert.ok(bloodborneReport.actorMetrics[0].filter.includes('drop-shadow'), 'yharnam-hunter sprite must render grounded contact drop-shadow');
-    assert.equal(bloodborneReport.actorMetrics[1].complete, true);
-    assert.ok(bloodborneReport.actorMetrics[1].naturalWidth > 0 && bloodborneReport.actorMetrics[1].naturalHeight > 0, 'dream-messenger PNG sprite must load cleanly');
-    assert.equal(bloodborneReport.actorMetrics[1].imageRendering, 'auto', 'dream-messenger painted sprite must use smooth image-rendering: auto');
-    assert.equal(bloodborneReport.actorMetrics[1].draggable, 'false');
-    assert.ok(bloodborneReport.actorMetrics[1].filter.includes('drop-shadow'), 'dream-messenger sprite must render grounded contact drop-shadow');
+    assert.equal(bloodborneReport.actorCount, 4, 'bloodborne must render all 4 L3 companions (plain-doll, underworld-spirit, dream-messenger, yharnam-hunter)');
+    assert.deepEqual(
+      bloodborneReport.actorMetrics.map((m) => m.id),
+      ['plain-doll', 'underworld-spirit', 'dream-messenger', 'yharnam-hunter']
+    );
+    for (const m of bloodborneReport.actorMetrics) {
+      assert.equal(m.complete, true, `${m.id} must finish loading`);
+      assert.ok(m.naturalWidth > 0 && m.naturalHeight > 0, `${m.id} PNG sprite must load cleanly`);
+      assert.equal(m.imageRendering, 'auto', `${m.id} painted sprite must use smooth image-rendering: auto`);
+      assert.equal(m.draggable, 'false');
+      assert.ok(m.filter.includes('drop-shadow'), `${m.id} sprite must render grounded contact drop-shadow`);
+      assert.equal(m.overflow, 'visible', `${m.id} actor container must allow unclipped glow overflow`);
+    }
+    const bbCxs = [...bloodborneReport.actorMetrics].map((m) => m.cx).sort((a, b) => a - b);
+    for (let i = 0; i < bbCxs.length - 1; i += 1) {
+      assert.ok(bbCxs[i + 1] - bbCxs[i] >= 60, `4 Bloodborne mascots must not overlap: ${JSON.stringify(bbCxs)}`);
+    }
+    const compCenterX = bloodborneReport.compRect.left + bloodborneReport.compRect.width * 0.5;
+    const bbById = Object.fromEntries(bloodborneReport.actorMetrics.map((m) => [m.id, m]));
+    assert.ok(bbById['plain-doll'].cx < compCenterX - 60 && bbById['underworld-spirit'].cx < compCenterX - 60, 'left pair must avoid center Hunter Mark crest');
+    assert.ok(bbById['dream-messenger'].cx > compCenterX + 60 && bbById['yharnam-hunter'].cx > compCenterX + 60, 'right pair must avoid center Hunter Mark crest');
+    assert.equal(bbById['dream-messenger'].hasLanternGlow, true, 'dream-messenger must mount optical lantern glow layer');
+    assert.ok(bbById['dream-messenger'].lanternGlowBg.includes('radial-gradient'), 'dream-messenger lantern glow must render multi-stop radial-gradient bloom');
+    assert.equal(bbById['underworld-spirit'].hasSpiritGlow, true, 'underworld-spirit must mount subtle censer micro-glint');
+    assert.equal(bloodborneReport.chatOrnamentsReady, true, 'window.__orcaComposerAltar.getState().chatOrnamentsReady must be true');
+    for (const [k, v] of Object.entries(bloodborneReport.bbOrnVars)) {
+      assert.ok(v.includes('data:image/png;base64,') && v.length > 500, `Bloodborne chat ornament ${k} must contain real 2x PNG data URI`);
+    }
     assert.deepEqual(bloodborneReport.opaqueInStack, [], 'bloodborne chat void must have zero opaque wrappers above backdrop');
     assert.equal(bloodborneReport.composerPrismAttr, null, 'bloodborne must suppress generic prism rim attribute on composer');
     assert.equal(bloodborneReport.composerRimCanvasCount, 0, 'bloodborne must suppress generic prism rim canvas on composer');
@@ -3614,9 +3648,16 @@ async function main() {
         inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
         userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
         userBubbleBorder: userBubble ? getComputedStyle(userBubble).borderColor : '',
+        userBubbleOverflow: userBubble ? getComputedStyle(userBubble).overflow : '',
+        userBubbleBeforeBg: userBubble ? getComputedStyle(userBubble, '::before').backgroundImage : '',
+        userBubbleAfterBg: userBubble ? getComputedStyle(userBubble, '::after').backgroundImage : '',
         cardBg: card ? getComputedStyle(card).backgroundColor : '',
         cardBorder: card ? getComputedStyle(card).borderColor : '',
+        cardOverflow: card ? getComputedStyle(card).overflow : '',
+        cardBeforeBg: card ? getComputedStyle(card, '::before').backgroundImage : '',
+        cardAfterBg: card ? getComputedStyle(card, '::after').backgroundImage : '',
         codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
+        codePreOverflowX: codeBlk?.querySelector('pre') ? getComputedStyle(codeBlk.querySelector('pre')).overflowX : '',
         h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
         strongColor: mdStrong ? getComputedStyle(mdStrong).color : '',
         inlineCodeBg: mdCode ? getComputedStyle(mdCode).backgroundColor : '',
@@ -3628,6 +3669,12 @@ async function main() {
     assert.equal(bloodborneChatStyles.boldVar.toUpperCase(), '#F4D6A4');
     assert.equal(bloodborneChatStyles.linkVar.toUpperCase(), '#E28D80');
     assert.equal(bloodborneChatStyles.inlineCodeFgVar.toUpperCase(), '#F2C8BC');
+    assert.equal(bloodborneChatStyles.userBubbleOverflow, 'visible', 'bloodborne user bubble must set overflow: visible for corner tentacles');
+    assert.ok(bloodborneChatStyles.userBubbleBeforeBg.includes('data:image/png;base64,'), 'bloodborne user bubble ::before must render 2x tentacle PNG');
+    assert.ok(bloodborneChatStyles.userBubbleAfterBg.includes('data:image/png;base64,'), 'bloodborne user bubble ::after must render 2x tentacle + oxblood PNG');
+    assert.equal(bloodborneChatStyles.cardOverflow, 'visible', 'bloodborne .group/chat-card must set overflow: visible for corner tentacles');
+    assert.ok(bloodborneChatStyles.cardBeforeBg.includes('data:image/png;base64,'), 'bloodborne .group/chat-card ::before must render 2x tentacle PNG');
+    assert.ok(bloodborneChatStyles.cardAfterBg.includes('data:image/png;base64,'), 'bloodborne .group/chat-card ::after must render 2x tentacle PNG');
     assert.notEqual(bloodborneChatStyles.cardBg, 'rgba(0, 0, 0, 0)', 'bloodborne .group/chat-card must NOT be transparent');
     assert.notEqual(bloodborneChatStyles.h3Color, cyberpunkChatStyles.h3Color, 'bloodborne h3 must differ from cyberpunk h3');
     assert.notEqual(bloodborneChatStyles.strongColor, cyberpunkChatStyles.strongColor, 'bloodborne strong must differ from cyberpunk strong');
@@ -4111,45 +4158,63 @@ async function main() {
       assert.ok(Math.abs(flatheadUnstacked.bottom - runnerUnstacked.bottom) <= 6, 'unstacked cyber-flathead must return to composer rail');
     }
 
-    // (7) bloodborne (L3 dual sprite-pack: yharnam-hunter + dream-messenger): real drag & piggyback stack + screenshot + unstack
+    // (7) bloodborne (4-actor L3 sprite-pack: plain-doll, underworld-spirit, dream-messenger, yharnam-hunter): real drag & 4-actor piggyback stack + screenshot + unstack
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('bloodborne')`);
     await sleep(260);
     {
       const beforeBb = await readMascotDomActors();
+      const doll = beforeBb.actors.find((a) => a.id === 'plain-doll');
+      const spirit = beforeBb.actors.find((a) => a.id === 'underworld-spirit');
       const hunter = beforeBb.actors.find((a) => a.id === 'yharnam-hunter');
       const messenger = beforeBb.actors.find((a) => a.id === 'dream-messenger');
-      assert.ok(hunter && messenger, 'bloodborne must mount both yharnam-hunter and dream-messenger');
-      assert.equal(hunter.mode, 'sprite-pack');
-      assert.equal(messenger.mode, 'sprite-pack');
-      assert.equal(hunter.imgDraggable, 'false');
-      assert.equal(messenger.imgDraggable, 'false');
-      assert.equal(hunter.cursor, 'grab');
-      assert.equal(messenger.cursor, 'grab');
+      assert.ok(doll && spirit && hunter && messenger, 'bloodborne must mount all 4 L3 companions');
+      for (const a of [doll, spirit, messenger, hunter]) {
+        assert.equal(a.mode, 'sprite-pack');
+        assert.equal(a.imgDraggable, 'false');
+        assert.equal(a.cursor, 'grab');
+      }
 
+      // Stack dream-messenger on yharnam-hunter, plain-doll on underworld-spirit, then stack all 4!
       await performRealMouseDrag(messenger.cx, messenger.cy + 14, hunter.cx, hunter.cy - 12);
+      const afterPair1 = await readMascotDomActors();
+      const msgOnHunter = afterPair1.actors.find((a) => a.id === 'dream-messenger');
+      const hunterBase = afterPair1.actors.find((a) => a.id === 'yharnam-hunter');
+      assert.equal(msgOnHunter?.stacked, '1', 'dream-messenger must get data-stacked="1"');
+      assert.equal(msgOnHunter?.stackedOn, 'yharnam-hunter');
+      assert.ok(msgOnHunter.top < hunterBase.top - 15, 'dream-messenger must perch above yharnam-hunter');
+
+      await performRealMouseDrag(spirit.cx, spirit.cy + 14, msgOnHunter.cx, msgOnHunter.cy - 10);
+      const after3 = await readMascotDomActors();
+      const spiritOnMsg = after3.actors.find((a) => a.id === 'underworld-spirit');
+      assert.equal(spiritOnMsg?.stackedOn, 'dream-messenger', 'underworld-spirit must stack on dream-messenger (3-tier tower)');
+
+      await performRealMouseDrag(doll.cx, doll.cy + 14, spiritOnMsg.cx, spiritOnMsg.cy - 10);
       const stackedBb = await readMascotDomActors();
+      const dollStacked = stackedBb.actors.find((a) => a.id === 'plain-doll');
+      const spiritStacked = stackedBb.actors.find((a) => a.id === 'underworld-spirit');
       const messengerStacked = stackedBb.actors.find((a) => a.id === 'dream-messenger');
       const hunterStacked = stackedBb.actors.find((a) => a.id === 'yharnam-hunter');
-      const messengerDbg = stackedBb.debug?.actors?.find((a) => a.id === 'dream-messenger');
-      console.log('[smoke] Bloodborne real drag+stack result:', JSON.stringify({ messengerStacked, hunterStacked, messengerDbg }));
-      assert.equal(messengerStacked?.stacked, '1', 'dream-messenger must get data-stacked="1"');
+      console.log('[smoke] Bloodborne 4-actor stack result:', JSON.stringify({ dollStacked, spiritStacked, messengerStacked, hunterStacked }));
       assert.equal(messengerStacked?.stackedOn, 'yharnam-hunter');
-      assert.equal(messengerDbg?.stackedOn, 'yharnam-hunter');
-      assert.ok(messengerStacked.top < hunterStacked.top - 15, `dream-messenger must perch above yharnam-hunter`);
-      assert.ok(Math.abs(messengerStacked.cx - hunterStacked.cx) <= 8, 'dream-messenger must align horizontally over yharnam-hunter');
+      assert.equal(spiritStacked?.stackedOn, 'dream-messenger');
+      assert.equal(dollStacked?.stackedOn, 'underworld-spirit', 'plain-doll must stack on underworld-spirit (4-tier tower)');
+      assert.ok(dollStacked.top < spiritStacked.top && spiritStacked.top < messengerStacked.top && messengerStacked.top < hunterStacked.top);
+      assert.ok(Math.abs(messengerStacked.cx - hunterStacked.cx) <= 8, 'tower actors must align horizontally');
 
       const bbStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
       fs.writeFileSync(SCREENSHOT_BLOODBORNE_STACKED, Buffer.from(bbStackedShot.data, 'base64'));
       console.log(`[smoke] Saved bloodborne stacked screenshot to ${SCREENSHOT_BLOODBORNE_STACKED}`);
 
-      await performRealMouseDrag(messengerStacked.cx, messengerStacked.cy + 14, hunterStacked.cx - 125, hunterStacked.cy + 14);
+      await performRealMouseDrag(dollStacked.cx, dollStacked.cy + 14, hunterStacked.cx - 260, hunterStacked.cy + 14);
+      await performRealMouseDrag(spiritStacked.cx, spiritStacked.cy + 14, hunterStacked.cx - 170, hunterStacked.cy + 14);
+      await performRealMouseDrag(messengerStacked.cx, messengerStacked.cy + 14, hunterStacked.cx - 95, hunterStacked.cy + 14);
       const unstackedBb = await readMascotDomActors();
-      const messengerUnstacked = unstackedBb.actors.find((a) => a.id === 'dream-messenger');
-      const hunterUnstacked = unstackedBb.actors.find((a) => a.id === 'yharnam-hunter');
-      const messengerUnstackedDbg = unstackedBb.debug?.actors?.find((a) => a.id === 'dream-messenger');
-      assert.equal(messengerUnstacked?.stacked, null, 'dream-messenger must clear data-stacked after dragging off');
-      assert.equal(messengerUnstackedDbg?.stackedOn, null);
-      assert.ok(Math.abs(messengerUnstacked.bottom - hunterUnstacked.bottom) <= 6, 'unstacked dream-messenger must return to composer rail');
+      for (const id of ['plain-doll', 'underworld-spirit', 'dream-messenger']) {
+        const a = unstackedBb.actors.find((x) => x.id === id);
+        const dbg = unstackedBb.debug?.actors?.find((x) => x.id === id);
+        assert.equal(a?.stacked, null, `${id} must clear data-stacked after dragging off`);
+        assert.equal(dbg?.stackedOn, null);
+      }
     }
 
     // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 8 themes
@@ -4335,20 +4400,33 @@ async function main() {
     // Verify switching away from bloodborne tears down Yharnam Gothic Altar & restores generic composer prism rim
     await monitorSession.evaluate(`window.__orcaPrism.applyTheme('obsidian')`);
     await sleep(120);
-    const afterSwitchAwayFromBb = await monitorSession.evaluate(`(() => ({
-      altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
-      bloodCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
-      hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
-      bloodClickFx: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx ?? null,
-      composerAltar: window.__orcaPrism?.state?.composerAltar ?? null,
-      composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
-    }))()`);
+    const afterSwitchAwayFromBb = await monitorSession.evaluate(`(() => {
+      const htmlCs = getComputedStyle(document.documentElement);
+      return {
+        altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+        bloodCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+        hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
+        hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
+        bloodClickFx: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx ?? null,
+        composerAltar: window.__orcaPrism?.state?.composerAltar ?? null,
+        composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
+        bbBubbleTl: htmlCs.getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
+        bbBubbleBr: htmlCs.getPropertyValue('--orca-bb-bubble-orn-br').trim(),
+        bbCardTl: htmlCs.getPropertyValue('--orca-bb-card-orn-tl').trim(),
+        bbCardBr: htmlCs.getPropertyValue('--orca-bb-card-orn-br').trim(),
+      };
+    })()`);
     assert.equal(afterSwitchAwayFromBb.altarEl, false, 'switching away from bloodborne must tear down #orca-prism-composer-altar');
     assert.equal(afterSwitchAwayFromBb.bloodCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-click-canvas');
     assert.equal(afterSwitchAwayFromBb.hasBloodGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
+    assert.equal(afterSwitchAwayFromBb.hasAltarGlobal, false, 'switching away from bloodborne must delete window.__orcaComposerAltar');
     assert.equal(afterSwitchAwayFromBb.bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
     assert.equal(afterSwitchAwayFromBb.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
     assert.equal(afterSwitchAwayFromBb.composerPrismAttr, '1', 'switching back to obsidian must restore composer prism rim');
+    assert.equal(afterSwitchAwayFromBb.bbBubbleTl, '', 'switching away from bloodborne must clear --orca-bb-bubble-orn-tl');
+    assert.equal(afterSwitchAwayFromBb.bbBubbleBr, '', 'switching away from bloodborne must clear --orca-bb-bubble-orn-br');
+    assert.equal(afterSwitchAwayFromBb.bbCardTl, '', 'switching away from bloodborne must clear --orca-bb-card-orn-tl');
+    assert.equal(afterSwitchAwayFromBb.bbCardBr, '', 'switching away from bloodborne must clear --orca-bb-card-orn-br');
 
     // Verify all 8 themes produce genuinely distinct computed shadows, backgrounds, and animations
     assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 8, 'all 8 themes must have distinct hover boxShadow');
@@ -4415,6 +4493,12 @@ async function main() {
       hasGlobal: typeof window.__orcaPrism !== 'undefined',
       hasRuntimeGlobal: typeof window.__orcaPrismRuntime !== 'undefined',
       hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
+      hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
+      bbGlowCount: document.querySelectorAll('.orca-bb-mascot-glow').length,
+      bbOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
+      bbOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-br').trim(),
+      bbCardOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-card-orn-tl').trim(),
+      bbCardOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-card-orn-br').trim(),
       styleEl: Boolean(document.getElementById('orca-prism-style')),
       themeVarsEl: Boolean(document.getElementById('orca-prism-theme-vars')),
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
@@ -4478,6 +4562,12 @@ async function main() {
     assert.equal(afterRemove.hasGlobal, false);
     assert.equal(afterRemove.hasRuntimeGlobal, false, 'window.__orcaPrismRuntime must be deleted on destroy');
     assert.equal(afterRemove.hasBloodGlobal, false, 'window.__orcaBloodClickFx must be deleted on destroy');
+    assert.equal(afterRemove.hasAltarGlobal, false, 'window.__orcaComposerAltar must be deleted on destroy');
+    assert.equal(afterRemove.bbGlowCount, 0, '.orca-bb-mascot-glow must be removed on destroy');
+    assert.equal(afterRemove.bbOrnTl, '', '--orca-bb-bubble-orn-tl must be removed on destroy');
+    assert.equal(afterRemove.bbOrnBr, '', '--orca-bb-bubble-orn-br must be removed on destroy');
+    assert.equal(afterRemove.bbCardOrnTl, '', '--orca-bb-card-orn-tl must be removed on destroy');
+    assert.equal(afterRemove.bbCardOrnBr, '', '--orca-bb-card-orn-br must be removed on destroy');
     assert.equal(afterRemove.styleEl, false);
     assert.equal(afterRemove.themeVarsEl, false, '#orca-prism-theme-vars must be removed on destroy');
     assert.equal(afterRemove.backdropEl, false);

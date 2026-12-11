@@ -395,8 +395,8 @@ export function validateThemeObject(raw) {
           ? raw.mascot.species
           : null;
         if (spriteActors) {
-          if (spriteActors.length === 0 || spriteActors.length > 2) {
-            errors.push('sprite-pack actors/species requires 1 or 2 definitions');
+          if (spriteActors.length === 0 || spriteActors.length > 4) {
+            errors.push('sprite-pack actors/species requires 1 to 4 definitions');
           } else {
             for (let i = 0; i < spriteActors.length; i += 1) {
               const actorDef = spriteActors[i];
@@ -768,7 +768,7 @@ function summarizeMascotLabel(mascot) {
   if (mascot.mode === 'sprite-pack') {
     const list = Array.isArray(mascot.actors) ? mascot.actors : Array.isArray(mascot.species) ? mascot.species : null;
     if (list && list.length) {
-      const names = list.map((a) => a?.name || a?.id).filter(Boolean).slice(0, 2);
+      const names = list.map((a) => a?.name || a?.id).filter(Boolean).slice(0, 4);
       if (names.length) return names.join(' × ');
     }
     return mascot.name || mascot.id || '贴图宠物';

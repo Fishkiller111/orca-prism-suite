@@ -1138,6 +1138,13 @@
           safe(() => composerAltarCtl.dispose?.());
           composerAltarCtl = null;
         }
+        safe(() => composerAltarApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
+        if (G.__orcaComposerAltar) {
+          safe(() => delete G.__orcaComposerAltar);
+        }
+        if (win && win !== G && win.__orcaComposerAltar) {
+          safe(() => delete win.__orcaComposerAltar);
+        }
         runtimeState.composerAltar = null;
         return;
       }
@@ -1153,6 +1160,8 @@
           isDestroyed: () => destroyed,
           runGuardedMut,
         });
+        G.__orcaComposerAltar = composerAltarCtl;
+        if (win && win !== G) win.__orcaComposerAltar = composerAltarCtl;
       } else {
         safe(() => composerAltarCtl.sync?.({ streaming: running, reducedMotion: rm }));
       }
@@ -2368,6 +2377,13 @@
 
       safe(() => composerAltarCtl?.dispose?.());
       composerAltarCtl = null;
+      safe(() => composerAltarApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
+      if (G.__orcaComposerAltar) {
+        safe(() => delete G.__orcaComposerAltar);
+      }
+      if (win && win !== G && win.__orcaComposerAltar) {
+        safe(() => delete win.__orcaComposerAltar);
+      }
       runtimeState.composerAltar = null;
 
       for (const el of taggedPrismBoxes) {

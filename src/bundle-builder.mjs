@@ -319,7 +319,14 @@ export function buildRemoveScript() {
   if (composerAltar) composerAltar.remove();
   document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
   try { delete window.__orcaBloodClickFx; } catch {}
+  try { delete window.__orcaComposerAltar; } catch {}
   try { delete window.__orcaPrismRuntime; } catch {}
+  if (document.documentElement?.style) {
+    document.documentElement.style.removeProperty("--orca-bb-bubble-orn-tl");
+    document.documentElement.style.removeProperty("--orca-bb-bubble-orn-br");
+    document.documentElement.style.removeProperty("--orca-bb-card-orn-tl");
+    document.documentElement.style.removeProperty("--orca-bb-card-orn-br");
+  }
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
   const quotaVialPopover = document.getElementById("orca-prism-quota-vial-popover");

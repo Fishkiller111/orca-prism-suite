@@ -35,6 +35,15 @@
   var MAX_BOTTOM_BLOOD_SAG = 11.2;
   var COILING_MODE = 'wrapped';
 
+  var CHAT_ORNAMENT_PROPS = [
+    '--orca-bb-bubble-orn-tl',
+    '--orca-bb-bubble-orn-br',
+    '--orca-bb-card-orn-tl',
+    '--orca-bb-card-orn-br',
+  ];
+  var FALLBACK_TRANSPARENT_PNG =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
   var COMPOSER_SELECTORS = [
     '.native-chat-composer-card',
     '[data-native-chat-dock] .native-chat-composer-card',
@@ -467,16 +476,15 @@
     return spans;
   }
 
-  function sampleTentacleGeometry(spec, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
-    var bp = getTentacleBlueprint(spec, fx, fy, fw, fh, isFocus);
-    var wps = bp.waypoints;
+  function sampleSplineGeometry(wps, spec, boxW, boxH, tSec, isFocus, isStream, safeInset) {
+    var inset = safeInset !== undefined ? safeInset : SAFE_INSET;
     var wpCount = wps.length;
     var segs = TENTACLE_SPINE_SAMPLES;
 
-    var minSafeX = SAFE_INSET + 2;
-    var maxSafeX = Math.max(minSafeX + 4, boxW - SAFE_INSET - 2);
-    var minSafeY = SAFE_INSET + 2;
-    var maxSafeY = Math.max(minSafeY + 4, boxH - SAFE_INSET - 2);
+    var minSafeX = inset + 2;
+    var maxSafeX = Math.max(minSafeX + 4, boxW - inset - 2);
+    var minSafeY = inset + 2;
+    var maxSafeY = Math.max(minSafeY + 4, boxH - inset - 2);
 
     // Extrapolate phantom start/end points for smooth C2 entry/exit tangents
     var pStart = { x: 2 * wps[0].x - wps[1].x, y: 2 * wps[0].y - wps[1].y };
@@ -639,10 +647,10 @@
         wRight = Math.min(w, 0.72 / -kappa);
       }
 
-      var lpx = clampInsideCanvas(sx[s] + snx * wLeft, SAFE_INSET, boxW - SAFE_INSET);
-      var lpy = clampInsideCanvas(sy[s] + sny * wLeft, SAFE_INSET, boxH - SAFE_INSET);
-      var rpx = clampInsideCanvas(sx[s] - snx * wRight, SAFE_INSET, boxW - SAFE_INSET);
-      var rpy = clampInsideCanvas(sy[s] - sny * wRight, SAFE_INSET, boxH - SAFE_INSET);
+      var lpx = clampInsideCanvas(sx[s] + snx * wLeft, inset, boxW - inset);
+      var lpy = clampInsideCanvas(sy[s] + sny * wLeft, inset, boxH - inset);
+      var rpx = clampInsideCanvas(sx[s] - snx * wRight, inset, boxW - inset);
+      var rpy = clampInsideCanvas(sy[s] - sny * wRight, inset, boxH - inset);
       lx.push(lpx);
       ly.push(lpy);
       rx.push(rpx);
@@ -711,7 +719,13 @@
       curvatures: curvatures,
       zArr: rawZ,
       spans: spans,
+      inset: inset,
     };
+  }
+
+  function sampleTentacleGeometry(spec, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
+    var bp = getTentacleBlueprint(spec, fx, fy, fw, fh, isFocus);
+    return sampleSplineGeometry(bp.waypoints, spec, boxW, boxH, tSec, isFocus, isStream, SAFE_INSET);
   }
 
   function traceRibbonSpan(ctx, ax, ay, bx, by, sx, sy, kStart, kEnd, isTipSpan, segs) {
@@ -729,8 +743,9 @@
     ctx.closePath?.();
   }
 
-  function drawTentacleSpan(ctx, geom, kStart, kEnd, passNum, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern) {
+  function drawTentacleSpan(ctx, geom, kStart, kEnd, passNum, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern, clipRadius) {
     if (kEnd <= kStart) return;
+    var inset = geom.inset !== undefined ? geom.inset : SAFE_INSET;
     var segs = geom.segs;
     var sx = geom.sx;
     var sy = geom.sy;
@@ -750,9 +765,9 @@
     //    - Pass 1: grounded deep occlusion shadow outside composer
     //    - Pass 2: two-stage soft penumbra + tight umbra cast directly onto the wrought-iron frame beneath the wrap
     ctx.save?.();
-    if (passNum === 2 && isFn(ctx.clip)) {
+    if (passNum === 2 && isFn(ctx.clip) && fw > 0 && fh > 0) {
       ctx.beginPath?.();
-      traceRoundedRect(ctx, fx - 5, fy - 5, fw + 10, fh + 10, 16);
+      traceRoundedRect(ctx, fx - 5, fy - 5, fw + 10, fh + 10, clipRadius !== undefined ? clipRadius : 16);
       ctx.clip?.();
     }
     var shPasses = passNum === 2
@@ -769,20 +784,20 @@
       ctx.fillStyle = 'rgba(4, 2, 7, ' + shp.alpha + ')';
       ctx.beginPath?.();
       for (var s0 = kStart; s0 <= kEnd; s0 += 1) {
-        var slx = clampInsideCanvas(sx[s0] + (lx[s0] - sx[s0]) * shp.scale + shp.dx, SAFE_INSET, boxW - SAFE_INSET);
-        var sly = clampInsideCanvas(sy[s0] + (ly[s0] - sy[s0]) * shp.scale + shp.dy, SAFE_INSET, boxH - SAFE_INSET);
+        var slx = clampInsideCanvas(sx[s0] + (lx[s0] - sx[s0]) * shp.scale + shp.dx, inset, boxW - inset);
+        var sly = clampInsideCanvas(sy[s0] + (ly[s0] - sy[s0]) * shp.scale + shp.dy, inset, boxH - inset);
         if (s0 === kStart) ctx.moveTo?.(slx, sly);
         else ctx.lineTo?.(slx, sly);
       }
       if (isTipSpan) {
         ctx.lineTo?.(
-          clampInsideCanvas(sx[segs] + shp.dx, SAFE_INSET, boxW - SAFE_INSET),
-          clampInsideCanvas(sy[segs] + shp.dy, SAFE_INSET, boxH - SAFE_INSET)
+          clampInsideCanvas(sx[segs] + shp.dx, inset, boxW - inset),
+          clampInsideCanvas(sy[segs] + shp.dy, inset, boxH - inset)
         );
       }
       for (var s1 = kEnd; s1 >= kStart; s1 -= 1) {
-        var srx = clampInsideCanvas(sx[s1] + (rx[s1] - sx[s1]) * shp.scale + shp.dx, SAFE_INSET, boxW - SAFE_INSET);
-        var sry = clampInsideCanvas(sy[s1] + (ry[s1] - sy[s1]) * shp.scale + shp.dy, SAFE_INSET, boxH - SAFE_INSET);
+        var srx = clampInsideCanvas(sx[s1] + (rx[s1] - sx[s1]) * shp.scale + shp.dx, inset, boxW - inset);
+        var sry = clampInsideCanvas(sy[s1] + (ry[s1] - sy[s1]) * shp.scale + shp.dy, inset, boxH - inset);
         ctx.lineTo?.(srx, sry);
       }
       ctx.closePath?.();
@@ -921,8 +936,8 @@
       for (var nIdx = cupFirst; nIdx <= cupLast; nIdx += 5) {
         var locR = radii[nIdx];
         if (locR < 2.1) continue;
-        var cupX = clampInsideCanvas(lerp(sx[nIdx], shEdgeX[nIdx], 0.66), SAFE_INSET + 2, boxW - SAFE_INSET - 2);
-        var cupY = clampInsideCanvas(lerp(sy[nIdx], shEdgeY[nIdx], 0.66), SAFE_INSET + 2, boxH - SAFE_INSET - 2);
+        var cupX = clampInsideCanvas(lerp(sx[nIdx], shEdgeX[nIdx], 0.66), inset + 1, boxW - inset - 1);
+        var cupY = clampInsideCanvas(lerp(sy[nIdx], shEdgeY[nIdx], 0.66), inset + 1, boxH - inset - 1);
         var sizeJitter = 0.86 + ((nIdx * 7 + spec.side * 3 + 11) % 5) * 0.065;
         var cupR = clamp(locR * 0.30 * sizeJitter, 0.68, 1.85);
 
@@ -954,9 +969,10 @@
     }
   }
 
-  function paintOxbloodSeepagePatch(ctx, cx, cy, w, h, lobes, intensity, boxW, boxH) {
+  function paintOxbloodSeepagePatch(ctx, cx, cy, w, h, lobes, intensity, boxW, boxH, safeInset) {
     // Physically-based Beer-Lambert coagulated oxblood pool:
     // feathered translucent edge glaze -> dark arterial wine midtone -> near-black oxblood core -> hairline rose-bone wet glint
+    var inset = safeInset !== undefined ? safeInset : SAFE_INSET;
     var rx = w * 0.5;
     var ry = h * 0.5;
 
@@ -966,8 +982,8 @@
       for (var i = 0; i < count; i += 1) {
         var ang = (i / count) * Math.PI * 2;
         var radMod = lobes[i];
-        var px = clampInsideCanvas(cx + offX + Math.cos(ang) * rx * scale * radMod, SAFE_INSET, boxW - SAFE_INSET);
-        var py = clampInsideCanvas(cy + offY + Math.sin(ang) * ry * scale * radMod, SAFE_INSET, boxH - SAFE_INSET);
+        var px = clampInsideCanvas(cx + offX + Math.cos(ang) * rx * scale * radMod, inset, boxW - inset);
+        var py = clampInsideCanvas(cy + offY + Math.sin(ang) * ry * scale * radMod, inset, boxH - inset);
         pts.push({ x: px, y: py });
       }
       ctx.beginPath?.();
@@ -1003,20 +1019,21 @@
     ctx.lineCap = 'round';
     ctx.beginPath?.();
     ctx.moveTo?.(
-      clampInsideCanvas(cx - rx * 0.42, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(cy - ry * 0.22, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(cx - rx * 0.42, inset, boxW - inset),
+      clampInsideCanvas(cy - ry * 0.22, inset, boxH - inset)
     );
     ctx.quadraticCurveTo?.(
-      clampInsideCanvas(cx - rx * 0.05, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(cy - ry * 0.48, SAFE_INSET, boxH - SAFE_INSET),
-      clampInsideCanvas(cx + rx * 0.30, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(cy - ry * 0.20, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(cx - rx * 0.05, inset, boxW - inset),
+      clampInsideCanvas(cy - ry * 0.48, inset, boxH - inset),
+      clampInsideCanvas(cx + rx * 0.30, inset, boxW - inset),
+      clampInsideCanvas(cy - ry * 0.20, inset, boxH - inset)
     );
     ctx.stroke?.();
   }
 
-  function paintOxbloodRunnel(ctx, pts, boxW, boxH, intensity) {
+  function paintOxbloodRunnel(ctx, pts, boxW, boxH, intensity, safeInset) {
     if (!pts || pts.length < 3) return;
+    var inset = safeInset !== undefined ? safeInset : SAFE_INSET;
     // Ultra-fine irregular dark-oxblood runnel creeping tightly along vertical iron bevel or bezel lip
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1025,13 +1042,13 @@
     ctx.lineWidth = 1.65;
     ctx.beginPath?.();
     ctx.moveTo?.(
-      clampInsideCanvas(pts[0].x, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(pts[0].y, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(pts[0].x, inset, boxW - inset),
+      clampInsideCanvas(pts[0].y, inset, boxH - inset)
     );
     for (var i = 1; i < pts.length; i += 1) {
       ctx.lineTo?.(
-        clampInsideCanvas(pts[i].x, SAFE_INSET, boxW - SAFE_INSET),
-        clampInsideCanvas(pts[i].y, SAFE_INSET, boxH - SAFE_INSET)
+        clampInsideCanvas(pts[i].x, inset, boxW - inset),
+        clampInsideCanvas(pts[i].y, inset, boxH - inset)
       );
     }
     ctx.stroke?.();
@@ -1040,13 +1057,13 @@
     ctx.lineWidth = 0.95;
     ctx.beginPath?.();
     ctx.moveTo?.(
-      clampInsideCanvas(pts[0].x, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(pts[0].y, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(pts[0].x, inset, boxW - inset),
+      clampInsideCanvas(pts[0].y, inset, boxH - inset)
     );
     for (var j = 1; j < pts.length; j += 1) {
       ctx.lineTo?.(
-        clampInsideCanvas(pts[j].x, SAFE_INSET, boxW - SAFE_INSET),
-        clampInsideCanvas(pts[j].y, SAFE_INSET, boxH - SAFE_INSET)
+        clampInsideCanvas(pts[j].x, inset, boxW - inset),
+        clampInsideCanvas(pts[j].y, inset, boxH - inset)
       );
     }
     ctx.stroke?.();
@@ -1056,12 +1073,12 @@
     ctx.lineWidth = 0.65;
     ctx.beginPath?.();
     ctx.moveTo?.(
-      clampInsideCanvas(pts[0].x - 0.35, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(pts[0].y, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(pts[0].x - 0.35, inset, boxW - inset),
+      clampInsideCanvas(pts[0].y, inset, boxH - inset)
     );
     ctx.lineTo?.(
-      clampInsideCanvas(pts[1].x - 0.35, SAFE_INSET, boxW - SAFE_INSET),
-      clampInsideCanvas(pts[1].y, SAFE_INSET, boxH - SAFE_INSET)
+      clampInsideCanvas(pts[1].x - 0.35, inset, boxW - inset),
+      clampInsideCanvas(pts[1].y, inset, boxH - inset)
     );
     ctx.stroke?.();
   }
@@ -1103,6 +1120,49 @@
     ], boxW, boxH, pulse * 0.92);
   }
 
+  function drawMeniscusBloodDrop(ctx, x, anchorY, tipY, rootHalf, waistHalf, waistY, bulbR, bulbY) {
+    // 1. Feathered translucent meniscus edge glaze (rgba(105, 12, 22, 0.40))
+    ctx.fillStyle = 'rgba(105, 12, 22, 0.40)';
+    ctx.beginPath?.();
+    ctx.moveTo?.(x - rootHalf * 1.12, anchorY - 0.3);
+    ctx.quadraticCurveTo?.(x - waistHalf * 1.16, waistY, x - bulbR * 1.14, bulbY);
+    ctx.quadraticCurveTo?.(x, tipY + 0.7, x + bulbR * 1.14, bulbY);
+    ctx.quadraticCurveTo?.(x + waistHalf * 1.16, waistY, x + rootHalf * 1.12, anchorY - 0.3);
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // 2. Dark arterial wine body (#3c050c) forming concave meniscus neck + clinging bead
+    ctx.fillStyle = 'rgba(60, 5, 12, 0.95)';
+    ctx.beginPath?.();
+    ctx.moveTo?.(x - rootHalf, anchorY);
+    ctx.quadraticCurveTo?.(x - waistHalf, waistY, x - bulbR, bulbY);
+    ctx.quadraticCurveTo?.(x, tipY, x + bulbR, bulbY);
+    ctx.quadraticCurveTo?.(x + waistHalf, waistY, x + rootHalf, anchorY);
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // 3. Near-black Beer-Lambert oxblood core (#120204 -> #230307)
+    ctx.fillStyle = 'rgba(22, 2, 5, 0.94)';
+    ctx.beginPath?.();
+    ctx.arc?.(x, bulbY + bulbR * 0.08, bulbR * 0.72, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    // 4. Deep crimson thin meniscus refraction rim at bottom curve (#560812)
+    ctx.strokeStyle = 'rgba(86, 8, 18, 0.78)';
+    ctx.lineWidth = 0.82;
+    ctx.lineCap = 'round';
+    ctx.beginPath?.();
+    ctx.arc?.(x, bulbY + bulbR * 0.08, bulbR * 0.84, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke?.();
+
+    // 5. Tiny razor-sharp curved wet specular reflection (pale rose-bone 0.75px, NO round cartoon dot)
+    ctx.strokeStyle = 'rgba(232, 208, 212, 0.42)';
+    ctx.lineWidth = 0.78;
+    ctx.beginPath?.();
+    ctx.arc?.(x, bulbY + bulbR * 0.05, Math.max(0.9, bulbR * 0.62), Math.PI * 1.06, Math.PI * 1.48);
+    ctx.stroke?.();
+  }
+
   function drawBloodDrops(ctx, drops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
     // Layer (c): 5 compact concave-meniscus dark-oxblood clinging beads along underside of bottom wrought-iron bezel.
     // Broad concave liquid root (5-8px wide) clinging physically to the metal lip, swelling/sagging gently ONLY
@@ -1129,46 +1189,7 @@
       var waistHalf = lerp(bulbR * 0.92, bulbR * 0.52, sagT);
       var waistY = lerp(anchorY, bulbY, 0.44);
 
-      // 1. Feathered translucent meniscus edge glaze (rgba(105, 12, 22, 0.40))
-      ctx.fillStyle = 'rgba(105, 12, 22, 0.40)';
-      ctx.beginPath?.();
-      ctx.moveTo?.(x - rootHalf * 1.12, anchorY - 0.3);
-      ctx.quadraticCurveTo?.(x - waistHalf * 1.16, waistY, x - bulbR * 1.14, bulbY);
-      ctx.quadraticCurveTo?.(x, tipY + 0.7, x + bulbR * 1.14, bulbY);
-      ctx.quadraticCurveTo?.(x + waistHalf * 1.16, waistY, x + rootHalf * 1.12, anchorY - 0.3);
-      ctx.closePath?.();
-      ctx.fill?.();
-
-      // 2. Dark arterial wine body (#3c050c) forming concave meniscus neck + clinging bead
-      ctx.fillStyle = 'rgba(60, 5, 12, 0.95)';
-      ctx.beginPath?.();
-      ctx.moveTo?.(x - rootHalf, anchorY);
-      ctx.quadraticCurveTo?.(x - waistHalf, waistY, x - bulbR, bulbY);
-      ctx.quadraticCurveTo?.(x, tipY, x + bulbR, bulbY);
-      ctx.quadraticCurveTo?.(x + waistHalf, waistY, x + rootHalf, anchorY);
-      ctx.closePath?.();
-      ctx.fill?.();
-
-      // 3. Near-black Beer-Lambert oxblood core (#120204 -> #230307)
-      ctx.fillStyle = 'rgba(22, 2, 5, 0.94)';
-      ctx.beginPath?.();
-      ctx.arc?.(x, bulbY + bulbR * 0.08, bulbR * 0.72, 0, Math.PI * 2);
-      ctx.fill?.();
-
-      // 4. Deep crimson thin meniscus refraction rim at bottom curve (#560812)
-      ctx.strokeStyle = 'rgba(86, 8, 18, 0.78)';
-      ctx.lineWidth = 0.82;
-      ctx.lineCap = 'round';
-      ctx.beginPath?.();
-      ctx.arc?.(x, bulbY + bulbR * 0.08, bulbR * 0.84, Math.PI * 0.16, Math.PI * 0.84);
-      ctx.stroke?.();
-
-      // 5. Tiny razor-sharp curved wet specular reflection (pale rose-bone 0.75px, NO round cartoon dot)
-      ctx.strokeStyle = 'rgba(232, 208, 212, 0.42)';
-      ctx.lineWidth = 0.78;
-      ctx.beginPath?.();
-      ctx.arc?.(x, bulbY + bulbR * 0.05, Math.max(0.9, bulbR * 0.62), Math.PI * 1.06, Math.PI * 1.48);
-      ctx.stroke?.();
+      drawMeniscusBloodDrop(ctx, x, anchorY, tipY, rootHalf, waistHalf, waistY, bulbR, bulbY);
     }
   }
 
@@ -1181,6 +1202,444 @@
         drawTentacleSpan(ctx, g, sp.kStart, sp.kEnd, passNum, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern);
       }
     }
+  }
+
+  function drawCornerClasp(ctx, cx, cy, sx, sy, slim) {
+    // Tightly seated forged-iron & oxidized cathedral-bronze corner clasp hugging rounded corner
+    var armV = slim ? 16.0 : 20.5;
+    var armH = slim ? 19.5 : 25.0;
+    var outerOff = slim ? 2.4 : 3.0;
+    var innerOff = slim ? 1.2 : 1.5;
+    var cornerR = slim ? 8.5 : 13.5;
+
+    // 1. Soft clasp drop shadow onto rim
+    ctx.save?.();
+    ctx.fillStyle = 'rgba(3, 2, 6, 0.65)';
+    ctx.beginPath?.();
+    ctx.moveTo?.(cx - sx * (outerOff + 0.6), cy + sy * (armV + 1.0));
+    ctx.lineTo?.(cx - sx * (outerOff + 0.6), cy + sy * cornerR);
+    ctx.quadraticCurveTo?.(cx - sx * (outerOff + 0.6), cy - sy * (outerOff + 0.6), cx + sx * cornerR, cy - sy * (outerOff + 0.6));
+    ctx.lineTo?.(cx + sx * (armH + 1.0), cy - sy * (outerOff + 0.6));
+    ctx.lineTo?.(cx + sx * (armH - 1.5), cy + sy * (innerOff + 1.2));
+    ctx.lineTo?.(cx + sx * (cornerR * 0.72), cy + sy * (innerOff + 1.2));
+    ctx.quadraticCurveTo?.(cx + sx * (innerOff + 1.0), cy + sy * (innerOff + 1.0), cx + sx * (innerOff + 1.0), cy + sy * (cornerR * 0.72));
+    ctx.lineTo?.(cx + sx * (innerOff + 1.0), cy + sy * (armV - 1.5));
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // 2. Dark hammered wrought-iron bracket body (#18151A -> #2B2629)
+    var plateGrad = isFn(ctx.createLinearGradient)
+      ? ctx.createLinearGradient(cx - sx * outerOff, cy - sy * outerOff, cx + sx * armH, cy + sy * armV)
+      : null;
+    if (plateGrad) {
+      plateGrad.addColorStop(0, '#2B2629');
+      plateGrad.addColorStop(0.55, '#18151A');
+      plateGrad.addColorStop(1, '#121014');
+      ctx.fillStyle = plateGrad;
+    } else {
+      ctx.fillStyle = '#1C181E';
+    }
+    ctx.beginPath?.();
+    ctx.moveTo?.(cx - sx * outerOff, cy + sy * armV);
+    ctx.lineTo?.(cx - sx * outerOff, cy + sy * (cornerR * 0.85));
+    ctx.quadraticCurveTo?.(cx - sx * outerOff, cy - sy * outerOff, cx + sy * (cornerR * 0.85), cy - sy * outerOff);
+    ctx.lineTo?.(cx + sx * armH, cy - sy * outerOff);
+    ctx.lineTo?.(cx + sx * (armH - 2.2), cy + sy * innerOff);
+    ctx.lineTo?.(cx + sx * (cornerR * 0.68), cy + sy * innerOff);
+    ctx.quadraticCurveTo?.(cx + sx * innerOff, cy + sy * innerOff, cx + sx * innerOff, cy + sy * (cornerR * 0.68));
+    ctx.lineTo?.(cx + sx * innerOff, cy + sy * (armV - 2.2));
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // 3. Oxidized cathedral-bronze chamfer border (#745F44 -> #3E3630)
+    ctx.strokeStyle = 'rgba(116, 95, 68, 0.88)';
+    ctx.lineWidth = slim ? 0.85 : 1.05;
+    ctx.stroke?.();
+
+    // 4. Crisp moonlit silver bevel highlight on outer dorsal ridge
+    ctx.strokeStyle = 'rgba(210, 218, 230, 0.28)';
+    ctx.lineWidth = 0.72;
+    ctx.lineCap = 'round';
+    ctx.beginPath?.();
+    ctx.moveTo?.(cx - sx * (outerOff - 0.35), cy + sy * (armV - 1.5));
+    ctx.lineTo?.(cx - sx * (outerOff - 0.35), cy + sy * (cornerR * 0.85));
+    ctx.quadraticCurveTo?.(cx - sx * (outerOff - 0.35), cy - sy * (outerOff - 0.35), cx + sx * (cornerR * 0.85), cy - sy * (outerOff - 0.35));
+    ctx.lineTo?.(cx + sx * (armH - 1.5), cy - sy * (outerOff - 0.35));
+    ctx.stroke?.();
+
+    // 5. Recessed bronze corner rivet
+    var rivX = cx - sx * (outerOff * 0.18);
+    var rivY = cy - sy * (outerOff * 0.18);
+    ctx.fillStyle = '#0D0B0F';
+    ctx.beginPath?.();
+    ctx.arc?.(rivX, rivY, slim ? 1.5 : 1.85, 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.fillStyle = '#8B7355';
+    ctx.beginPath?.();
+    ctx.arc?.(rivX, rivY, slim ? 0.95 : 1.2, 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.restore?.();
+  }
+
+  function renderCornerOrnamentDataUri(doc, cfg) {
+    return safe(function () {
+      var canvas = doc.createElement('canvas');
+      var dpr = 2;
+      canvas.width = cfg.w * dpr;
+      canvas.height = cfg.h * dpr;
+      var c = isFn(canvas.getContext) ? canvas.getContext('2d') : null;
+      if (!c) return FALLBACK_TRANSPARENT_PNG;
+
+      c.save?.();
+      c.setTransform?.(1, 0, 0, 1, 0, 0);
+      c.clearRect?.(0, 0, canvas.width, canvas.height);
+      c.scale?.(dpr, dpr);
+
+      var pat = buildSkinGrainPattern(doc, c);
+      var inset = 1.2;
+
+      var geoms = [];
+      for (var i = 0; i < cfg.tentacles.length; i += 1) {
+        var td = cfg.tentacles[i];
+        geoms.push(
+          sampleSplineGeometry(
+            td.waypoints,
+            {
+              id: td.id,
+              side: td.side,
+              baseRadius: td.baseRadius,
+              tipRadius: td.tipRadius,
+              phase: td.phase,
+              hasSuckers: td.hasSuckers,
+            },
+            cfg.w,
+            cfg.h,
+            0.4,
+            false,
+            false,
+            inset
+          )
+        );
+      }
+
+      // Pass 1: Tentacle roots tucked behind the bubble border & oxidized bronze corner clasp
+      c.save?.();
+      if (isFn(c.clip)) {
+        c.beginPath?.();
+        c.rect?.(0, 0, cfg.w, cfg.h);
+        traceRoundedRect(c, cfg.boxX, cfg.boxY, cfg.boxW, cfg.boxH, cfg.radius);
+        c.clip('evenodd');
+      }
+      for (var p1 = 0; p1 < geoms.length; p1 += 1) {
+        var g1 = geoms[p1];
+        for (var s1 = 0; s1 < g1.spans.length; s1 += 1) {
+          if (g1.spans[s1].pass !== 1) continue;
+          drawTentacleSpan(c, g1, g1.spans[s1].kStart, g1.spans[s1].kEnd, 1, cfg.boxX, cfg.boxY, cfg.boxW, cfg.boxH, cfg.w, cfg.h, false, false, pat, cfg.radius);
+        }
+      }
+      c.restore?.();
+
+      // Clasp: Forged-iron & oxidized bronze corner clasp seated on bubble/card corner
+      drawCornerClasp(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, cfg.slim);
+
+      // Seepage: Beer-Lambert dark oxblood #140204-#4d0811 capillary pooling & fine iron-bevel runnel
+      for (var si = 0; si < cfg.seepages.length; si += 1) {
+        var sp = cfg.seepages[si];
+        paintOxbloodSeepagePatch(c, sp.cx, sp.cy, sp.w, sp.h, sp.lobes, sp.intensity, cfg.w, cfg.h, inset);
+      }
+      for (var ri = 0; ri < cfg.runnels.length; ri += 1) {
+        paintOxbloodRunnel(c, cfg.runnels[ri], cfg.w, cfg.h, 0.96, inset);
+      }
+
+      // Pass 2: Over-wrapping wet-flesh Eldritch tentacles with suckers, skin grain & cast shadow
+      for (var p2 = 0; p2 < geoms.length; p2 += 1) {
+        var g2 = geoms[p2];
+        for (var s2 = 0; s2 < g2.spans.length; s2 += 1) {
+          if (g2.spans[s2].pass !== 2) continue;
+          drawTentacleSpan(c, g2, g2.spans[s2].kStart, g2.spans[s2].kEnd, 2, cfg.boxX, cfg.boxY, cfg.boxW, cfg.boxH, cfg.w, cfg.h, false, false, pat, cfg.radius);
+        }
+      }
+
+      // Compact <= 8-9px dark-oxblood meniscus clinging beads along underside of bottom clasp/rim
+      for (var bi = 0; bi < cfg.beads.length; bi += 1) {
+        var b = cfg.beads[bi];
+        var tipY = b.anchorY + b.sag;
+        var bulbY = tipY - b.bulbR * 0.92;
+        var waistY = lerp(b.anchorY, bulbY, 0.44);
+        drawMeniscusBloodDrop(c, b.x, b.anchorY, tipY, b.rootHalf, b.bulbR * 0.56, waistY, b.bulbR, bulbY);
+      }
+
+      c.restore?.();
+      if (isFn(canvas.toDataURL)) {
+        var uri = canvas.toDataURL('image/png');
+        if (typeof uri === 'string' && uri.indexOf('data:image/png') === 0) {
+          return uri;
+        }
+      }
+      return FALLBACK_TRANSPARENT_PNG;
+    }) || FALLBACK_TRANSPARENT_PNG;
+  }
+
+  function buildChatOrnamentDataUris(doc) {
+    if (!doc || !isFn(doc.createElement)) return null;
+    // User Bubble Top-Left (88x44 @ 2x, protrudes 10px outside top/left corner, zero text intrusion)
+    var bubbleTl = renderCornerOrnamentDataUri(doc, {
+      w: 88,
+      h: 44,
+      boxX: 10,
+      boxY: 10,
+      boxW: 160,
+      boxH: 120,
+      radius: 14,
+      cornerX: 10,
+      cornerY: 10,
+      sx: 1,
+      sy: 1,
+      slim: false,
+      tentacles: [
+        {
+          id: 'BB_BUBBLE_TL_1',
+          side: -1,
+          baseRadius: 4.1,
+          tipRadius: 0.48,
+          phase: 0.4,
+          hasSuckers: true,
+          waypoints: [
+            { x: 12.5, y: 34.5, z: -1, amp: 0 },
+            { x: 3.4, y: 26.5, z: 0.0, amp: 0 },
+            { x: 8.8, y: 11.8, z: 1.0, amp: 0 },
+            { x: 16.5, y: 8.2, z: 1.0, amp: 0 },
+            { x: 37.5, y: 3.2, z: 0.0, amp: 0 },
+            { x: 54.5, y: 9.8, z: 1.0, amp: 0 },
+            { x: 74.0, y: 4.2, z: 0.5, amp: 0 },
+            { x: 83.8, y: 6.4, z: 0.3, amp: 0 },
+          ],
+        },
+        {
+          id: 'BB_BUBBLE_TL_2',
+          side: 1,
+          baseRadius: 2.35,
+          tipRadius: 0.42,
+          phase: 1.9,
+          hasSuckers: false,
+          waypoints: [
+            { x: 24.5, y: 12.2, z: -1, amp: 0 },
+            { x: 40.5, y: 3.8, z: 0.0, amp: 0 },
+            { x: 50.5, y: 9.5, z: 1.0, amp: 0 },
+            { x: 61.5, y: 3.4, z: 0.4, amp: 0 },
+          ],
+        },
+      ],
+      seepages: [
+        { cx: 16.5, cy: 10.6, w: 12.5, h: 4.0, lobes: [0.85, 1.16, 0.82, 1.14, 0.9, 1.08], intensity: 1.02 },
+        { cx: 10.2, cy: 18.8, w: 4.2, h: 10.2, lobes: [0.9, 1.12, 0.84, 1.15, 0.88, 1.06], intensity: 0.96 },
+        { cx: 28.5, cy: 9.8, w: 9.2, h: 3.4, lobes: [1.12, 0.84, 1.08, 0.9, 1.14, 0.86], intensity: 0.92 },
+      ],
+      runnels: [
+        [
+          { x: 9.8, y: 21.0 },
+          { x: 10.5, y: 26.5 },
+          { x: 9.6, y: 31.8 },
+          { x: 10.2, y: 36.2 },
+        ],
+      ],
+      beads: [],
+    });
+
+    // User Bubble Bottom-Right (88x44 @ 2x, protrudes 10px outside bottom/right corner + curled whip tip + compact meniscus beads)
+    var bubbleBr = renderCornerOrnamentDataUri(doc, {
+      w: 88,
+      h: 44,
+      boxX: -82,
+      boxY: -86,
+      boxW: 160,
+      boxH: 120,
+      radius: 14,
+      cornerX: 78,
+      cornerY: 34,
+      sx: -1,
+      sy: -1,
+      slim: false,
+      tentacles: [
+        {
+          id: 'BB_BUBBLE_BR_1',
+          side: 1,
+          baseRadius: 4.1,
+          tipRadius: 0.48,
+          phase: 1.1,
+          hasSuckers: true,
+          waypoints: [
+            { x: 75.5, y: 9.5, z: -1, amp: 0 },
+            { x: 84.4, y: 17.5, z: 0.0, amp: 0 },
+            { x: 79.0, y: 32.0, z: 1.0, amp: 0 },
+            { x: 70.5, y: 35.6, z: 1.0, amp: 0 },
+            { x: 48.0, y: 40.4, z: 0.0, amp: 0 },
+            { x: 30.5, y: 34.0, z: 1.0, amp: 0 },
+            { x: 13.0, y: 39.2, z: 0.5, amp: 0 },
+            { x: 5.5, y: 36.2, z: 0.3, amp: 0 },
+          ],
+        },
+        {
+          id: 'BB_BUBBLE_BR_2',
+          side: -1,
+          baseRadius: 2.3,
+          tipRadius: 0.42,
+          phase: 2.6,
+          hasSuckers: false,
+          waypoints: [
+            { x: 63.0, y: 31.8, z: -1, amp: 0 },
+            { x: 45.0, y: 39.6, z: 0.0, amp: 0 },
+            { x: 35.5, y: 34.2, z: 1.0, amp: 0 },
+            { x: 24.5, y: 40.0, z: 0.4, amp: 0 },
+          ],
+        },
+      ],
+      seepages: [
+        { cx: 71.5, cy: 33.4, w: 12.5, h: 4.0, lobes: [1.08, 0.84, 1.14, 0.9, 1.06, 0.85], intensity: 1.02 },
+        { cx: 77.6, cy: 25.0, w: 4.2, h: 10.0, lobes: [0.88, 1.12, 0.84, 1.14, 0.9, 1.06], intensity: 0.96 },
+        { cx: 58.0, cy: 34.0, w: 9.0, h: 3.4, lobes: [0.85, 1.15, 0.92, 1.1, 0.84, 1.06], intensity: 0.92 },
+      ],
+      runnels: [
+        [
+          { x: 78.2, y: 14.0 },
+          { x: 77.4, y: 19.2 },
+          { x: 78.3, y: 24.0 },
+        ],
+      ],
+      beads: [
+        { x: 64.5, anchorY: 34.6, sag: 6.4, rootHalf: 2.7, bulbR: 1.85 },
+        { x: 38.5, anchorY: 34.4, sag: 7.4, rootHalf: 2.9, bulbR: 2.0 },
+      ],
+    });
+
+    // Changed-Files Card Top-Left (72x40 @ 2x, slimmer tendril + oxidized bronze clasp)
+    var cardTl = renderCornerOrnamentDataUri(doc, {
+      w: 72,
+      h: 40,
+      boxX: 8,
+      boxY: 8,
+      boxW: 140,
+      boxH: 100,
+      radius: 8,
+      cornerX: 8,
+      cornerY: 8,
+      sx: 1,
+      sy: 1,
+      slim: true,
+      tentacles: [
+        {
+          id: 'BB_CARD_TL_1',
+          side: -1,
+          baseRadius: 3.1,
+          tipRadius: 0.44,
+          phase: 0.8,
+          hasSuckers: true,
+          waypoints: [
+            { x: 9.8, y: 29.5, z: -1, amp: 0 },
+            { x: 2.4, y: 21.5, z: 0.0, amp: 0 },
+            { x: 7.2, y: 9.2, z: 1.0, amp: 0 },
+            { x: 14.2, y: 6.8, z: 1.0, amp: 0 },
+            { x: 32.5, y: 2.6, z: 0.0, amp: 0 },
+            { x: 48.0, y: 7.8, z: 1.0, amp: 0 },
+            { x: 66.5, y: 3.6, z: 0.4, amp: 0 },
+          ],
+        },
+      ],
+      seepages: [
+        { cx: 13.8, cy: 8.6, w: 10.2, h: 3.4, lobes: [0.86, 1.14, 0.82, 1.12, 0.9, 1.06], intensity: 0.96 },
+        { cx: 8.2, cy: 15.8, w: 3.6, h: 8.6, lobes: [0.9, 1.12, 0.84, 1.14, 0.88, 1.04], intensity: 0.90 },
+      ],
+      runnels: [
+        [
+          { x: 7.9, y: 17.5 },
+          { x: 8.5, y: 22.0 },
+          { x: 7.8, y: 26.2 },
+        ],
+      ],
+      beads: [],
+    });
+
+    // Changed-Files Card Bottom-Right (72x40 @ 2x, slimmer coiling tendril + compact meniscus bead)
+    var cardBr = renderCornerOrnamentDataUri(doc, {
+      w: 72,
+      h: 40,
+      boxX: -76,
+      boxY: -68,
+      boxW: 140,
+      boxH: 100,
+      radius: 8,
+      cornerX: 64,
+      cornerY: 32,
+      sx: -1,
+      sy: -1,
+      slim: true,
+      tentacles: [
+        {
+          id: 'BB_CARD_BR_1',
+          side: 1,
+          baseRadius: 3.1,
+          tipRadius: 0.44,
+          phase: 1.6,
+          hasSuckers: true,
+          waypoints: [
+            { x: 62.2, y: 10.5, z: -1, amp: 0 },
+            { x: 69.2, y: 18.5, z: 0.0, amp: 0 },
+            { x: 64.5, y: 30.6, z: 1.0, amp: 0 },
+            { x: 56.5, y: 32.8, z: 1.0, amp: 0 },
+            { x: 37.5, y: 37.0, z: 0.0, amp: 0 },
+            { x: 22.0, y: 31.8, z: 1.0, amp: 0 },
+            { x: 6.0, y: 35.6, z: 0.4, amp: 0 },
+          ],
+        },
+      ],
+      seepages: [
+        { cx: 58.2, cy: 31.4, w: 10.2, h: 3.4, lobes: [1.08, 0.85, 1.14, 0.9, 1.06, 0.84], intensity: 0.96 },
+        { cx: 63.8, cy: 23.6, w: 3.6, h: 8.6, lobes: [0.88, 1.12, 0.84, 1.14, 0.9, 1.06], intensity: 0.90 },
+      ],
+      runnels: [
+        [
+          { x: 64.1, y: 13.5 },
+          { x: 63.4, y: 18.0 },
+          { x: 64.2, y: 22.2 },
+        ],
+      ],
+      beads: [
+        { x: 50.5, anchorY: 32.4, sag: 5.8, rootHalf: 2.5, bulbR: 1.75 },
+      ],
+    });
+
+    return {
+      bubbleTl: bubbleTl,
+      bubbleBr: bubbleBr,
+      cardTl: cardTl,
+      cardBr: cardBr,
+    };
+  }
+
+  function applyChatOrnamentVars(doc, sprites, runGuardedMut) {
+    if (!doc || !doc.documentElement || !doc.documentElement.style || !sprites) return false;
+    var apply = function () {
+      var st = doc.documentElement.style;
+      st.setProperty('--orca-bb-bubble-orn-tl', 'url("' + sprites.bubbleTl + '")');
+      st.setProperty('--orca-bb-bubble-orn-br', 'url("' + sprites.bubbleBr + '")');
+      st.setProperty('--orca-bb-card-orn-tl', 'url("' + sprites.cardTl + '")');
+      st.setProperty('--orca-bb-card-orn-br', 'url("' + sprites.cardBr + '")');
+    };
+    if (isFn(runGuardedMut)) runGuardedMut(apply);
+    else apply();
+    return true;
+  }
+
+  function clearChatOrnamentVars(doc, runGuardedMut) {
+    if (!doc || !doc.documentElement || !doc.documentElement.style) return;
+    var clear = function () {
+      var st = doc.documentElement.style;
+      for (var i = 0; i < CHAT_ORNAMENT_PROPS.length; i += 1) {
+        st.removeProperty?.(CHAT_ORNAMENT_PROPS[i]);
+      }
+    };
+    if (isFn(runGuardedMut)) runGuardedMut(clear);
+    else clear();
   }
 
   function createComposerAltarController(options) {
@@ -1202,6 +1661,7 @@
           tentacleCount: 0,
           coilingMode: COILING_MODE,
           bloodDropCount: 0,
+          chatOrnamentsReady: false,
           composerFound: false,
           rect: null,
           canvasSize: { width: 0, height: 0 },
@@ -1238,6 +1698,11 @@
     var animTime = 0;
     var curRect = { left: 0, top: 0, width: 0, height: 0 };
     var curVisible = false;
+    var chatOrnamentsReady = false;
+    var chatOrnamentSprites = buildChatOrnamentDataUris(doc);
+    if (chatOrnamentSprites) {
+      chatOrnamentsReady = applyChatOrnamentVars(doc, chatOrnamentSprites, runGuardedMut);
+    }
     var cinders = createCinders();
     var tentacles = createTentacles();
     var bloodDrops = createBloodDrops();
@@ -1909,6 +2374,7 @@
         tentacleCount: curVisible ? tentacles.length : 0,
         coilingMode: COILING_MODE,
         bloodDropCount: curVisible ? bloodDrops.length : 0,
+        chatOrnamentsReady: chatOrnamentsReady,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
@@ -1945,6 +2411,9 @@
         var stale = doc.getElementById?.(ALTAR_ID);
         if (stale) safe(function () { stale.remove?.(); });
       });
+      clearChatOrnamentVars(doc, runGuardedMut);
+      chatOrnamentsReady = false;
+      chatOrnamentSprites = null;
       rootEl = null;
       canvasEl = null;
       ctx = null;
@@ -1970,6 +2439,9 @@
     PAD_BOTTOM: PAD_BOTTOM,
     SAFE_MARGIN: SAFE_MARGIN,
     COILING_MODE: COILING_MODE,
+    CHAT_ORNAMENT_PROPS: CHAT_ORNAMENT_PROPS,
+    buildChatOrnamentDataUris: buildChatOrnamentDataUris,
+    clearChatOrnamentVars: clearChatOrnamentVars,
     createComposerAltarController: createComposerAltarController,
   });
 });
