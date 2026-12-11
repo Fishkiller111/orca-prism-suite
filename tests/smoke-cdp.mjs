@@ -3337,15 +3337,22 @@ async function main() {
       const comp = document.querySelector('.native-chat-composer-card');
       const compRect = comp?.getBoundingClientRect();
       const altar = document.getElementById('orca-prism-composer-altar');
+      const altarRect = altar?.getBoundingClientRect();
       const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
       let altarNonZero = 0;
       let altarBorderNonZero = 0;
+      let altarCornerCoilingPixels = 0;
+      let altarCenterInteriorPixels = 0;
       if (altarCanvas) {
         const ctx = altarCanvas.getContext('2d');
         const w = altarCanvas.width;
         const h = altarCanvas.height;
         const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
         const margin = Math.floor(17 * dpr);
+        const fx = compRect && altarRect ? Math.round((compRect.left - altarRect.left) * dpr) : Math.round(72 * dpr);
+        const fy = compRect && altarRect ? Math.round((compRect.top - altarRect.top) * dpr) : Math.round(38 * dpr);
+        const fw = compRect ? Math.round(compRect.width * dpr) : 0;
+        const fh = compRect ? Math.round(compRect.height * dpr) : 0;
         const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
         for (let y = 0; y < h; y += 1) {
           for (let x = 0; x < w; x += 1) {
@@ -3354,6 +3361,23 @@ async function main() {
               altarNonZero += 1;
               if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
                 altarBorderNonZero += 1;
+              }
+              if (
+                fw > 0 && fh > 0 &&
+                (
+                  (x >= fx - 2 * dpr && x <= fx + 18 * dpr && y >= fy + fh - 14 * dpr && y <= fy + fh + 4 * dpr) ||
+                  (x >= fx - 2 * dpr && x <= fx + 22 * dpr && y >= fy - 4 * dpr && y <= fy + 12 * dpr) ||
+                  (x >= fx + fw - 18 * dpr && x <= fx + fw + 2 * dpr && y >= fy + fh - 14 * dpr && y <= fy + fh + 4 * dpr)
+                )
+              ) {
+                altarCornerCoilingPixels += 1;
+              }
+              if (
+                fw > 0 && fh > 36 * dpr &&
+                x >= fx + fw * 0.25 && x <= fx + fw * 0.75 &&
+                y >= fy + 16 * dpr && y <= fy + fh - 16 * dpr
+              ) {
+                altarCenterInteriorPixels += 1;
               }
             }
           }
@@ -3405,6 +3429,8 @@ async function main() {
         altarRune: Boolean(altar?.querySelector('.orca-bb-altar-rune-glyph')),
         altarNonZeroPixels: altarNonZero,
         altarBorderNonZeroPixels: altarBorderNonZero,
+        altarCornerCoilingPixels,
+        altarCenterInteriorPixels,
         altarDebug: window.__orcaPrism?.state?.composerAltar || null,
         compRect: compRect ? { left: Math.round(compRect.left), top: Math.round(compRect.top), width: Math.round(compRect.width), height: Math.round(compRect.height) } : null,
       };
@@ -3441,8 +3467,12 @@ async function main() {
     assert.equal(bloodborneReport.altarRune, true);
     assert.ok(bloodborneReport.altarNonZeroPixels > 120, 'Yharnam altar perimeter canvas must paint volumetric Eldritch tentacles');
     assert.equal(bloodborneReport.altarBorderNonZeroPixels, 0, 'Yharnam altar canvas must have ZERO painted pixels in outer 17px border (zero fog/tentacle clipping)');
+    assert.ok(bloodborneReport.altarCornerCoilingPixels > 40, 'Yharnam altar canvas must paint over-rim coiling tentacles & blood along composer corners');
+    assert.equal(bloodborneReport.altarCenterInteriorPixels, 0, 'Yharnam altar canvas must keep center typing interior completely clear');
     assert.ok((bloodborneReport.altarDebug?.tentacleCount || 0) >= 4, 'Yharnam altar must render >= 4 Eldritch Great One tentacles');
     assert.equal(bloodborneReport.altarDebug?.tentacleCount, 6);
+    assert.equal(bloodborneReport.altarDebug?.coilingMode, 'wrapped');
+    assert.ok((bloodborneReport.altarDebug?.bloodDropCount || 0) >= 4, 'Yharnam altar must expose >= 4 arterial blood drops');
     assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
 
     // Exercise Altar focus & streaming state transitions

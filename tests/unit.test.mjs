@@ -6653,13 +6653,18 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(ctl.getState().mounted, true);
   assert.equal(ctl.getState().tentacleCount, 6, 'altarCtl.getState() must expose 6 Eldritch Great One tentacles');
   assert.equal(ctl.getDebugState().tentacleCount, 6);
+  assert.equal(ctl.getState().coilingMode, 'wrapped', 'altarCtl.getState() must report coilingMode === "wrapped"');
+  assert.equal(ctl.getDebugState().coilingMode, 'wrapped');
+  assert.ok(ctl.getState().bloodDropCount >= 4, 'altarCtl.getState() must expose >= 4 arterial blood drops');
+  assert.equal(ctl.getState().bloodDropCount, 5);
   assert.equal(ctl.getDebugState().rect.width, 680);
   assert.ok(altarEl.querySelector('.orca-bb-altar-svg'), 'must render gothic filigree SVG');
   assert.ok(altarEl.querySelector('.orca-bb-altar-canvas'), 'must render atmospheric perimeter canvas');
   assert.equal(altarEl.querySelectorAll('.orca-bb-altar-corner').length, 4, 'must render 4 gothic corner brackets');
   assert.ok(altarEl.querySelector('.orca-bb-altar-rune-glyph'), 'must render top-center Caryll Rune medallion crest');
 
-  // Verify zero white-fog ellipse / fillRect clipping and strict >= 18px canvas interior margin
+  // Verify zero white-fog ellipse / fillRect clipping, strict >= 18px canvas interior margin,
+  // foreground coiling points over composer corners, and clear center typing interior
   const altarCanvas = altarEl.querySelector('.orca-bb-altar-canvas');
   const boxW = altarCanvas.width;
   const boxH = altarCanvas.height;
@@ -6667,18 +6672,37 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   let ellipseCalls = 0;
   let fillRectCalls = 0;
   const outOfMargin = [];
+  const cornerCoilingPts = [];
+  const centerInteriorPts = [];
+  const fx0 = altarMod.PAD_X;
+  const fy0 = altarMod.PAD_TOP;
+  const fw0 = 680;
+  const fh0 = 112;
   mockCtx.ellipse = () => { ellipseCalls += 1; };
   mockCtx.fillRect = () => { fillRectCalls += 1; };
   const origMoveTo = mockCtx.moveTo;
   const origLineTo = mockCtx.lineTo;
+  const origQuadTo = mockCtx.quadraticCurveTo;
   const origArc = mockCtx.arc;
   const checkPt = (x, y) => {
     if (x < 17 || x > boxW - 17 || y < 17 || y > boxH - 17) outOfMargin.push([x, y]);
+    if (x >= fx0 - 4 && x <= fx0 + 24 && ((y >= fy0 - 6 && y <= fy0 + 14) || (y >= fy0 + fh0 - 16 && y <= fy0 + fh0 + 6))) {
+      cornerCoilingPts.push([x, y]);
+    }
+    if (x >= fx0 + fw0 * 0.25 && x <= fx0 + fw0 * 0.75 && y >= fy0 + 16 && y <= fy0 + fh0 - 16) {
+      centerInteriorPts.push([x, y]);
+    }
   };
   mockCtx.moveTo = (x, y) => { checkPt(x, y); return origMoveTo.call(mockCtx, x, y); };
   mockCtx.lineTo = (x, y) => { checkPt(x, y); return origLineTo.call(mockCtx, x, y); };
+  mockCtx.quadraticCurveTo = (cpx, cpy, x, y) => {
+    checkPt(cpx, cpy);
+    checkPt(x, y);
+    return origQuadTo.call(mockCtx, cpx, cpy, x, y);
+  };
   mockCtx.arc = (x, y, r, ...rest) => {
     if (x - r < 17 || x + r > boxW - 17 || y - r < 17 || y + r > boxH - 17) outOfMargin.push([x, y, r]);
+    checkPt(x, y);
     return origArc.call(mockCtx, x, y, r, ...rest);
   };
   ctl.setState({ streaming: true });
@@ -6686,6 +6710,8 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(ellipseCalls, 0, 'altar canvas must never paint stretched horizontal fog ellipses');
   assert.equal(fillRectCalls, 0, 'altar canvas must never paint rectangular fog fillRects');
   assert.deepEqual(outOfMargin, [], 'all altar canvas strokes/arcs must stay strictly inside 18px interior safety margin');
+  assert.ok(cornerCoilingPts.length >= 10, 'over-rim coiling tendrils & blood must hug composer corner borders');
+  assert.deepEqual(centerInteriorPts, [], 'center typing interior must remain completely clear and unobstructed');
   ctl.setState({ streaming: false });
 
   // Focus state transition
@@ -6705,6 +6731,7 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
 
   ctl.dispose();
   assert.equal(ctl.getState().tentacleCount, 0, 'dispose must clear tentacleCount telemetry to 0');
+  assert.equal(ctl.getState().bloodDropCount, 0, 'dispose must clear bloodDropCount telemetry to 0');
   assert.equal(doc.getElementById('orca-prism-composer-altar'), null);
   assert.equal(doc.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
 
@@ -6788,6 +6815,8 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), 'blood-rune-slash');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'), 'bloodborne must mount #orca-prism-composer-altar');
   assert.equal(api.state.composerAltar?.tentacleCount, 6, 'bloodborne runtime must report 6 Eldritch tentacles on composer altar');
+  assert.equal(api.state.composerAltar?.coilingMode, 'wrapped', 'bloodborne runtime must report coilingMode === "wrapped"');
+  assert.ok((api.state.composerAltar?.bloodDropCount || 0) >= 4, 'bloodborne runtime must report >= 4 arterial blood drops');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
 
   // Switch back to obsidian -> altar tears down cleanly & composer prism rim returns

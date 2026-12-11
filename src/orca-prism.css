@@ -3855,6 +3855,14 @@ html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-svg {
   overflow: visible !important;
 }
 
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-svg {
+  z-index: 1 !important;
+}
+
+html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-canvas {
+  z-index: 2 !important;
+}
+
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-iron-rail {
   stroke-width: 3.4;
 }

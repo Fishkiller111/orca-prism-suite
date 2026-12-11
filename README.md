@@ -48,7 +48,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Yharnam Hunter × Dream Messenger (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** with 6 volumetric wet-flesh **Eldritch Great One Tentacles** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer &amp; blood-oath FX |
+| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Yharnam Hunter × Dream Messenger (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** bound by 6 coiling wet-flesh **Eldritch Great One Tentacles** &amp; dripping arterial blood + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer &amp; blood-oath FX |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
 | `ember` | **Ember Caldera** | Standard | `#FF541C` `#DC2626` `#FF8533` `#FFA84C` | `L2` Fire Dragon × Erupting Volcano (`pixel-custom`) | `forge-ember` — blazing volcanic lava spotlight, dragon-fire sweep &amp; crimson-orange pulse |
@@ -62,7 +62,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" colspan="2">
       <img src="docs/assets/themes/bloodborne.png" alt="Bloodborne Yharnam Paleblood Flagship Theme" width="84%" />
       <br />
-      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Deep midnight obsidian &amp; congealed arterial crimson chiaroscuro, hammered wrought-iron &amp; oxidized cathedral-bronze <strong>Yharnam Gothic Altar</strong> with 6 volumetric wet-flesh <strong>Eldritch Great One Tentacles</strong>, and dual painted Yharnam Hunter × Dream Messenger miniatures (<code>L3</code>)
+      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Deep midnight obsidian &amp; congealed arterial crimson chiaroscuro, hammered wrought-iron &amp; oxidized cathedral-bronze <strong>Yharnam Gothic Altar</strong> bound by 6 coiling wet-flesh <strong>Eldritch Great One Tentacles</strong> with slowly dripping arterial blood, and dual painted Yharnam Hunter × Dream Messenger miniatures (<code>L3</code>)
     </td>
   </tr>
   <tr>
@@ -121,7 +121,7 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
       <br />
       <strong>Flagship APEX Architecture: Yharnam Gothic Altar, Eldritch Great One Tentacles &amp; Augur of Ebrietas Click Strike</strong>
       <br />
-      <sub>Bespoke hammered wrought-iron &amp; oxidized cathedral-bronze frame anchored via <code>ResizeObserver</code> with 6 procedural volumetric wet-flesh Eldritch Great One tentacles, recessed Caryll Hunter's Mark crest (focus &amp; streaming dried-blood forge ember states), forged-steel Saw-Cleaver + dark Eldritch tendril click strike, <code>paleblood-hunt</code> hover/active optics, and dual L3 painted miniatures.</sub>
+      <sub>Bespoke hammered wrought-iron &amp; oxidized cathedral-bronze frame anchored via <code>ResizeObserver</code> with 6 procedural two-pass 3D coiling wet-flesh Eldritch Great One tentacles wrapping over &amp; under the bezel, glossy arterial blood seepage &amp; slow gravity drips, recessed Caryll Hunter's Mark crest (focus &amp; streaming dried-blood forge ember states), forged-steel Saw-Cleaver + dark Eldritch tendril click strike, <code>paleblood-hunt</code> hover/active optics, and dual L3 painted miniatures.</sub>
     </td>
   </tr>
   <tr>
