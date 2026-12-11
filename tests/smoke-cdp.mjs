@@ -3414,6 +3414,8 @@ async function main() {
     assert.equal(bloodborneReport.altarCorners, 4);
     assert.equal(bloodborneReport.altarRune, true);
     assert.ok(bloodborneReport.altarNonZeroPixels > 120, 'Yharnam altar perimeter canvas must paint atmospheric fog & Blood-Echo embers');
+    assert.ok((bloodborneReport.altarDebug?.tentacleCount || 0) >= 4, 'Yharnam altar must render >= 4 Eldritch Great One tentacles');
+    assert.equal(bloodborneReport.altarDebug?.tentacleCount, 6);
     assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
 
     // Exercise Altar focus & streaming state transitions
@@ -3495,6 +3497,7 @@ async function main() {
         hasSlash: Boolean(strike?.querySelector('.orca-bb-slash')),
         hasRune: Boolean(strike?.querySelector('.orca-bb-rune')),
         hasBloom: Boolean(strike?.querySelector('.orca-bb-bloom')),
+        tentacleCount: strike ? strike.querySelectorAll('.orca-bb-tentacle').length : 0,
         dropCount: strike ? strike.querySelectorAll('.orca-bb-drop').length : 0,
       };
     })()`);
@@ -3505,6 +3508,7 @@ async function main() {
     assert.equal(bbStrikeReport.hasSlash, true);
     assert.equal(bbStrikeReport.hasRune, true);
     assert.equal(bbStrikeReport.hasBloom, true);
+    assert.equal(bbStrikeReport.tentacleCount, 3, 'Bloodborne click strike must spawn 3 Augur of Ebrietas tentacles');
     assert.equal(bbStrikeReport.dropCount, 7);
 
     const bloodborneAfterShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
@@ -4053,9 +4057,11 @@ async function main() {
     await sleep(120);
     const afterSwitchAwayFromBb = await monitorSession.evaluate(`(() => ({
       altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+      composerAltar: window.__orcaPrism?.state?.composerAltar ?? null,
       composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
     }))()`);
     assert.equal(afterSwitchAwayFromBb.altarEl, false, 'switching away from bloodborne must tear down #orca-prism-composer-altar');
+    assert.equal(afterSwitchAwayFromBb.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
     assert.equal(afterSwitchAwayFromBb.composerPrismAttr, '1', 'switching back to obsidian must restore composer prism rim');
 
     // Verify all 8 themes produce genuinely distinct computed shadows, backgrounds, and animations
@@ -4126,6 +4132,7 @@ async function main() {
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
       bbStrikeCount: document.querySelectorAll('.orca-bb-strike').length,
+      bbTentacleCount: document.querySelectorAll('.orca-bb-tentacle').length,
       composerAltarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
       composerAltarAttrCount: document.querySelectorAll('[data-orca-prism-composer-altar]').length,
       pulseBarEl: Boolean(document.getElementById('orca-prism-pulse-bar')),
@@ -4176,6 +4183,7 @@ async function main() {
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
     assert.equal(afterRemove.bbStrikeCount, 0, '.orca-bb-strike must be removed on destroy');
+    assert.equal(afterRemove.bbTentacleCount, 0, '.orca-bb-tentacle must be removed on destroy');
     assert.equal(afterRemove.composerAltarEl, false, '#orca-prism-composer-altar must be removed on destroy');
     assert.equal(afterRemove.composerAltarAttrCount, 0, '[data-orca-prism-composer-altar] must be removed on destroy');
     assert.equal(afterRemove.pulseBarEl, false);

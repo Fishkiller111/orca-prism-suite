@@ -6544,6 +6544,10 @@ test('bloodborne flagship theme mounts dual non-overlapping L2 Yharnam mascots (
     ctl.setState({ streaming: true });
     assert.equal(ctl.getDebugState().actors[0].state, 'working');
     assert.equal(ctl.getDebugState().actors[1].state, 'working');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#6b509c'), 'yharnam-hunter working state must paint Augur eldritch violet tentacle burst');
+    assert.ok(canvases[0]._mockCtx.drawnColors.includes('#b8a6ea'), 'yharnam-hunter working state must paint Paleblood lavender-silver tentacle flare');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#6b509c'), 'dream-messenger working state must paint cosmic violet tendrils behind lantern');
+    assert.ok(canvases[1]._mockCtx.drawnColors.includes('#b8a6ea'), 'dream-messenger working state must paint Paleblood lavender-silver tendrils');
     ctl.setState({ streaming: false });
     ctl.poke('dream-messenger');
     assert.equal(ctl.getDebugState().actors[1].pokeCount, 1);
@@ -6633,6 +6637,9 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(altarEl.getAttribute('data-orca-prism-owned'), '1');
   assert.equal(altarEl.getAttribute('data-altar-state'), 'rest');
   assert.equal(ctl.getDebugState().mounted, true);
+  assert.equal(ctl.getState().mounted, true);
+  assert.equal(ctl.getState().tentacleCount, 6, 'altarCtl.getState() must expose 6 Eldritch Great One tentacles');
+  assert.equal(ctl.getDebugState().tentacleCount, 6);
   assert.equal(ctl.getDebugState().rect.width, 680);
   assert.ok(altarEl.querySelector('.orca-bb-altar-svg'), 'must render gothic filigree SVG');
   assert.ok(altarEl.querySelector('.orca-bb-altar-canvas'), 'must render atmospheric perimeter canvas');
@@ -6655,6 +6662,7 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(ctl.getDebugState().rect.height, 124);
 
   ctl.dispose();
+  assert.equal(ctl.getState().tentacleCount, 0, 'dispose must clear tentacleCount telemetry to 0');
   assert.equal(doc.getElementById('orca-prism-composer-altar'), null);
   assert.equal(doc.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
 
@@ -6737,11 +6745,13 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), 'yharnam-altar');
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), 'blood-rune-slash');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'), 'bloodborne must mount #orca-prism-composer-altar');
+  assert.equal(api.state.composerAltar?.tentacleCount, 6, 'bloodborne runtime must report 6 Eldritch tentacles on composer altar');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
 
   // Switch back to obsidian -> altar tears down cleanly & composer prism rim returns
   api.applyTheme('obsidian');
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'switching away from bloodborne must tear down composer altar');
+  assert.equal(api.state.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'switching back to obsidian must restore composer prism rim');
 
   // Switch back to bloodborne, trigger click VFX, then run buildRemoveScript -> zero residue!
@@ -6753,6 +6763,7 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.ok(strike.querySelector('.orca-bb-slash'), 'must spawn Saw-Cleaver slash arc');
   assert.ok(strike.querySelector('.orca-bb-rune'), 'must spawn Caryll Hunter Mark rune etch');
   assert.ok(strike.querySelector('.orca-bb-bloom'), 'must spawn crimson mist bloom');
+  assert.equal(strike.querySelectorAll('.orca-bb-tentacle').length, 3, 'must spawn 3 Augur of Ebrietas Eldritch tentacle tendrils');
   assert.equal(strike.querySelectorAll('.orca-bb-drop').length, 7, 'must spawn radial blood droplets & insight sparks');
   assert.equal(doc2.querySelectorAll('#orca-prism-click-ripples .orca-click-ripple').length, 0, 'must replace generic neon click circle');
 
@@ -6760,6 +6771,7 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null);
   assert.equal(doc2.querySelectorAll('[data-orca-prism-composer-altar]').length, 0);
   assert.equal(doc2.querySelectorAll('.orca-bb-strike').length, 0);
+  assert.equal(doc2.querySelectorAll('.orca-bb-tentacle').length, 0);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), null);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), null);
 });

@@ -1154,7 +1154,7 @@
       } else {
         safe(() => composerAltarCtl.sync?.({ streaming: running, reducedMotion: rm }));
       }
-      runtimeState.composerAltar = safe(() => composerAltarCtl?.getDebugState?.()) || null;
+      runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
     }
 
     function tagPrismBoxes() {
@@ -1456,6 +1456,69 @@
         rune.appendChild(runeSvg);
 
         wrap.appendChild(bloom);
+
+        // 3 sinuous Augur of Ebrietas Eldritch Tentacle Tendrils whipping outward from the rune seal
+        const tentacleAngles = seq % 2 === 0 ? [-124, 16, 128] : [-52, 68, -166];
+        const tentaclePaths = [
+          {
+            body: 'M 2 22 C 20 13, 36 28, 56 17 C 70 9, 82 14, 92 6 C 81 17, 68 15, 55 22 C 37 32, 20 19, 2 26 Z',
+            rim: 'M 2 22 C 20 13, 36 28, 56 17 C 70 9, 82 14, 92 6',
+            vein: 'M 6 24 C 22 17, 36 29, 54 20 C 67 13, 77 15, 86 10',
+            nodes: [
+              [22, 21, 1.5],
+              [40, 24, 1.3],
+              [58, 19, 1.1],
+              [74, 14, 0.9],
+            ],
+          },
+          {
+            body: 'M 2 20 C 22 29, 40 12, 58 23 C 72 31, 84 22, 92 29 C 81 26, 70 34, 56 26 C 38 17, 22 33, 2 24 Z',
+            rim: 'M 2 20 C 22 29, 40 12, 58 23 C 72 31, 84 22, 92 29',
+            vein: 'M 6 22 C 23 29, 40 15, 57 24 C 69 30, 79 25, 86 28',
+            nodes: [
+              [20, 25, 1.45],
+              [38, 19, 1.25],
+              [56, 24, 1.05],
+              [72, 27, 0.85],
+            ],
+          },
+          {
+            body: 'M 2 21 C 18 14, 34 11, 52 20 C 67 27, 80 12, 91 10 C 81 17, 67 30, 50 24 C 34 16, 18 19, 2 25 Z',
+            rim: 'M 2 21 C 18 14, 34 11, 52 20 C 67 27, 80 12, 91 10',
+            vein: 'M 6 23 C 20 17, 34 14, 51 22 C 66 28, 77 17, 86 13',
+            nodes: [
+              [21, 17, 1.45],
+              [39, 17, 1.25],
+              [57, 23, 1.05],
+              [75, 17, 0.85],
+            ],
+          },
+        ];
+        for (let t = 0; t < tentacleAngles.length; t += 1) {
+          const spec = tentaclePaths[t];
+          const tendril = doc.createElement('span');
+          tendril.className = 'orca-bb-tentacle';
+          tendril.style.setProperty('--bb-tentacle-angle', `${tentacleAngles[t]}deg`);
+          tendril.style.setProperty('--bb-tentacle-delay', `${t * 28}ms`);
+          const tSvg = createSvgChild('svg', { viewBox: '0 0 96 42', 'aria-hidden': 'true' });
+          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-body', d: spec.body }));
+          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-rim', d: spec.rim, fill: 'none' }));
+          tSvg.appendChild(createSvgChild('path', { class: 'orca-bb-tentacle-vein', d: spec.vein, fill: 'none' }));
+          for (let n = 0; n < spec.nodes.length; n += 1) {
+            const nd = spec.nodes[n];
+            tSvg.appendChild(
+              createSvgChild('circle', {
+                class: 'orca-bb-tentacle-node',
+                cx: nd[0],
+                cy: nd[1],
+                r: nd[2],
+              })
+            );
+          }
+          tendril.appendChild(tSvg);
+          wrap.appendChild(tendril);
+        }
+
         wrap.appendChild(slash);
         wrap.appendChild(rune);
 
@@ -1557,7 +1620,7 @@
       runtimeState.interactionFx = resolveInteractionFx();
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
-      runtimeState.composerAltar = safe(() => composerAltarCtl?.getDebugState?.()) || null;
+      runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;

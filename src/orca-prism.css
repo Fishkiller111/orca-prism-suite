@@ -356,23 +356,32 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.44), inset 0 0 18px -10px rgba(0, 240, 255, 0.32), 0 8px 24px -10px rgba(0, 0, 0, 0.84) !important;
 }
 
-/* Flagship Bloodborne: Paleblood Moon eclipse + cathedral mist + arterial blood vignette */
+/* Flagship Bloodborne: Paleblood Moon eclipse + cathedral mist + eldritch abyssal violet-silver + arterial blood vignette */
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root]::before {
   background:
     radial-gradient(62% 38% at 50% 98%,
       rgba(200, 211, 230, 0.24) 0%,
-      rgba(158, 143, 204, 0.14) 32%,
+      rgba(158, 143, 204, 0.20) 30%,
       rgba(184, 29, 43, 0.18) 58%,
       transparent 82%),
+    radial-gradient(88% 46% at 22% 94%,
+      rgba(48, 30, 82, 0.26) 0%,
+      rgba(158, 143, 204, 0.12) 38%,
+      transparent 72%),
+    radial-gradient(88% 46% at 78% 94%,
+      rgba(48, 30, 82, 0.26) 0%,
+      rgba(182, 166, 232, 0.11) 38%,
+      transparent 72%),
     radial-gradient(112% 62% at 50% 100%,
       rgba(184, 29, 43, 0.26) 0%,
       rgba(127, 18, 29, 0.16) 36%,
-      rgba(19, 17, 25, 0.08) 62%,
+      rgba(28, 19, 46, 0.14) 62%,
       transparent 84%),
     linear-gradient(to top,
       rgba(127, 18, 29, 0.20) 0%,
-      rgba(196, 164, 112, 0.08) 18%,
-      rgba(200, 211, 230, 0.06) 38%,
+      rgba(158, 143, 204, 0.10) 16%,
+      rgba(196, 164, 112, 0.07) 26%,
+      rgba(200, 211, 230, 0.06) 42%,
       transparent 68%);
 }
 
@@ -3613,6 +3622,40 @@ html[data-orca-prism="on"] .orca-click-ripple__echo {
   }
 }
 
+@keyframes orca-bb-tentacle-whip {
+  0% {
+    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.18) scaleY(0.65);
+    opacity: 0;
+    filter: drop-shadow(0 0 8px rgba(184, 166, 234, 0.9));
+  }
+  20% {
+    transform: translate(0, -50%) rotate(var(--bb-tentacle-angle, 0deg)) scaleX(0.95) scaleY(1.04);
+    opacity: 0.96;
+  }
+  52% {
+    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 4deg)) scaleX(1.08) scaleY(0.98);
+    opacity: 0.86;
+    filter: drop-shadow(0 0 10px rgba(214, 40, 57, 0.72));
+  }
+  100% {
+    transform: translate(0, -50%) rotate(calc(var(--bb-tentacle-angle, 0deg) + 9deg)) scaleX(1.18) scaleY(0.55);
+    opacity: 0;
+    filter: blur(1.5px);
+  }
+}
+
+@keyframes orca-bb-tentacle-draw {
+  0% {
+    stroke-dashoffset: 136;
+  }
+  42% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -28;
+  }
+}
+
 html[data-orca-prism="on"] .orca-bb-strike {
   position: fixed;
   width: 0;
@@ -3729,6 +3772,53 @@ html[data-orca-prism="on"] .orca-bb-drop.is-brass {
   height: 7px;
   background: #C4A470;
   box-shadow: 0 0 6px rgba(196, 164, 112, 0.85);
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 42px;
+  pointer-events: none;
+  transform-origin: 2px 50%;
+  animation: orca-bb-tentacle-whip 650ms cubic-bezier(0.16, 1, 0.3, 1) var(--bb-tentacle-delay, 0ms) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(184, 166, 234, 0.72)) drop-shadow(0 0 4px rgba(214, 40, 57, 0.56));
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle-body {
+  fill: rgba(24, 16, 42, 0.90);
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle-rim {
+  stroke: #B8A6EA;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 136;
+  stroke-dashoffset: 136;
+  animation: orca-bb-tentacle-draw 650ms cubic-bezier(0.16, 1, 0.3, 1) var(--bb-tentacle-delay, 0ms) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle-vein {
+  stroke: #D62839;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: orca-bb-tentacle-draw 650ms cubic-bezier(0.16, 1, 0.3, 1) var(--bb-tentacle-delay, 0ms) forwards;
+}
+
+html[data-orca-prism="on"] .orca-bb-tentacle-node {
+  fill: #D62839;
+  stroke: #B8A6EA;
+  stroke-width: 0.55;
 }
 
 /* Flagship Yharnam Gothic Altar Composer Surround (#orca-prism-composer-altar) */
@@ -4551,6 +4641,9 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
   .orca-bb-slash,
   .orca-bb-rune,
   .orca-bb-drop,
+  .orca-bb-tentacle,
+  .orca-bb-tentacle-rim,
+  .orca-bb-tentacle-vein,
   #orca-prism-composer-altar .orca-bb-altar-rune-glyph,
   [data-orca-prism-usage-bar="1"] > [data-orca-prism-usage-fill="1"]::after,
   #orca-prism-usage-hud,
@@ -4577,6 +4670,9 @@ html[data-orca-prism="on"][data-ag-cs-motion="off"] :is(
     .orca-bb-slash,
     .orca-bb-rune,
     .orca-bb-drop,
+    .orca-bb-tentacle,
+    .orca-bb-tentacle-rim,
+    .orca-bb-tentacle-vein,
     #orca-prism-composer-altar .orca-bb-altar-rune-glyph,
     [data-orca-prism-usage-bar="1"] > [data-orca-prism-usage-fill="1"]::after,
     #orca-prism-usage-hud,
@@ -4722,18 +4818,18 @@ html[data-orca-prism="on"][data-orca-prism-fx="cyber-glitch"] {
 }
 
 html[data-orca-prism="on"][data-orca-prism-fx="paleblood-hunt"] {
-  --op-fx-spot-radius: 138px;
+  --op-fx-spot-radius: 140px;
   --op-fx-spot-0: rgba(200, 211, 230, 0.24);
-  --op-fx-spot-1: rgba(196, 164, 112, 0.24);
+  --op-fx-spot-1: rgba(158, 143, 204, 0.24);
   --op-fx-spot-2: rgba(184, 29, 43, 0.20);
-  --op-fx-hover-wash: linear-gradient(145deg, rgba(196, 164, 112, 0.09) 0%, rgba(184, 29, 43, 0.08) 48%, rgba(10, 9, 15, 0.22) 100%);
+  --op-fx-hover-wash: linear-gradient(145deg, rgba(196, 164, 112, 0.09) 0%, rgba(158, 143, 204, 0.10) 42%, rgba(184, 29, 43, 0.09) 68%, rgba(10, 9, 15, 0.22) 100%);
   --op-fx-hover-border: rgba(196, 164, 112, 0.62);
-  --op-fx-hover-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.44), inset 0 0 0 2px rgba(184, 29, 43, 0.24), inset 0 1px 0 rgba(200, 211, 230, 0.34), 0 6px 18px -5px rgba(184, 29, 43, 0.48);
+  --op-fx-hover-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.44), inset 0 0 0 2px rgba(158, 143, 204, 0.24), inset 0 1px 0 rgba(200, 211, 230, 0.36), 0 6px 18px -5px rgba(184, 29, 43, 0.48), 0 0 14px -4px rgba(158, 143, 204, 0.26);
   --op-fx-hover-lift: none;
-  --op-fx-beam-bg: linear-gradient(128deg, transparent 28%, rgba(184, 29, 43, 0.34) 44%, rgba(239, 233, 222, 0.56) 50%, rgba(196, 164, 112, 0.34) 55%, transparent 70%);
+  --op-fx-beam-bg: linear-gradient(128deg, transparent 26%, rgba(158, 143, 204, 0.24) 38%, rgba(184, 29, 43, 0.34) 46%, rgba(239, 233, 222, 0.56) 51%, rgba(196, 164, 112, 0.34) 56%, transparent 72%);
   --op-fx-beam-size: 250% 100%;
   --op-fx-beam-anim: orca-fx-blood-slash-sweep 520ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
-  --op-fx-active-bg: radial-gradient(120% 90% at 50% 0%, rgba(200, 211, 230, 0.14) 0%, rgba(184, 29, 43, 0.24) 52%, rgba(19, 17, 25, 0.78) 100%), linear-gradient(180deg, rgba(37, 33, 48, 0.64), rgba(12, 11, 16, 0.82));
+  --op-fx-active-bg: radial-gradient(120% 90% at 50% 0%, rgba(158, 143, 204, 0.16) 0%, rgba(184, 29, 43, 0.24) 52%, rgba(19, 17, 25, 0.78) 100%), linear-gradient(180deg, rgba(37, 33, 48, 0.64), rgba(12, 11, 16, 0.82));
   --op-fx-active-border: rgba(196, 164, 112, 0.72);
   --op-fx-active-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.56), inset 0 0 0 2px rgba(184, 29, 43, 0.36), inset 0 1.5px 0 rgba(200, 211, 230, 0.52), 0 0 18px -3px rgba(184, 29, 43, 0.56), 0 4px 16px -6px rgba(196, 164, 112, 0.34);
   --op-fx-active-anim: orca-fx-paleblood-oath 3.0s ease-in-out infinite;

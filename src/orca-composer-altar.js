@@ -21,9 +21,11 @@
 
   var ALTAR_ID = 'orca-prism-composer-altar';
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  var PAD_X = 28;
-  var PAD_TOP = 24;
-  var PAD_BOTTOM = 22;
+  var PAD_X = 58;
+  var PAD_TOP = 32;
+  var PAD_BOTTOM = 28;
+  var TENTACLE_COUNT = 6;
+  var TENTACLE_SEGMENTS = 18;
 
   var COMPOSER_SELECTORS = [
     '.native-chat-composer-card',
@@ -183,6 +185,202 @@
     return wisps;
   }
 
+  function createTentacles() {
+    return [
+      { id: 'L1', side: -1, anchorYFrac: 0.14, baseAngle: -Math.PI * 0.83, curlDir: 1, length: 46, baseRadius: 6.2, phase: 0.2 },
+      { id: 'L2', side: -1, anchorYFrac: 0.50, baseAngle: Math.PI * 0.96, curlDir: -1, length: 42, baseRadius: 5.4, phase: 2.15 },
+      { id: 'L3', side: -1, anchorYFrac: 0.86, baseAngle: Math.PI * 0.77, curlDir: -1, length: 45, baseRadius: 6.0, phase: 4.1 },
+      { id: 'R1', side: 1, anchorYFrac: 0.14, baseAngle: -Math.PI * 0.17, curlDir: -1, length: 46, baseRadius: 6.2, phase: 1.25 },
+      { id: 'R2', side: 1, anchorYFrac: 0.50, baseAngle: 0.04, curlDir: 1, length: 42, baseRadius: 5.4, phase: 3.35 },
+      { id: 'R3', side: 1, anchorYFrac: 0.86, baseAngle: Math.PI * 0.23, curlDir: 1, length: 45, baseRadius: 6.0, phase: 5.2 },
+    ];
+  }
+
+  function drawEldritchTentacles(ctx, tentacles, fx, fy, fw, fh, tSec, isFocus, isStream) {
+    var segs = TENTACLE_SEGMENTS;
+    var reachScale = isStream ? 1.12 : isFocus ? 0.88 : 0.98;
+    var waveSpeed = isStream ? 3.55 : isFocus ? 1.95 : 1.25;
+    var waveAmp = isStream ? 0.44 : isFocus ? 0.24 : 0.20;
+    var curlBase = isStream ? 1.08 : isFocus ? 1.54 : 0.96;
+    var rimAlpha = isStream ? 0.94 : isFocus ? 0.84 : 0.72;
+    var veinAlpha = isStream ? 0.90 : isFocus ? 0.78 : 0.56;
+
+    for (var idx = 0; idx < tentacles.length; idx += 1) {
+      var t = tentacles[idx];
+      var rootX = t.side < 0 ? fx + 2.5 : fx + fw - 2.5;
+      var rootY = fy + clamp(fh * t.anchorYFrac, 10, Math.max(10, fh - 10));
+      var totalLen = t.length * reachScale;
+      var segLen = totalLen / segs;
+
+      var sx = [rootX];
+      var sy = [rootY];
+      var cx = rootX;
+      var cy = rootY;
+
+      for (var s = 1; s <= segs; s += 1) {
+        var u = s / segs;
+        var wave = Math.sin(tSec * waveSpeed - u * 4.2 + t.phase) * waveAmp * (0.25 + 0.75 * u);
+        var secondaryWave = Math.cos(tSec * (waveSpeed * 1.65) - u * 6.5 + t.phase * 1.4) * (isStream ? 0.16 : 0.06) * u;
+        var curl = t.curlDir * curlBase * Math.pow(u, 1.55);
+        var focusRimHug = isFocus ? t.curlDir * 0.34 * Math.pow(u, 1.35) : 0;
+        var ang = t.baseAngle + curl + focusRimHug + wave + secondaryWave;
+        cx += Math.cos(ang) * segLen;
+        cy += Math.sin(ang) * segLen;
+        // Guarantee tentacles remain strictly outside the composer textarea/controls
+        if (t.side < 0 && cx > fx + 1) cx = fx + 1;
+        if (t.side > 0 && cx < fx + fw - 1) cx = fx + fw - 1;
+        sx.push(cx);
+        sy.push(cy);
+      }
+
+      var lx = [];
+      var ly = [];
+      var rx = [];
+      var ry = [];
+      var nxArr = [];
+      var nyArr = [];
+
+      for (var k = 0; k <= segs; k += 1) {
+        var uK = k / segs;
+        var p0 = k === 0 ? 0 : k - 1;
+        var p1 = k === segs ? segs : k + 1;
+        var tx = sx[p1] - sx[p0];
+        var ty = sy[p1] - sy[p0];
+        var d = Math.hypot(tx, ty) || 1;
+        var nx = -ty / d;
+        var ny = tx / d;
+        nxArr.push(nx);
+        nyArr.push(ny);
+        var w = t.baseRadius * (Math.pow(1 - uK, 1.3) * 0.86 + 0.14 * (1 - uK)) + 0.65 * (1 - uK * 0.45);
+        lx.push(sx[k] + nx * w);
+        ly.push(sy[k] + ny * w);
+        rx.push(sx[k] - nx * w);
+        ry.push(sy[k] - ny * w);
+      }
+
+      // Abyssal indigo-obsidian tapered body fill
+      if (isFn(ctx.createLinearGradient)) {
+        var bg = ctx.createLinearGradient(sx[0], sy[0], sx[segs], sy[segs]);
+        bg.addColorStop(0, 'rgba(17, 13, 29, 0.92)');
+        bg.addColorStop(0.58, 'rgba(38, 26, 62, 0.84)');
+        bg.addColorStop(1, isStream ? 'rgba(84, 54, 134, 0.78)' : 'rgba(56, 38, 92, 0.74)');
+        ctx.fillStyle = bg;
+      } else {
+        ctx.fillStyle = 'rgba(17, 13, 29, 0.92)';
+      }
+
+      ctx.beginPath?.();
+      ctx.moveTo?.(lx[0], ly[0]);
+      for (var a = 1; a <= segs; a += 1) {
+        ctx.lineTo?.(lx[a], ly[a]);
+      }
+      ctx.lineTo?.(sx[segs], sy[segs]);
+      for (var b = segs; b >= 0; b -= 1) {
+        ctx.lineTo?.(rx[b], ry[b]);
+      }
+      ctx.closePath?.();
+      ctx.fill?.();
+
+      // Determine moonlit upper edge vs shadowed inner edge
+      var moonIsLeft = nyArr[2] < 0;
+      var rimX = moonIsLeft ? lx : rx;
+      var rimY = moonIsLeft ? ly : ry;
+      var innerX = moonIsLeft ? rx : lx;
+      var innerY = moonIsLeft ? ry : ly;
+
+      // Shadowed underside contour
+      ctx.strokeStyle = 'rgba(8, 6, 14, 0.76)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath?.();
+      ctx.moveTo?.(innerX[0], innerY[0]);
+      for (var c = 1; c <= segs; c += 1) {
+        ctx.lineTo?.(innerX[c], innerY[c]);
+      }
+      ctx.stroke?.();
+
+      // Paleblood Insight silver-lavender edge rim
+      ctx.strokeStyle = 'rgba(182, 166, 232, ' + rimAlpha.toFixed(3) + ')';
+      ctx.lineWidth = isStream ? 1.55 : isFocus ? 1.35 : 1.15;
+      ctx.beginPath?.();
+      ctx.moveTo?.(rimX[0], rimY[0]);
+      for (var rIdx = 1; rIdx <= segs; rIdx += 1) {
+        ctx.lineTo?.(rimX[rIdx], rimY[rIdx]);
+      }
+      ctx.stroke?.();
+
+      // Paleblood moon-silver outer tip sheen
+      ctx.strokeStyle = 'rgba(208, 220, 242, ' + (rimAlpha * 0.82).toFixed(3) + ')';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath?.();
+      var sheenStart = Math.floor(segs * 0.35);
+      ctx.moveTo?.(rimX[sheenStart], rimY[sheenStart]);
+      for (var sh = sheenStart + 1; sh <= segs; sh += 1) {
+        ctx.lineTo?.(rimX[sh], rimY[sh]);
+      }
+      ctx.stroke?.();
+
+      // Bioluminescent arterial-crimson / eldritch-violet inner Insight vein
+      ctx.strokeStyle = isStream
+        ? 'rgba(214, 40, 57, ' + veinAlpha.toFixed(3) + ')'
+        : isFocus
+          ? 'rgba(214, 40, 57, ' + veinAlpha.toFixed(3) + ')'
+          : 'rgba(158, 143, 204, ' + veinAlpha.toFixed(3) + ')';
+      ctx.lineWidth = isStream ? 1.2 : 0.95;
+      ctx.beginPath?.();
+      ctx.moveTo?.((sx[1] + innerX[1]) * 0.5, (sy[1] + innerY[1]) * 0.5);
+      for (var v = 2; v <= segs - 2; v += 1) {
+        ctx.lineTo?.((sx[v] + innerX[v]) * 0.5, (sy[v] + innerY[v]) * 0.5);
+      }
+      ctx.stroke?.();
+
+      // Row of bioluminescent suckers/nodes along the inner curve
+      for (var nIdx = 3; nIdx <= segs - 3; nIdx += 2) {
+        var uN = nIdx / segs;
+        var nodeX = sx[nIdx] * 0.58 + innerX[nIdx] * 0.42;
+        var nodeY = sy[nIdx] * 0.58 + innerY[nIdx] * 0.42;
+        var nodeR = clamp((1 - uN) * 2.15, 0.65, 1.85);
+        var isCrimsonNode = (nIdx + idx) % 4 === 1;
+        ctx.fillStyle = isCrimsonNode
+          ? 'rgba(214, 40, 57, ' + (isStream ? 0.88 : isFocus ? 0.78 : 0.56) + ')'
+          : 'rgba(158, 143, 204, ' + (isStream ? 0.84 : isFocus ? 0.74 : 0.54) + ')';
+        ctx.beginPath?.();
+        ctx.arc?.(nodeX, nodeY, nodeR, 0, Math.PI * 2);
+        ctx.fill?.();
+
+        if (isFocus || isStream) {
+          ctx.fillStyle = 'rgba(220, 228, 242, ' + (isStream ? 0.78 : 0.52) + ')';
+          ctx.beginPath?.();
+          ctx.arc?.(nodeX, nodeY, nodeR * 0.42, 0, Math.PI * 2);
+          ctx.fill?.();
+        }
+      }
+
+      // Drifting Insight star-motes & Augur of Ebrietas arcane sparks off tips
+      var tipX = sx[segs];
+      var tipY = sy[segs];
+      var moteCount = isStream ? 5 : isFocus ? 3 : 2;
+      for (var m = 0; m < moteCount; m += 1) {
+        var mCycle = (tSec * (isStream ? 1.55 : 0.62) + idx * 0.27 + m * 0.34) % 1;
+        var mDist = 3 + mCycle * (isStream ? 20 : 12);
+        var mAng = t.baseAngle + (m - (moteCount - 1) * 0.5) * 0.46 + Math.sin(tSec * 2.4 + m + t.phase) * 0.25;
+        var mx = tipX + Math.cos(mAng) * mDist;
+        var my = tipY + Math.sin(mAng) * mDist - mCycle * 5;
+        var mAlpha = Math.sin(mCycle * Math.PI) * (isStream ? 0.92 : isFocus ? 0.74 : 0.56);
+        var isCrimsonSpark = isStream && m % 2 === 1;
+        var sparkCol = isCrimsonSpark ? '214, 40, 57' : m % 2 === 0 ? '208, 220, 242' : '182, 166, 232';
+        var sparkR = (isStream ? 1.7 : 1.2) * (1 - mCycle * 0.45);
+        ctx.fillStyle = 'rgba(' + sparkCol + ', ' + clamp(mAlpha * 0.4, 0, 0.5).toFixed(3) + ')';
+        ctx.beginPath?.();
+        ctx.arc?.(mx, my, sparkR * 2.3, 0, Math.PI * 2);
+        ctx.fill?.();
+        ctx.fillStyle = 'rgba(' + sparkCol + ', ' + clamp(mAlpha, 0, 0.96).toFixed(3) + ')';
+        ctx.beginPath?.();
+        ctx.arc?.(mx, my, sparkR, 0, Math.PI * 2);
+        ctx.fill?.();
+      }
+    }
+  }
+
   function createComposerAltarController(options) {
     var opts = options || {};
     var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
@@ -193,12 +391,14 @@
     var onStateChange = isFn(opts.onStateChange) ? opts.onStateChange : null;
 
     if (!doc || !isFn(doc.createElement)) {
+      var emptyState = function () {
+        return { mounted: false, visible: false, state: 'rest', streaming: false, tentacleCount: 0, composerFound: false, rect: null, canvasSize: { width: 0, height: 0 } };
+      };
       return {
         sync: function () {},
         setState: function () {},
-        getDebugState: function () {
-          return { mounted: false, state: 'rest', composerFound: false, rect: null, canvasSize: { width: 0, height: 0 } };
-        },
+        getState: emptyState,
+        getDebugState: emptyState,
         dispose: function () {},
       };
     }
@@ -225,6 +425,7 @@
     var curVisible = false;
     var particles = createParticles();
     var fogWisps = createFogWisps();
+    var tentacles = createTentacles();
 
     var rAF =
       (win && isFn(win.requestAnimationFrame) && win.requestAnimationFrame.bind(win)) ||
@@ -467,6 +668,9 @@
             ctx.fill?.();
           }
         }
+
+        // 2b. Writhing Eldritch Great One Tentacles curling out from behind the gothic brackets
+        drawEldritchTentacles(ctx, tentacles, fx, fy, fw, fh, tSec, isFocus, isStream);
 
         // 3. Orbiting & rising Blood-Echo embers + Pale Insight sparks around perimeter
         var activeCount = isStream ? particles.length : isFocus ? 22 : 14;
@@ -742,6 +946,7 @@
         visible: curVisible,
         state: altarState,
         streaming: streaming,
+        tentacleCount: curVisible ? tentacles.length : 0,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
@@ -789,6 +994,7 @@
     return {
       sync: sync,
       setState: setState,
+      getState: getDebugState,
       getDebugState: getDebugState,
       dispose: dispose,
     };

@@ -1196,6 +1196,8 @@ async function main() {
       };
     })()`);
     assert.ok(bbTargets.tabHover && bbTargets.strikeTarget);
+    // Let the initial backdrop-excitation strike dissipate before capturing the crisp hero click strike
+    await sleep(720);
     await session.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       x: Math.round(bbTargets.strikeTarget.x),
@@ -1228,8 +1230,17 @@ async function main() {
       buttons: 0,
     }, 3000);
     await sleep(95);
-    const bbStrikeActive = await session.evaluate(`Boolean(document.querySelector('#orca-prism-click-ripples .orca-bb-strike .orca-bb-rune') && document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state') === 'focus')`);
-    assert.equal(bbStrikeActive, true, 'Bloodborne click strike + focused Yharnam altar must be active for screenshot');
+    const bbStrikeActive = await session.evaluate(`(() => {
+      const strikes = document.querySelectorAll('#orca-prism-click-ripples .orca-bb-strike');
+      const latest = strikes[strikes.length - 1];
+      return Boolean(
+        latest?.querySelector('.orca-bb-rune') &&
+        latest?.querySelectorAll('.orca-bb-tentacle').length === 3 &&
+        document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state') === 'focus' &&
+        (window.__orcaPrism?.state?.composerAltar?.tentacleCount || 0) >= 4
+      );
+    })()`);
+    assert.equal(bbStrikeActive, true, 'Bloodborne click strike + Augur tentacles + focused Yharnam altar must be active for screenshot');
     await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'bloodborne-fx.png'), bbTargets.clip);
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
