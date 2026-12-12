@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.jpg" alt="Orca Prism Banner" width="100%" />
+  <img src="docs/assets/banner.gif" alt="Orca Prism Suite — 8-Theme Prismatic Transformation Banner" width="100%" />
 </p>
 
 <p align="center">

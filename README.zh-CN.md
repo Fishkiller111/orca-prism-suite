@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.jpg" alt="Orca Prism Banner" width="100%" />
+  <img src="docs/assets/banner.gif" alt="Orca Prism Suite — 8 套主题棱镜光束切换动态横幅" width="100%" />
 </p>
 
 <p align="center">
