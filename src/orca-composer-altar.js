@@ -32,6 +32,7 @@
   var TENTACLE_COUNT = 6;
   var TENTACLE_SPINE_SAMPLES = 80;
   var BLOOD_DROP_COUNT = 5;
+  var TENTACLE_BLOOD_DROP_COUNT = 4;
   var MAX_BOTTOM_BLOOD_SAG = 11.2;
   var COILING_MODE = 'wrapped';
 
@@ -201,14 +202,44 @@
 
   function createBloodDrops() {
     // 5 compact concave-meniscus dark-oxblood clinging beads along the underside of the bottom wrought-iron bezel.
-    // All sag strictly 4px..11px below bottom bezel (<= 12px) so footer labels remain completely unobstructed.
+    // All sag & micro-detach droplets stay strictly 4px..11.2px below bottom bezel so footer labels remain completely unobstructed.
     return [
-      { id: 'D1', xFrac: 0.085, xOff: 0, cycleSec: 6.8, phase: 0.18, minSag: 4.2, maxSag: 8.4, rootHalfW: 3.1, maxRadius: 2.15 },
-      { id: 'D2', xFrac: 0.285, xOff: 0, cycleSec: 7.4, phase: 0.48, minSag: 4.8, maxSag: 9.8, rootHalfW: 3.6, maxRadius: 2.45 },
-      { id: 'D3', xFrac: 0.495, xOff: 0, cycleSec: 8.2, phase: 0.32, minSag: 4.0, maxSag: 7.8, rootHalfW: 2.9, maxRadius: 2.05 },
-      { id: 'D4', xFrac: 0.685, xOff: 0, cycleSec: 7.0, phase: 0.72, minSag: 5.0, maxSag: 10.4, rootHalfW: 3.7, maxRadius: 2.55 },
-      { id: 'D5', xFrac: 0.915, xOff: 0, cycleSec: 6.4, phase: 0.56, minSag: 4.2, maxSag: 8.2, rootHalfW: 3.1, maxRadius: 2.15 },
+      { id: 'D1', xFrac: 0.085, xOff: 0, cycleSec: 5.4, phase: 0.14, minSag: 4.1, maxSag: 10.6, rootHalfW: 3.1, maxRadius: 2.25 },
+      { id: 'D2', xFrac: 0.285, xOff: 0, cycleSec: 6.1, phase: 0.46, minSag: 4.6, maxSag: 11.0, rootHalfW: 3.6, maxRadius: 2.55 },
+      { id: 'D3', xFrac: 0.495, xOff: 0, cycleSec: 6.6, phase: 0.29, minSag: 4.0, maxSag: 10.4, rootHalfW: 2.9, maxRadius: 2.15 },
+      { id: 'D4', xFrac: 0.685, xOff: 0, cycleSec: 5.8, phase: 0.72, minSag: 4.8, maxSag: 11.1, rootHalfW: 3.7, maxRadius: 2.65 },
+      { id: 'D5', xFrac: 0.915, xOff: 0, cycleSec: 5.2, phase: 0.56, minSag: 4.2, maxSag: 10.6, rootHalfW: 3.1, maxRadius: 2.25 },
     ];
+  }
+
+  function createTentacleBloodDrops() {
+    // 4 viscous oxblood beads pooling on outer flank tentacle hanging bends & dripping smoothly outside composer bounds
+    return [
+      { id: 'TD1', tentacleId: 'L1', uAnchor: 0.46, cycleSec: 4.6, phase: 0.12, fallDist: 14.5, maxRadius: 2.35 },
+      { id: 'TD2', tentacleId: 'L2', uAnchor: 0.64, cycleSec: 5.1, phase: 0.58, fallDist: 16.0, maxRadius: 2.10 },
+      { id: 'TD3', tentacleId: 'R1', uAnchor: 0.52, cycleSec: 4.8, phase: 0.36, fallDist: 15.0, maxRadius: 2.35 },
+      { id: 'TD4', tentacleId: 'R2', uAnchor: 0.30, cycleSec: 5.4, phase: 0.81, fallDist: 16.5, maxRadius: 2.05 },
+    ];
+  }
+
+  function createTentacleRivulets(tentacles) {
+    var list = [];
+    for (var i = 0; i < tentacles.length; i += 1) {
+      var t = tentacles[i];
+      var isMain = t.baseRadius >= 4.5;
+      var count = isMain ? 3 : 2;
+      for (var j = 0; j < count; j += 1) {
+        list.push({
+          tentacleId: t.id,
+          phase: ((i * 0.31 + j * 0.37) % 1),
+          speed: 0.068 + ((i + j * 2) % 4) * 0.014,
+          length: isMain ? 0.19 : 0.16,
+          sideBias: j % 2 === 0 ? 0.36 : -0.28,
+          widthScale: isMain ? 1.0 : 0.82,
+        });
+      }
+    }
+    return list;
   }
 
   function createTentacles() {
@@ -380,12 +411,12 @@
       return {
         waypoints: [
           { x: fx + 16, y: fy + fh * 0.17, z: -1, amp: 0.06 },
-          { x: fx - 8.6, y: fy + fh * 0.31, z: 0.0, amp: 0.30 },
+          { x: fx - 10.2, y: fy + fh * 0.31, z: 0.0, amp: 0.34 },
           { x: fx + 0.4 + tight * 0.2, y: fy + fh * 0.49, z: 1.0, amp: 0.12 },
-          { x: fx - 8.4, y: fy + fh * 0.67, z: 0.0, amp: 0.30 },
-          { x: fx - 10.2, y: fy + fh * 0.84, z: -0.5, amp: 0.52 },
-          { x: fx - 4.2, y: fy + fh + 6.6, z: -0.4, amp: 0.66 },
-          { x: fx + 11.0, y: fy + fh + 9.2, z: -0.3, amp: 0.84 },
+          { x: fx - 10.6, y: fy + fh * 0.67, z: 0.0, amp: 0.36 },
+          { x: fx - 13.2, y: fy + fh * 0.84, z: -0.5, amp: 0.58 },
+          { x: fx - 5.2, y: fy + fh + 6.6, z: -0.4, amp: 0.72 },
+          { x: fx + 12.0, y: fy + fh + 9.2, z: -0.3, amp: 0.88 },
         ],
       };
     }
@@ -425,12 +456,12 @@
       return {
         waypoints: [
           { x: fx + fw - 16, y: fy + fh * 0.83, z: -1, amp: 0.06 },
-          { x: fx + fw + 8.6, y: fy + fh * 0.69, z: 0.0, amp: 0.30 },
+          { x: fx + fw + 10.2, y: fy + fh * 0.69, z: 0.0, amp: 0.34 },
           { x: fx + fw - 0.4 - tight * 0.2, y: fy + fh * 0.51, z: 1.0, amp: 0.12 },
-          { x: fx + fw + 8.4, y: fy + fh * 0.33, z: 0.0, amp: 0.30 },
-          { x: fx + fw + 10.0, y: fy + fh * 0.15, z: -0.5, amp: 0.52 },
-          { x: fx + fw + 3.4, y: fy - 6.6, z: -0.4, amp: 0.66 },
-          { x: fx + fw - 13.5, y: fy - 9.2, z: -0.3, amp: 0.84 },
+          { x: fx + fw + 10.6, y: fy + fh * 0.33, z: 0.0, amp: 0.36 },
+          { x: fx + fw + 13.0, y: fy + fh * 0.15, z: -0.5, amp: 0.58 },
+          { x: fx + fw + 4.4, y: fy - 6.6, z: -0.4, amp: 0.72 },
+          { x: fx + fw - 14.5, y: fy - 9.2, z: -0.3, amp: 0.88 },
         ],
       };
     }
@@ -476,8 +507,9 @@
     return spans;
   }
 
-  function sampleSplineGeometry(wps, spec, boxW, boxH, tSec, isFocus, isStream, safeInset) {
+  function sampleSplineGeometry(wps, spec, boxW, boxH, tSec, isFocus, isStream, safeInset, pointerReact, motionScale) {
     var inset = safeInset !== undefined ? safeInset : SAFE_INSET;
+    var mScale = motionScale !== undefined ? motionScale : 1;
     var wpCount = wps.length;
     var segs = TENTACLE_SPINE_SAMPLES;
 
@@ -553,9 +585,11 @@
       rawAmp.push(lerp(denseAmp[dCursor], denseAmp[dCursor + 1], aFrac));
     }
 
-    var waveSpeed = isStream ? 2.15 : isFocus ? 1.15 : 0.72;
-    var waveAmp = isStream ? 2.15 : isFocus ? 1.05 : 0.85;
-    var pulseSpeed = isStream ? 2.9 : isFocus ? 1.7 : 1.05;
+    var waveSpeed = isStream ? 2.85 : isFocus ? 1.95 : 1.45;
+    var waveAmp = isStream ? 5.10 : isFocus ? 3.85 : 2.85;
+    var pulseSpeed = isStream ? 3.20 : isFocus ? 2.10 : 1.35;
+    var pulseAmp = isStream ? 0.12 : isFocus ? 0.09 : 0.075;
+    var isBottomGrip = Boolean(spec.role && spec.role.indexOf('bottom-grip') === 0);
 
     var sx = [];
     var sy = [];
@@ -566,13 +600,42 @@
       var tx = rawX[q1] - rawX[q0];
       var ty = rawY[q1] - rawY[q0];
       var d = Math.hypot(tx, ty) || 1;
-      var nx = -ty / d;
-      var ny = tx / d;
+      var utx0 = tx / d;
+      var uty0 = ty / d;
+      var nx = -uty0;
+      var ny = utx0;
 
-      var primarySway = Math.sin(tSec * waveSpeed - uM * 5.6 + spec.phase) * waveAmp * rawAmp[m];
-      var microWrithe = Math.cos(tSec * (waveSpeed * 1.55) - uM * 8.4 + spec.phase * 1.3) * (isStream ? 0.75 : 0.25) * rawAmp[m];
-      var px = clampInsideCanvas(rawX[m] + nx * (primarySway + microWrithe), minSafeX, maxSafeX);
-      var py = clampInsideCanvas(rawY[m] + ny * (primarySway + microWrithe), minSafeY, maxSafeY);
+      // Multi-harmonic traveling sinuous spine wave + breathing curl + tip-whip oscillation
+      var ampM = rawAmp[m];
+      var primarySway = Math.sin(tSec * waveSpeed - uM * 6.2 + spec.phase) * waveAmp * ampM;
+      var secondaryWave = Math.sin(tSec * (waveSpeed * 1.72) - uM * 10.5 + spec.phase * 1.45) * (waveAmp * 0.42) * ampM;
+      var breathingCurl = Math.sin(tSec * (waveSpeed * 0.58) + spec.phase * 0.7) * (waveAmp * 0.28) * Math.pow(uM, 0.75) * ampM;
+
+      var tipU = clamp((uM - 0.60) / 0.40, 0, 1);
+      var tipFactor = tipU * tipU * (3 - 2 * tipU);
+      var tipCurlN = Math.sin(tSec * (waveSpeed * 1.38) - tipU * 3.4 + spec.phase * 1.9) * (isStream ? 3.8 : isFocus ? 2.6 : 1.9) * tipFactor * (ampM > 0 ? 1 : 0);
+      var tipCurlT = Math.cos(tSec * (waveSpeed * 1.15) - tipU * 2.6 + spec.phase) * (isStream ? 1.8 : isFocus ? 1.2 : 0.85) * tipFactor * (ampM > 0 ? 1 : 0);
+
+      // Passive pointer proximity coil/twitch response
+      var reactDisp = 0;
+      if (pointerReact && pointerReact.strength > 0.004 && ampM > 0) {
+        var du = (uM - pointerReact.uNearest) / 0.30;
+        var bell = Math.exp(-du * du);
+        var twitch = 0.76 + 0.24 * Math.sin(tSec * 6.4 + spec.phase);
+        reactDisp = pointerReact.strength * pointerReact.dirSign * (isStream ? 4.4 : 3.3) * bell * twitch * ampM;
+      }
+
+      var dispN = (primarySway + secondaryWave + breathingCurl + tipCurlN + reactDisp) * mScale;
+      var dispT = tipCurlT * mScale;
+
+      var dxTotal = nx * dispN + utx0 * dispT;
+      var dyTotal = ny * dispN + uty0 * dispT;
+      if (isBottomGrip && uM < 0.55 && dyTotal < -1.4) {
+        dyTotal = -1.4;
+      }
+
+      var px = clampInsideCanvas(rawX[m] + dxTotal, minSafeX, maxSafeX);
+      var py = clampInsideCanvas(rawY[m] + dyTotal, minSafeY, maxSafeY);
       sx.push(px);
       sy.push(py);
     }
@@ -631,11 +694,14 @@
       }
       curvatures.push(kappa);
 
-      // Smooth organic muscular taper: thick root -> subtle peristaltic muscle wave -> razor-fine curled whip tip (~0.55px)
-      var peristaltic = 1 + (isStream ? 0.085 : 0.045) * Math.sin(tSec * pulseSpeed - uS * 7.2 + spec.phase);
+      // Smooth organic muscular taper + traveling peristaltic swell (±7.5% to ±12%)
+      var peristaltic = 1 + mScale * (
+        pulseAmp * Math.sin(tSec * pulseSpeed - uS * 6.8 + spec.phase) +
+        0.025 * Math.cos(tSec * (pulseSpeed * 1.45) - uS * 11.2 + spec.phase)
+      );
       var tipEase = Math.pow(uS, 1.22);
       var baseTaper = lerp(spec.baseRadius, spec.tipRadius, tipEase);
-      var w = clamp(baseTaper * peristaltic, 0.42, spec.baseRadius * 1.10);
+      var w = clamp(baseTaper * peristaltic, 0.42, spec.baseRadius * 1.15);
       radii.push(w);
 
       // Limit concave-side radius if curvature is tight so ribbon edges NEVER cross over or pinch
@@ -683,9 +749,10 @@
       ridgeR_x.push(lerp(rCenterX, shX, 0.24));
       ridgeR_y.push(lerp(rCenterY, shY, 0.24));
 
-      // Moist specular ridge & shadowed ventral edge
-      specX.push(lerp(sx[s], litX, 0.46));
-      specY.push(lerp(sy[s], litY, 0.46));
+      // Gliding moist wet specular ridge & shadowed ventral edge
+      var sheenShift = 0.46 + mScale * 0.11 * Math.sin(tSec * (pulseSpeed * 0.85) - uS * 5.2 + spec.phase);
+      specX.push(lerp(sx[s], litX, sheenShift));
+      specY.push(lerp(sy[s], litY, sheenShift));
       shEdgeX.push(shX);
       shEdgeY.push(shY);
     }
@@ -720,12 +787,13 @@
       zArr: rawZ,
       spans: spans,
       inset: inset,
+      tSec: tSec,
     };
   }
 
-  function sampleTentacleGeometry(spec, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
+  function sampleTentacleGeometry(spec, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream, pointerReact) {
     var bp = getTentacleBlueprint(spec, fx, fy, fw, fh, isFocus);
-    return sampleSplineGeometry(bp.waypoints, spec, boxW, boxH, tSec, isFocus, isStream, SAFE_INSET);
+    return sampleSplineGeometry(bp.waypoints, spec, boxW, boxH, tSec, isFocus, isStream, SAFE_INSET, pointerReact, 1);
   }
 
   function traceRibbonSpan(ctx, ax, ay, bx, by, sx, sy, kStart, kEnd, isTipSpan, segs) {
@@ -915,14 +983,14 @@
     }
     ctx.stroke?.();
 
-    // Broken hairline specular glints (organic wet catchlights, never plastic wire)
-    var glintAlpha = (isStream ? 0.34 : isFocus ? 0.30 : 0.25) * (passNum === 2 ? 1.05 : 0.80);
+    // Broken hairline specular glints gliding organically along wet skin
+    var glintAlpha = (isStream ? 0.38 : isFocus ? 0.33 : 0.28) * (passNum === 2 ? 1.08 : 0.82);
     ctx.strokeStyle = 'rgba(226, 214, 226, ' + glintAlpha.toFixed(2) + ')';
-    ctx.lineWidth = 0.62;
-    var glintStep = 0;
+    ctx.lineWidth = 0.65;
+    var glintShift = Math.floor((geom.tSec || 0) * (isStream ? 6.5 : isFocus ? 4.2 : 2.8) + spec.phase * 2.0);
     for (var glIdx = kStart; glIdx < kEnd - 1; glIdx += 1) {
-      glintStep = (glintStep + 1) % 7;
-      if (glintStep > 3 || glIdx / segs > 0.92) continue;
+      var glintMod = (glIdx + glintShift) % 7;
+      if (glintMod > 3 || glIdx / segs > 0.92) continue;
       ctx.beginPath?.();
       ctx.moveTo?.(specX[glIdx], specY[glIdx]);
       ctx.lineTo?.(specX[glIdx + 1], specY[glIdx + 1]);
@@ -933,13 +1001,16 @@
     if (spec.hasSuckers) {
       var cupFirst = Math.max(4, kStart + 2);
       var cupLast = Math.min(segs - 9, kEnd - 2);
+      var cupTime = geom.tSec || 0;
+      var cupPulseSpeed = isStream ? 3.5 : isFocus ? 2.3 : 1.5;
       for (var nIdx = cupFirst; nIdx <= cupLast; nIdx += 5) {
         var locR = radii[nIdx];
-        if (locR < 2.1) continue;
+        if (locR < 1.85) continue;
+        var cupBreath = 1 + 0.09 * Math.sin(cupTime * cupPulseSpeed - (nIdx / segs) * 7.2 + spec.phase);
         var cupX = clampInsideCanvas(lerp(sx[nIdx], shEdgeX[nIdx], 0.66), inset + 1, boxW - inset - 1);
         var cupY = clampInsideCanvas(lerp(sy[nIdx], shEdgeY[nIdx], 0.66), inset + 1, boxH - inset - 1);
-        var sizeJitter = 0.86 + ((nIdx * 7 + spec.side * 3 + 11) % 5) * 0.065;
-        var cupR = clamp(locR * 0.30 * sizeJitter, 0.68, 1.85);
+        var sizeJitter = 0.86 + ((nIdx * 7 + Math.abs(spec.side || 1) * 3 + 11) % 5) * 0.065;
+        var cupR = clamp(locR * 0.30 * sizeJitter * cupBreath, 0.65, 1.92);
 
         // Dark outer socket shadow
         ctx.fillStyle = 'rgba(11, 8, 12, 0.84)';
@@ -960,7 +1031,8 @@
         ctx.fill?.();
 
         // Subtle moist moonlit rim catchlight along upper-left collar arc
-        ctx.strokeStyle = 'rgba(182, 168, 184, 0.20)';
+        var rimAlpha = 0.19 + 0.08 * Math.sin(cupTime * cupPulseSpeed - nIdx * 0.6);
+        ctx.strokeStyle = 'rgba(182, 168, 184, ' + rimAlpha.toFixed(2) + ')';
         ctx.lineWidth = 0.50;
         ctx.beginPath?.();
         ctx.arc?.(cupX, cupY, cupR * 0.78, Math.PI * 0.95, Math.PI * 1.62);
@@ -1163,11 +1235,171 @@
     ctx.stroke?.();
   }
 
-  function drawBloodDrops(ctx, drops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
+  function drawTentacleBloodRivulets(ctx, geom, rivulets, passNum, boxW, boxH, tSec, isFocus, isStream, outPositions) {
+    if (!geom || !rivulets || !rivulets.length) return;
+    var inset = geom.inset !== undefined ? geom.inset : SAFE_INSET;
+    var segs = geom.segs;
+    var speedMul = isStream ? 1.55 : isFocus ? 1.22 : 1.0;
+    var intensity = isStream ? 1.08 : isFocus ? 0.98 : 0.90;
+
+    for (var r = 0; r < rivulets.length; r += 1) {
+      var riv = rivulets[r];
+      if (riv.tentacleId && riv.tentacleId !== geom.spec.id) continue;
+
+      var uHead = (riv.phase + tSec * riv.speed * speedMul) % 1;
+      var uTail = Math.max(0.05, uHead - riv.length);
+      if (uHead <= 0.08) continue;
+
+      var hIdx = Math.round(uHead * segs);
+      var tIdx = Math.round(uTail * segs);
+
+      for (var sp = 0; sp < geom.spans.length; sp += 1) {
+        var span = geom.spans[sp];
+        if (span.pass !== passNum) continue;
+        var k0 = Math.max(span.kStart, tIdx);
+        var k1 = Math.min(span.kEnd, hIdx);
+        if (k1 - k0 < 2) continue;
+
+        var ptsX = [];
+        var ptsY = [];
+        for (var k = k0; k <= k1; k += 1) {
+          var rad = geom.radii[k];
+          var off = riv.sideBias * rad * 0.42;
+          ptsX.push(clampInsideCanvas(geom.sx[k] + geom.nxArr[k] * off, inset + 1, boxW - inset - 1));
+          ptsY.push(clampInsideCanvas(geom.sy[k] + geom.nyArr[k] * off, inset + 1, boxH - inset - 1));
+        }
+
+        // 1. Feathered Beer-Lambert capillary stain glaze (#4d0811 -> #660a16)
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(92, 10, 20, ' + clamp(0.56 * intensity, 0.24, 0.64).toFixed(2) + ')';
+        ctx.lineWidth = 2.30 * riv.widthScale;
+        ctx.beginPath?.();
+        ctx.moveTo?.(ptsX[0], ptsY[0]);
+        for (var i = 1; i < ptsX.length; i += 1) {
+          ctx.lineTo?.(ptsX[i], ptsY[i]);
+        }
+        ctx.stroke?.();
+
+        // 2. Coagulated arterial oxblood core (#140204 -> #2a0408)
+        ctx.strokeStyle = 'rgba(24, 2, 6, ' + clamp(0.94 * intensity, 0.58, 0.98).toFixed(2) + ')';
+        ctx.lineWidth = 1.22 * riv.widthScale;
+        ctx.beginPath?.();
+        ctx.moveTo?.(ptsX[0], ptsY[0]);
+        for (var j = 1; j < ptsX.length; j += 1) {
+          ctx.lineTo?.(ptsX[j], ptsY[j]);
+        }
+        ctx.stroke?.();
+
+        // 3. Cold paleblood wet specular glint along creeping blood ridge
+        var glintStart = Math.max(0, ptsX.length - 4);
+        ctx.strokeStyle = 'rgba(226, 196, 204, ' + clamp(0.46 * intensity, 0.18, 0.52).toFixed(2) + ')';
+        ctx.lineWidth = 0.68;
+        ctx.beginPath?.();
+        ctx.moveTo?.(
+          clampInsideCanvas(ptsX[glintStart] - 0.35, inset + 1, boxW - inset - 1),
+          clampInsideCanvas(ptsY[glintStart] - 0.35, inset + 1, boxH - inset - 1)
+        );
+        for (var g = glintStart + 1; g < ptsX.length; g += 1) {
+          ctx.lineTo?.(
+            clampInsideCanvas(ptsX[g] - 0.35, inset + 1, boxW - inset - 1),
+            clampInsideCanvas(ptsY[g] - 0.35, inset + 1, boxH - inset - 1)
+          );
+        }
+        ctx.stroke?.();
+
+        // 4. Advancing viscous meniscus bead at leading rivulet tip
+        var lastI = ptsX.length - 1;
+        var headX = ptsX[lastI];
+        var headY = ptsY[lastI];
+        var beadR = clamp(geom.radii[k1] * 0.38 * riv.widthScale, 0.95, 2.35);
+
+        ctx.fillStyle = 'rgba(92, 10, 20, 0.70)';
+        ctx.beginPath?.();
+        ctx.arc?.(headX, headY, beadR * 1.28, 0, Math.PI * 2);
+        ctx.fill?.();
+
+        ctx.fillStyle = 'rgba(20, 2, 4, 0.96)';
+        ctx.beginPath?.();
+        ctx.arc?.(headX, headY, beadR * 0.86, 0, Math.PI * 2);
+        ctx.fill?.();
+
+        ctx.strokeStyle = 'rgba(226, 196, 204, 0.48)';
+        ctx.lineWidth = 0.62;
+        ctx.beginPath?.();
+        ctx.arc?.(headX, headY, Math.max(0.7, beadR * 0.62), Math.PI * 1.05, Math.PI * 1.55);
+        ctx.stroke?.();
+
+        if (outPositions) {
+          outPositions.push({ id: geom.spec.id + ':' + r, x: Number(headX.toFixed(2)), y: Number(headY.toFixed(2)), u: Number(uHead.toFixed(3)) });
+        }
+      }
+    }
+  }
+
+  function drawDetachedOxbloodDroplet(ctx, x, anchorY, fallDist, fallFrac, maxR, boxW, boxH, inset) {
+    // Stretched viscous oxblood droplet with fine capillary filament at detach, accelerating under gravity & dissolving cleanly
+    var alpha = fallFrac < 0.72 ? 0.96 : clamp(1 - (fallFrac - 0.72) / 0.28, 0, 1);
+    if (alpha <= 0.03) return null;
+
+    var gravT = fallFrac * fallFrac;
+    var dropY = clampInsideCanvas(anchorY + gravT * fallDist, inset + 2, boxH - inset - 2);
+    var dropX = clampInsideCanvas(x, inset + 2, boxW - inset - 2);
+    var stretch = 1 + 0.42 * fallFrac;
+    var rad = maxR * lerp(0.88, 0.58, fallFrac);
+
+    // Fine dark viscous capillary filament before snap (first 40% of fall)
+    if (fallFrac < 0.42) {
+      var filAlpha = alpha * (1 - fallFrac / 0.42) * 0.78;
+      ctx.strokeStyle = 'rgba(60, 5, 12, ' + filAlpha.toFixed(2) + ')';
+      ctx.lineWidth = lerp(0.85, 0.45, fallFrac / 0.42);
+      ctx.lineCap = 'round';
+      ctx.beginPath?.();
+      ctx.moveTo?.(dropX, clampInsideCanvas(anchorY, inset + 1, boxH - inset - 1));
+      ctx.lineTo?.(dropX, clampInsideCanvas(dropY - rad * 0.6, inset + 1, boxH - inset - 1));
+      ctx.stroke?.();
+    }
+
+    // Translucent arterial halo (#4d0811)
+    ctx.fillStyle = 'rgba(77, 8, 17, ' + (0.55 * alpha).toFixed(2) + ')';
+    ctx.beginPath?.();
+    ctx.moveTo?.(dropX, clampInsideCanvas(dropY - rad * (1.25 + stretch * 0.45), inset + 1, boxH - inset - 1));
+    ctx.quadraticCurveTo?.(
+      clampInsideCanvas(dropX + rad * 1.15, inset + 1, boxW - inset - 1),
+      dropY,
+      dropX,
+      clampInsideCanvas(dropY + rad * stretch, inset + 1, boxH - inset - 1)
+    );
+    ctx.quadraticCurveTo?.(
+      clampInsideCanvas(dropX - rad * 1.15, inset + 1, boxW - inset - 1),
+      dropY,
+      dropX,
+      clampInsideCanvas(dropY - rad * (1.25 + stretch * 0.45), inset + 1, boxH - inset - 1)
+    );
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // Coagulated core (#140204)
+    ctx.fillStyle = 'rgba(20, 2, 4, ' + (0.94 * alpha).toFixed(2) + ')';
+    ctx.beginPath?.();
+    ctx.arc?.(dropX, dropY, Math.max(0.6, rad * 0.78), 0, Math.PI * 2);
+    ctx.fill?.();
+
+    // Cold paleblood specular glint
+    ctx.strokeStyle = 'rgba(218, 185, 192, ' + (0.45 * alpha).toFixed(2) + ')';
+    ctx.lineWidth = 0.65;
+    ctx.beginPath?.();
+    ctx.arc?.(dropX, dropY, Math.max(0.65, rad * 0.56), Math.PI * 1.06, Math.PI * 1.50);
+    ctx.stroke?.();
+
+    return { x: Number(dropX.toFixed(2)), y: Number(dropY.toFixed(2)) };
+  }
+
+  function drawBloodDrops(ctx, drops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream, outPositions) {
     // Layer (c): 5 compact concave-meniscus dark-oxblood clinging beads along underside of bottom wrought-iron bezel.
-    // Broad concave liquid root (5-8px wide) clinging physically to the metal lip, swelling/sagging gently ONLY
-    // 4px to 11px below the bottom bezel edge (STRICTLY <= 12px so it NEVER overlaps footer labels below the box).
-    var speedMul = isStream ? 1.32 : isFocus ? 1.10 : 1.0;
+    // Swell -> stretch neck -> micro-droplet release & dissolve strictly within 4px..11.2px below bottom bezel
+    // so "Google 账户" footer line below remains 100% unobstructed.
+    var speedMul = isStream ? 1.42 : isFocus ? 1.18 : 1.0;
     var anchorY = fy + fh + 0.6;
     var maxAllowedY = Math.min(boxH - SAFE_INSET - 1.5, fy + fh + MAX_BOTTOM_BLOOD_SAG);
 
@@ -1176,20 +1408,80 @@
       var x = clampInsideCanvas(fx + fw * d.xFrac + d.xOff, SAFE_INSET + 5, boxW - SAFE_INSET - 5);
       var p = (d.phase + (tSec * speedMul) / d.cycleSec) % 1;
 
-      // Smooth surface-tension swell -> heavy sag -> elastic recoil cycle (never detaches!)
-      var swellWave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
-      var microQuiver = Math.sin(tSec * (isStream ? 5.2 : 2.6) + i * 1.7) * 0.28;
-      var sagT = clamp(Math.pow(swellWave, 0.85), 0, 1);
+      var sagT = 0;
+      var rootFactor = 1;
+      if (p < 0.54) {
+        // Pool & swell meniscus bead
+        sagT = smoothstep(p / 0.54) * 0.62;
+      } else if (p < 0.78) {
+        // Heavy viscous stretch & capillary neck thinning
+        sagT = 0.62 + smoothstep((p - 0.54) / 0.24) * 0.34;
+        rootFactor = lerp(1.0, 0.84, (p - 0.54) / 0.24);
+      } else {
+        // Elastic recoil of clinging meniscus after micro-droplet pinches off
+        var rec = smoothstep((p - 0.78) / 0.22);
+        sagT = lerp(0.76, 0.04, rec);
+        rootFactor = lerp(0.84, 1.04, rec);
+      }
 
-      var sagDepth = lerp(d.minSag, d.maxSag, sagT) + microQuiver;
+      var microQuiver = Math.sin(tSec * (isStream ? 5.2 : 2.6) + i * 1.7) * 0.22;
+      var sagDepth = lerp(d.minSag, d.maxSag * 0.78, sagT) + microQuiver;
       var tipY = clampInsideCanvas(anchorY + sagDepth, anchorY + 3.8, maxAllowedY);
-      var bulbR = lerp(d.maxRadius * 0.68, d.maxRadius, sagT);
+      var bulbR = lerp(d.maxRadius * 0.62, d.maxRadius * 0.96, sagT);
       var bulbY = tipY - bulbR * 0.92;
-      var rootHalf = lerp(d.rootHalfW * 1.06, d.rootHalfW * 0.88, sagT);
-      var waistHalf = lerp(bulbR * 0.92, bulbR * 0.52, sagT);
+      var rootHalf = d.rootHalfW * rootFactor;
+      var waistHalf = lerp(bulbR * 0.92, bulbR * 0.42, sagT);
       var waistY = lerp(anchorY, bulbY, 0.44);
 
       drawMeniscusBloodDrop(ctx, x, anchorY, tipY, rootHalf, waistHalf, waistY, bulbR, bulbY);
+
+      var trackedY = tipY;
+      // Detached micro-droplet falling strictly within MAX_BOTTOM_BLOOD_SAG (11.2px)
+      if (p >= 0.74 && p < 0.96) {
+        var fallFrac = (p - 0.74) / 0.22;
+        var availFall = Math.max(1.2, maxAllowedY - tipY);
+        var det = drawDetachedOxbloodDroplet(ctx, x, tipY - 0.6, availFall, fallFrac, d.maxRadius * 0.62, boxW, boxH, SAFE_INSET);
+        if (det) trackedY = det.y;
+      }
+
+      if (outPositions) {
+        outPositions.push({ id: d.id, x: Number(x.toFixed(2)), y: Number(trackedY.toFixed(2)), p: Number(p.toFixed(3)) });
+      }
+    }
+  }
+
+  function drawTentacleBloodDrops(ctx, tentacleDrops, geomsById, boxW, boxH, tSec, isFocus, isStream, outPositions) {
+    if (!tentacleDrops || !tentacleDrops.length) return;
+    var speedMul = isStream ? 1.48 : isFocus ? 1.20 : 1.0;
+
+    for (var i = 0; i < tentacleDrops.length; i += 1) {
+      var td = tentacleDrops[i];
+      var geom = geomsById[td.tentacleId];
+      if (!geom) continue;
+      var k = clamp(Math.round(td.uAnchor * geom.segs), 2, geom.segs - 4);
+      var ax = clampInsideCanvas(geom.sx[k], SAFE_INSET + 4, boxW - SAFE_INSET - 4);
+      var ay = clampInsideCanvas(geom.sy[k] + geom.radii[k] * 0.75, SAFE_INSET + 4, boxH - SAFE_INSET - 4);
+      var p = (td.phase + (tSec * speedMul) / td.cycleSec) % 1;
+
+      var swell = p < 0.66 ? smoothstep(p / 0.66) : lerp(1.0, 0.25, smoothstep((p - 0.66) / 0.34));
+      var meniscusSag = lerp(2.8, 6.2, swell);
+      var tipY = clampInsideCanvas(ay + meniscusSag, ay + 2.2, boxH - SAFE_INSET - 2);
+      var bulbR = lerp(td.maxRadius * 0.56, td.maxRadius, swell);
+      var bulbY = tipY - bulbR * 0.90;
+      var waistY = lerp(ay, bulbY, 0.45);
+      drawMeniscusBloodDrop(ctx, ax, ay, tipY, lerp(2.6, 2.0, swell), lerp(bulbR * 0.85, bulbR * 0.42, swell), waistY, bulbR, bulbY);
+
+      var trackY = tipY;
+      if (p >= 0.64 && p < 0.96) {
+        var fallFrac = (p - 0.64) / 0.32;
+        var maxLocalFall = Math.min(td.fallDist, Math.max(2, boxH - SAFE_INSET - 3 - tipY));
+        var det = drawDetachedOxbloodDroplet(ctx, ax, tipY - 0.4, maxLocalFall, fallFrac, td.maxRadius * 0.72, boxW, boxH, SAFE_INSET);
+        if (det) trackY = det.y;
+      }
+
+      if (outPositions) {
+        outPositions.push({ id: td.id, x: Number(ax.toFixed(2)), y: Number(trackY.toFixed(2)), p: Number(p.toFixed(3)) });
+      }
     }
   }
 
@@ -1642,6 +1934,14 @@
     else clear();
   }
 
+  function resolveTargetFps(perfMode, motionLvl) {
+    if (motionLvl === 'off') return 0;
+    if (perfMode === 'eco' || perfMode === 'performance' || motionLvl === 'subtle' || motionLvl === 'low') {
+      return 30;
+    }
+    return 60;
+  }
+
   function createComposerAltarController(options) {
     var opts = options || {};
     var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
@@ -1650,6 +1950,7 @@
     var isDestroyed = isFn(opts.isDestroyed) ? opts.isDestroyed : function () { return false; };
     var runGuardedMut = isFn(opts.runGuardedMut) ? opts.runGuardedMut : function (fn) { return fn(); };
     var onStateChange = isFn(opts.onStateChange) ? opts.onStateChange : null;
+    var getChatTentaclesState = isFn(opts.getChatTentaclesState) ? opts.getChatTentaclesState : null;
 
     if (!doc || !isFn(doc.createElement)) {
       var emptyState = function () {
@@ -1658,18 +1959,27 @@
           visible: false,
           state: 'rest',
           streaming: false,
+          animating: false,
+          frameCount: 0,
+          targetFps: 60,
           tentacleCount: 0,
           coilingMode: COILING_MODE,
           bloodDropCount: 0,
+          tentacleBloodDropCount: 0,
+          rivuletCount: 0,
+          pointerActive: false,
           chatOrnamentsReady: false,
           composerFound: false,
           rect: null,
           canvasSize: { width: 0, height: 0 },
+          motionSnapshot: null,
+          chatTentacles: null,
         };
       };
       return {
         sync: function () {},
         setState: function () {},
+        advanceTime: function () {},
         getState: emptyState,
         getDebugState: emptyState,
         dispose: function () {},
@@ -1679,7 +1989,8 @@
     var disposed = false;
     var streaming = Boolean(opts.streaming);
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
-    var windowBlurred = false;
+    var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
+    var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
     var altarState = 'rest';
 
     var rootEl = null;
@@ -1696,6 +2007,7 @@
     var lastRectSig = '';
     var lastFrameAt = 0;
     var animTime = 0;
+    var frameCount = 0;
     var curRect = { left: 0, top: 0, width: 0, height: 0 };
     var curVisible = false;
     var chatOrnamentsReady = false;
@@ -1706,6 +2018,11 @@
     var cinders = createCinders();
     var tentacles = createTentacles();
     var bloodDrops = createBloodDrops();
+    var tentacleBloodDrops = createTentacleBloodDrops();
+    var tentacleRivulets = createTentacleRivulets(tentacles);
+    var pointerState = { active: false, clientX: 0, clientY: 0, lastMoveAt: 0 };
+    var tentacleReactCache = {};
+    var lastMotionSnapshot = { tips: [], rivulets: [], drops: [] };
 
     var rAF =
       (win && isFn(win.requestAnimationFrame) && win.requestAnimationFrame.bind(win)) ||
@@ -2050,10 +2367,52 @@
         var midX = fx + fw * 0.5;
         var midY = fy + fh * 0.5;
 
+        // Smooth pointer proximity twitch & decay per tentacle
+        var nowTime = nowMs();
+        var pointerFresh = pointerState.active && (nowTime - pointerState.lastMoveAt < 1400);
+        if (!pointerFresh) pointerState.active = false;
+        var localPtrX = pointerState.clientX - (curRect.left - PAD_X);
+        var localPtrY = pointerState.clientY - (curRect.top - PAD_TOP);
+
         // Precompute continuous C2 centripetal Catmull-Rom spines & normals for all 6 Eldritch tentacles
         var tentacleGeoms = [];
+        var geomsById = {};
+        var tipPositions = [];
         for (var ti = 0; ti < tentacles.length; ti += 1) {
-          tentacleGeoms.push(sampleTentacleGeometry(tentacles[ti], fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream));
+          var tSpec = tentacles[ti];
+          var cachedReact = tentacleReactCache[tSpec.id] || { strength: 0, uNearest: 0.7, dirSign: tSpec.side || 1 };
+          var bp = getTentacleBlueprint(tSpec, fx, fy, fw, fh, isFocus);
+          var targetStrength = 0;
+          var targetU = cachedReact.uNearest;
+          var targetSign = cachedReact.dirSign;
+          if (pointerFresh && bp.waypoints.length > 1) {
+            var bestDist = 1e9;
+            for (var wi = 1; wi < bp.waypoints.length; wi += 1) {
+              var wp = bp.waypoints[wi];
+              var dist = Math.hypot(localPtrX - wp.x, localPtrY - wp.y);
+              if (dist < bestDist) {
+                bestDist = dist;
+                targetU = wi / (bp.waypoints.length - 1);
+                targetSign = (localPtrX - wp.x) * tSpec.side >= 0 ? -tSpec.side : tSpec.side;
+              }
+            }
+            if (bestDist < 88) {
+              targetStrength = smoothstep(1 - bestDist / 88);
+            }
+          }
+          cachedReact.strength = lerp(cachedReact.strength, targetStrength, pointerFresh ? 0.24 : 0.10);
+          cachedReact.uNearest = lerp(cachedReact.uNearest, targetU, 0.25);
+          cachedReact.dirSign = targetSign || tSpec.side || 1;
+          tentacleReactCache[tSpec.id] = cachedReact;
+
+          var geom = sampleSplineGeometry(bp.waypoints, tSpec, boxW, boxH, tSec, isFocus, isStream, SAFE_INSET, cachedReact, 1);
+          tentacleGeoms.push(geom);
+          geomsById[tSpec.id] = geom;
+          tipPositions.push({
+            id: tSpec.id,
+            x: Number(geom.sx[geom.segs].toFixed(2)),
+            y: Number(geom.sy[geom.segs].toFixed(2)),
+          });
         }
 
         // =========================================================================
@@ -2103,8 +2462,12 @@
           }
         }
 
-        // Draw UNDER-COMPOSER segments of all 6 coiling tentacles
+        // Draw UNDER-COMPOSER segments of all 6 coiling tentacles + Pass 1 creeping oxblood rivulets
+        var rivuletPositions = [];
         drawWrappedTentaclesPass(ctx, tentacleGeoms, 1, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern);
+        for (var r1 = 0; r1 < tentacleGeoms.length; r1 += 1) {
+          drawTentacleBloodRivulets(ctx, tentacleGeoms[r1], tentacleRivulets, 1, boxW, boxH, tSec, isFocus, isStream, rivuletPositions);
+        }
         ctx.restore?.();
 
         // =========================================================================
@@ -2113,11 +2476,23 @@
         // 1. Irregular dark-oxblood bloodstains, capillary seepage & iron-bevel runnels
         drawBloodSeepage(ctx, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream);
 
-        // 2. Foreground over-wrapping coil arcs + cast contact shadows on the iron bezel
+        // 2. Foreground over-wrapping coil arcs + cast contact shadows on the iron bezel + creeping oxblood rivulets
         drawWrappedTentaclesPass(ctx, tentacleGeoms, 2, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern);
+        for (var r2 = 0; r2 < tentacleGeoms.length; r2 += 1) {
+          drawTentacleBloodRivulets(ctx, tentacleGeoms[r2], tentacleRivulets, 2, boxW, boxH, tSec, isFocus, isStream, rivuletPositions);
+        }
 
-        // 3. Compact concave-meniscus dark-oxblood clinging beads along bottom rail (<= 12px sag)
-        drawBloodDrops(ctx, bloodDrops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream);
+        // 3. Compact concave-meniscus dark-oxblood clinging/dripping beads on bottom rail (<= 11.2px sag) & flank bends
+        var dropPositions = [];
+        drawBloodDrops(ctx, bloodDrops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream, dropPositions);
+        drawTentacleBloodDrops(ctx, tentacleBloodDrops, geomsById, boxW, boxH, tSec, isFocus, isStream, dropPositions);
+
+        lastMotionSnapshot = {
+          tips: tipPositions,
+          rivulets: rivuletPositions,
+          drops: dropPositions,
+        };
+        frameCount += 1;
 
         // 4. Ultra-fine dark-oxblood ash motes during focus / streaming
         if (isStream || isFocus) {
@@ -2173,27 +2548,43 @@
       animRaf = 0;
     }
 
+    function isAnimActive() {
+      var rm = reducedMotion || isMotionReduced();
+      return Boolean(!disposed && !isDestroyed() && curVisible && !doc.hidden && !rm && resolveTargetFps(performanceMode, motionLevel) > 0);
+    }
+
     function stepAnim(ts) {
       animRaf = 0;
-      if (disposed || isDestroyed() || !curVisible || doc.hidden || windowBlurred) return;
-      var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
+      if (disposed || isDestroyed() || !curVisible || doc.hidden) return;
       var rm = reducedMotion || isMotionReduced();
-      var dt = rm ? 0 : clamp(now - (lastFrameAt || now), 0, 50);
+      var fps = resolveTargetFps(performanceMode, motionLevel);
+      if (rm || fps <= 0) {
+        drawCanvasFrame();
+        return;
+      }
+      var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
+      var minGap = fps <= 30 ? 31 : 0;
+      if (lastFrameAt && minGap > 0 && now - lastFrameAt < minGap) {
+        if (rAF) animRaf = rAF(stepAnim);
+        return;
+      }
+      var dt = clamp(now - (lastFrameAt || now), 0, 50);
       lastFrameAt = now;
       animTime += dt;
       drawCanvasFrame();
-      if (!rm && rAF) {
+      if (rAF) {
         animRaf = rAF(stepAnim);
       }
     }
 
     function ensureAnimRunning() {
-      if (disposed || isDestroyed() || !curVisible || doc.hidden || windowBlurred) {
+      if (disposed || isDestroyed() || !curVisible || doc.hidden) {
         stopAnimLoop();
         return;
       }
       var rm = reducedMotion || isMotionReduced();
-      if (rm) {
+      var fps = resolveTargetFps(performanceMode, motionLevel);
+      if (rm || fps <= 0) {
         stopAnimLoop();
         drawCanvasFrame();
         return;
@@ -2323,20 +2714,21 @@
       if (doc.hidden) stopAnimLoop();
       else scheduleLayout();
     };
-    var onBlur = function () {
-      windowBlurred = true;
-      stopAnimLoop();
-    };
-    var onWinFocus = function () {
-      windowBlurred = false;
-      scheduleLayout();
+    var onPointerMove = function (ev) {
+      if (disposed || !curVisible || !ev) return;
+      var x = Number(ev.clientX);
+      var y = Number(ev.clientY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      pointerState.clientX = x;
+      pointerState.clientY = y;
+      pointerState.lastMoveAt = nowMs();
+      pointerState.active = true;
     };
 
     if (win && isFn(win.addEventListener)) {
       win.addEventListener('resize', onResize, { passive: true });
       win.addEventListener('scroll', onScroll, { passive: true, capture: true });
-      win.addEventListener('blur', onBlur, { passive: true });
-      win.addEventListener('focus', onWinFocus, { passive: true });
+      win.addEventListener('pointermove', onPointerMove, { passive: true });
     }
     if (doc && isFn(doc.addEventListener)) {
       doc.addEventListener('focusin', onFocus, { passive: true, capture: true });
@@ -2351,6 +2743,8 @@
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
+        if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
       }
       applyLayout();
     }
@@ -2360,24 +2754,44 @@
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
+        if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
       }
       updateStateAttr();
       ensureAnimRunning();
     }
 
+    function advanceTime(dtMs) {
+      if (disposed || isDestroyed() || !curVisible) return;
+      var dt = Number(dtMs);
+      if (Number.isFinite(dt) && dt > 0) {
+        animTime += dt;
+      }
+      drawCanvasFrame();
+    }
+
     function getDebugState() {
+      var chatState = getChatTentaclesState ? safe(getChatTentaclesState) || null : null;
       return {
         mounted: Boolean(rootEl && rootEl.isConnected),
         visible: curVisible,
         state: altarState,
         streaming: streaming,
+        animating: isAnimActive(),
+        frameCount: frameCount,
+        targetFps: resolveTargetFps(performanceMode, motionLevel),
         tentacleCount: curVisible ? tentacles.length : 0,
         coilingMode: COILING_MODE,
         bloodDropCount: curVisible ? bloodDrops.length : 0,
+        tentacleBloodDropCount: curVisible ? tentacleBloodDrops.length : 0,
+        rivuletCount: curVisible ? tentacleRivulets.length : 0,
+        pointerActive: pointerState.active,
         chatOrnamentsReady: chatOrnamentsReady,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
+        motionSnapshot: curVisible ? lastMotionSnapshot : null,
+        chatTentacles: chatState,
       };
     }
 
@@ -2398,8 +2812,7 @@
       if (win && isFn(win.removeEventListener)) {
         win.removeEventListener('resize', onResize);
         win.removeEventListener('scroll', onScroll, { capture: true });
-        win.removeEventListener('blur', onBlur);
-        win.removeEventListener('focus', onWinFocus);
+        win.removeEventListener('pointermove', onPointerMove);
       }
       if (doc && isFn(doc.removeEventListener)) {
         doc.removeEventListener('focusin', onFocus, { capture: true });
@@ -2421,16 +2834,39 @@
       svgEl = null;
       anchorEl = null;
       curVisible = false;
+      pointerState.active = false;
     }
 
     return {
       sync: sync,
       setState: setState,
+      advanceTime: advanceTime,
       getState: getDebugState,
       getDebugState: getDebugState,
       dispose: dispose,
     };
   }
+
+  var BLOOD_PRIMITIVES = Object.freeze({
+    clamp: clamp,
+    lerp: lerp,
+    smoothstep: smoothstep,
+    clampInsideCanvas: clampInsideCanvas,
+    traceRoundedRect: traceRoundedRect,
+    createMulberry32: createMulberry32,
+    buildSkinGrainPattern: buildSkinGrainPattern,
+    evalCentripetalCatmullRom: evalCentripetalCatmullRom,
+    buildDynamicSpans: buildDynamicSpans,
+    sampleSplineGeometry: sampleSplineGeometry,
+    drawTentacleSpan: drawTentacleSpan,
+    drawTentacleBloodRivulets: drawTentacleBloodRivulets,
+    drawDetachedOxbloodDroplet: drawDetachedOxbloodDroplet,
+    paintOxbloodSeepagePatch: paintOxbloodSeepagePatch,
+    paintOxbloodRunnel: paintOxbloodRunnel,
+    drawMeniscusBloodDrop: drawMeniscusBloodDrop,
+    drawCornerClasp: drawCornerClasp,
+    resolveTargetFps: resolveTargetFps,
+  });
 
   return Object.freeze({
     ALTAR_ID: ALTAR_ID,
@@ -2440,6 +2876,7 @@
     SAFE_MARGIN: SAFE_MARGIN,
     COILING_MODE: COILING_MODE,
     CHAT_ORNAMENT_PROPS: CHAT_ORNAMENT_PROPS,
+    BLOOD_PRIMITIVES: BLOOD_PRIMITIVES,
     buildChatOrnamentDataUris: buildChatOrnamentDataUris,
     clearChatOrnamentVars: clearChatOrnamentVars,
     createComposerAltarController: createComposerAltarController,

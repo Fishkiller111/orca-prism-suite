@@ -792,13 +792,20 @@ function createFakeDom() {
   function matchSingleSelector(el, sel) {
     const s = sel.trim();
     if (!s || !el) return false;
-    // Handle simple descendant combinator "A B"
-    const parts = s.split(/\s+/);
+    // Handle descendant ("A B") and direct-child ("A > B") combinators
+    const parts = s.replace(/\s*>\s*/g, ' > ').trim().split(/\s+/);
     if (parts.length > 1) {
       const leaf = parts[parts.length - 1];
       if (!matchCompound(el, leaf)) return false;
       let cur = el.parentElement;
       for (let i = parts.length - 2; i >= 0; i--) {
+        if (parts[i] === '>') {
+          const parentSel = parts[i - 1];
+          if (!parentSel || !cur || !matchCompound(cur, parentSel)) return false;
+          cur = cur.parentElement;
+          i -= 1;
+          continue;
+        }
         let matched = false;
         while (cur) {
           if (matchCompound(cur, parts[i])) {
@@ -6906,19 +6913,24 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   vm.runInNewContext(bundle.script, ctx2, { filename: 'inject-altar-test.js' });
   const api = ctx2.__orcaPrism;
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'obsidian must NOT mount Yharnam composer altar');
+  assert.equal(doc2.getElementById('orca-prism-blood-chat-canvas'), null, 'obsidian must NOT mount blood chat tentacles canvas');
   assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'obsidian must NOT mount blood click VFX canvas');
   assert.equal(ctx2.__orcaBloodClickFx, undefined, 'obsidian must NOT expose window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaBloodChatTentacles, undefined, 'obsidian must NOT expose window.__orcaBloodChatTentacles');
   assert.equal(api.getState().bloodClickFx, null, 'obsidian must report null bloodClickFx telemetry');
+  assert.equal(api.getState().bloodChatTentacles, null, 'obsidian must report null bloodChatTentacles telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'obsidian must tag composer for generic prism rim');
   assert.equal(doc2.querySelector('#orca-prism-settings-themes button[data-theme-id="bloodborne"] .orca-st-badge.is-flagship')?.textContent, 'APEX');
 
-  // Switch to bloodborne -> mounts altar & canvas click VFX engine, suppresses generic composer rim!
+  // Switch to bloodborne -> mounts altar, chat dialog tentacles canvas & canvas click VFX engine, suppresses generic composer rim!
   const sw1 = api.applyTheme('bloodborne');
   assert.equal(sw1.applied, true);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), 'yharnam-altar');
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), 'blood-rune-slash');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'), 'bloodborne must mount #orca-prism-composer-altar');
+  assert.ok(doc2.getElementById('orca-prism-blood-chat-canvas'), 'bloodborne must mount #orca-prism-blood-chat-canvas');
   assert.ok(doc2.getElementById('orca-prism-blood-click-canvas'), 'bloodborne must mount #orca-prism-blood-click-canvas');
+  assert.equal(ctx2.__orcaBloodChatTentacles?.getState?.()?.mounted, true, 'window.__orcaBloodChatTentacles.getState().mounted must be true');
   assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.mounted, true, 'window.__orcaBloodClickFx.getState().mounted must be true');
   assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.active, false, 'idle blood click engine must have active === false (zero idle CPU)');
   assert.equal(ctx2.__orcaBloodClickFx?.getState?.()?.renderMode, 'canvas-physics');
@@ -6927,28 +6939,34 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(api.state.composerAltar?.tentacleCount, 6, 'bloodborne runtime must report 6 Eldritch tentacles on composer altar');
   assert.equal(api.state.composerAltar?.coilingMode, 'wrapped', 'bloodborne runtime must report coilingMode === "wrapped"');
   assert.ok((api.state.composerAltar?.bloodDropCount || 0) >= 4, 'bloodborne runtime must report >= 4 arterial blood drops');
+  assert.ok((api.state.composerAltar?.rivuletCount || 0) >= 12, 'bloodborne runtime must expose creeping blood rivulet count');
   assert.equal(ctx2.__orcaComposerAltar?.getState?.()?.chatOrnamentsReady, true, 'window.__orcaComposerAltar.getState().chatOrnamentsReady must be true');
   for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
     assert.ok(doc2.documentElement.style.getPropertyValue(prop).includes('data:image/png;base64,'), `${prop} must be populated under bloodborne`);
   }
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), null, 'bloodborne must suppress generic composer prism rim');
 
-  // Switch back to obsidian -> altar & blood click canvas tear down cleanly & composer prism rim returns
+  // Switch back to obsidian -> altar, chat tentacles & blood click canvas tear down cleanly & composer prism rim returns
   api.applyTheme('obsidian');
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null, 'switching away from bloodborne must tear down composer altar');
+  assert.equal(doc2.getElementById('orca-prism-blood-chat-canvas'), null, 'switching away from bloodborne must tear down blood chat canvas');
   assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'switching away from bloodborne must tear down blood click canvas');
   assert.equal(ctx2.__orcaBloodClickFx, undefined, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaBloodChatTentacles, undefined, 'switching away from bloodborne must delete window.__orcaBloodChatTentacles');
   assert.equal(ctx2.__orcaComposerAltar, undefined, 'switching away from bloodborne must delete window.__orcaComposerAltar');
+  assert.equal(doc2.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'), null, 'switching away from bloodborne must clear data-orca-bb-live-chat-tentacles');
   for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
     assert.equal(doc2.documentElement.style.getPropertyValue(prop), '', `${prop} must be removed when switching away from bloodborne`);
   }
   assert.equal(api.state.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
+  assert.equal(api.state.bloodChatTentacles, null, 'switching away from bloodborne must clear bloodChatTentacles telemetry');
   assert.equal(api.getState().bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
   assert.equal(comp2.getAttribute('data-ag-cs-prism-box'), '1', 'switching back to obsidian must restore composer prism rim');
 
   // Switch back to bloodborne, trigger Canvas 2D click VFX, then run buildRemoveScript -> zero residue!
   api.applyTheme('bloodborne');
   assert.ok(doc2.getElementById('orca-prism-composer-altar'));
+  assert.ok(doc2.getElementById('orca-prism-blood-chat-canvas'));
   const bloodCanvas = doc2.getElementById('orca-prism-blood-click-canvas');
   assert.ok(bloodCanvas, 'switching back to bloodborne must mount #orca-prism-blood-click-canvas');
   ctx2.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 420, clientY: 360, target: doc2.body });
@@ -6965,10 +6983,14 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
 
   vm.runInNewContext(buildRemoveScript(), ctx2, { filename: 'remove-altar-test.js' });
   assert.equal(doc2.getElementById('orca-prism-composer-altar'), null);
+  assert.equal(doc2.getElementById('orca-prism-blood-chat-canvas'), null, 'buildRemoveScript must remove #orca-prism-blood-chat-canvas');
   assert.equal(doc2.getElementById('orca-prism-blood-click-canvas'), null, 'buildRemoveScript must remove #orca-prism-blood-click-canvas');
   assert.equal(ctx2.__orcaBloodClickFx, undefined, 'buildRemoveScript must delete window.__orcaBloodClickFx');
+  assert.equal(ctx2.__orcaBloodChatTentacles, undefined, 'buildRemoveScript must delete window.__orcaBloodChatTentacles');
   assert.equal(ctx2.__orcaComposerAltar, undefined, 'buildRemoveScript must delete window.__orcaComposerAltar');
   assert.equal(ctx2.__orcaPrismRuntime, undefined, 'buildRemoveScript must delete window.__orcaPrismRuntime');
+  assert.equal(doc2.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'), null);
+  assert.equal(doc2.querySelectorAll('[data-orca-prism-blood-chat]').length, 0);
   for (const prop of ['--orca-bb-bubble-orn-tl', '--orca-bb-bubble-orn-br', '--orca-bb-card-orn-tl', '--orca-bb-card-orn-br']) {
     assert.equal(doc2.documentElement.style.getPropertyValue(prop), '', `buildRemoveScript must clear ${prop}`);
   }
@@ -6977,6 +6999,312 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   assert.equal(doc2.querySelectorAll('.orca-bb-tentacle').length, 0);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-click-fx'), null);
   assert.equal(doc2.documentElement.getAttribute('data-orca-prism-composer-frame'), null);
+});
+
+test('orca-composer-altar.js animates tentacles, creeping oxblood rivulets, dripping beads, passive pointer twitch, and reducedMotion/hidden pause', () => {
+  const altarMod = loadUmdModule('src/orca-composer-altar.js');
+  const doc = createFakeDom();
+  const winListeners = new Map();
+  let nextRafId = 1;
+  const rafQueue = new Map();
+  const cancelledRafs = [];
+  let fakeNow = 2000;
+  const origPerfNow = globalThis.performance.now;
+  globalThis.performance.now = () => fakeNow;
+
+  try {
+    const composerCard = doc.createElement('div');
+    composerCard.className = 'native-chat-composer-card';
+    composerCard._rect = { left: 260, top: 610, width: 680, height: 112 };
+    doc.body.appendChild(composerCard);
+
+    class MockResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      ResizeObserver: MockResizeObserver,
+      requestAnimationFrame(fn) {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        cancelledRafs.push(id);
+        rafQueue.delete(id);
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, []);
+        winListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = winListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      dispatchEvent(ev) {
+        for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+      },
+      getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    };
+    doc.defaultView = win;
+
+    const ctl = altarMod.createComposerAltarController({
+      doc,
+      win,
+      reducedMotion: false,
+      performanceMode: 'balanced',
+      motionLevel: 'ultra',
+    });
+
+    const st0 = ctl.getState();
+    assert.equal(st0.mounted, true);
+    assert.equal(st0.visible, true);
+    assert.equal(st0.animating, true);
+    assert.equal(st0.targetFps, 60);
+    assert.ok(st0.rivuletCount >= 12, 'must expose creeping rivulet count');
+    assert.equal(st0.tentacleBloodDropCount, 4, 'must expose flank tentacle blood drop count');
+
+    // Step initial layout/frame + advance 700ms cleanly
+    ctl.advanceTime(0);
+    const snap0 = ctl.getState().motionSnapshot;
+    const fc0 = ctl.getState().frameCount;
+    assert.ok(snap0.tips.length === 6);
+    assert.ok(snap0.rivulets.length >= 6);
+    assert.ok(snap0.drops.length >= 8);
+
+    ctl.advanceTime(700);
+    const st1 = ctl.getState();
+    const snap1 = st1.motionSnapshot;
+    assert.ok(st1.frameCount > fc0, 'frameCount must advance across ticks');
+
+    const tipDist = Math.max(
+      ...snap0.tips.map((t0, i) => Math.hypot(snap1.tips[i].x - t0.x, snap1.tips[i].y - t0.y))
+    );
+    assert.ok(tipDist > 0.35, `composer tentacle tips must visibly move over time in rest state (maxDelta=${tipDist.toFixed(3)})`);
+
+    const rivMoved = snap0.rivulets.some((r0) => {
+      const r1 = snap1.rivulets.find((x) => x.id === r0.id);
+      return r1 && (Math.abs(r1.u - r0.u) > 0.01 || Math.hypot(r1.x - r0.x, r1.y - r0.y) > 0.25);
+    });
+    assert.equal(rivMoved, true, 'creeping oxblood rivulets must advance along composer tentacles');
+
+    const dropMoved = snap0.drops.some((d0) => {
+      const d1 = snap1.drops.find((x) => x.id === d0.id);
+      return d1 && (Math.abs(d1.y - d0.y) > 0.15 || Math.abs(d1.p - d0.p) > 0.05);
+    });
+    assert.equal(dropMoved, true, 'meniscus blood droplets must swell/drip over time');
+
+    // Passive pointermove near L1 top-left coil triggers pointerActive & subtle organic recoil
+    const l1Before = ctl.getState().motionSnapshot.tips[0];
+    win.dispatchEvent({ type: 'pointermove', clientX: 260 + 55, clientY: 610 - 4 });
+    ctl.advanceTime(32);
+    assert.equal(ctl.getState().pointerActive, true);
+    const l1After = ctl.getState().motionSnapshot.tips[0];
+    assert.ok(Math.hypot(l1After.x - l1Before.x, l1After.y - l1Before.y) > 0.05, 'pointer proximity must nudge nearby tentacle');
+
+    // Eco performanceMode switches targetFps to 30
+    ctl.sync({ performanceMode: 'eco' });
+    assert.equal(ctl.getState().targetFps, 30);
+
+    // doc.hidden pauses animation loop cleanly
+    doc.hidden = true;
+    doc.dispatchEvent({ type: 'visibilitychange' });
+    assert.equal(ctl.getState().animating, false, 'document.hidden must pause composer altar animation');
+    assert.ok(cancelledRafs.length >= 1, 'document.hidden must cancel queued rAF');
+    doc.hidden = false;
+    doc.dispatchEvent({ type: 'visibilitychange' });
+    assert.equal(ctl.getState().animating, true);
+
+    // reducedMotion pauses animation loop cleanly
+    ctl.setState({ reducedMotion: true });
+    assert.equal(ctl.getState().animating, false, 'reducedMotion must pause composer altar animation');
+
+    ctl.dispose();
+    assert.equal(winListeners.get('pointermove')?.length || 0, 0, 'dispose must remove passive pointermove listener');
+  } finally {
+    globalThis.performance.now = origPerfNow;
+  }
+});
+
+test('orca-blood-chat-tentacles.js tracks visible bubbles/cards/code blocks within scroll clipRect, animates tentacles & blood, suppresses static PNG duplicates, and tears down cleanly', () => {
+  const altarMod = loadUmdModule('src/orca-composer-altar.js');
+  const chatMod = loadUmdModule('src/orca-blood-chat-tentacles.js');
+  assert.equal(typeof chatMod.createBloodChatTentaclesController, 'function');
+
+  const doc = createFakeDom();
+  const winListeners = new Map();
+  let nextRafId = 1;
+  const rafQueue = new Map();
+  const cancelledRafs = [];
+  let fakeNow = 5000;
+  const origPerfNow = globalThis.performance.now;
+  globalThis.performance.now = () => fakeNow;
+
+  try {
+    const tabStrip = doc.createElement('div');
+    tabStrip.setAttribute('data-tab-group-strip-id', 'main');
+    tabStrip._rect = { left: 260, top: 0, width: 820, height: 38, right: 1080, bottom: 38 };
+    doc.body.appendChild(tabStrip);
+
+    const scrollBox = doc.createElement('div');
+    scrollBox.setAttribute('data-native-chat-scroll', '1');
+    scrollBox._rect = { left: 260, top: 38, width: 820, height: 530, right: 1080, bottom: 568 };
+    doc.body.appendChild(scrollBox);
+
+    const chatRoot = doc.createElement('section');
+    chatRoot.setAttribute('data-native-chat-root', '1');
+    chatRoot._rect = { left: 260, top: 38, width: 820, height: 680, right: 1080, bottom: 718 };
+    scrollBox.appendChild(chatRoot);
+
+    // Off-screen user bubble (must be culled by scroll clipRect!)
+    const offscreenAuthor = doc.createElement('div');
+    offscreenAuthor.setAttribute('data-native-chat-message-author', 'user');
+    const offscreenBubble = doc.createElement('div');
+    offscreenBubble.className = 'bg-chat-user-surface';
+    offscreenBubble._rect = { left: 600, top: -240, width: 320, height: 48, right: 920, bottom: -192 };
+    offscreenAuthor.appendChild(offscreenBubble);
+    chatRoot.appendChild(offscreenAuthor);
+
+    // Visible user bubble
+    const visAuthor = doc.createElement('div');
+    visAuthor.setAttribute('data-native-chat-message-author', 'user');
+    const visBubble = doc.createElement('div');
+    visBubble.className = 'bg-chat-user-surface';
+    visBubble._rect = { left: 560, top: 120, width: 360, height: 64, right: 920, bottom: 184 };
+    visAuthor.appendChild(visBubble);
+    chatRoot.appendChild(visAuthor);
+
+    // Visible changed-files card
+    const chatCard = doc.createElement('div');
+    chatCard.className = 'group/chat-card';
+    chatCard._rect = { left: 320, top: 220, width: 580, height: 84, right: 900, bottom: 304 };
+    chatRoot.appendChild(chatCard);
+
+    // Visible code block
+    const codeBlk = doc.createElement('div');
+    codeBlk.setAttribute('data-native-chat-code-block', '1');
+    codeBlk._rect = { left: 320, top: 340, width: 580, height: 110, right: 900, bottom: 450 };
+    chatRoot.appendChild(codeBlk);
+
+    // Composer below scroll box
+    const comp = doc.createElement('div');
+    comp.className = 'native-chat-composer-card';
+    comp._rect = { left: 320, top: 588, width: 580, height: 100, right: 900, bottom: 688 };
+    doc.body.appendChild(comp);
+
+    class MockResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 2,
+      ResizeObserver: MockResizeObserver,
+      requestAnimationFrame(fn) {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        cancelledRafs.push(id);
+        rafQueue.delete(id);
+      },
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, []);
+        winListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = winListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      getComputedStyle: () => ({ overflowY: 'auto' }),
+    };
+    doc.defaultView = win;
+
+    const ctl = chatMod.createBloodChatTentaclesController({
+      doc,
+      win,
+      reducedMotion: false,
+      performanceMode: 'balanced',
+      motionLevel: 'ultra',
+      primitives: altarMod.BLOOD_PRIMITIVES,
+    });
+
+    const canvas = doc.getElementById('orca-prism-blood-chat-canvas');
+    assert.ok(canvas, '#orca-prism-blood-chat-canvas must mount');
+    assert.equal(canvas.getAttribute('data-orca-prism-blood-chat'), '1');
+    assert.equal(doc.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'), '1', 'must suppress static PNG overlays while live tentacles are active');
+
+    const st0 = ctl.getState();
+    assert.equal(st0.mounted, true);
+    assert.equal(st0.visible, true);
+    assert.equal(st0.animating, true);
+    assert.equal(st0.trackedTargets, 3, 'must track only the 3 visible dialog boxes and cull off-screen bubble');
+    assert.ok(st0.tentacleCount >= 6, `expected >= 6 dialog tentacles, got ${st0.tentacleCount}`);
+    assert.ok(st0.rivuletCount >= 6, `expected >= 6 dialog rivulets, got ${st0.rivuletCount}`);
+    assert.ok(st0.bloodDropCount >= 6, `expected >= 6 dialog blood drops, got ${st0.bloodDropCount}`);
+    assert.ok(st0.clipRect.top >= 38 && st0.clipRect.bottom <= 568 && st0.clipRect.left >= 260 && st0.clipRect.right <= 1080);
+
+    // Advance simulation 700ms -> assert dialog tentacle tips, rivulets & droplets move!
+    const snap0 = st0.motionSnapshot;
+    const fc0 = st0.frameCount;
+    ctl.advanceTime(700);
+    const st1 = ctl.getState();
+    const snap1 = st1.motionSnapshot;
+    assert.ok(st1.frameCount > fc0, 'dialog tentacles frameCount must advance');
+
+    const maxTipDelta = Math.max(
+      ...snap0.tips.map((t0, i) => Math.hypot(snap1.tips[i].x - t0.x, snap1.tips[i].y - t0.y))
+    );
+    assert.ok(maxTipDelta > 0.35, `dialog tentacle tips must visibly move over time (maxDelta=${maxTipDelta.toFixed(3)})`);
+
+    const rivMoved = snap0.rivulets.some((r0) => {
+      const r1 = snap1.rivulets.find((x) => x.id === r0.id);
+      return r1 && (Math.abs(r1.u - r0.u) > 0.01 || Math.hypot(r1.x - r0.x, r1.y - r0.y) > 0.25);
+    });
+    assert.equal(rivMoved, true, 'dialog creeping oxblood rivulets must advance over time');
+
+    const dropMoved = snap0.drops.some((d0) => {
+      const d1 = snap1.drops.find((x) => x.id === d0.id);
+      return d1 && (Math.abs(d1.y - d0.y) > 0.12 || Math.abs(d1.p - d0.p) > 0.04);
+    });
+    assert.equal(dropMoved, true, 'dialog blood droplets must swell/drip over time');
+
+    // document.hidden pauses rAF cleanly
+    doc.hidden = true;
+    doc.dispatchEvent({ type: 'visibilitychange' });
+    assert.equal(ctl.getState().animating, false);
+    assert.ok(cancelledRafs.length >= 1);
+    doc.hidden = false;
+    doc.dispatchEvent({ type: 'visibilitychange' });
+    assert.equal(ctl.getState().animating, true);
+
+    // reducedMotion pauses rAF and clears live attr for static fallback
+    ctl.setState({ reducedMotion: true });
+    assert.equal(ctl.getState().animating, false);
+    assert.equal(doc.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'), null, 'reducedMotion must clear live attr to allow static fallback');
+
+    ctl.dispose();
+    assert.equal(doc.getElementById('orca-prism-blood-chat-canvas'), null);
+    assert.equal(doc.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'), null);
+    assert.equal(winListeners.get('resize')?.length || 0, 0);
+    assert.equal(winListeners.get('scroll')?.length || 0, 0);
+  } finally {
+    globalThis.performance.now = origPerfNow;
+  }
 });
 
 test('orca-blood-click-fx.js enforces zero idle CPU, DPR resize, burst/particle caps, reduced-motion, and clean teardown', () => {

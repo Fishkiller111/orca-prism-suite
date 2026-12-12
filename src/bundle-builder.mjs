@@ -31,6 +31,7 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-usage-panel.js',
   'src/orca-mascot-adapter.js',
   'src/orca-composer-altar.js',
+  'src/orca-blood-chat-tentacles.js',
   'src/orca-blood-click-fx.js',
   'src/orca-cyberpunk-hud.js',
   'src/orca-cyberpunk-click-fx.js',
@@ -336,10 +337,14 @@ export function buildRemoveScript() {
   const composerAltar = document.getElementById("orca-prism-composer-altar");
   if (composerAltar) composerAltar.remove();
   document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
+  const bloodChatCanvas = document.getElementById("orca-prism-blood-chat-canvas");
+  if (bloodChatCanvas) bloodChatCanvas.remove();
+  document.querySelectorAll('[data-orca-prism-blood-chat]').forEach((n) => n.remove());
   const cyberpunkHud = document.getElementById("orca-prism-cyberpunk-hud");
   if (cyberpunkHud) cyberpunkHud.remove();
   document.querySelectorAll('[data-orca-prism-cyberpunk-hud]').forEach((n) => n.remove());
   try { delete window.__orcaBloodClickFx; } catch {}
+  try { delete window.__orcaBloodChatTentacles; } catch {}
   try { delete window.__orcaCyberpunkClickFx; } catch {}
   try { delete window.__orcaComposerAltar; } catch {}
   try { delete window.__orcaCyberpunkHud; } catch {}
@@ -451,6 +456,7 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-prism-click-fx");
   document.documentElement?.removeAttribute("data-orca-prism-composer-frame");
   document.documentElement?.removeAttribute("data-orca-prism-frame");
+  document.documentElement?.removeAttribute("data-orca-bb-live-chat-tentacles");
   document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
   return { removed: true, hadInstance };
 })();`;

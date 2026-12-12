@@ -4249,11 +4249,14 @@ async function main() {
     assert.ok((bloodborneReport.altarDebug?.tentacleCount || 0) >= 4, 'Yharnam altar must render >= 4 Eldritch Great One tentacles');
     assert.equal(bloodborneReport.altarDebug?.tentacleCount, 6);
     assert.equal(bloodborneReport.altarDebug?.coilingMode, 'wrapped');
+    assert.equal(bloodborneReport.altarDebug?.animating, true, 'Yharnam altar must actively animate in rest state');
     assert.ok((bloodborneReport.altarDebug?.bloodDropCount || 0) >= 4, 'Yharnam altar must expose >= 4 arterial blood drops');
+    assert.ok((bloodborneReport.altarDebug?.rivuletCount || 0) >= 12, 'Yharnam altar must expose creeping oxblood rivulets');
     assert.equal(bloodborneReport.altarDebug?.rect?.width, bloodborneReport.compRect?.width);
 
     const bloodborneChatStyles = await monitorSession.evaluate(`(() => {
-      const htmlCs = getComputedStyle(document.documentElement);
+      const html = document.documentElement;
+      const htmlCs = getComputedStyle(html);
       const userBubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
       const card = document.querySelector('.group\\\\/chat-card');
       const codeBlk = document.querySelector('[data-native-chat-code-block]');
@@ -4262,22 +4265,59 @@ async function main() {
       const mdCode = document.querySelector('.native-chat-markdown :not(pre) > code');
       const mdLink = document.querySelector('.native-chat-markdown a');
       const mdQuote = document.querySelector('.native-chat-markdown blockquote');
+      const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
+      const chatState = window.__orcaBloodChatTentacles?.getState?.() || null;
+      let chatNonZeroPixels = 0;
+      let chatInteriorPixels = 0;
+      let chatOutsideClipPixels = 0;
+      if (chatCanvas && chatState?.clipRect) {
+        const ctx = chatCanvas.getContext('2d');
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const w = chatCanvas.width;
+        const h = chatCanvas.height;
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        const clip = chatState.clipRect;
+        const boxes = [userBubble, card, codeBlk].filter(Boolean).map((el) => el.getBoundingClientRect());
+        for (let y = 0; y < h; y += 2) {
+          const ly = y / dpr;
+          for (let x = 0; x < w; x += 2) {
+            const a = data[(y * w + x) * 4 + 3];
+            if (a <= 6) continue;
+            chatNonZeroPixels += 1;
+            const lx = x / dpr;
+            if (lx < clip.left - 1 || lx > clip.right + 1 || ly < clip.top - 1 || ly > clip.bottom + 1) {
+              chatOutsideClipPixels += 1;
+            }
+            for (const b of boxes) {
+              if (lx >= b.left + 12 && lx <= b.right - 12 && ly >= b.top + 10 && ly <= b.bottom - 10) {
+                chatInteriorPixels += 1;
+              }
+            }
+          }
+        }
+      }
       return {
         boldVar: htmlCs.getPropertyValue('--chat-bold-foreground').trim(),
         linkVar: htmlCs.getPropertyValue('--chat-link').trim(),
         linkHoverVar: htmlCs.getPropertyValue('--orca-chat-link-hover').trim(),
-        inlineCodeFgVar: htmlCs.getPropertyValue('--orca-chat-inline-code-fg').trim(),
         inlineCodeFgVar: htmlCs.getPropertyValue('--chat-inline-code-foreground').trim(),
+        liveChatAttr: html.getAttribute('data-orca-bb-live-chat-tentacles'),
+        chatCanvasMounted: Boolean(chatCanvas),
+        chatCanvasZ: chatCanvas ? getComputedStyle(chatCanvas).zIndex : '',
+        chatState,
+        chatNonZeroPixels,
+        chatInteriorPixels,
+        chatOutsideClipPixels,
         userBubbleBg: userBubble ? getComputedStyle(userBubble).backgroundColor : '',
         userBubbleBorder: userBubble ? getComputedStyle(userBubble).borderColor : '',
         userBubbleOverflow: userBubble ? getComputedStyle(userBubble).overflow : '',
-        userBubbleBeforeBg: userBubble ? getComputedStyle(userBubble, '::before').backgroundImage : '',
-        userBubbleAfterBg: userBubble ? getComputedStyle(userBubble, '::after').backgroundImage : '',
+        userBubbleBeforeContent: userBubble ? getComputedStyle(userBubble, '::before').content : '',
+        userBubbleAfterContent: userBubble ? getComputedStyle(userBubble, '::after').content : '',
         cardBg: card ? getComputedStyle(card).backgroundColor : '',
         cardBorder: card ? getComputedStyle(card).borderColor : '',
         cardOverflow: card ? getComputedStyle(card).overflow : '',
-        cardBeforeBg: card ? getComputedStyle(card, '::before').backgroundImage : '',
-        cardAfterBg: card ? getComputedStyle(card, '::after').backgroundImage : '',
+        cardBeforeContent: card ? getComputedStyle(card, '::before').content : '',
+        cardAfterContent: card ? getComputedStyle(card, '::after').content : '',
         codeBg: codeBlk ? getComputedStyle(codeBlk).backgroundColor : '',
         codePreOverflowX: codeBlk?.querySelector('pre') ? getComputedStyle(codeBlk.querySelector('pre')).overflowX : '',
         h3Color: mdH3 ? getComputedStyle(mdH3).color : '',
@@ -4291,12 +4331,24 @@ async function main() {
     assert.equal(bloodborneChatStyles.boldVar.toUpperCase(), '#F4D6A4');
     assert.equal(bloodborneChatStyles.linkVar.toUpperCase(), '#E28D80');
     assert.equal(bloodborneChatStyles.inlineCodeFgVar.toUpperCase(), '#F2C8BC');
-    assert.equal(bloodborneChatStyles.userBubbleOverflow, 'visible', 'bloodborne user bubble must set overflow: visible for corner tentacles');
-    assert.ok(bloodborneChatStyles.userBubbleBeforeBg.includes('data:image/png;base64,'), 'bloodborne user bubble ::before must render 2x tentacle PNG');
-    assert.ok(bloodborneChatStyles.userBubbleAfterBg.includes('data:image/png;base64,'), 'bloodborne user bubble ::after must render 2x tentacle + oxblood PNG');
-    assert.equal(bloodborneChatStyles.cardOverflow, 'visible', 'bloodborne .group/chat-card must set overflow: visible for corner tentacles');
-    assert.ok(bloodborneChatStyles.cardBeforeBg.includes('data:image/png;base64,'), 'bloodborne .group/chat-card ::before must render 2x tentacle PNG');
-    assert.ok(bloodborneChatStyles.cardAfterBg.includes('data:image/png;base64,'), 'bloodborne .group/chat-card ::after must render 2x tentacle PNG');
+    assert.equal(bloodborneChatStyles.liveChatAttr, '1', 'bloodborne must stamp data-orca-bb-live-chat-tentacles="1" when live tentacles are active');
+    assert.equal(bloodborneChatStyles.chatCanvasMounted, true, 'bloodborne must mount #orca-prism-blood-chat-canvas');
+    assert.equal(bloodborneChatStyles.chatCanvasZ, '2', '#orca-prism-blood-chat-canvas must sit above #root (z:1) and below altar (z:3) and popovers');
+    assert.equal(bloodborneChatStyles.chatState?.visible, true);
+    assert.equal(bloodborneChatStyles.chatState?.animating, true);
+    assert.equal(bloodborneChatStyles.chatState?.trackedTargets, 3, 'bloodborne chat tentacles must track user bubble, chat-card, and code-block');
+    assert.ok((bloodborneChatStyles.chatState?.tentacleCount || 0) >= 6);
+    assert.ok((bloodborneChatStyles.chatState?.rivuletCount || 0) >= 6);
+    assert.ok((bloodborneChatStyles.chatState?.bloodDropCount || 0) >= 6);
+    assert.ok(bloodborneChatStyles.chatNonZeroPixels > 120, `blood chat canvas must render visible perimeter tentacles & blood (got ${bloodborneChatStyles.chatNonZeroPixels})`);
+    assert.equal(bloodborneChatStyles.chatInteriorPixels, 0, 'blood chat tentacles must NEVER obscure text inside user bubbles, chat cards, or code blocks');
+    assert.equal(bloodborneChatStyles.chatOutsideClipPixels, 0, 'blood chat tentacles must clip strictly inside chat scroll viewport');
+    assert.equal(bloodborneChatStyles.userBubbleOverflow, 'visible', 'bloodborne user bubble must set overflow: visible');
+    assert.equal(bloodborneChatStyles.userBubbleBeforeContent, 'none', 'static ::before ghost tentacle must be suppressed when live tentacles are active');
+    assert.equal(bloodborneChatStyles.userBubbleAfterContent, 'none', 'static ::after ghost tentacle must be suppressed when live tentacles are active');
+    assert.equal(bloodborneChatStyles.cardOverflow, 'visible', 'bloodborne .group/chat-card must set overflow: visible');
+    assert.equal(bloodborneChatStyles.cardBeforeContent, 'none', 'static ::before ghost tentacle on chat card must be suppressed');
+    assert.equal(bloodborneChatStyles.cardAfterContent, 'none', 'static ::after ghost tentacle on chat card must be suppressed');
     assert.notEqual(bloodborneChatStyles.cardBg, 'rgba(0, 0, 0, 0)', 'bloodborne .group/chat-card must NOT be transparent');
     assert.notEqual(bloodborneChatStyles.h3Color, cyberpunkChatStyles.h3Color, 'bloodborne h3 must differ from cyberpunk h3');
     assert.notEqual(bloodborneChatStyles.strongColor, cyberpunkChatStyles.strongColor, 'bloodborne strong must differ from cyberpunk strong');
@@ -4334,7 +4386,167 @@ async function main() {
     const bloodborneBeforeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     const bloodborneBeforeBuf = Buffer.from(bloodborneBeforeShot.data, 'base64');
     fs.writeFileSync(SCREENSHOT_BLOODBORNE, bloodborneBeforeBuf);
-    console.log(`[smoke] Saved bloodborne flagship theme screenshot to ${SCREENSHOT_BLOODBORNE}`);
+    fs.writeFileSync('/tmp/bloodborne-live-full.png', bloodborneBeforeBuf);
+    console.log(`[smoke] Saved bloodborne flagship theme screenshot to ${SCREENSHOT_BLOODBORNE} and /tmp/bloodborne-live-full.png`);
+
+    // Multi-frame Chromium motion verification & 2x close-ups (t=0 vs t=+700ms) for BOTH composer altar & chat dialog tentacles
+    const liveClips = await monitorSession.evaluate(`(() => {
+      const altar = document.getElementById('orca-prism-composer-altar');
+      const ar = altar?.getBoundingClientRect();
+      const userBubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+      const card = document.querySelector('.group\\\\/chat-card');
+      const codeBlk = document.querySelector('[data-native-chat-code-block]');
+      const rects = [userBubble, card, codeBlk].filter(Boolean).map((el) => el.getBoundingClientRect());
+      let chatClip = null;
+      if (rects.length > 0) {
+        const minX = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left)) - 28));
+        const minY = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top)) - 22));
+        const maxX = Math.min(window.innerWidth, Math.ceil(Math.max(...rects.map((r) => r.right)) + 28));
+        const maxY = Math.min(window.innerHeight, Math.ceil(Math.max(...rects.map((r) => r.bottom)) + 26));
+        chatClip = { x: minX, y: minY, width: Math.max(100, maxX - minX), height: Math.max(80, maxY - minY), scale: 2 };
+      }
+      const compY = ar ? Math.max(0, Math.floor(ar.top)) : 0;
+      const composerClip = ar ? {
+        x: Math.max(0, Math.floor(ar.left)),
+        y: compY,
+        width: Math.min(window.innerWidth - Math.max(0, Math.floor(ar.left)), Math.ceil(ar.width)),
+        height: Math.min(window.innerHeight - compY, Math.ceil(ar.height)),
+        scale: 2,
+      } : null;
+
+      function snapCanvasAlpha(canvas, rx, ry, rw, rh) {
+        if (!canvas) return null;
+        const ctx = canvas.getContext('2d');
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const sx = Math.max(0, Math.floor(rx * dpr));
+        const sy = Math.max(0, Math.floor(ry * dpr));
+        const sw = Math.min(canvas.width - sx, Math.ceil(rw * dpr));
+        const sh = Math.min(canvas.height - sy, Math.ceil(rh * dpr));
+        if (!ctx || sw <= 0 || sh <= 0) return [];
+        const data = ctx.getImageData(sx, sy, sw, sh).data;
+        const out = [];
+        for (let i = 0; i < data.length; i += 16) {
+          out.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
+        }
+        return out;
+      }
+
+      window.__bbMotionProbe0 = {
+        altarFrames: window.__orcaComposerAltar?.getState?.()?.frameCount || 0,
+        chatFrames: window.__orcaBloodChatTentacles?.getState?.()?.frameCount || 0,
+        altarPixels: snapCanvasAlpha(altar?.querySelector('canvas.orca-bb-altar-canvas'), 0, 0, ar?.width || 0, ar?.height || 0),
+        chatPixels: chatClip ? snapCanvasAlpha(document.getElementById('orca-prism-blood-chat-canvas'), chatClip.x, chatClip.y, chatClip.width, chatClip.height) : [],
+      };
+      return { composerClip, chatClip };
+    })()`);
+    assert.ok(liveClips.composerClip && liveClips.chatClip, 'must resolve 2x composer & chat dialog clip rects');
+
+    const compShot0 = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: liveClips.composerClip }, 8000);
+    const compBuf0 = Buffer.from(compShot0.data, 'base64');
+    fs.writeFileSync('/tmp/bloodborne-live-composer-t0.png', compBuf0);
+
+    const chatShot0 = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: liveClips.chatClip }, 8000);
+    const chatBuf0 = Buffer.from(chatShot0.data, 'base64');
+    fs.writeFileSync('/tmp/bloodborne-live-chat-t0.png', chatBuf0);
+
+    await sleep(700);
+
+    const compShot1 = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: liveClips.composerClip }, 8000);
+    const compBuf1 = Buffer.from(compShot1.data, 'base64');
+    fs.writeFileSync('/tmp/bloodborne-live-composer-t1.png', compBuf1);
+
+    const chatShot1 = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: liveClips.chatClip }, 8000);
+    const chatBuf1 = Buffer.from(chatShot1.data, 'base64');
+    fs.writeFileSync('/tmp/bloodborne-live-chat-t1.png', chatBuf1);
+
+    const motionDeltaReport = await monitorSession.evaluate(`(() => {
+      const altar = document.getElementById('orca-prism-composer-altar');
+      const ar = altar?.getBoundingClientRect();
+      const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
+      const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+      let altarBorderNonZeroT1 = 0;
+      if (altarCanvas) {
+        const ctx = altarCanvas.getContext('2d');
+        const w = altarCanvas.width;
+        const h = altarCanvas.height;
+        const margin = Math.floor(17 * dpr);
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
+              if (data[(y * w + x) * 4 + 3] > 6) altarBorderNonZeroT1 += 1;
+            }
+          }
+        }
+      }
+
+      function snapCanvasAlpha(canvas, rx, ry, rw, rh) {
+        if (!canvas) return [];
+        const ctx = canvas.getContext('2d');
+        const sx = Math.max(0, Math.floor(rx * dpr));
+        const sy = Math.max(0, Math.floor(ry * dpr));
+        const sw = Math.min(canvas.width - sx, Math.ceil(rw * dpr));
+        const sh = Math.min(canvas.height - sy, Math.ceil(rh * dpr));
+        if (!ctx || sw <= 0 || sh <= 0) return [];
+        const data = ctx.getImageData(sx, sy, sw, sh).data;
+        const out = [];
+        for (let i = 0; i < data.length; i += 16) {
+          out.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
+        }
+        return out;
+      }
+
+      function diffArr(a, b) {
+        const n = Math.min(a.length, b.length);
+        let diffSamples = 0;
+        let maxDiff = 0;
+        for (let i = 0; i < n; i += 4) {
+          const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+          if (d > maxDiff) maxDiff = d;
+          if (d >= 6) diffSamples += 1;
+        }
+        return { diffSamples, maxDiff };
+      }
+
+      const p0 = window.__bbMotionProbe0 || { altarPixels: [], chatPixels: [], altarFrames: 0, chatFrames: 0 };
+      const altarPx1 = snapCanvasAlpha(altarCanvas, 0, 0, ar?.width || 0, ar?.height || 0);
+      const chatState = window.__orcaBloodChatTentacles?.getState?.() || null;
+      const clip = chatState?.clipRect || { left: 0, top: 0, width: 400, height: 400 };
+      const chatPx1 = snapCanvasAlpha(chatCanvas, clip.left, clip.top, clip.width, clip.height);
+      delete window.__bbMotionProbe0;
+
+      return {
+        altarFrames0: p0.altarFrames,
+        altarFrames1: window.__orcaComposerAltar?.getState?.()?.frameCount || 0,
+        chatFrames0: p0.chatFrames,
+        chatFrames1: chatState?.frameCount || 0,
+        altarBorderNonZeroT1,
+        altarCanvasDelta: diffArr(p0.altarPixels, altarPx1),
+        chatCanvasDelta: diffArr(p0.chatPixels, chatPx1),
+      };
+    })()`);
+
+    const compPng0 = decodePngRgba(compBuf0);
+    const compPng1 = decodePngRgba(compBuf1);
+    const chatPng0 = decodePngRgba(chatBuf0);
+    const chatPng1 = decodePngRgba(chatBuf1);
+    const compScreenshotDelta = diffPngRegion(compPng0, compPng1, 0.05, 0.05, 0.95, 0.95);
+    const chatScreenshotDelta = diffPngRegion(chatPng0, chatPng1, 0.02, 0.02, 0.98, 0.98);
+    console.log('[smoke] Bloodborne multi-frame motion proof:', JSON.stringify({
+      motionDeltaReport,
+      compScreenshotDelta,
+      chatScreenshotDelta,
+    }));
+
+    assert.equal(motionDeltaReport.altarBorderNonZeroT1, 0, 'Composer altar outer 17px border must stay 0 pixels across animation frames');
+    assert.ok(motionDeltaReport.altarFrames1 > motionDeltaReport.altarFrames0 + 10, 'Composer altar frameCount must advance over 700ms');
+    assert.ok(motionDeltaReport.chatFrames1 > motionDeltaReport.chatFrames0 + 10, 'Chat dialog tentacles frameCount must advance over 700ms');
+    assert.ok(motionDeltaReport.altarCanvasDelta.diffSamples >= 40 && motionDeltaReport.altarCanvasDelta.maxDiff >= 12, 'Composer altar canvas pixels must visibly animate between t=0 and t=+700ms');
+    assert.ok(motionDeltaReport.chatCanvasDelta.diffSamples >= 40 && motionDeltaReport.chatCanvasDelta.maxDiff >= 12, 'Chat dialog tentacles canvas pixels must visibly animate between t=0 and t=+700ms');
+    assert.ok(compScreenshotDelta.changedPixels >= 40 && compScreenshotDelta.maxChannelDiff >= 8, `Composer 2x PNG screenshots must show visible multi-frame motion (got ${JSON.stringify(compScreenshotDelta)})`);
+    assert.ok(chatScreenshotDelta.changedPixels >= 40 && chatScreenshotDelta.maxChannelDiff >= 8, `Chat dialog 2x PNG screenshots must show visible multi-frame motion (got ${JSON.stringify(chatScreenshotDelta)})`);
 
     const bloodbornePng = decodePngRgba(bloodborneBeforeBuf);
     const bloodborneGlyphContrast = measurePngLocalContrast(
@@ -5046,10 +5258,14 @@ async function main() {
       const htmlCs = getComputedStyle(document.documentElement);
       return {
         altarEl: Boolean(document.getElementById('orca-prism-composer-altar')),
+        bloodChatCanvasEl: Boolean(document.getElementById('orca-prism-blood-chat-canvas')),
         bloodCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+        liveChatAttr: document.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'),
         hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
+        hasBloodChatGlobal: typeof window.__orcaBloodChatTentacles !== 'undefined',
         hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
         bloodClickFx: window.__orcaPrismRuntime?.getState?.()?.bloodClickFx ?? null,
+        bloodChatTentacles: window.__orcaPrismRuntime?.getState?.()?.bloodChatTentacles ?? null,
         composerAltar: window.__orcaPrism?.state?.composerAltar ?? null,
         composerPrismAttr: document.querySelector('.native-chat-composer-card')?.getAttribute('data-ag-cs-prism-box') || null,
         bbBubbleTl: htmlCs.getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
@@ -5059,10 +5275,14 @@ async function main() {
       };
     })()`);
     assert.equal(afterSwitchAwayFromBb.altarEl, false, 'switching away from bloodborne must tear down #orca-prism-composer-altar');
+    assert.equal(afterSwitchAwayFromBb.bloodChatCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-chat-canvas');
     assert.equal(afterSwitchAwayFromBb.bloodCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-click-canvas');
+    assert.equal(afterSwitchAwayFromBb.liveChatAttr, null, 'switching away from bloodborne must clear data-orca-bb-live-chat-tentacles');
     assert.equal(afterSwitchAwayFromBb.hasBloodGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
+    assert.equal(afterSwitchAwayFromBb.hasBloodChatGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodChatTentacles');
     assert.equal(afterSwitchAwayFromBb.hasAltarGlobal, false, 'switching away from bloodborne must delete window.__orcaComposerAltar');
     assert.equal(afterSwitchAwayFromBb.bloodClickFx, null, 'switching away from bloodborne must clear bloodClickFx telemetry');
+    assert.equal(afterSwitchAwayFromBb.bloodChatTentacles, null, 'switching away from bloodborne must clear bloodChatTentacles telemetry');
     assert.equal(afterSwitchAwayFromBb.composerAltar, null, 'switching away from bloodborne must clear composerAltar telemetry');
     assert.equal(afterSwitchAwayFromBb.composerPrismAttr, '1', 'switching back to obsidian must restore composer prism rim');
     assert.equal(afterSwitchAwayFromBb.bbBubbleTl, '', 'switching away from bloodborne must clear --orca-bb-bubble-orn-tl');
@@ -5291,12 +5511,14 @@ async function main() {
       dataClickFx: document.documentElement.getAttribute('data-orca-prism-click-fx'),
       dataFrame: document.documentElement.getAttribute('data-orca-prism-frame'),
       dataComposerFrame: document.documentElement.getAttribute('data-orca-prism-composer-frame'),
+      dataLiveChatTentacles: document.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'),
       dataAgStyle: document.documentElement.getAttribute('data-ag-cs-style'),
       fxHoverCount: document.querySelectorAll('[data-orca-fx-hover]').length,
       fxVarCount: Array.from(document.querySelectorAll('*')).filter((n) => n.style && (n.style.getPropertyValue('--orca-mx') || n.style.getPropertyValue('--orca-my'))).length,
       hasGlobal: typeof window.__orcaPrism !== 'undefined',
       hasRuntimeGlobal: typeof window.__orcaPrismRuntime !== 'undefined',
       hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
+      hasBloodChatGlobal: typeof window.__orcaBloodChatTentacles !== 'undefined',
       hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
       hasCyberpunkClickGlobal: typeof window.__orcaCyberpunkClickFx !== 'undefined',
       hasCyberpunkHudGlobal: typeof window.__orcaCyberpunkHud !== 'undefined',
@@ -5314,6 +5536,8 @@ async function main() {
       backdropEl: Boolean(document.getElementById('orca-prism-backdrop')),
       clickRippleEl: Boolean(document.getElementById('orca-prism-click-ripples')),
       bloodClickCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
+      bloodChatCanvasEl: Boolean(document.getElementById('orca-prism-blood-chat-canvas')),
+      bloodChatAttrCount: document.querySelectorAll('[data-orca-prism-blood-chat]').length,
       cyberpunkClickCanvasEl: Boolean(document.getElementById('orca-prism-cyberpunk-click-canvas')),
       bbStrikeCount: document.querySelectorAll('.orca-bb-strike').length,
       bbTentacleCount: document.querySelectorAll('.orca-bb-tentacle').length,
@@ -5370,12 +5594,14 @@ async function main() {
     assert.equal(afterRemove.dataClickFx, null, 'data-orca-prism-click-fx must be removed on destroy');
     assert.equal(afterRemove.dataFrame, null, 'data-orca-prism-frame must be removed on destroy');
     assert.equal(afterRemove.dataComposerFrame, null, 'data-orca-prism-composer-frame must be removed on destroy');
+    assert.equal(afterRemove.dataLiveChatTentacles, null, 'data-orca-bb-live-chat-tentacles must be removed on destroy');
     assert.equal(afterRemove.fxHoverCount, 0, 'data-orca-fx-hover must be stripped on destroy');
     assert.equal(afterRemove.fxVarCount, 0, '--orca-mx / --orca-my inline vars must be stripped on destroy');
     assert.equal(afterRemove.dataAgStyle, null);
     assert.equal(afterRemove.hasGlobal, false);
     assert.equal(afterRemove.hasRuntimeGlobal, false, 'window.__orcaPrismRuntime must be deleted on destroy');
     assert.equal(afterRemove.hasBloodGlobal, false, 'window.__orcaBloodClickFx must be deleted on destroy');
+    assert.equal(afterRemove.hasBloodChatGlobal, false, 'window.__orcaBloodChatTentacles must be deleted on destroy');
     assert.equal(afterRemove.hasAltarGlobal, false, 'window.__orcaComposerAltar must be deleted on destroy');
     assert.equal(afterRemove.hasCyberpunkClickGlobal, false, 'window.__orcaCyberpunkClickFx must be deleted on destroy');
     assert.equal(afterRemove.hasCyberpunkHudGlobal, false, 'window.__orcaCyberpunkHud must be deleted on destroy');
@@ -5396,6 +5622,8 @@ async function main() {
     assert.equal(afterRemove.backdropEl, false);
     assert.equal(afterRemove.clickRippleEl, false);
     assert.equal(afterRemove.bloodClickCanvasEl, false, '#orca-prism-blood-click-canvas must be removed on destroy');
+    assert.equal(afterRemove.bloodChatCanvasEl, false, '#orca-prism-blood-chat-canvas must be removed on destroy');
+    assert.equal(afterRemove.bloodChatAttrCount, 0, '[data-orca-prism-blood-chat] must be removed on destroy');
     assert.equal(afterRemove.bbStrikeCount, 0, '.orca-bb-strike must be removed on destroy');
     assert.equal(afterRemove.bbTentacleCount, 0, '.orca-bb-tentacle must be removed on destroy');
     assert.equal(afterRemove.composerAltarEl, false, '#orca-prism-composer-altar must be removed on destroy');

@@ -321,6 +321,7 @@
     const dualRig = G.__agDualMascotRig || null;
     const mascotAdapter = G.__orcaPrismMascotAdapter || null;
     const composerAltarApi = G.__orcaPrismComposerAltar || null;
+    const bloodChatTentaclesApi = G.__orcaPrismBloodChatTentacles || null;
     const bloodClickFxApi = G.__orcaPrismBloodClickFx || null;
     const cyberpunkHudApi = G.__orcaPrismCyberpunkHud || null;
     const cyberpunkClickFxApi = G.__orcaPrismCyberpunkClickFx || null;
@@ -496,6 +497,7 @@
       clickEffect: resolveClickEffect(),
       composerFrame: resolveComposerFrame(),
       composerAltar: null,
+      bloodChatTentacles: null,
       bloodClickFx: null,
       cyberpunkHud: null,
       cyberpunkClickFx: null,
@@ -1164,6 +1166,7 @@
     // 5. Prism 300Hz Rim Canvas Controller + Flagship Composer Frames (Yharnam Altar / Night City HUD)
     let rimCtl = null;
     let composerAltarCtl = null;
+    let bloodChatTentaclesCtl = null;
     let cyberpunkHudCtl = null;
 
     function isComposerCardEl(el) {
@@ -1174,37 +1177,89 @@
       if (destroyed) return;
       const frameMode = resolveComposerFrame();
       if (frameMode !== 'yharnam-altar' || !composerAltarApi || !isFn(composerAltarApi.createComposerAltarController)) {
+        if (bloodChatTentaclesCtl) {
+          safe(() => bloodChatTentaclesCtl.dispose?.());
+          bloodChatTentaclesCtl = null;
+        }
         if (composerAltarCtl) {
           safe(() => composerAltarCtl.dispose?.());
           composerAltarCtl = null;
         }
         safe(() => composerAltarApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
+        runGuardedMut(() => html?.removeAttribute?.('data-orca-bb-live-chat-tentacles'));
+        if (G.__orcaBloodChatTentacles) {
+          safe(() => delete G.__orcaBloodChatTentacles);
+        }
+        if (win && win !== G && win.__orcaBloodChatTentacles) {
+          safe(() => delete win.__orcaBloodChatTentacles);
+        }
         if (G.__orcaComposerAltar) {
           safe(() => delete G.__orcaComposerAltar);
         }
         if (win && win !== G && win.__orcaComposerAltar) {
           safe(() => delete win.__orcaComposerAltar);
         }
+        runtimeState.bloodChatTentacles = null;
         runtimeState.composerAltar = null;
         return;
       }
       const { running } = readOrcaStatus();
       const rm = isMotionReduced();
+      if (bloodChatTentaclesApi && isFn(bloodChatTentaclesApi.createBloodChatTentaclesController)) {
+        if (!bloodChatTentaclesCtl) {
+          bloodChatTentaclesCtl = bloodChatTentaclesApi.createBloodChatTentaclesController({
+            doc,
+            win,
+            streaming: running,
+            reducedMotion: rm,
+            performanceMode: config.performanceMode,
+            motionLevel: config.motionLevel,
+            isMotionReduced,
+            isDestroyed: () => destroyed,
+            runGuardedMut,
+            primitives: composerAltarApi.BLOOD_PRIMITIVES,
+          });
+          G.__orcaBloodChatTentacles = bloodChatTentaclesCtl;
+          if (win && win !== G) win.__orcaBloodChatTentacles = bloodChatTentaclesCtl;
+        } else {
+          safe(() =>
+            bloodChatTentaclesCtl.sync?.({
+              streaming: running,
+              reducedMotion: rm,
+              performanceMode: config.performanceMode,
+              motionLevel: config.motionLevel,
+            })
+          );
+        }
+      }
+      const getChatTentaclesState = () =>
+        safe(() => bloodChatTentaclesCtl?.getState?.() || bloodChatTentaclesCtl?.getDebugState?.()) || null;
       if (!composerAltarCtl) {
         composerAltarCtl = composerAltarApi.createComposerAltarController({
           doc,
           win,
           streaming: running,
           reducedMotion: rm,
+          performanceMode: config.performanceMode,
+          motionLevel: config.motionLevel,
           isMotionReduced,
           isDestroyed: () => destroyed,
           runGuardedMut,
+          getChatTentaclesState,
         });
         G.__orcaComposerAltar = composerAltarCtl;
         if (win && win !== G) win.__orcaComposerAltar = composerAltarCtl;
       } else {
-        safe(() => composerAltarCtl.sync?.({ streaming: running, reducedMotion: rm }));
+        safe(() =>
+          composerAltarCtl.sync?.({
+            streaming: running,
+            reducedMotion: rm,
+            performanceMode: config.performanceMode,
+            motionLevel: config.motionLevel,
+          })
+        );
       }
+      runtimeState.bloodChatTentacles = getChatTentaclesState();
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
     }
 
@@ -1626,6 +1681,7 @@
       runtimeState.interactionFx = resolveInteractionFx();
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
+      runtimeState.bloodChatTentacles = safe(() => bloodChatTentaclesCtl?.getState?.() || bloodChatTentaclesCtl?.getDebugState?.()) || null;
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
       runtimeState.cyberpunkHud = safe(() => cyberpunkHudCtl?.getState?.() || cyberpunkHudCtl?.getDebugState?.()) || null;
@@ -2565,6 +2621,17 @@
       safe(() => rimCtl?.teardown?.());
       rimCtl = null;
 
+      safe(() => bloodChatTentaclesCtl?.dispose?.());
+      bloodChatTentaclesCtl = null;
+      doc.getElementById('orca-prism-blood-chat-canvas')?.remove();
+      if (G.__orcaBloodChatTentacles) {
+        safe(() => delete G.__orcaBloodChatTentacles);
+      }
+      if (win && win !== G && win.__orcaBloodChatTentacles) {
+        safe(() => delete win.__orcaBloodChatTentacles);
+      }
+      runtimeState.bloodChatTentacles = null;
+
       safe(() => composerAltarCtl?.dispose?.());
       composerAltarCtl = null;
       safe(() => composerAltarApi?.clearChatOrnamentVars?.(doc, runGuardedMut));
@@ -2615,6 +2682,7 @@
           'data-orca-prism-click-fx',
           'data-orca-prism-composer-frame',
           'data-orca-prism-frame',
+          'data-orca-bb-live-chat-tentacles',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',
           'data-ag-cs-style',

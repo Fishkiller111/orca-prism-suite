@@ -5201,6 +5201,30 @@ html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-canvas {
   z-index: 2 !important;
 }
 
+/* Living Bloodborne Chat Dialog Tentacles Overlay Canvas (#orca-prism-blood-chat-canvas) */
+html[data-orca-prism="on"] #orca-prism-blood-chat-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  display: block !important;
+  z-index: 2 !important;
+}
+
+/* Suppress static PNG corner tentacle overlays whenever live animated chat tentacles are active (zero ghost duplicates) */
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] .bg-chat-user-surface::before,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] .bg-chat-user-surface::after,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] [data-native-chat-message-author="user"] > div.bg-chat-user-surface::before,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] [data-native-chat-message-author="user"] > div.bg-chat-user-surface::after,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] .group\/chat-card::before,
+html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"][data-orca-bb-live-chat-tentacles="1"] [data-native-chat-root] .group\/chat-card::after {
+  content: none !important;
+  background-image: none !important;
+  display: none !important;
+}
+
 html[data-orca-prism="on"] #orca-prism-composer-altar .orca-bb-altar-iron-rail {
   stroke-width: 3.4;
 }

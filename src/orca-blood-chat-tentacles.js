@@ -1,0 +1,996 @@
+/*
+ * Orca Prism Suite — Living Bloodborne Chat Dialog Tentacles & Flowing Oxblood
+ * Single viewport-clipped High-DPI shared overlay canvas (#orca-prism-blood-chat-canvas)
+ * rendering living, animated bruised-plum Eldritch tentacles, creeping Beer-Lambert
+ * oxblood rivulets, and viscous capillary blood droplets gripping the outer perimeter
+ * of visible user message bubbles, changed-files cards, and code blocks.
+ * 100% React-safe (zero DOM mutations inside [data-native-chat-root]).
+ * Mounted ONLY when activeTheme.composerFrame === "yharnam-altar" (Bloodborne).
+ * Licensed under GPL-3.0-only (see LICENSE and NOTICE).
+ */
+(function (root, factory) {
+  'use strict';
+  var api = factory(root);
+  if (typeof module === 'object' && module && typeof module.exports === 'object') {
+    module.exports = api;
+  }
+  if (root && typeof root === 'object') {
+    root.__orcaPrismBloodChatTentacles = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function (G) {
+  'use strict';
+
+  var CANVAS_ID = 'orca-prism-blood-chat-canvas';
+  var LIVE_ATTR = 'data-orca-bb-live-chat-tentacles';
+  var MAX_TARGETS = 8;
+
+  var TARGET_DEFS = [
+    {
+      kind: 'user-bubble',
+      selector: '[data-native-chat-message-author="user"] > div.bg-chat-user-surface',
+      radius: 12,
+      slim: false,
+    },
+    {
+      kind: 'chat-card',
+      selector: '.group\\/chat-card',
+      radius: 8,
+      slim: true,
+    },
+    {
+      kind: 'code-block',
+      selector: '[data-native-chat-code-block]',
+      radius: 8,
+      slim: true,
+    },
+  ];
+
+  function isFn(v) {
+    return typeof v === 'function';
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(t) {
+    var x = clamp(t, 0, 1);
+    return x * x * (3 - 2 * x);
+  }
+
+  function safe(fn) {
+    try {
+      return fn();
+    } catch {
+      return undefined;
+    }
+  }
+
+  function nowMs() {
+    return typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now();
+  }
+
+  function getPrimitives(opts) {
+    return (
+      (opts && opts.primitives) ||
+      G.__orcaPrismComposerAltar?.BLOOD_PRIMITIVES ||
+      (typeof window !== 'undefined' && window.__orcaPrismComposerAltar?.BLOOD_PRIMITIVES) ||
+      null
+    );
+  }
+
+  function normalizeRect(r) {
+    if (!r) return null;
+    var left = Number(r.left) || 0;
+    var top = Number(r.top) || 0;
+    var width = Number(r.width) || 0;
+    var height = Number(r.height) || 0;
+    var right = r.right !== undefined ? Number(r.right) : left + width;
+    var bottom = r.bottom !== undefined ? Number(r.bottom) : top + height;
+    return { left: left, top: top, right: right, bottom: bottom, width: width, height: height };
+  }
+
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+    var st = el.style;
+    if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
+    if (el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+    var r = normalizeRect(el.getBoundingClientRect?.());
+    return Boolean(r && r.width >= 36 && r.height >= 22);
+  }
+
+  function isOccluded(doc) {
+    if (!doc) return false;
+    var html = doc.documentElement;
+    if (html?.getAttribute?.('data-modal-overlay-open') === 'true') return true;
+    var settingsOverlay = doc.getElementById?.('orca-settings-overlay');
+    if (settingsOverlay && settingsOverlay.getAttribute?.('data-open') === 'true') return true;
+    return false;
+  }
+
+  function getViewportSize(doc, win) {
+    var vw = Number(win?.innerWidth) || Number(doc?.documentElement?.clientWidth) || 1280;
+    var vh = Number(win?.innerHeight) || Number(doc?.documentElement?.clientHeight) || 800;
+    return {
+      width: Math.max(1, Math.round(vw)),
+      height: Math.max(1, Math.round(vh)),
+    };
+  }
+
+  function findScrollContainer(doc, win, sampleEl) {
+    if (!doc) return null;
+    var explicit = doc.querySelector?.('[data-native-chat-scroll]');
+    if (explicit && isElementVisible(explicit)) return explicit;
+
+    var cur = sampleEl ? sampleEl.parentElement : null;
+    var getCS = win && isFn(win.getComputedStyle) ? win.getComputedStyle.bind(win) : null;
+    while (cur && cur !== doc.documentElement && cur !== doc.body) {
+      if (getCS) {
+        var cs = safe(function () { return getCS(cur); });
+        var oy = cs ? cs.overflowY : '';
+        if ((oy === 'auto' || oy === 'scroll') && isElementVisible(cur)) {
+          return cur;
+        }
+      }
+      cur = cur.parentElement;
+    }
+
+    var root = doc.querySelector?.('[data-native-chat-root]');
+    if (root && isElementVisible(root)) return root;
+    return null;
+  }
+
+  function computeClipRect(doc, win, sampleEl) {
+    var vp = getViewportSize(doc, win);
+    var left = 0;
+    var top = 0;
+    var right = vp.width;
+    var bottom = vp.height;
+
+    var scrollEl = findScrollContainer(doc, win, sampleEl);
+    if (scrollEl) {
+      var sr = normalizeRect(scrollEl.getBoundingClientRect?.());
+      if (sr && sr.width >= 40 && sr.height >= 40) {
+        left = Math.max(left, sr.left);
+        top = Math.max(top, sr.top);
+        right = Math.min(right, sr.right);
+        bottom = Math.min(bottom, sr.bottom);
+      }
+    }
+
+    // Never bleed above the top tab strip
+    var tabStrip = doc.querySelector?.('[data-tab-group-strip-id]');
+    if (tabStrip && isElementVisible(tabStrip)) {
+      var tr = normalizeRect(tabStrip.getBoundingClientRect?.());
+      if (tr && tr.bottom > top && tr.bottom < bottom - 40) {
+        top = Math.max(top, tr.bottom + 1);
+      }
+    }
+
+    // Never float over the composer card, altar, or bottom status bar
+    var composer = doc.querySelector?.('.native-chat-composer-card');
+    if (composer && isElementVisible(composer)) {
+      var cr = normalizeRect(composer.getBoundingClientRect?.());
+      if (cr && cr.top > top + 40) {
+        bottom = Math.min(bottom, cr.top - 6);
+      }
+    }
+
+    var statusBar = doc.querySelector?.('[data-orca-status-bar]');
+    if (statusBar && isElementVisible(statusBar)) {
+      var sb = normalizeRect(statusBar.getBoundingClientRect?.());
+      if (sb && sb.top > top + 40) {
+        bottom = Math.min(bottom, sb.top - 2);
+      }
+    }
+
+    var w = Math.max(0, Math.round(right - left));
+    var h = Math.max(0, Math.round(bottom - top));
+    return {
+      left: Math.round(left),
+      top: Math.round(top),
+      right: Math.round(right),
+      bottom: Math.round(bottom),
+      width: w,
+      height: h,
+    };
+  }
+
+  function collectVisibleTargets(doc, win) {
+    var scope = doc.querySelector?.('[data-native-chat-root]') || doc;
+    if (!scope || !isFn(scope.querySelectorAll)) {
+      return { targets: [], clipRect: computeClipRect(doc, win, null) };
+    }
+
+    var raw = [];
+    var seen = new Set();
+    for (var d = 0; d < TARGET_DEFS.length; d += 1) {
+      var def = TARGET_DEFS[d];
+      var nodes = safe(function () { return scope.querySelectorAll(def.selector); }) || [];
+      for (var i = 0; i < nodes.length; i += 1) {
+        var el = nodes[i];
+        if (!el || seen.has(el) || !isElementVisible(el)) continue;
+        seen.add(el);
+        raw.push({ el: el, def: def, rect: normalizeRect(el.getBoundingClientRect()) });
+      }
+    }
+
+    var clipRect = computeClipRect(doc, win, raw[0]?.el || null);
+    if (clipRect.width <= 12 || clipRect.height <= 12) {
+      return { targets: [], clipRect: clipRect };
+    }
+
+    var pad = 16;
+    var visible = [];
+    for (var j = 0; j < raw.length; j += 1) {
+      var item = raw[j];
+      var r = item.rect;
+      if (
+        r.right + pad <= clipRect.left ||
+        r.left - pad >= clipRect.right ||
+        r.bottom + pad <= clipRect.top ||
+        r.top - pad >= clipRect.bottom
+      ) {
+        continue;
+      }
+      var visTop = Math.max(r.top, clipRect.top);
+      var visBot = Math.min(r.bottom, clipRect.bottom);
+      var visRatio = clamp((visBot - visTop) / Math.max(1, r.height), 0, 1);
+      visible.push({
+        el: item.el,
+        kind: item.def.kind,
+        radius: item.def.radius,
+        slim: item.def.slim,
+        rect: r,
+        visRatio: visRatio,
+      });
+    }
+
+    if (visible.length > MAX_TARGETS) {
+      // Keep the most visible & recent targets (closest to lower/active chat viewport), ensuring kind variety
+      visible.sort(function (a, b) {
+        var scoreA = a.visRatio * 1000 + a.rect.top * 0.25;
+        var scoreB = b.visRatio * 1000 + b.rect.top * 0.25;
+        return scoreB - scoreA;
+      });
+      visible.length = MAX_TARGETS;
+    }
+
+    return { targets: visible, clipRect: clipRect };
+  }
+
+  function buildDialogTentacles(target, seed) {
+    var r = target.rect;
+    var x = r.left;
+    var y = r.top;
+    var w = r.width;
+    var h = r.height;
+    var isBubble = target.kind === 'user-bubble';
+    var v1 = (seed.variant % 3) * 1.4 - 1.4;
+    var v2 = ((seed.variant + 1) % 3) * 3.0;
+    var rootInsetY = Math.min(22, Math.max(10, h * 0.42));
+    var reachTop = Math.min(72, Math.max(44, w * 0.24));
+    var reachBot = Math.min(74, Math.max(46, w * 0.25));
+
+    // Tentacle 1: Top-Left Perimeter & Corner Coil (strictly on outer bezel/rim, zero text intrusion)
+    var tlWaypoints = [
+      { x: x + 11, y: y + rootInsetY, z: -1, amp: 0.04 },
+      { x: x - 6.8 - v1 * 0.4, y: y + rootInsetY * 0.52, z: 0.0, amp: 0.28 },
+      { x: x + 3.2, y: y + 1.2, z: 1.0, amp: 0.12 },
+      { x: x + reachTop * 0.34, y: y - 6.2 - v1 * 0.35, z: 0.0, amp: 0.44 },
+      { x: x + reachTop * 0.68, y: y - 8.8 - seed.flipBias * 1.2, z: 0.4, amp: 0.68 },
+      { x: x + reachTop + v2, y: y - 4.8 + seed.flipBias * 1.6, z: 0.2, amp: 0.94 },
+    ];
+
+    // Tentacle 2: Bottom-Right Perimeter & Corner Coil (safe from top-right copy buttons)
+    var brRootY = Math.max(y + 6, y + h - rootInsetY);
+    var brWaypoints = [
+      { x: x + w - 11, y: brRootY, z: -1, amp: 0.04 },
+      { x: x + w + 6.8 + v1 * 0.4, y: y + h - rootInsetY * 0.48, z: 0.0, amp: 0.28 },
+      { x: x + w - 3.6, y: y + h - 1.2, z: 1.0, amp: 0.12 },
+      { x: x + w - reachBot * 0.35, y: y + h + 6.4 + v1 * 0.35, z: 0.0, amp: 0.44 },
+      { x: x + w - reachBot * 0.68, y: y + h + 9.0 + seed.flipBias * 1.1, z: 0.4, amp: 0.70 },
+      { x: x + w - reachBot - v2, y: y + h + 5.2 - seed.flipBias * 1.5, z: 0.2, amp: 0.96 },
+    ];
+
+    var list = [
+      {
+        spec: {
+          id: 'DLG_' + seed.id + '_TL',
+          side: -1,
+          role: 'dialog-tl',
+          baseRadius: isBubble ? 3.7 : 3.05,
+          tipRadius: 0.44,
+          phase: seed.phase,
+          hasSuckers: true,
+        },
+        waypoints: tlWaypoints,
+        rivulets: [
+          {
+            tentacleId: 'DLG_' + seed.id + '_TL',
+            phase: seed.rivPhase,
+            speed: 0.082 * seed.speedMod,
+            length: 0.22,
+            sideBias: 0.35,
+            widthScale: 0.88,
+          },
+          {
+            tentacleId: 'DLG_' + seed.id + '_TL',
+            phase: (seed.rivPhase + 0.48) % 1,
+            speed: 0.096 * seed.speedMod,
+            length: 0.16,
+            sideBias: -0.26,
+            widthScale: 0.74,
+          },
+        ],
+        drops: [
+          { uAnchor: 0.22, cycleSec: 5.2 / seed.speedMod, phase: seed.dropPhase, fallDist: 15.0, maxRadius: 1.85 },
+        ],
+      },
+      {
+        spec: {
+          id: 'DLG_' + seed.id + '_BR',
+          side: 1,
+          role: 'dialog-br',
+          baseRadius: isBubble ? 3.65 : 3.0,
+          tipRadius: 0.44,
+          phase: seed.phase + 1.85,
+          hasSuckers: true,
+        },
+        waypoints: brWaypoints,
+        rivulets: [
+          {
+            tentacleId: 'DLG_' + seed.id + '_BR',
+            phase: (seed.rivPhase + 0.31) % 1,
+            speed: 0.086 * seed.speedMod,
+            length: 0.22,
+            sideBias: -0.34,
+            widthScale: 0.88,
+          },
+          {
+            tentacleId: 'DLG_' + seed.id + '_BR',
+            phase: (seed.rivPhase + 0.76) % 1,
+            speed: 0.098 * seed.speedMod,
+            length: 0.16,
+            sideBias: 0.28,
+            widthScale: 0.72,
+          },
+        ],
+        drops: [
+          { uAnchor: 0.72, cycleSec: 4.8 / seed.speedMod, phase: (seed.dropPhase + 0.42) % 1, fallDist: 17.5, maxRadius: 2.05 },
+        ],
+      },
+    ];
+
+    // Tentacle 3: Asymmetric outer left-lower flank tendril on wider cards/bubbles
+    if (w >= 240 && h >= 48) {
+      var flankWaypoints = [
+        { x: x + 9.5, y: y + h * 0.64, z: -1, amp: 0.05 },
+        { x: x - 7.6, y: y + h * 0.76, z: 0.0, amp: 0.32 },
+        { x: x - 9.4, y: y + h * 0.92, z: -0.3, amp: 0.56 },
+        { x: x + 6.5, y: y + h + 7.2, z: 0.3, amp: 0.88 },
+      ];
+      list.push({
+        spec: {
+          id: 'DLG_' + seed.id + '_FL',
+          side: -1,
+          role: 'dialog-flank',
+          baseRadius: isBubble ? 2.65 : 2.35,
+          tipRadius: 0.42,
+          phase: seed.phase + 3.45,
+          hasSuckers: false,
+        },
+        waypoints: flankWaypoints,
+        rivulets: [
+          {
+            tentacleId: 'DLG_' + seed.id + '_FL',
+            phase: (seed.rivPhase + 0.61) % 1,
+            speed: 0.092 * seed.speedMod,
+            length: 0.20,
+            sideBias: 0.32,
+            widthScale: 0.76,
+          },
+        ],
+        drops: [
+          { uAnchor: 0.56, cycleSec: 5.5 / seed.speedMod, phase: (seed.dropPhase + 0.71) % 1, fallDist: 14.0, maxRadius: 1.72 },
+        ],
+      });
+    }
+
+    return list;
+  }
+
+  function createBloodChatTentaclesController(options) {
+    var opts = options || {};
+    var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
+    var win = opts.win || (typeof window !== 'undefined' ? window : G);
+    var isMotionReduced = isFn(opts.isMotionReduced) ? opts.isMotionReduced : function () { return false; };
+    var isDestroyed = isFn(opts.isDestroyed) ? opts.isDestroyed : function () { return false; };
+    var runGuardedMut = isFn(opts.runGuardedMut) ? opts.runGuardedMut : function (fn) { return fn(); };
+    var onStateChange = isFn(opts.onStateChange) ? opts.onStateChange : null;
+    var P = getPrimitives(opts);
+
+    if (!doc || !isFn(doc.createElement) || !P) {
+      var empty = function () {
+        return {
+          mounted: false,
+          visible: false,
+          animating: false,
+          trackedTargets: 0,
+          tentacleCount: 0,
+          rivuletCount: 0,
+          bloodDropCount: 0,
+          frameCount: 0,
+          targetFps: 60,
+          clipRect: null,
+          canvasSize: { width: 0, height: 0 },
+          motionSnapshot: null,
+        };
+      };
+      return {
+        sync: function () {},
+        setState: function () {},
+        advanceTime: function () {},
+        getState: empty,
+        getDebugState: empty,
+        dispose: function () {},
+      };
+    }
+
+    var disposed = false;
+    var streaming = Boolean(opts.streaming);
+    var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
+    var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
+    var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
+
+    var canvasEl = null;
+    var ctx = null;
+    var skinPattern = null;
+    var skinPatternAttempted = false;
+    var ro = null;
+    var seedMap = typeof WeakMap === 'function' ? new WeakMap() : new Map();
+    var seedCounter = 0;
+
+    var animRaf = 0;
+    var layoutRaf = 0;
+    var lastFrameAt = 0;
+    var animTime = 0;
+    var frameCount = 0;
+    var curVisible = false;
+    var curClipRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    var curCanvasSig = '';
+    var trackedTargetsCount = 0;
+    var curTentacleCount = 0;
+    var curRivuletCount = 0;
+    var curBloodDropCount = 0;
+    var lastMotionSnapshot = { tips: [], rivulets: [], drops: [] };
+
+    var rAF =
+      (win && isFn(win.requestAnimationFrame) && win.requestAnimationFrame.bind(win)) ||
+      (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
+    var cAF =
+      (win && isFn(win.cancelAnimationFrame) && win.cancelAnimationFrame.bind(win)) ||
+      (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+
+    function getElementSeed(el, kind, rect) {
+      var existing = seedMap.get(el);
+      if (existing) return existing;
+      seedCounter += 1;
+      var mix = (seedCounter * 2654435761) ^ Math.round((rect?.width || 100) * 17) ^ (kind.length * 997);
+      var rand = P.createMulberry32(mix >>> 0);
+      var seed = {
+        id: seedCounter,
+        phase: rand() * Math.PI * 2,
+        variant: Math.floor(rand() * 3),
+        flipBias: rand() > 0.5 ? 1 : -1,
+        speedMod: 0.88 + rand() * 0.28,
+        dropPhase: rand(),
+        rivPhase: rand(),
+      };
+      seedMap.set(el, seed);
+      return seed;
+    }
+
+    function setLiveAttr(active) {
+      var html = doc.documentElement;
+      if (!html || !isFn(html.setAttribute)) return;
+      runGuardedMut(function () {
+        if (active) {
+          if (html.getAttribute?.(LIVE_ATTR) !== '1') html.setAttribute(LIVE_ATTR, '1');
+        } else {
+          if (html.hasAttribute?.(LIVE_ATTR)) html.removeAttribute(LIVE_ATTR);
+        }
+      });
+    }
+
+    function ensureCanvas() {
+      if (canvasEl && canvasEl.isConnected) return;
+      runGuardedMut(function () {
+        var existing = doc.getElementById?.(CANVAS_ID);
+        if (existing) existing.remove?.();
+
+        canvasEl = doc.createElement('canvas');
+        canvasEl.id = CANVAS_ID;
+        canvasEl.className = 'orca-bb-blood-chat-canvas';
+        canvasEl.setAttribute('aria-hidden', 'true');
+        canvasEl.setAttribute('data-orca-prism-owned', '1');
+        canvasEl.setAttribute('data-orca-prism-blood-chat', '1');
+        if (canvasEl.style) {
+          canvasEl.style.position = 'fixed';
+          canvasEl.style.inset = '0';
+          canvasEl.style.pointerEvents = 'none';
+          canvasEl.style.userSelect = 'none';
+          canvasEl.style.zIndex = '2';
+        }
+        ctx = isFn(canvasEl.getContext) ? canvasEl.getContext('2d') : null;
+        skinPattern = null;
+        skinPatternAttempted = false;
+
+        var mountTarget = doc.body || doc.documentElement;
+        mountTarget?.appendChild?.(canvasEl);
+      });
+    }
+
+    function syncBackingSize() {
+      if (!canvasEl) return null;
+      var vp = getViewportSize(doc, win);
+      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
+      var sig = vp.width + 'x' + vp.height + '@' + dpr;
+      if (sig !== curCanvasSig) {
+        curCanvasSig = sig;
+        runGuardedMut(function () {
+          canvasEl.width = Math.round(vp.width * dpr);
+          canvasEl.height = Math.round(vp.height * dpr);
+          if (canvasEl.style) {
+            canvasEl.style.width = vp.width + 'px';
+            canvasEl.style.height = vp.height + 'px';
+          }
+        });
+      }
+      return { vw: vp.width, vh: vp.height, dpr: dpr };
+    }
+
+    function clearCanvas() {
+      if (!ctx || !canvasEl || canvasEl.width <= 0 || canvasEl.height <= 0) return;
+      safe(function () {
+        ctx.save?.();
+        ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+        ctx.clearRect?.(0, 0, canvasEl.width, canvasEl.height);
+        ctx.restore?.();
+      });
+    }
+
+    function drawFrame() {
+      if (disposed || isDestroyed()) return;
+      ensureCanvas();
+      var size = syncBackingSize();
+      if (!size || !ctx || canvasEl.width <= 0 || canvasEl.height <= 0) return;
+
+      var rm = reducedMotion || isMotionReduced();
+      if (rm || isOccluded(doc)) {
+        curVisible = false;
+        trackedTargetsCount = 0;
+        curTentacleCount = 0;
+        curRivuletCount = 0;
+        curBloodDropCount = 0;
+        setLiveAttr(false);
+        clearCanvas();
+        if (canvasEl.style) canvasEl.style.display = 'none';
+        return;
+      }
+
+      if (canvasEl.style && canvasEl.style.display === 'none') {
+        canvasEl.style.display = 'block';
+      }
+
+      var collected = collectVisibleTargets(doc, win);
+      curClipRect = collected.clipRect;
+      var targets = collected.targets;
+      trackedTargetsCount = targets.length;
+
+      if (targets.length === 0 || curClipRect.width <= 12 || curClipRect.height <= 12) {
+        curVisible = false;
+        curTentacleCount = 0;
+        curRivuletCount = 0;
+        curBloodDropCount = 0;
+        setLiveAttr(true);
+        clearCanvas();
+        return;
+      }
+
+      curVisible = true;
+      setLiveAttr(true);
+
+      if (!skinPatternAttempted) {
+        skinPatternAttempted = true;
+        skinPattern = P.buildSkinGrainPattern(doc, ctx);
+      }
+
+      var tSec = animTime * 0.001;
+      var isStream = streaming;
+      var vw = size.vw;
+      var vh = size.vh;
+      var dpr = size.dpr;
+      var clip = curClipRect;
+
+      var tipPositions = [];
+      var rivuletPositions = [];
+      var dropPositions = [];
+      var totalTentacles = 0;
+      var totalRivulets = 0;
+      var totalDrops = 0;
+
+      safe(function () {
+        ctx.save?.();
+        ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+        ctx.clearRect?.(0, 0, canvasEl.width, canvasEl.height);
+        ctx.scale?.(dpr, dpr);
+
+        // Strict scroll-viewport clipping: NEVER bleed above tab strip, into sidebars, or onto composer
+        if (isFn(ctx.clip)) {
+          ctx.beginPath?.();
+          ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+          ctx.clip?.();
+        }
+
+        for (var ti = 0; ti < targets.length; ti += 1) {
+          var target = targets[ti];
+          var r = target.rect;
+          var seed = getElementSeed(target.el, target.kind, r);
+          var specs = buildDialogTentacles(target, seed);
+          var geoms = [];
+
+          for (var si = 0; si < specs.length; si += 1) {
+            var item = specs[si];
+            var geom = P.sampleSplineGeometry(
+              item.waypoints,
+              item.spec,
+              vw,
+              vh,
+              tSec,
+              false,
+              isStream,
+              1,
+              null,
+              1
+            );
+            geoms.push({ geom: geom, item: item });
+            totalTentacles += 1;
+            totalRivulets += item.rivulets.length;
+            totalDrops += item.drops.length;
+            tipPositions.push({
+              id: item.spec.id,
+              x: Number(geom.sx[geom.segs].toFixed(2)),
+              y: Number(geom.sy[geom.segs].toFixed(2)),
+            });
+          }
+
+          // Pass 1: Tentacle roots tucked behind dialog card via evenodd exclusion clip
+          ctx.save?.();
+          if (isFn(ctx.clip)) {
+            ctx.beginPath?.();
+            ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+            P.traceRoundedRect(ctx, r.left + 1.5, r.top + 1.5, Math.max(4, r.width - 3), Math.max(4, r.height - 3), target.radius);
+            ctx.clip('evenodd');
+          }
+          for (var g1 = 0; g1 < geoms.length; g1 += 1) {
+            var gm1 = geoms[g1].geom;
+            for (var sp1 = 0; sp1 < gm1.spans.length; sp1 += 1) {
+              if (gm1.spans[sp1].pass !== 1) continue;
+              P.drawTentacleSpan(
+                ctx,
+                gm1,
+                gm1.spans[sp1].kStart,
+                gm1.spans[sp1].kEnd,
+                1,
+                r.left,
+                r.top,
+                r.width,
+                r.height,
+                vw,
+                vh,
+                false,
+                isStream,
+                skinPattern,
+                target.radius
+              );
+            }
+            P.drawTentacleBloodRivulets(ctx, gm1, geoms[g1].item.rivulets, 1, vw, vh, tSec, false, isStream, rivuletPositions);
+          }
+          ctx.restore?.();
+
+          // Forged-iron & oxidized bronze corner clasps + corner arterial oxblood seepage
+          P.drawCornerClasp(ctx, r.left + 1.5, r.top + 1.5, 1, 1, target.slim);
+          P.drawCornerClasp(ctx, r.left + r.width - 1.5, r.top + r.height - 1.5, -1, -1, target.slim);
+
+          P.paintOxbloodSeepagePatch(ctx, r.left + 8, r.top + 1.2, 10.5, 3.4, [0.85, 1.15, 0.84, 1.12, 0.90, 1.06], 0.92, vw, vh, 1);
+          P.paintOxbloodSeepagePatch(ctx, r.left + r.width - 8, r.top + r.height - 1.2, 10.5, 3.4, [1.08, 0.84, 1.14, 0.90, 1.06, 0.85], 0.94, vw, vh, 1);
+
+          // Pass 2: Over-rim corner clasps, curling tips & creeping surface oxblood rivulets
+          for (var g2 = 0; g2 < geoms.length; g2 += 1) {
+            var gm2 = geoms[g2].geom;
+            for (var sp2 = 0; sp2 < gm2.spans.length; sp2 += 1) {
+              if (gm2.spans[sp2].pass !== 2) continue;
+              P.drawTentacleSpan(
+                ctx,
+                gm2,
+                gm2.spans[sp2].kStart,
+                gm2.spans[sp2].kEnd,
+                2,
+                r.left,
+                r.top,
+                r.width,
+                r.height,
+                vw,
+                vh,
+                false,
+                isStream,
+                skinPattern,
+                target.radius
+              );
+            }
+            P.drawTentacleBloodRivulets(ctx, gm2, geoms[g2].item.rivulets, 2, vw, vh, tSec, false, isStream, rivuletPositions);
+
+            // Living swelling meniscus beads (2.5px-6.5px) & falling droplets (12px-22px) on underside bends
+            var itemDrops = geoms[g2].item.drops;
+            var speedMul = isStream ? 1.48 : 1.12;
+            for (var di = 0; di < itemDrops.length; di += 1) {
+              var dr = itemDrops[di];
+              var kD = clamp(Math.round(dr.uAnchor * gm2.segs), 2, gm2.segs - 3);
+              var ax = clamp(gm2.sx[kD], clip.left + 3, clip.right - 3);
+              var ay = clamp(gm2.sy[kD] + gm2.radii[kD] * 0.72, clip.top + 3, clip.bottom - 3);
+              var p = (dr.phase + (tSec * speedMul) / dr.cycleSec) % 1;
+              var swell = p < 0.64 ? smoothstep(p / 0.64) : lerp(1.0, 0.22, smoothstep((p - 0.64) / 0.36));
+              var sag = lerp(2.5, 6.2, swell);
+              var tipY = clamp(ay + sag, ay + 2.0, clip.bottom - 2);
+              var bulbR = lerp(dr.maxRadius * 0.56, dr.maxRadius, swell);
+              var bulbY = tipY - bulbR * 0.90;
+              var waistY = lerp(ay, bulbY, 0.45);
+              P.drawMeniscusBloodDrop(ctx, ax, ay, tipY, lerp(2.3, 1.8, swell), lerp(bulbR * 0.85, bulbR * 0.42, swell), waistY, bulbR, bulbY);
+
+              var trackY = tipY;
+              if (p >= 0.62 && p < 0.96) {
+                var fallFrac = (p - 0.62) / 0.34;
+                var maxLocalFall = Math.min(dr.fallDist, Math.max(2, clip.bottom - 3 - tipY));
+                var det = P.drawDetachedOxbloodDroplet(ctx, ax, tipY - 0.3, maxLocalFall, fallFrac, dr.maxRadius * 0.72, vw, vh, 1);
+                if (det) trackY = det.y;
+              }
+              dropPositions.push({
+                id: gm2.spec.id + ':D' + di,
+                x: Number(ax.toFixed(2)),
+                y: Number(trackY.toFixed(2)),
+                p: Number(p.toFixed(3)),
+              });
+            }
+          }
+        }
+
+        ctx.restore?.();
+      });
+
+      curTentacleCount = totalTentacles;
+      curRivuletCount = totalRivulets;
+      curBloodDropCount = totalDrops;
+      lastMotionSnapshot = {
+        tips: tipPositions,
+        rivulets: rivuletPositions,
+        drops: dropPositions,
+      };
+      frameCount += 1;
+    }
+
+    function stopAnimLoop() {
+      if (animRaf && cAF) {
+        cAF(animRaf);
+      }
+      animRaf = 0;
+    }
+
+    function isAnimActive() {
+      var rm = reducedMotion || isMotionReduced();
+      var fps = P.resolveTargetFps(performanceMode, motionLevel);
+      return Boolean(!disposed && !isDestroyed() && !doc.hidden && !rm && fps > 0 && !isOccluded(doc));
+    }
+
+    function stepAnim(ts) {
+      animRaf = 0;
+      if (disposed || isDestroyed() || doc.hidden) return;
+      var rm = reducedMotion || isMotionReduced();
+      var fps = P.resolveTargetFps(performanceMode, motionLevel);
+      if (rm || fps <= 0) {
+        drawFrame();
+        return;
+      }
+      var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
+      var minGap = fps <= 30 ? 31 : 0;
+      if (lastFrameAt && minGap > 0 && now - lastFrameAt < minGap) {
+        if (rAF) animRaf = rAF(stepAnim);
+        return;
+      }
+      var dt = clamp(now - (lastFrameAt || now), 0, 50);
+      lastFrameAt = now;
+      animTime += dt;
+      drawFrame();
+      if (rAF) {
+        animRaf = rAF(stepAnim);
+      }
+    }
+
+    function ensureAnimRunning() {
+      if (disposed || isDestroyed() || doc.hidden) {
+        stopAnimLoop();
+        return;
+      }
+      var rm = reducedMotion || isMotionReduced();
+      var fps = P.resolveTargetFps(performanceMode, motionLevel);
+      if (rm || fps <= 0) {
+        stopAnimLoop();
+        drawFrame();
+        return;
+      }
+      if (!animRaf && rAF) {
+        lastFrameAt = nowMs();
+        animRaf = rAF(stepAnim);
+      } else if (!rAF) {
+        drawFrame();
+      }
+    }
+
+    function applyLayout() {
+      layoutRaf = 0;
+      if (disposed || isDestroyed()) return;
+      drawFrame();
+      ensureAnimRunning();
+      if (onStateChange) safe(onStateChange);
+    }
+
+    function scheduleLayout() {
+      if (disposed || isDestroyed()) return;
+      if (layoutRaf) return;
+      if (rAF) {
+        layoutRaf = rAF(applyLayout);
+      } else {
+        applyLayout();
+      }
+    }
+
+    if (win && isFn(win.ResizeObserver)) {
+      ro = new win.ResizeObserver(function () {
+        scheduleLayout();
+      });
+      var chatRoot = doc.querySelector?.('[data-native-chat-root]') || doc.body;
+      if (chatRoot) safe(function () { ro.observe(chatRoot); });
+    } else if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(function () {
+        scheduleLayout();
+      });
+      var chatRoot2 = doc.querySelector?.('[data-native-chat-root]') || doc.body;
+      if (chatRoot2) safe(function () { ro.observe(chatRoot2); });
+    }
+
+    var onResize = function () { scheduleLayout(); };
+    var onScroll = function () {
+      if (!isAnimActive()) drawFrame();
+    };
+    var onVis = function () {
+      if (doc.hidden) stopAnimLoop();
+      else scheduleLayout();
+    };
+
+    if (win && isFn(win.addEventListener)) {
+      win.addEventListener('resize', onResize, { passive: true });
+      win.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    }
+    if (doc && isFn(doc.addEventListener)) {
+      doc.addEventListener('visibilitychange', onVis, { passive: true });
+    }
+
+    applyLayout();
+
+    function sync(next) {
+      if (disposed || isDestroyed()) return;
+      if (next && typeof next === 'object') {
+        if (next.streaming !== undefined) streaming = Boolean(next.streaming);
+        if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
+        if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+      }
+      applyLayout();
+    }
+
+    function setState(next) {
+      if (disposed || isDestroyed()) return;
+      if (next && typeof next === 'object') {
+        if (next.streaming !== undefined) streaming = Boolean(next.streaming);
+        if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
+        if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+      }
+      drawFrame();
+      ensureAnimRunning();
+    }
+
+    function advanceTime(dtMs) {
+      if (disposed || isDestroyed()) return;
+      var dt = Number(dtMs);
+      if (Number.isFinite(dt) && dt > 0) {
+        animTime += dt;
+      }
+      drawFrame();
+    }
+
+    function getDebugState() {
+      return {
+        mounted: Boolean(canvasEl && canvasEl.isConnected),
+        visible: curVisible,
+        animating: isAnimActive(),
+        trackedTargets: trackedTargetsCount,
+        tentacleCount: curTentacleCount,
+        rivuletCount: curRivuletCount,
+        bloodDropCount: curBloodDropCount,
+        frameCount: frameCount,
+        targetFps: P.resolveTargetFps(performanceMode, motionLevel),
+        clipRect: curVisible || curClipRect.width > 0 ? { ...curClipRect } : null,
+        canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
+        motionSnapshot: curVisible ? lastMotionSnapshot : null,
+      };
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopAnimLoop();
+      if (layoutRaf && cAF) {
+        cAF(layoutRaf);
+      }
+      layoutRaf = 0;
+      if (ro) {
+        safe(function () { ro.disconnect(); });
+        ro = null;
+      }
+      if (win && isFn(win.removeEventListener)) {
+        win.removeEventListener('resize', onResize);
+        win.removeEventListener('scroll', onScroll, { capture: true });
+      }
+      if (doc && isFn(doc.removeEventListener)) {
+        doc.removeEventListener('visibilitychange', onVis);
+      }
+      setLiveAttr(false);
+      runGuardedMut(function () {
+        if (canvasEl) safe(function () { canvasEl.remove?.(); });
+        var stale = doc.getElementById?.(CANVAS_ID);
+        if (stale) safe(function () { stale.remove?.(); });
+      });
+      canvasEl = null;
+      ctx = null;
+      skinPattern = null;
+      curVisible = false;
+      trackedTargetsCount = 0;
+      curTentacleCount = 0;
+      curRivuletCount = 0;
+      curBloodDropCount = 0;
+    }
+
+    return {
+      sync: sync,
+      setState: setState,
+      advanceTime: advanceTime,
+      getState: getDebugState,
+      getDebugState: getDebugState,
+      dispose: dispose,
+    };
+  }
+
+  return Object.freeze({
+    CANVAS_ID: CANVAS_ID,
+    LIVE_ATTR: LIVE_ATTR,
+    MAX_TARGETS: MAX_TARGETS,
+    TARGET_DEFS: TARGET_DEFS,
+    createBloodChatTentaclesController: createBloodChatTentaclesController,
+  });
+});
