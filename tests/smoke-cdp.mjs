@@ -4684,6 +4684,155 @@ async function main() {
     assert.equal(bbIdleReport.fxState?.activeBurstCount, 0);
     assert.equal(bbIdleReport.nonZeroCanvasPixels, 0, 'blood click canvas must clear cleanly when idle');
 
+    // Bloodborne click & state-transition continuity check (real CDP clicks inside composer, on chat bubble, and outside + identical updateConfig)
+    const clickTargets = await monitorSession.evaluate(`(() => {
+      const altarCanvas = document.querySelector('#orca-prism-composer-altar canvas.orca-bb-altar-canvas');
+      const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
+      window.__bbContRefs = { altarCanvas, chatCanvas };
+      const ed = document.getElementById('composer-editor') || document.querySelector('.native-chat-composer-card [contenteditable="true"]');
+      const bub = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+      const er = ed?.getBoundingClientRect();
+      const br = bub?.getBoundingClientRect();
+      return {
+        hasRefs: Boolean(altarCanvas && chatCanvas),
+        editorPt: er ? { x: Math.round(er.left + er.width * 0.5), y: Math.round(er.top + er.height * 0.5) } : null,
+        bubblePt: br ? { x: Math.round(br.left + br.width * 0.5), y: Math.round(br.top + br.height * 0.5) } : null,
+      };
+    })()`);
+    assert.equal(clickTargets.hasRefs, true, 'must hold canvas refs before click continuity checks');
+    assert.ok(clickTargets.editorPt && clickTargets.bubblePt, 'must resolve composer editor and user bubble click coordinates');
+
+    // Ensure composer starts blurred (rest) before first click
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('composer-editor')?.blur();
+      window.__orcaPrism?.refresh?.();
+    })()`);
+    await sleep(60);
+
+    const continuityMetrics = [];
+    async function runCdpClickContinuity(label, pt, expectedAltarState, opts = {}) {
+      if (opts.captureBeforeShot) {
+        const beforePng = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(opts.captureBeforeShot, Buffer.from(beforePng.data, 'base64'));
+      }
+      const before = await monitorSession.evaluate(`(() => ({
+        altarState: window.__orcaComposerAltar?.getState?.() || null,
+        chatState: window.__orcaBloodChatTentacles?.getState?.() || null,
+      }))()`);
+      if (opts.alsoUpdateConfig) {
+        await monitorSession.evaluate(`(() => {
+          window.__orcaPrism?.updateConfig?.({ ...window.__orcaPrism.config });
+        })()`);
+      }
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: pt.x,
+        y: pt.y,
+        button: 'none',
+      });
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: pt.x,
+        y: pt.y,
+        button: 'left',
+        clickCount: 1,
+      });
+      await monitorSession.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: pt.x,
+        y: pt.y,
+        button: 'left',
+        clickCount: 1,
+      });
+      await sleep(45);
+      const after = await monitorSession.evaluate(`(() => {
+        const refs = window.__bbContRefs || {};
+        const curAltarCanvas = document.querySelector('#orca-prism-composer-altar canvas.orca-bb-altar-canvas');
+        const curChatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
+        return {
+          altarAttr: document.getElementById('orca-prism-composer-altar')?.getAttribute('data-altar-state') || null,
+          altarCanvasSame: Boolean(refs.altarCanvas && curAltarCanvas === refs.altarCanvas),
+          chatCanvasSame: Boolean(refs.chatCanvas && curChatCanvas === refs.chatCanvas),
+          altarState: window.__orcaComposerAltar?.getState?.() || null,
+          chatState: window.__orcaBloodChatTentacles?.getState?.() || null,
+        };
+      })()`);
+      if (opts.captureAfterShot) {
+        const afterPng = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(opts.captureAfterShot, Buffer.from(afterPng.data, 'base64'));
+      }
+
+      assert.equal(after.altarCanvasSame, true, `${label}: composer altar canvas DOM identity must remain identical (===)`);
+      assert.equal(after.chatCanvasSame, true, `${label}: blood chat canvas DOM identity must remain identical (===)`);
+      if (expectedAltarState) {
+        assert.equal(after.altarAttr, expectedAltarState, `${label}: expected data-altar-state=${expectedAltarState}`);
+      }
+      assert.ok(
+        (after.altarState?.frameCount || 0) > (before.altarState?.frameCount || 0),
+        `${label}: altar frameCount must strictly advance (${before.altarState?.frameCount} -> ${after.altarState?.frameCount})`
+      );
+      assert.ok(
+        (after.chatState?.frameCount || 0) > (before.chatState?.frameCount || 0),
+        `${label}: chat frameCount must strictly advance (${before.chatState?.frameCount} -> ${after.chatState?.frameCount})`
+      );
+
+      let maxTipDelta = 0;
+      let maxRivDelta = 0;
+      let maxDropDelta = 0;
+      for (const [scope, bSnap, aSnap] of [
+        ['altar', before.altarState?.motionSnapshot, after.altarState?.motionSnapshot],
+        ['chat', before.chatState?.motionSnapshot, after.chatState?.motionSnapshot],
+      ]) {
+        assert.ok(bSnap && aSnap, `${label} (${scope}): motionSnapshot must exist`);
+        for (const t0 of bSnap.tips) {
+          const t1 = aSnap.tips.find((x) => x.id === t0.id);
+          assert.ok(t1, `${label} (${scope}): missing tip ${t0.id}`);
+          const d = Math.hypot(t1.x - t0.x, t1.y - t0.y);
+          if (d > maxTipDelta) maxTipDelta = d;
+          assert.ok(d < 4.5, `${label} (${scope}): tip ${t0.id} jumped ${d.toFixed(3)}px >= 4.5px`);
+        }
+        for (const r0 of bSnap.rivulets) {
+          const r1 = aSnap.rivulets.find((x) => x.id === r0.id);
+          if (!r1) continue;
+          const du = (r1.u - r0.u + 1) % 1;
+          if (du > maxRivDelta) maxRivDelta = du;
+          assert.ok(du >= 0 && du < 0.08, `${label} (${scope}): rivulet ${r0.id} phase jumped (${r0.u} -> ${r1.u})`);
+        }
+        for (const d0 of bSnap.drops) {
+          const d1 = aSnap.drops.find((x) => x.id === d0.id);
+          assert.ok(d1, `${label} (${scope}): missing drop ${d0.id}`);
+          const dp = (d1.p - d0.p + 1) % 1;
+          if (dp > maxDropDelta) maxDropDelta = dp;
+          assert.ok(dp >= 0 && dp < 0.08, `${label} (${scope}): drop ${d0.id} phase jumped (${d0.p} -> ${d1.p})`);
+        }
+      }
+      continuityMetrics.push({
+        label,
+        altarFrames: [before.altarState.frameCount, after.altarState.frameCount],
+        chatFrames: [before.chatState.frameCount, after.chatState.frameCount],
+        maxTipDeltaPx: Number(maxTipDelta.toFixed(3)),
+        maxRivDelta: Number(maxRivDelta.toFixed(4)),
+        maxDropDelta: Number(maxDropDelta.toFixed(4)),
+      });
+    }
+
+    await runCdpClickContinuity('click-inside-composer', clickTargets.editorPt, 'focus', {
+      captureBeforeShot: '/tmp/bloodborne-click-continuity-before.png',
+      captureAfterShot: '/tmp/bloodborne-click-continuity-after.png',
+    });
+    await runCdpClickContinuity('click-chat-bubble', clickTargets.bubblePt, 'rest');
+    await runCdpClickContinuity(
+      'click-outside-composer+updateConfig',
+      { x: Math.round(chatVoidLayout.voidX), y: Math.round(chatVoidLayout.voidY) },
+      'rest',
+      { alsoUpdateConfig: true }
+    );
+    await monitorSession.evaluate(`delete window.__bbContRefs`);
+    console.log('[smoke] Bloodborne click continuity report:', JSON.stringify(continuityMetrics));
+
+    // Wait for click burst spawned during continuity test to settle cleanly before drag tests
+    await sleep(820);
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {

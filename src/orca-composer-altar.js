@@ -68,6 +68,124 @@
     return x * x * (3 - 2 * x);
   }
 
+  function expSmoothFactor(dtSec, rate) {
+    if (!(dtSec > 0)) return 0;
+    return 1 - Math.exp(-dtSec * rate);
+  }
+
+  function blendStateVal(restVal, focusVal, streamVal, focusMix, streamMix) {
+    var base = lerp(restVal, focusVal, clamp(focusMix, 0, 1));
+    return lerp(base, streamVal, clamp(streamMix, 0, 1));
+  }
+
+  function createBloodSimState(initialFocus, initialStream) {
+    var f0 = initialFocus ? 1 : 0;
+    var s0 = initialStream ? 1 : 0;
+    return {
+      initialized: false,
+      tSec: 0,
+      focusMix: f0,
+      streamMix: s0,
+      wavePhase: 0,
+      pulsePhase: 0,
+      glintPhase: 0,
+      cupPhase: 0,
+      twitchPhase: 0,
+      seepagePhase: 0,
+      quiverPhase: 0,
+      crestGlowPhase: 0,
+      cinderSwayPhase: 0,
+      rivuletClock: 0,
+      bottomDropClock: 0,
+      tentacleDropClock: 0,
+      dialogDropClock: 0,
+      cinderClock: 0,
+    };
+  }
+
+  function stepBloodSimState(sim, dtSec, targetFocus, targetStream) {
+    if (!sim) return;
+    var fTarget = targetFocus ? 1 : 0;
+    var sTarget = targetStream ? 1 : 0;
+    if (!sim.initialized && sim.tSec === 0) {
+      sim.focusMix = fTarget;
+      sim.streamMix = sTarget;
+      sim.initialized = true;
+    }
+    if (!(dtSec > 0)) return;
+    sim.initialized = true;
+    var rem = dtSec;
+    while (rem > 0) {
+      var step = rem > 0.05 ? 0.05 : rem;
+      rem -= step;
+      var k = expSmoothFactor(step, 2.6);
+      sim.focusMix += (fTarget - sim.focusMix) * k;
+      sim.streamMix += (sTarget - sim.streamMix) * k;
+
+      var f = sim.focusMix;
+      var s = sim.streamMix;
+      sim.tSec += step;
+      sim.wavePhase += step * blendStateVal(1.45, 1.95, 2.85, f, s);
+      sim.pulsePhase += step * blendStateVal(1.35, 2.10, 3.20, f, s);
+      sim.glintPhase += step * blendStateVal(2.8, 4.2, 6.5, f, s);
+      sim.cupPhase += step * blendStateVal(1.5, 2.3, 3.5, f, s);
+      sim.twitchPhase += step * 4.8;
+      sim.seepagePhase += step * 2.8;
+      sim.quiverPhase += step * blendStateVal(2.6, 2.6, 5.2, f, s);
+      sim.crestGlowPhase += step * blendStateVal(2.0, 2.0, 4.2, f, s);
+      sim.cinderSwayPhase += step * 1.8;
+      sim.rivuletClock += step * blendStateVal(1.0, 1.22, 1.55, f, s);
+      sim.bottomDropClock += step * blendStateVal(1.0, 1.18, 1.42, f, s);
+      sim.tentacleDropClock += step * blendStateVal(1.0, 1.20, 1.48, f, s);
+      sim.dialogDropClock += step * blendStateVal(1.12, 1.12, 1.48, f, s);
+      sim.cinderClock += step * blendStateVal(0.80, 0.80, 1.45, f, s);
+    }
+  }
+
+  function resolveSplineTiming(timeOrSim, isFocus, isStream) {
+    if (timeOrSim && typeof timeOrSim === 'object') {
+      var f = clamp(Number(timeOrSim.focusMix) || 0, 0, 1);
+      var s = clamp(Number(timeOrSim.streamMix) || 0, 0, 1);
+      return {
+        tSec: Number(timeOrSim.tSec) || 0,
+        wavePhase: Number(timeOrSim.wavePhase) || 0,
+        pulsePhase: Number(timeOrSim.pulsePhase) || 0,
+        glintPhase: Number(timeOrSim.glintPhase) || 0,
+        cupPhase: Number(timeOrSim.cupPhase) || 0,
+        twitchPhase: Number(timeOrSim.twitchPhase) || 0,
+        waveAmp: blendStateVal(2.85, 3.85, 5.10, f, s),
+        tipCurlNAmp: blendStateVal(1.9, 2.6, 3.8, f, s),
+        tipCurlTAmp: blendStateVal(0.85, 1.2, 1.8, f, s),
+        pulseAmp: blendStateVal(0.075, 0.09, 0.12, f, s),
+        glintAlphaScale: blendStateVal(0.28, 0.33, 0.38, f, s),
+        moistAlphaScale: blendStateVal(0.22, 0.25, 0.28, f, s),
+        glazeAlpha: blendStateVal(0.16, 0.22, 0.28, f, s),
+        reactAmp: blendStateVal(2.2, 2.4, 3.0, f, s),
+      };
+    }
+    var tSec = Number(timeOrSim) || 0;
+    var f0 = !isStream && isFocus ? 1 : 0;
+    var s0 = isStream ? 1 : 0;
+    var waveSpd = blendStateVal(1.45, 1.95, 2.85, f0, s0);
+    var pulseSpd = blendStateVal(1.35, 2.10, 3.20, f0, s0);
+    return {
+      tSec: tSec,
+      wavePhase: tSec * waveSpd,
+      pulsePhase: tSec * pulseSpd,
+      glintPhase: tSec * blendStateVal(2.8, 4.2, 6.5, f0, s0),
+      cupPhase: tSec * blendStateVal(1.5, 2.3, 3.5, f0, s0),
+      twitchPhase: tSec * 4.8,
+      waveAmp: blendStateVal(2.85, 3.85, 5.10, f0, s0),
+      tipCurlNAmp: blendStateVal(1.9, 2.6, 3.8, f0, s0),
+      tipCurlTAmp: blendStateVal(0.85, 1.2, 1.8, f0, s0),
+      pulseAmp: blendStateVal(0.075, 0.09, 0.12, f0, s0),
+      glintAlphaScale: blendStateVal(0.28, 0.33, 0.38, f0, s0),
+      moistAlphaScale: blendStateVal(0.22, 0.25, 0.28, f0, s0),
+      glazeAlpha: blendStateVal(0.16, 0.22, 0.28, f0, s0),
+      reactAmp: blendStateVal(2.2, 2.4, 3.0, f0, s0),
+    };
+  }
+
   function safe(fn) {
     try {
       return fn();
@@ -381,8 +499,8 @@
     };
   }
 
-  function getTentacleBlueprint(t, fx, fy, fw, fh, isFocus) {
-    var tight = isFocus ? 0.65 : 0;
+  function getTentacleBlueprint(t, fx, fy, fw, fh, focusMix) {
+    var tight = 0.65 * (typeof focusMix === 'number' ? clamp(focusMix, 0, 1) : (focusMix ? 1 : 0));
 
     // Every tentacle root (wp[0], z = -1) originates strictly BEHIND the composer box (Pass 1 evenodd exclusion).
     // Every Pass 1 <-> Pass 2 transition (z = 0) occurs smoothly OUTSIDE the composer border in open space
@@ -507,9 +625,10 @@
     return spans;
   }
 
-  function sampleSplineGeometry(wps, spec, boxW, boxH, tSec, isFocus, isStream, safeInset, pointerReact, motionScale) {
+  function sampleSplineGeometry(wps, spec, boxW, boxH, timeOrSim, isFocus, isStream, safeInset, pointerReact, motionScale) {
     var inset = safeInset !== undefined ? safeInset : SAFE_INSET;
     var mScale = motionScale !== undefined ? motionScale : 1;
+    var tm = resolveSplineTiming(timeOrSim, isFocus, isStream);
     var wpCount = wps.length;
     var segs = TENTACLE_SPINE_SAMPLES;
 
@@ -585,10 +704,8 @@
       rawAmp.push(lerp(denseAmp[dCursor], denseAmp[dCursor + 1], aFrac));
     }
 
-    var waveSpeed = isStream ? 2.85 : isFocus ? 1.95 : 1.45;
-    var waveAmp = isStream ? 5.10 : isFocus ? 3.85 : 2.85;
-    var pulseSpeed = isStream ? 3.20 : isFocus ? 2.10 : 1.35;
-    var pulseAmp = isStream ? 0.12 : isFocus ? 0.09 : 0.075;
+    var waveAmp = tm.waveAmp;
+    var pulseAmp = tm.pulseAmp;
     var isBottomGrip = Boolean(spec.role && spec.role.indexOf('bottom-grip') === 0);
 
     var sx = [];
@@ -607,22 +724,22 @@
 
       // Multi-harmonic traveling sinuous spine wave + breathing curl + tip-whip oscillation
       var ampM = rawAmp[m];
-      var primarySway = Math.sin(tSec * waveSpeed - uM * 6.2 + spec.phase) * waveAmp * ampM;
-      var secondaryWave = Math.sin(tSec * (waveSpeed * 1.72) - uM * 10.5 + spec.phase * 1.45) * (waveAmp * 0.42) * ampM;
-      var breathingCurl = Math.sin(tSec * (waveSpeed * 0.58) + spec.phase * 0.7) * (waveAmp * 0.28) * Math.pow(uM, 0.75) * ampM;
+      var primarySway = Math.sin(tm.wavePhase - uM * 6.2 + spec.phase) * waveAmp * ampM;
+      var secondaryWave = Math.sin(tm.wavePhase * 1.72 - uM * 10.5 + spec.phase * 1.45) * (waveAmp * 0.42) * ampM;
+      var breathingCurl = Math.sin(tm.wavePhase * 0.58 + spec.phase * 0.7) * (waveAmp * 0.28) * Math.pow(uM, 0.75) * ampM;
 
       var tipU = clamp((uM - 0.60) / 0.40, 0, 1);
       var tipFactor = tipU * tipU * (3 - 2 * tipU);
-      var tipCurlN = Math.sin(tSec * (waveSpeed * 1.38) - tipU * 3.4 + spec.phase * 1.9) * (isStream ? 3.8 : isFocus ? 2.6 : 1.9) * tipFactor * (ampM > 0 ? 1 : 0);
-      var tipCurlT = Math.cos(tSec * (waveSpeed * 1.15) - tipU * 2.6 + spec.phase) * (isStream ? 1.8 : isFocus ? 1.2 : 0.85) * tipFactor * (ampM > 0 ? 1 : 0);
+      var tipCurlN = Math.sin(tm.wavePhase * 1.38 - tipU * 3.4 + spec.phase * 1.9) * tm.tipCurlNAmp * tipFactor * (ampM > 0 ? 1 : 0);
+      var tipCurlT = Math.cos(tm.wavePhase * 1.15 - tipU * 2.6 + spec.phase) * tm.tipCurlTAmp * tipFactor * (ampM > 0 ? 1 : 0);
 
-      // Passive pointer proximity coil/twitch response
+      // Passive pointer proximity coil/twitch response (velocity-continuous, ultra-gentle)
       var reactDisp = 0;
       if (pointerReact && pointerReact.strength > 0.004 && ampM > 0) {
         var du = (uM - pointerReact.uNearest) / 0.30;
         var bell = Math.exp(-du * du);
-        var twitch = 0.76 + 0.24 * Math.sin(tSec * 6.4 + spec.phase);
-        reactDisp = pointerReact.strength * pointerReact.dirSign * (isStream ? 4.4 : 3.3) * bell * twitch * ampM;
+        var twitch = 0.80 + 0.20 * Math.sin(tm.twitchPhase + spec.phase);
+        reactDisp = pointerReact.strength * pointerReact.dirSign * tm.reactAmp * bell * twitch * ampM;
       }
 
       var dispN = (primarySway + secondaryWave + breathingCurl + tipCurlN + reactDisp) * mScale;
@@ -696,8 +813,8 @@
 
       // Smooth organic muscular taper + traveling peristaltic swell (±7.5% to ±12%)
       var peristaltic = 1 + mScale * (
-        pulseAmp * Math.sin(tSec * pulseSpeed - uS * 6.8 + spec.phase) +
-        0.025 * Math.cos(tSec * (pulseSpeed * 1.45) - uS * 11.2 + spec.phase)
+        pulseAmp * Math.sin(tm.pulsePhase - uS * 6.8 + spec.phase) +
+        0.025 * Math.cos(tm.pulsePhase * 1.45 - uS * 11.2 + spec.phase)
       );
       var tipEase = Math.pow(uS, 1.22);
       var baseTaper = lerp(spec.baseRadius, spec.tipRadius, tipEase);
@@ -750,7 +867,7 @@
       ridgeR_y.push(lerp(rCenterY, shY, 0.24));
 
       // Gliding moist wet specular ridge & shadowed ventral edge
-      var sheenShift = 0.46 + mScale * 0.11 * Math.sin(tSec * (pulseSpeed * 0.85) - uS * 5.2 + spec.phase);
+      var sheenShift = 0.46 + mScale * 0.11 * Math.sin(tm.pulsePhase * 0.85 - uS * 5.2 + spec.phase);
       specX.push(lerp(sx[s], litX, sheenShift));
       specY.push(lerp(sy[s], litY, sheenShift));
       shEdgeX.push(shX);
@@ -787,7 +904,12 @@
       zArr: rawZ,
       spans: spans,
       inset: inset,
-      tSec: tSec,
+      tSec: tm.tSec,
+      glintPhase: tm.glintPhase,
+      cupPhase: tm.cupPhase,
+      glintAlphaScale: tm.glintAlphaScale,
+      moistAlphaScale: tm.moistAlphaScale,
+      glazeAlpha: tm.glazeAlpha,
     };
   }
 
@@ -918,7 +1040,7 @@
 
     // Very subtle dark-oxblood wet glaze ONLY right at iron-constriction crevices
     if (passNum === 2 && kEnd - kStart >= 6) {
-      var glazeA = isStream ? 0.28 : isFocus ? 0.22 : 0.16;
+      var glazeA = geom.glazeAlpha !== undefined ? geom.glazeAlpha : (isStream ? 0.28 : isFocus ? 0.22 : 0.16);
       ctx.strokeStyle = 'rgba(74, 8, 16, ' + glazeA.toFixed(2) + ')';
       ctx.lineWidth = 1.05;
       for (var gIdx = kStart + 2; gIdx <= kEnd - 2; gIdx += 1) {
@@ -973,7 +1095,8 @@
     }
 
     // 5. Cool-Ash / Moonlit Moist Ridge Highlight & Broken Razor-Thin Wet Specular Glints
-    var moistAlpha = (isStream ? 0.28 : isFocus ? 0.25 : 0.22) * (passNum === 2 ? 1.08 : 0.84);
+    var moistBase = geom.moistAlphaScale !== undefined ? geom.moistAlphaScale : (isStream ? 0.28 : isFocus ? 0.25 : 0.22);
+    var moistAlpha = moistBase * (passNum === 2 ? 1.08 : 0.84);
     ctx.strokeStyle = 'rgba(176, 160, 176, ' + moistAlpha.toFixed(2) + ')';
     ctx.lineWidth = 0.95;
     ctx.beginPath?.();
@@ -984,10 +1107,14 @@
     ctx.stroke?.();
 
     // Broken hairline specular glints gliding organically along wet skin
-    var glintAlpha = (isStream ? 0.38 : isFocus ? 0.33 : 0.28) * (passNum === 2 ? 1.08 : 0.82);
+    var glintBase = geom.glintAlphaScale !== undefined ? geom.glintAlphaScale : (isStream ? 0.38 : isFocus ? 0.33 : 0.28);
+    var glintAlpha = glintBase * (passNum === 2 ? 1.08 : 0.82);
     ctx.strokeStyle = 'rgba(226, 214, 226, ' + glintAlpha.toFixed(2) + ')';
     ctx.lineWidth = 0.65;
-    var glintShift = Math.floor((geom.tSec || 0) * (isStream ? 6.5 : isFocus ? 4.2 : 2.8) + spec.phase * 2.0);
+    var glintClock = geom.glintPhase !== undefined
+      ? geom.glintPhase
+      : (geom.tSec || 0) * (isStream ? 6.5 : isFocus ? 4.2 : 2.8);
+    var glintShift = Math.floor(glintClock + spec.phase * 2.0);
     for (var glIdx = kStart; glIdx < kEnd - 1; glIdx += 1) {
       var glintMod = (glIdx + glintShift) % 7;
       if (glintMod > 3 || glIdx / segs > 0.92) continue;
@@ -1001,12 +1128,13 @@
     if (spec.hasSuckers) {
       var cupFirst = Math.max(4, kStart + 2);
       var cupLast = Math.min(segs - 9, kEnd - 2);
-      var cupTime = geom.tSec || 0;
-      var cupPulseSpeed = isStream ? 3.5 : isFocus ? 2.3 : 1.5;
+      var cupPhaseBase = geom.cupPhase !== undefined
+        ? geom.cupPhase
+        : (geom.tSec || 0) * (isStream ? 3.5 : isFocus ? 2.3 : 1.5);
       for (var nIdx = cupFirst; nIdx <= cupLast; nIdx += 5) {
         var locR = radii[nIdx];
         if (locR < 1.85) continue;
-        var cupBreath = 1 + 0.09 * Math.sin(cupTime * cupPulseSpeed - (nIdx / segs) * 7.2 + spec.phase);
+        var cupBreath = 1 + 0.09 * Math.sin(cupPhaseBase - (nIdx / segs) * 7.2 + spec.phase);
         var cupX = clampInsideCanvas(lerp(sx[nIdx], shEdgeX[nIdx], 0.66), inset + 1, boxW - inset - 1);
         var cupY = clampInsideCanvas(lerp(sy[nIdx], shEdgeY[nIdx], 0.66), inset + 1, boxH - inset - 1);
         var sizeJitter = 0.86 + ((nIdx * 7 + Math.abs(spec.side || 1) * 3 + 11) % 5) * 0.065;
@@ -1031,7 +1159,7 @@
         ctx.fill?.();
 
         // Subtle moist moonlit rim catchlight along upper-left collar arc
-        var rimAlpha = 0.19 + 0.08 * Math.sin(cupTime * cupPulseSpeed - nIdx * 0.6);
+        var rimAlpha = 0.19 + 0.08 * Math.sin(cupPhaseBase - nIdx * 0.6);
         ctx.strokeStyle = 'rgba(182, 168, 184, ' + rimAlpha.toFixed(2) + ')';
         ctx.lineWidth = 0.50;
         ctx.beginPath?.();
@@ -1155,8 +1283,16 @@
     ctx.stroke?.();
   }
 
-  function drawBloodSeepage(ctx, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream) {
-    var pulse = isStream ? 1.10 + 0.08 * Math.sin(tSec * 2.8) : isFocus ? 1.04 : 0.96;
+  function drawBloodSeepage(ctx, fx, fy, fw, fh, boxW, boxH, timeOrSim, isFocus, isStream) {
+    var pulse;
+    if (timeOrSim && typeof timeOrSim === 'object') {
+      var f = clamp(Number(timeOrSim.focusMix) || 0, 0, 1);
+      var s = clamp(Number(timeOrSim.streamMix) || 0, 0, 1);
+      pulse = blendStateVal(0.96, 1.04, 1.10, f, s) + blendStateVal(0, 0, 0.08, f, s) * Math.sin(Number(timeOrSim.seepagePhase) || 0);
+    } else {
+      var tSec = Number(timeOrSim) || 0;
+      pulse = isStream ? 1.10 + 0.08 * Math.sin(tSec * 2.8) : isFocus ? 1.04 : 0.96;
+    }
     var midX = fx + fw * 0.5;
 
     // Layer (a): Irregular organic multi-lobed coagulated bloodstains & wet capillary seepage
@@ -1235,18 +1371,30 @@
     ctx.stroke?.();
   }
 
-  function drawTentacleBloodRivulets(ctx, geom, rivulets, passNum, boxW, boxH, tSec, isFocus, isStream, outPositions) {
+  function drawTentacleBloodRivulets(ctx, geom, rivulets, passNum, boxW, boxH, timeOrSim, isFocus, isStream, outPositions) {
     if (!geom || !rivulets || !rivulets.length) return;
     var inset = geom.inset !== undefined ? geom.inset : SAFE_INSET;
     var segs = geom.segs;
-    var speedMul = isStream ? 1.55 : isFocus ? 1.22 : 1.0;
-    var intensity = isStream ? 1.08 : isFocus ? 0.98 : 0.90;
+    var isSim = Boolean(timeOrSim && typeof timeOrSim === 'object');
+    var rivClock;
+    var intensity;
+    if (isSim) {
+      var f = clamp(Number(timeOrSim.focusMix) || 0, 0, 1);
+      var s = clamp(Number(timeOrSim.streamMix) || 0, 0, 1);
+      rivClock = Number(timeOrSim.rivuletClock) || 0;
+      intensity = blendStateVal(0.90, 0.98, 1.08, f, s);
+    } else {
+      var tSec = Number(timeOrSim) || 0;
+      var speedMul = isStream ? 1.55 : isFocus ? 1.22 : 1.0;
+      rivClock = tSec * speedMul;
+      intensity = isStream ? 1.08 : isFocus ? 0.98 : 0.90;
+    }
 
     for (var r = 0; r < rivulets.length; r += 1) {
       var riv = rivulets[r];
       if (riv.tentacleId && riv.tentacleId !== geom.spec.id) continue;
 
-      var uHead = (riv.phase + tSec * riv.speed * speedMul) % 1;
+      var uHead = (riv.phase + rivClock * riv.speed) % 1;
       var uTail = Math.max(0.05, uHead - riv.length);
       if (uHead <= 0.08) continue;
 
@@ -1395,18 +1543,24 @@
     return { x: Number(dropX.toFixed(2)), y: Number(dropY.toFixed(2)) };
   }
 
-  function drawBloodDrops(ctx, drops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream, outPositions) {
+  function drawBloodDrops(ctx, drops, fx, fy, fw, fh, boxW, boxH, timeOrSim, isFocus, isStream, outPositions) {
     // Layer (c): 5 compact concave-meniscus dark-oxblood clinging beads along underside of bottom wrought-iron bezel.
     // Swell -> stretch neck -> micro-droplet release & dissolve strictly within 4px..11.2px below bottom bezel
     // so "Google 账户" footer line below remains 100% unobstructed.
-    var speedMul = isStream ? 1.42 : isFocus ? 1.18 : 1.0;
+    var isSim = Boolean(timeOrSim && typeof timeOrSim === 'object');
+    var dropClock = isSim
+      ? (Number(timeOrSim.bottomDropClock) || 0)
+      : (Number(timeOrSim) || 0) * (isStream ? 1.42 : isFocus ? 1.18 : 1.0);
+    var quiverPhase = isSim
+      ? (Number(timeOrSim.quiverPhase) || 0)
+      : (Number(timeOrSim) || 0) * (isStream ? 5.2 : 2.6);
     var anchorY = fy + fh + 0.6;
     var maxAllowedY = Math.min(boxH - SAFE_INSET - 1.5, fy + fh + MAX_BOTTOM_BLOOD_SAG);
 
     for (var i = 0; i < drops.length; i += 1) {
       var d = drops[i];
       var x = clampInsideCanvas(fx + fw * d.xFrac + d.xOff, SAFE_INSET + 5, boxW - SAFE_INSET - 5);
-      var p = (d.phase + (tSec * speedMul) / d.cycleSec) % 1;
+      var p = (d.phase + dropClock / d.cycleSec) % 1;
 
       var sagT = 0;
       var rootFactor = 1;
@@ -1424,7 +1578,7 @@
         rootFactor = lerp(0.84, 1.04, rec);
       }
 
-      var microQuiver = Math.sin(tSec * (isStream ? 5.2 : 2.6) + i * 1.7) * 0.22;
+      var microQuiver = Math.sin(quiverPhase + i * 1.7) * 0.22;
       var sagDepth = lerp(d.minSag, d.maxSag * 0.78, sagT) + microQuiver;
       var tipY = clampInsideCanvas(anchorY + sagDepth, anchorY + 3.8, maxAllowedY);
       var bulbR = lerp(d.maxRadius * 0.62, d.maxRadius * 0.96, sagT);
@@ -1450,9 +1604,12 @@
     }
   }
 
-  function drawTentacleBloodDrops(ctx, tentacleDrops, geomsById, boxW, boxH, tSec, isFocus, isStream, outPositions) {
+  function drawTentacleBloodDrops(ctx, tentacleDrops, geomsById, boxW, boxH, timeOrSim, isFocus, isStream, outPositions) {
     if (!tentacleDrops || !tentacleDrops.length) return;
-    var speedMul = isStream ? 1.48 : isFocus ? 1.20 : 1.0;
+    var isSim = Boolean(timeOrSim && typeof timeOrSim === 'object');
+    var dropClock = isSim
+      ? (Number(timeOrSim.tentacleDropClock) || 0)
+      : (Number(timeOrSim) || 0) * (isStream ? 1.48 : isFocus ? 1.20 : 1.0);
 
     for (var i = 0; i < tentacleDrops.length; i += 1) {
       var td = tentacleDrops[i];
@@ -1461,7 +1618,7 @@
       var k = clamp(Math.round(td.uAnchor * geom.segs), 2, geom.segs - 4);
       var ax = clampInsideCanvas(geom.sx[k], SAFE_INSET + 4, boxW - SAFE_INSET - 4);
       var ay = clampInsideCanvas(geom.sy[k] + geom.radii[k] * 0.75, SAFE_INSET + 4, boxH - SAFE_INSET - 4);
-      var p = (td.phase + (tSec * speedMul) / td.cycleSec) % 1;
+      var p = (td.phase + dropClock / td.cycleSec) % 1;
 
       var swell = p < 0.66 ? smoothstep(p / 0.66) : lerp(1.0, 0.25, smoothstep((p - 0.66) / 0.34));
       var meniscusSag = lerp(2.8, 6.2, swell);
@@ -2004,7 +2161,9 @@
 
     var layoutRaf = 0;
     var animRaf = 0;
-    var lastRectSig = '';
+    var lastSizeSig = '';
+    var lastPosL = NaN;
+    var lastPosT = NaN;
     var lastFrameAt = 0;
     var animTime = 0;
     var frameCount = 0;
@@ -2020,8 +2179,9 @@
     var bloodDrops = createBloodDrops();
     var tentacleBloodDrops = createTentacleBloodDrops();
     var tentacleRivulets = createTentacleRivulets(tentacles);
-    var pointerState = { active: false, clientX: 0, clientY: 0, lastMoveAt: 0 };
+    var pointerState = { active: false, clientX: 0, clientY: 0, lastMoveAt: 0, ageSec: 0 };
     var tentacleReactCache = {};
+    var sim = createBloodSimState(false, streaming);
     var lastMotionSnapshot = { tips: [], rivulets: [], drops: [] };
 
     var rAF =
@@ -2338,54 +2498,37 @@
       });
     }
 
-    function drawCanvasFrame() {
-      if (!ctx || !canvasEl || !curVisible) return;
-      var boxW = curRect.width + PAD_X * 2;
-      var boxH = curRect.height + PAD_TOP + PAD_BOTTOM;
-      if (boxW <= 0 || boxH <= 0 || canvasEl.width <= 0 || canvasEl.height <= 0) return;
-
-      if (!skinPatternAttempted) {
-        skinPatternAttempted = true;
-        skinPattern = buildSkinGrainPattern(doc, ctx);
+    function advancePointerReact(dtSec) {
+      if (!(dtSec > 0)) return;
+      if (pointerState.active) {
+        pointerState.ageSec += dtSec;
+        if (pointerState.ageSec >= 1.4) {
+          pointerState.active = false;
+        }
       }
+      var pointerFresh = pointerState.active && curVisible;
+      var localPtrX = pointerState.clientX - (curRect.left - PAD_X);
+      var localPtrY = pointerState.clientY - (curRect.top - PAD_TOP);
+      var fx = PAD_X;
+      var fy = PAD_TOP;
+      var fw = curRect.width;
+      var fh = curRect.height;
+      var kStrength = expSmoothFactor(dtSec, 4.5);
+      var kPos = expSmoothFactor(dtSec, 5.0);
 
-      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
-      var isStream = altarState === 'streaming';
-      var isFocus = altarState === 'focus';
-      var tSec = animTime * 0.001;
-
-      safe(function () {
-        ctx.save?.();
-        ctx.setTransform?.(1, 0, 0, 1, 0, 0);
-        ctx.clearRect?.(0, 0, canvasEl.width, canvasEl.height);
-        ctx.scale?.(dpr, dpr);
-
-        var fx = PAD_X;
-        var fy = PAD_TOP;
-        var fw = curRect.width;
-        var fh = curRect.height;
-        var midX = fx + fw * 0.5;
-        var midY = fy + fh * 0.5;
-
-        // Smooth pointer proximity twitch & decay per tentacle
-        var nowTime = nowMs();
-        var pointerFresh = pointerState.active && (nowTime - pointerState.lastMoveAt < 1400);
-        if (!pointerFresh) pointerState.active = false;
-        var localPtrX = pointerState.clientX - (curRect.left - PAD_X);
-        var localPtrY = pointerState.clientY - (curRect.top - PAD_TOP);
-
-        // Precompute continuous C2 centripetal Catmull-Rom spines & normals for all 6 Eldritch tentacles
-        var tentacleGeoms = [];
-        var geomsById = {};
-        var tipPositions = [];
-        for (var ti = 0; ti < tentacles.length; ti += 1) {
-          var tSpec = tentacles[ti];
-          var cachedReact = tentacleReactCache[tSpec.id] || { strength: 0, uNearest: 0.7, dirSign: tSpec.side || 1 };
-          var bp = getTentacleBlueprint(tSpec, fx, fy, fw, fh, isFocus);
-          var targetStrength = 0;
-          var targetU = cachedReact.uNearest;
-          var targetSign = cachedReact.dirSign;
-          if (pointerFresh && bp.waypoints.length > 1) {
+      for (var ti = 0; ti < tentacles.length; ti += 1) {
+        var tSpec = tentacles[ti];
+        var cachedReact = tentacleReactCache[tSpec.id] || {
+          strength: 0,
+          uNearest: 0.7,
+          dirSign: tSpec.side || 1,
+        };
+        var targetStrength = 0;
+        var targetU = cachedReact.uNearest;
+        var targetSign = cachedReact.dirSign;
+        if (pointerFresh && fw > 0 && fh > 0) {
+          var bp = getTentacleBlueprint(tSpec, fx, fy, fw, fh, sim.focusMix);
+          if (bp.waypoints.length > 1) {
             var bestDist = 1e9;
             for (var wi = 1; wi < bp.waypoints.length; wi += 1) {
               var wp = bp.waypoints[wi];
@@ -2400,12 +2543,77 @@
               targetStrength = smoothstep(1 - bestDist / 88);
             }
           }
-          cachedReact.strength = lerp(cachedReact.strength, targetStrength, pointerFresh ? 0.24 : 0.10);
-          cachedReact.uNearest = lerp(cachedReact.uNearest, targetU, 0.25);
-          cachedReact.dirSign = targetSign || tSpec.side || 1;
-          tentacleReactCache[tSpec.id] = cachedReact;
+        }
+        if (cachedReact.strength <= 0.004 && targetStrength > 0) {
+          cachedReact.uNearest = targetU;
+          cachedReact.dirSign = targetSign;
+        } else {
+          cachedReact.uNearest += (targetU - cachedReact.uNearest) * kPos;
+          cachedReact.dirSign += (targetSign - cachedReact.dirSign) * kStrength;
+        }
+        cachedReact.strength += (targetStrength - cachedReact.strength) * kStrength;
+        tentacleReactCache[tSpec.id] = cachedReact;
+      }
+    }
 
-          var geom = sampleSplineGeometry(bp.waypoints, tSpec, boxW, boxH, tSec, isFocus, isStream, SAFE_INSET, cachedReact, 1);
+    function stepSim(dtSec) {
+      var isStream = altarState === 'streaming';
+      var isFocus = altarState === 'focus';
+      if (!sim.initialized && sim.tSec === 0) {
+        stepBloodSimState(sim, 0, isFocus, isStream);
+      }
+      if (!(dtSec > 0)) return;
+      var rem = dtSec;
+      while (rem > 0) {
+        var step = rem > 0.05 ? 0.05 : rem;
+        rem -= step;
+        stepBloodSimState(sim, step, isFocus, isStream);
+        advancePointerReact(step);
+      }
+    }
+
+    function drawCanvasFrame() {
+      if (!ctx || !canvasEl || !curVisible) return;
+      var boxW = curRect.width + PAD_X * 2;
+      var boxH = curRect.height + PAD_TOP + PAD_BOTTOM;
+      if (boxW <= 0 || boxH <= 0 || canvasEl.width <= 0 || canvasEl.height <= 0) return;
+
+      if (!skinPatternAttempted) {
+        skinPatternAttempted = true;
+        skinPattern = buildSkinGrainPattern(doc, ctx);
+      }
+
+      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
+      var isStream = altarState === 'streaming';
+      var isFocus = altarState === 'focus';
+      if (!sim.initialized && sim.tSec === 0) {
+        stepBloodSimState(sim, 0, isFocus, isStream);
+      }
+      var fMix = sim.focusMix;
+      var sMix = sim.streamMix;
+
+      safe(function () {
+        ctx.save?.();
+        ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+        ctx.clearRect?.(0, 0, canvasEl.width, canvasEl.height);
+        ctx.scale?.(dpr, dpr);
+
+        var fx = PAD_X;
+        var fy = PAD_TOP;
+        var fw = curRect.width;
+        var fh = curRect.height;
+        var midX = fx + fw * 0.5;
+        var midY = fy + fh * 0.5;
+
+        // Precompute continuous C2 centripetal Catmull-Rom spines & normals for all 6 Eldritch tentacles
+        var tentacleGeoms = [];
+        var geomsById = {};
+        var tipPositions = [];
+        for (var ti = 0; ti < tentacles.length; ti += 1) {
+          var tSpec = tentacles[ti];
+          var cachedReact = tentacleReactCache[tSpec.id] || null;
+          var bp = getTentacleBlueprint(tSpec, fx, fy, fw, fh, fMix);
+          var geom = sampleSplineGeometry(bp.waypoints, tSpec, boxW, boxH, sim, isFocus, isStream, SAFE_INSET, cachedReact, 1);
           tentacleGeoms.push(geom);
           geomsById[tSpec.id] = geom;
           tipPositions.push({
@@ -2429,9 +2637,9 @@
         // Subtle dark oxblood + abyssal AO behind flanks & crest (strictly inside SAFE_MARGIN)
         if (isFn(ctx.createRadialGradient)) {
           var flankR = Math.min(PAD_X - SAFE_MARGIN - 2, 42);
-          var shadowAlpha = isStream ? 0.24 : isFocus ? 0.16 : 0.10;
+          var shadowAlpha = blendStateVal(0.10, 0.16, 0.24, fMix, sMix);
           var leftG = ctx.createRadialGradient(fx, midY, 2, fx, midY, flankR);
-          leftG.addColorStop(0, 'rgba(54, 6, 12, ' + shadowAlpha + ')');
+          leftG.addColorStop(0, 'rgba(54, 6, 12, ' + shadowAlpha.toFixed(3) + ')');
           leftG.addColorStop(0.55, 'rgba(6, 4, 8, ' + (shadowAlpha * 0.65).toFixed(3) + ')');
           leftG.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = leftG;
@@ -2440,7 +2648,7 @@
           ctx.fill?.();
 
           var rightG = ctx.createRadialGradient(fx + fw, midY, 2, fx + fw, midY, flankR);
-          rightG.addColorStop(0, 'rgba(54, 6, 12, ' + shadowAlpha + ')');
+          rightG.addColorStop(0, 'rgba(54, 6, 12, ' + shadowAlpha.toFixed(3) + ')');
           rightG.addColorStop(0.55, 'rgba(6, 4, 8, ' + (shadowAlpha * 0.65).toFixed(3) + ')');
           rightG.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = rightG;
@@ -2448,12 +2656,13 @@
           ctx.arc?.(fx + fw, midY, flankR, 0, Math.PI * 2);
           ctx.fill?.();
 
-          if (isFocus || isStream) {
+          var crestGlowAlpha = blendStateVal(0, 0.20, 0.34, fMix, sMix);
+          if (crestGlowAlpha > 0.004) {
             var crestGlowR = Math.min(18, PAD_TOP - SAFE_MARGIN - 1);
-            var pulse = 0.72 + 0.28 * Math.sin(tSec * (isStream ? 4.2 : 2.0));
+            var pulse = 0.72 + 0.28 * Math.sin(sim.crestGlowPhase);
             var cg = ctx.createRadialGradient(midX, fy - 1, 1, midX, fy - 1, crestGlowR);
-            cg.addColorStop(0, 'rgba(105, 12, 22, ' + ((isStream ? 0.34 : 0.20) * pulse).toFixed(3) + ')');
-            cg.addColorStop(0.6, 'rgba(60, 5, 12, ' + ((isStream ? 0.14 : 0.08) * pulse).toFixed(3) + ')');
+            cg.addColorStop(0, 'rgba(105, 12, 22, ' + (crestGlowAlpha * pulse).toFixed(3) + ')');
+            cg.addColorStop(0.6, 'rgba(60, 5, 12, ' + (crestGlowAlpha * 0.41 * pulse).toFixed(3) + ')');
             cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
             ctx.fillStyle = cg;
             ctx.beginPath?.();
@@ -2466,7 +2675,7 @@
         var rivuletPositions = [];
         drawWrappedTentaclesPass(ctx, tentacleGeoms, 1, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern);
         for (var r1 = 0; r1 < tentacleGeoms.length; r1 += 1) {
-          drawTentacleBloodRivulets(ctx, tentacleGeoms[r1], tentacleRivulets, 1, boxW, boxH, tSec, isFocus, isStream, rivuletPositions);
+          drawTentacleBloodRivulets(ctx, tentacleGeoms[r1], tentacleRivulets, 1, boxW, boxH, sim, isFocus, isStream, rivuletPositions);
         }
         ctx.restore?.();
 
@@ -2474,18 +2683,18 @@
         // PASS 2 (OVER-RIM COILING & DARK OXBLOOD LAYER): hugs 0-10px iron rim
         // =========================================================================
         // 1. Irregular dark-oxblood bloodstains, capillary seepage & iron-bevel runnels
-        drawBloodSeepage(ctx, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream);
+        drawBloodSeepage(ctx, fx, fy, fw, fh, boxW, boxH, sim, isFocus, isStream);
 
         // 2. Foreground over-wrapping coil arcs + cast contact shadows on the iron bezel + creeping oxblood rivulets
         drawWrappedTentaclesPass(ctx, tentacleGeoms, 2, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern);
         for (var r2 = 0; r2 < tentacleGeoms.length; r2 += 1) {
-          drawTentacleBloodRivulets(ctx, tentacleGeoms[r2], tentacleRivulets, 2, boxW, boxH, tSec, isFocus, isStream, rivuletPositions);
+          drawTentacleBloodRivulets(ctx, tentacleGeoms[r2], tentacleRivulets, 2, boxW, boxH, sim, isFocus, isStream, rivuletPositions);
         }
 
         // 3. Compact concave-meniscus dark-oxblood clinging/dripping beads on bottom rail (<= 11.2px sag) & flank bends
         var dropPositions = [];
-        drawBloodDrops(ctx, bloodDrops, fx, fy, fw, fh, boxW, boxH, tSec, isFocus, isStream, dropPositions);
-        drawTentacleBloodDrops(ctx, tentacleBloodDrops, geomsById, boxW, boxH, tSec, isFocus, isStream, dropPositions);
+        drawBloodDrops(ctx, bloodDrops, fx, fy, fw, fh, boxW, boxH, sim, isFocus, isStream, dropPositions);
+        drawTentacleBloodDrops(ctx, tentacleBloodDrops, geomsById, boxW, boxH, sim, isFocus, isStream, dropPositions);
 
         lastMotionSnapshot = {
           tips: tipPositions,
@@ -2494,19 +2703,22 @@
         };
         frameCount += 1;
 
-        // 4. Ultra-fine dark-oxblood ash motes during focus / streaming
-        if (isStream || isFocus) {
-          var emberCount = isStream ? cinders.length : 3;
-          var speedMul = isStream ? 1.45 : 0.80;
+        // 4. Ultra-fine dark-oxblood ash motes during focus / streaming (smoothly faded)
+        var cinderScalePrimary = blendStateVal(0, 0.40, 0.72, fMix, sMix);
+        if (cinderScalePrimary > 0.01) {
+          var cinderScaleExtra = blendStateVal(0, 0, 0.72, fMix, sMix);
+          var riseAmp = blendStateVal(2.2, 2.2, 4.5, fMix, sMix);
           var perim = (fw + fh) * 2;
           var safeMinX = SAFE_MARGIN + 4;
           var safeMaxX = Math.max(safeMinX + 4, boxW - SAFE_MARGIN - 4);
           var safeMinY = SAFE_MARGIN + 4;
           var safeMaxY = Math.max(safeMinY + 4, boxH - SAFE_MARGIN - 4);
 
-          for (var i = 0; i < emberCount; i += 1) {
+          for (var i = 0; i < cinders.length; i += 1) {
             var p = cinders[i];
-            var pt = (p.t + tSec * p.speed * speedMul) % 1;
+            var scaleEnv = i < 3 ? cinderScalePrimary : cinderScaleExtra;
+            if (scaleEnv <= 0.01) continue;
+            var pt = (p.t + sim.cinderClock * p.speed) % 1;
             var dist = pt * perim;
             var px = fx;
             var py = fy;
@@ -2523,14 +2735,14 @@
               px = fx - 4;
               py = fy + fh - (dist - (fw * 2 + fh));
             }
-            var sway = Math.sin(tSec * 1.8 + p.phase) * p.drift;
-            var rise = -Math.abs(Math.sin(tSec * 1.4 + p.phase)) * (isStream ? 4.5 : 2.2);
+            var sway = Math.sin(sim.cinderSwayPhase + p.phase) * p.drift;
+            var rise = -Math.abs(Math.sin(sim.tSec * 1.4 + p.phase)) * riseAmp;
             var ex = clampInsideCanvas(px + sway * 0.4, safeMinX, safeMaxX);
             var ey = clampInsideCanvas(py + rise, safeMinY, safeMaxY);
-            var pAlpha = (0.32 + 0.36 * Math.sin(tSec * 2.6 + p.phase)) * (isStream ? 0.72 : 0.40);
+            var pAlpha = (0.32 + 0.36 * Math.sin(sim.tSec * 2.6 + p.phase)) * scaleEnv;
             var colRgb = p.warm ? '105, 12, 22' : '68, 6, 14';
 
-            ctx.fillStyle = 'rgba(' + colRgb + ', ' + clamp(pAlpha, 0.08, 0.68).toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(' + colRgb + ', ' + clamp(pAlpha, 0.02, 0.68).toFixed(3) + ')';
             ctx.beginPath?.();
             ctx.arc?.(ex, ey, p.size, 0, Math.PI * 2);
             ctx.fill?.();
@@ -2571,6 +2783,7 @@
       var dt = clamp(now - (lastFrameAt || now), 0, 50);
       lastFrameAt = now;
       animTime += dt;
+      stepSim(dt * 0.001);
       drawCanvasFrame();
       if (rAF) {
         animRaf = rAF(stepAnim);
@@ -2651,7 +2864,8 @@
       var boxW = rw + PAD_X * 2;
       var boxH = rh + PAD_TOP + PAD_BOTTOM;
       var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
-      var sig = rl + ':' + rt + ':' + rw + ':' + rh + ':' + dpr;
+      var sizeSig = boxW + ':' + boxH + ':' + dpr;
+      var sizeChanged = sizeSig !== lastSizeSig;
 
       curRect = { left: rl, top: rt, width: rw, height: rh };
       curVisible = true;
@@ -2660,13 +2874,21 @@
         setAttrIfChanged(rootEl, 'data-visible', '1');
         if (rootEl.style) {
           rootEl.style.display = 'block';
-          rootEl.style.left = rl - PAD_X + 'px';
-          rootEl.style.top = rt - PAD_TOP + 'px';
-          rootEl.style.width = boxW + 'px';
-          rootEl.style.height = boxH + 'px';
+          if (rl !== lastPosL) {
+            lastPosL = rl;
+            rootEl.style.left = rl - PAD_X + 'px';
+          }
+          if (rt !== lastPosT) {
+            lastPosT = rt;
+            rootEl.style.top = rt - PAD_TOP + 'px';
+          }
+          if (sizeChanged) {
+            rootEl.style.width = boxW + 'px';
+            rootEl.style.height = boxH + 'px';
+          }
         }
-        if (sig !== lastRectSig) {
-          lastRectSig = sig;
+        if (sizeChanged) {
+          lastSizeSig = sizeSig;
           if (canvasEl) {
             canvasEl.width = Math.round(boxW * dpr);
             canvasEl.height = Math.round(boxH * dpr);
@@ -2680,6 +2902,9 @@
         updateStateAttr();
       });
 
+      if (sizeChanged && frameCount > 0) {
+        drawCanvasFrame();
+      }
       ensureAnimRunning();
       if (onStateChange) safe(onStateChange);
     }
@@ -2722,6 +2947,7 @@
       pointerState.clientX = x;
       pointerState.clientY = y;
       pointerState.lastMoveAt = nowMs();
+      pointerState.ageSec = 0;
       pointerState.active = true;
     };
 
@@ -2766,6 +2992,9 @@
       var dt = Number(dtMs);
       if (Number.isFinite(dt) && dt > 0) {
         animTime += dt;
+        stepSim(dt * 0.001);
+      } else {
+        stepSim(0);
       }
       drawCanvasFrame();
     }
@@ -2851,6 +3080,10 @@
     clamp: clamp,
     lerp: lerp,
     smoothstep: smoothstep,
+    expSmoothFactor: expSmoothFactor,
+    blendStateVal: blendStateVal,
+    createBloodSimState: createBloodSimState,
+    stepBloodSimState: stepBloodSimState,
     clampInsideCanvas: clampInsideCanvas,
     traceRoundedRect: traceRoundedRect,
     createMulberry32: createMulberry32,

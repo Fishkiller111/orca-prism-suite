@@ -7307,6 +7307,349 @@ test('orca-blood-chat-tentacles.js tracks visible bubbles/cards/code blocks with
   }
 });
 
+test('Bloodborne tentacle & blood animation maintains strict C1 continuity (zero phase jump/restart/remount) across clicks, focus, streaming, and identical updateConfig at t >= 50s', () => {
+  const altarMod = loadUmdModule('src/orca-composer-altar.js');
+  const chatMod = loadUmdModule('src/orca-blood-chat-tentacles.js');
+
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  const tabStrip = doc.createElement('div');
+  tabStrip.setAttribute('data-tab-group-strip-id', 'main');
+  tabStrip._rect = { left: 260, top: 0, width: 820, height: 38, right: 1080, bottom: 38 };
+  doc.body.appendChild(tabStrip);
+
+  const scrollBox = doc.createElement('div');
+  scrollBox.setAttribute('data-native-chat-scroll', '1');
+  scrollBox._rect = { left: 260, top: 38, width: 820, height: 530, right: 1080, bottom: 568 };
+  doc.body.appendChild(scrollBox);
+
+  const chatRoot = doc.createElement('section');
+  chatRoot.setAttribute('data-native-chat-root', '1');
+  chatRoot._rect = { left: 260, top: 38, width: 820, height: 680, right: 1080, bottom: 718 };
+  scrollBox.appendChild(chatRoot);
+
+  const visAuthor = doc.createElement('div');
+  visAuthor.setAttribute('data-native-chat-message-author', 'user');
+  const visBubble = doc.createElement('div');
+  visBubble.className = 'bg-chat-user-surface';
+  visBubble._rect = { left: 560, top: 120, width: 360, height: 64, right: 920, bottom: 184 };
+  visAuthor.appendChild(visBubble);
+  chatRoot.appendChild(visBubble.parentNode);
+
+  const chatCard = doc.createElement('div');
+  chatCard.className = 'group/chat-card';
+  chatCard._rect = { left: 320, top: 220, width: 580, height: 84, right: 900, bottom: 304 };
+  chatRoot.appendChild(chatCard);
+
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 260, top: 610, width: 680, height: 112, right: 940, bottom: 722 };
+  const editor = doc.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  composerCard.appendChild(editor);
+  doc.body.appendChild(composerCard);
+
+  const winListeners = new Map();
+  let nextRafId = 1;
+  const rafQueue = new Map();
+  let fakeNow = 10000;
+  const origPerfNow = globalThis.performance.now;
+  globalThis.performance.now = () => fakeNow;
+
+  try {
+    class MockResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      ResizeObserver: MockResizeObserver,
+      requestAnimationFrame(fn) {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        rafQueue.delete(id);
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, []);
+        winListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = winListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      dispatchEvent(ev) {
+        for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+      },
+      getComputedStyle: () => ({ overflowY: 'auto', getPropertyValue: () => '' }),
+    };
+    doc.defaultView = win;
+
+    const chatCtl = chatMod.createBloodChatTentaclesController({
+      doc,
+      win,
+      reducedMotion: false,
+      performanceMode: 'balanced',
+      motionLevel: 'ultra',
+      primitives: altarMod.BLOOD_PRIMITIVES,
+    });
+    const altarCtl = altarMod.createComposerAltarController({
+      doc,
+      win,
+      reducedMotion: false,
+      performanceMode: 'balanced',
+      motionLevel: 'ultra',
+      getChatTentaclesState: () => chatCtl.getState(),
+    });
+
+    const altarCanvasRef = doc.getElementById('orca-prism-composer-altar')?.querySelector('.orca-bb-altar-canvas');
+    const chatCanvasRef = doc.getElementById('orca-prism-blood-chat-canvas');
+    assert.ok(altarCanvasRef && chatCanvasRef, 'both Bloodborne canvases must mount');
+
+    // Advance both controllers through t = 50.0s so any t * variableSpeed bug explodes immediately
+    altarCtl.advanceTime(0);
+    chatCtl.advanceTime(0);
+    altarCtl.advanceTime(50000);
+    chatCtl.advanceTime(50000);
+    fakeNow += 50000;
+
+    let worstAltarTipDelta = 0;
+    let worstChatTipDelta = 0;
+    let maxRivDelta = 0;
+    let maxDropDelta = 0;
+
+    const assertStepContinuity = (label, prevAltar, nextAltar, prevChat, nextChat) => {
+      assert.equal(
+        doc.getElementById('orca-prism-composer-altar')?.querySelector('.orca-bb-altar-canvas'),
+        altarCanvasRef,
+        `${label}: composer altar canvas DOM node identity must never change`
+      );
+      assert.equal(
+        doc.getElementById('orca-prism-blood-chat-canvas'),
+        chatCanvasRef,
+        `${label}: blood chat canvas DOM node identity must never change`
+      );
+      assert.ok(nextAltar.frameCount > prevAltar.frameCount, `${label}: altar frameCount must strictly increase`);
+      assert.ok(nextChat.frameCount > prevChat.frameCount, `${label}: chat frameCount must strictly increase`);
+
+      for (const t0 of prevAltar.motionSnapshot.tips) {
+        const t1 = nextAltar.motionSnapshot.tips.find((x) => x.id === t0.id);
+        assert.ok(t1, `${label}: missing altar tip ${t0.id}`);
+        const d = Math.hypot(t1.x - t0.x, t1.y - t0.y);
+        if (d > worstAltarTipDelta) worstAltarTipDelta = d;
+        assert.ok(d < 2.5, `${label}: altar tip ${t0.id} teleported ${d.toFixed(3)}px >= 2.5px`);
+      }
+
+      for (const t0 of prevChat.motionSnapshot.tips) {
+        const t1 = nextChat.motionSnapshot.tips.find((x) => x.id === t0.id);
+        assert.ok(t1, `${label}: missing chat tip ${t0.id}`);
+        const d = Math.hypot(t1.x - t0.x, t1.y - t0.y);
+        if (d > worstChatTipDelta) worstChatTipDelta = d;
+        assert.ok(d < 2.5, `${label}: chat tip ${t0.id} teleported ${d.toFixed(3)}px >= 2.5px`);
+      }
+
+      for (const [scope, prevSnap, nextSnap] of [
+        ['altar', prevAltar.motionSnapshot, nextAltar.motionSnapshot],
+        ['chat', prevChat.motionSnapshot, nextChat.motionSnapshot],
+      ]) {
+        for (const r0 of prevSnap.rivulets) {
+          const r1 = nextSnap.rivulets.find((x) => x.id === r0.id);
+          if (!r1) continue;
+          const du = (r1.u - r0.u + 1) % 1;
+          if (du > maxRivDelta) maxRivDelta = du;
+          assert.ok(du >= 0 && du < 0.05, `${label} (${scope}): rivulet ${r0.id} phase jumped (${r0.u} -> ${r1.u}, du=${du.toFixed(4)})`);
+        }
+        for (const d0 of prevSnap.drops) {
+          const d1 = nextSnap.drops.find((x) => x.id === d0.id);
+          assert.ok(d1, `${label} (${scope}): missing drop ${d0.id}`);
+          const dp = (d1.p - d0.p + 1) % 1;
+          if (dp > maxDropDelta) maxDropDelta = dp;
+          assert.ok(dp >= 0 && dp < 0.05, `${label} (${scope}): drop ${d0.id} phase jumped (${d0.p} -> ${d1.p}, dp=${dp.toFixed(4)})`);
+        }
+      }
+    };
+
+    const stepTransition = (label, triggerFn) => {
+      const prevAltar = altarCtl.getState();
+      const prevChat = chatCtl.getState();
+      triggerFn();
+      fakeNow += 16.7;
+      altarCtl.advanceTime(16.7);
+      chatCtl.advanceTime(16.7);
+      const nextAltar = altarCtl.getState();
+      const nextChat = chatCtl.getState();
+      assertStepContinuity(label, prevAltar, nextAltar, prevChat, nextChat);
+    };
+
+    // 1. Click inside composer (rest -> focus) with realistic pointermove near L1 + click
+    stepTransition('click-inside-composer (rest -> focus)', () => {
+      win.dispatchEvent({ type: 'pointermove', clientX: 260 + 55, clientY: 610 - 4 });
+      doc.activeElement = editor;
+      doc.dispatchEvent({ type: 'focusin', target: editor });
+    });
+    assert.equal(altarCtl.getState().state, 'focus');
+
+    // 2. Click on chat bubble (focus -> rest)
+    stepTransition('click-chat-bubble (focus -> rest)', () => {
+      doc.activeElement = doc.body;
+      doc.dispatchEvent({ type: 'focusout', target: editor });
+      win.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 640, clientY: 150, target: visBubble });
+    });
+    assert.equal(altarCtl.getState().state, 'rest');
+
+    // 3. Click outside composer onto chat card while pointer sits outside
+    stepTransition('click-outside-composer (chat-card)', () => {
+      win.dispatchEvent({ type: 'pointerdown', button: 0, clientX: 420, clientY: 250, target: chatCard });
+    });
+
+    // 4. Streaming transitions (rest -> streaming -> rest)
+    stepTransition('streaming-start (rest -> streaming)', () => {
+      altarCtl.setState({ streaming: true });
+      chatCtl.setState({ streaming: true });
+    });
+    assert.equal(altarCtl.getState().state, 'streaming');
+
+    stepTransition('streaming-stop (streaming -> rest)', () => {
+      altarCtl.setState({ streaming: false });
+      chatCtl.setState({ streaming: false });
+    });
+    assert.equal(altarCtl.getState().state, 'rest');
+
+    // 5. Controller sync() with identical options
+    stepTransition('controller-sync-identical', () => {
+      altarCtl.sync({ streaming: false, reducedMotion: false, performanceMode: 'balanced', motionLevel: 'ultra' });
+      chatCtl.sync({ streaming: false, reducedMotion: false, performanceMode: 'balanced', motionLevel: 'ultra' });
+    });
+
+    assert.ok(worstAltarTipDelta < 2.5, `worstAltarTipDelta=${worstAltarTipDelta.toFixed(3)}px`);
+    assert.ok(worstChatTipDelta < 2.5, `worstChatTipDelta=${worstChatTipDelta.toFixed(3)}px`);
+    assert.ok(maxRivDelta >= 0 && maxRivDelta < 0.05, `maxRivDelta=${maxRivDelta.toFixed(4)}`);
+    assert.ok(maxDropDelta >= 0 && maxDropDelta < 0.05, `maxDropDelta=${maxDropDelta.toFixed(4)}`);
+    console.log(
+      `[unit] bloodborne click continuity @50s: worstAltarTipDelta=${worstAltarTipDelta.toFixed(3)}px worstChatTipDelta=${worstChatTipDelta.toFixed(3)}px maxRivDelta=${maxRivDelta.toFixed(4)} maxDropDelta=${maxDropDelta.toFixed(4)}`
+    );
+
+    altarCtl.dispose();
+    chatCtl.dispose();
+
+    // 6. Full runtime mountOrcaPrism: verify updateConfig() with identical Bloodborne config NEVER remounts/resets canvases!
+    const docRt = createFakeDom();
+    docRt.head = docRt.createElement('head');
+    docRt.documentElement.insertBefore(docRt.head, docRt.body);
+    const compRt = docRt.createElement('div');
+    compRt.className = 'native-chat-composer-card';
+    compRt._rect = { left: 260, top: 610, width: 680, height: 112, right: 940, bottom: 722 };
+    docRt.body.appendChild(compRt);
+    const scrollRt = docRt.createElement('div');
+    scrollRt.setAttribute('data-native-chat-scroll', '1');
+    scrollRt._rect = { left: 260, top: 38, width: 820, height: 530, right: 1080, bottom: 568 };
+    const chatRt = docRt.createElement('section');
+    chatRt.setAttribute('data-native-chat-root', '1');
+    chatRt._rect = { left: 260, top: 38, width: 820, height: 680, right: 1080, bottom: 718 };
+    const authRt = docRt.createElement('div');
+    authRt.setAttribute('data-native-chat-message-author', 'user');
+    const bubRt = docRt.createElement('div');
+    bubRt.className = 'bg-chat-user-surface';
+    bubRt._rect = { left: 560, top: 120, width: 360, height: 64, right: 920, bottom: 184 };
+    authRt.appendChild(bubRt);
+    chatRt.appendChild(authRt);
+    scrollRt.appendChild(chatRt);
+    docRt.body.appendChild(scrollRt);
+
+    const bundle = buildInjectBundle({ theme: 'bloodborne', homeRipple: false, convAura: false, mascot: 'off' }, { themesDir: null });
+    const rtWinListeners = new Map();
+    const ctxRt = {
+      document: docRt,
+      console,
+      Date,
+      Math,
+      Number,
+      String,
+      Array,
+      Object,
+      Map,
+      Set,
+      WeakMap,
+      Promise,
+      JSON,
+      RegExp,
+      Error,
+      location: { href: 'file:///app/index.html' },
+      navigator: { language: 'en-US' },
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      performance: globalThis.performance,
+      MutationObserver: class { observe() {} disconnect() {} },
+      ResizeObserver: MockResizeObserver,
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+      addEventListener(type, fn) {
+        if (!rtWinListeners.has(type)) rtWinListeners.set(type, []);
+        rtWinListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = rtWinListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      dispatchEvent(ev) {
+        for (const fn of [...(rtWinListeners.get(ev.type) || [])]) fn(ev);
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      getComputedStyle: () => ({ overflowY: 'auto', getPropertyValue: () => '' }),
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+    };
+    ctxRt.globalThis = ctxRt;
+    ctxRt.window = ctxRt;
+    docRt.defaultView = ctxRt;
+
+    vm.runInNewContext(bundle.script, ctxRt, { filename: 'inject-bloodborne-continuity.js' });
+    const rtApi = ctxRt.__orcaPrism;
+    const rtAltarCanvas0 = docRt.getElementById('orca-prism-composer-altar')?.querySelector('.orca-bb-altar-canvas');
+    const rtChatCanvas0 = docRt.getElementById('orca-prism-blood-chat-canvas');
+    ctxRt.__orcaComposerAltar.advanceTime(50000);
+    ctxRt.__orcaBloodChatTentacles.advanceTime(50000);
+    const fcAltarBeforeCfg = ctxRt.__orcaComposerAltar.getState().frameCount;
+    const fcChatBeforeCfg = ctxRt.__orcaBloodChatTentacles.getState().frameCount;
+
+    rtApi.updateConfig({ ...rtApi.config });
+    ctxRt.__orcaComposerAltar.advanceTime(16.7);
+    ctxRt.__orcaBloodChatTentacles.advanceTime(16.7);
+
+    assert.equal(
+      docRt.getElementById('orca-prism-composer-altar')?.querySelector('.orca-bb-altar-canvas'),
+      rtAltarCanvas0,
+      'updateConfig() with identical config must preserve composer altar canvas node identity'
+    );
+    assert.equal(
+      docRt.getElementById('orca-prism-blood-chat-canvas'),
+      rtChatCanvas0,
+      'updateConfig() with identical config must preserve blood chat canvas node identity'
+    );
+    assert.ok(ctxRt.__orcaComposerAltar.getState().frameCount > fcAltarBeforeCfg, 'identical updateConfig() must never reset altar frameCount');
+    assert.ok(ctxRt.__orcaBloodChatTentacles.getState().frameCount > fcChatBeforeCfg, 'identical updateConfig() must never reset chat frameCount');
+    rtApi.destroy();
+  } finally {
+    globalThis.performance.now = origPerfNow;
+  }
+});
+
 test('orca-blood-click-fx.js enforces zero idle CPU, DPR resize, burst/particle caps, reduced-motion, and clean teardown', () => {
   const bloodMod = loadUmdModule('src/orca-blood-click-fx.js');
   const doc = createFakeDom();

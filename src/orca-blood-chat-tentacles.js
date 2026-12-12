@@ -461,6 +461,7 @@
     var lastFrameAt = 0;
     var animTime = 0;
     var frameCount = 0;
+    var sim = P.createBloodSimState(false, streaming);
     var curVisible = false;
     var curClipRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
     var curCanvasSig = '';
@@ -611,8 +612,10 @@
         skinPattern = P.buildSkinGrainPattern(doc, ctx);
       }
 
-      var tSec = animTime * 0.001;
       var isStream = streaming;
+      if (!sim.initialized && sim.tSec === 0) {
+        P.stepBloodSimState(sim, 0, false, isStream);
+      }
       var vw = size.vw;
       var vh = size.vh;
       var dpr = size.dpr;
@@ -652,7 +655,7 @@
               item.spec,
               vw,
               vh,
-              tSec,
+              sim,
               false,
               isStream,
               1,
@@ -700,7 +703,7 @@
                 target.radius
               );
             }
-            P.drawTentacleBloodRivulets(ctx, gm1, geoms[g1].item.rivulets, 1, vw, vh, tSec, false, isStream, rivuletPositions);
+            P.drawTentacleBloodRivulets(ctx, gm1, geoms[g1].item.rivulets, 1, vw, vh, sim, false, isStream, rivuletPositions);
           }
           ctx.restore?.();
 
@@ -734,17 +737,16 @@
                 target.radius
               );
             }
-            P.drawTentacleBloodRivulets(ctx, gm2, geoms[g2].item.rivulets, 2, vw, vh, tSec, false, isStream, rivuletPositions);
+            P.drawTentacleBloodRivulets(ctx, gm2, geoms[g2].item.rivulets, 2, vw, vh, sim, false, isStream, rivuletPositions);
 
             // Living swelling meniscus beads (2.5px-6.5px) & falling droplets (12px-22px) on underside bends
             var itemDrops = geoms[g2].item.drops;
-            var speedMul = isStream ? 1.48 : 1.12;
             for (var di = 0; di < itemDrops.length; di += 1) {
               var dr = itemDrops[di];
               var kD = clamp(Math.round(dr.uAnchor * gm2.segs), 2, gm2.segs - 3);
               var ax = clamp(gm2.sx[kD], clip.left + 3, clip.right - 3);
               var ay = clamp(gm2.sy[kD] + gm2.radii[kD] * 0.72, clip.top + 3, clip.bottom - 3);
-              var p = (dr.phase + (tSec * speedMul) / dr.cycleSec) % 1;
+              var p = (dr.phase + sim.dialogDropClock / dr.cycleSec) % 1;
               var swell = p < 0.64 ? smoothstep(p / 0.64) : lerp(1.0, 0.22, smoothstep((p - 0.64) / 0.36));
               var sag = lerp(2.5, 6.2, swell);
               var tipY = clamp(ay + sag, ay + 2.0, clip.bottom - 2);
@@ -815,6 +817,7 @@
       var dt = clamp(now - (lastFrameAt || now), 0, 50);
       lastFrameAt = now;
       animTime += dt;
+      P.stepBloodSimState(sim, dt * 0.001, false, streaming);
       drawFrame();
       if (rAF) {
         animRaf = rAF(stepAnim);
@@ -920,6 +923,9 @@
       var dt = Number(dtMs);
       if (Number.isFinite(dt) && dt > 0) {
         animTime += dt;
+        P.stepBloodSimState(sim, dt * 0.001, false, streaming);
+      } else {
+        P.stepBloodSimState(sim, 0, false, streaming);
       }
       drawFrame();
     }

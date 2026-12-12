@@ -201,6 +201,27 @@
     return out;
   }
 
+  function configsEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i += 1) {
+        if (!configsEqual(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    for (const k of keysA) {
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+      if (!configsEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+
   function isElementVisible(el) {
     if (!el || !el.isConnected) return false;
     if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
@@ -2788,7 +2809,13 @@
           setHiddenQuotaProviders(patch.hiddenQuotaProviders);
           return api;
         }
-        return mountOrcaPrism({ ...config, ...patch }, cssText, themePayload);
+        const mergedNorm = normalizeConfig({ ...config, ...patch });
+        if (configsEqual(config, mergedNorm)) {
+          syncComposerFrames();
+          syncPhase2State();
+          return api;
+        }
+        return mountOrcaPrism(mergedNorm, cssText, themePayload);
       },
       destroy,
     };
