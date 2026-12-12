@@ -275,7 +275,7 @@
     const appVersion =
       typeof themePayload?.appVersion === 'string' && themePayload.appVersion.trim()
         ? themePayload.appVersion.trim()
-        : '1.3.1';
+        : '1.3.2';
     const themesDirDisplay =
       typeof themePayload?.themesDirDisplay === 'string' && themePayload.themesDirDisplay.trim()
         ? themePayload.themesDirDisplay.trim()
