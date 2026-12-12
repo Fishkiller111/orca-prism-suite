@@ -335,39 +335,284 @@
     return Math.max(0, ts - nowTs);
   }
 
+  var PROVIDER_DISPLAY_META = Object.freeze({
+    antigravity: { shortLabel: 'Antigravity', label: 'Antigravity' },
+    gemini: { shortLabel: 'Gemini', label: 'Gemini' },
+    argon: { shortLabel: 'Argon', label: 'Gemini (Argon)' },
+    'claude-gpt': { shortLabel: 'Claude', label: 'Claude / GPT' },
+    claude: { shortLabel: 'Claude', label: 'Claude' },
+    codex: { shortLabel: 'Codex', label: 'Codex' },
+    cursor: { shortLabel: 'Cursor', label: 'Cursor' },
+    copilot: { shortLabel: 'Copilot', label: 'Copilot' },
+    'opencode-go': { shortLabel: 'OpenCode', label: 'OpenCode Go' },
+    deepseek: { shortLabel: 'DeepSeek', label: 'DeepSeek' },
+    kimi: { shortLabel: 'Kimi', label: 'Kimi' },
+    minimax: { shortLabel: 'MiniMax', label: 'MiniMax' },
+    grok: { shortLabel: 'Grok', label: 'Grok' },
+    zcode: { shortLabel: 'ZCode', label: 'ZCode' },
+    muse: { shortLabel: 'Muse', label: 'Muse' },
+  });
+
+  function normalizeAgentToken(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (/antigravity|\bagy\b/.test(s)) return 'antigravity';
+    if (/opencode/.test(s)) return 'opencode-go';
+    if (/codex/.test(s) && !/claude/.test(s)) return 'codex';
+    if (/claude|anthropic/.test(s)) return 'claude';
+    if (/cursor/.test(s)) return 'cursor';
+    if (/copilot/.test(s)) return 'copilot';
+    if (/gemini|google/.test(s)) return 'gemini';
+    if (/deepseek/.test(s)) return 'deepseek';
+    if (/kimi|moonshot/.test(s)) return 'kimi';
+    if (/minimax/.test(s)) return 'minimax';
+    if (/grok|xai/.test(s)) return 'grok';
+    if (/zcode/.test(s)) return 'zcode';
+    if (/muse/.test(s)) return 'muse';
+    if (/openai/.test(s)) return 'codex';
+    return '';
+  }
+
+  function extractAriaAgentHint(ariaLabel) {
+    var raw = String(ariaLabel || '').trim();
+    if (!raw) return '';
+    var parts = raw.split(',');
+    if (parts.length >= 2) {
+      var tail = parts[parts.length - 1].trim();
+      var fromTail = normalizeAgentToken(tail);
+      if (fromTail) return fromTail;
+    }
+    return '';
+  }
+
+  /**
+   * Deterministic provider & quota-pool resolver.
+   * Precedence:
+   *   1. Explicit DOM agent icon/attr (`data-agent-icon`, `data-agent`, `data-provider`)
+   *   2. React Fiber agent metadata (`props.agent`, `harnessSwitch.activeAgent`, `harnessSwitch.selectedAgent`, `props.provider`)
+   *   3. Model button `aria-label` trailing agent suffix (e.g. `"GPT-6.3-Astra XHigh, Codex"`)
+   *   4. Active tab agent indicator (`[data-agent-icon]`, `[data-agent]`)
+   *   5. Model name heuristic (Antigravity Gemini4/Orchestrator/Argon, Codex/GPT/o1/o3/o4, Claude, Cursor/Composer, Gemini, etc.)
+   *
+   * Ambiguous models (e.g. Antigravity running `Claude Opus 5.5` vs native Claude Code vs Cursor running Claude/GPT)
+   * resolve to the hosting agent's real quota-bearing provider first when an explicit agent cue is present.
+   */
+  function resolveModelProvider(modelInput) {
+    var obj = typeof modelInput === 'object' && modelInput !== null
+      ? modelInput
+      : { name: String(modelInput || ''), display: String(modelInput || '') };
+
+    var name = String(obj.name || '').trim();
+    var display = String(obj.display || obj.modelDisplay || name || '').trim();
+    var ariaLabel = String(obj.ariaLabel || obj.aria || '').trim();
+    var modelText = (name + ' ' + display).trim().toLowerCase();
+
+    var explicitAgent = '';
+    var source = 'none';
+
+    var iconAgent = normalizeAgentToken(obj.agentIcon || obj.dataAgent || obj.providerAttr);
+    if (iconAgent) {
+      explicitAgent = iconAgent;
+      source = 'agent-icon';
+    }
+    if (!explicitAgent) {
+      var fiberAgent = normalizeAgentToken(obj.fiberAgent);
+      if (fiberAgent) {
+        explicitAgent = fiberAgent;
+        source = 'fiber';
+      }
+    }
+    if (!explicitAgent && ariaLabel) {
+      var ariaAgent = extractAriaAgentHint(ariaLabel);
+      if (ariaAgent) {
+        explicitAgent = ariaAgent;
+        source = 'aria-label';
+      }
+    }
+    if (!explicitAgent) {
+      var tabAgent = normalizeAgentToken(obj.tabAgent);
+      if (tabAgent) {
+        explicitAgent = tabAgent;
+        source = 'tab-agent';
+      }
+    }
+
+    function buildResult(provider, pool, campOverride) {
+      var meta = PROVIDER_DISPLAY_META[pool] || PROVIDER_DISPLAY_META[provider] || null;
+      var camp = campOverride || (
+        pool === 'claude' || pool === 'claude-gpt' || provider === 'claude'
+          ? 'claude'
+          : provider === 'codex'
+            ? 'gpt'
+            : 'gemini'
+      );
+      return {
+        provider: provider,
+        pool: pool,
+        explicitAgent: explicitAgent,
+        source: source,
+        label: meta ? meta.label : (provider && provider !== 'unknown' ? provider : ''),
+        shortLabel: meta ? meta.shortLabel : (provider && provider !== 'unknown' ? provider : ''),
+        camp: camp,
+      };
+    }
+
+    if (explicitAgent) {
+      if (explicitAgent === 'antigravity') {
+        if (/\bargon\b|wtu/.test(modelText) && !/\b(neon|carbon|hydrogen|orchestrator)\b/.test(modelText)) {
+          return buildResult('antigravity', 'argon', 'gemini');
+        }
+        if (/\bclaude\b|anthropic|sonnet|opus|haiku|\bgpt[-\s]?\d|\bgpt\b|\bo[134](?:[-\s]|$)|openai/.test(modelText)) {
+          return buildResult('antigravity', 'claude-gpt', 'claude');
+        }
+        return buildResult('antigravity', 'gemini', 'gemini');
+      }
+      if (explicitAgent === 'codex') {
+        return buildResult('codex', 'codex', 'gpt');
+      }
+      if (explicitAgent === 'claude') {
+        return buildResult('claude', 'claude', 'claude');
+      }
+      if (explicitAgent === 'cursor') {
+        return buildResult('cursor', 'cursor', 'gemini');
+      }
+      if (explicitAgent === 'gemini') {
+        return buildResult('gemini', 'gemini', 'gemini');
+      }
+      return buildResult(explicitAgent, explicitAgent, 'gemini');
+    }
+
+    if (!modelText) {
+      return {
+        provider: '',
+        pool: '',
+        explicitAgent: '',
+        source: 'none',
+        label: '',
+        shortLabel: '',
+        camp: 'gemini',
+      };
+    }
+
+    source = 'model-name';
+    if (/\borchestrator\b|gemini\s*4|\bneon\b|\bcarbon\b|\bhydrogen\b/.test(modelText)) {
+      return buildResult('antigravity', 'gemini', 'gemini');
+    }
+    if (/\bargon\b|wtu/.test(modelText)) {
+      return buildResult('antigravity', 'argon', 'gemini');
+    }
+    if (/\bcodex\b|\bgpt[-\s]?\d|\bgpt\b|\bo[134](?:[-\s]|$)|\bopenai\b/.test(modelText)) {
+      return buildResult('codex', 'codex', 'gpt');
+    }
+    if (/\bclaude\b|anthropic|sonnet|opus|haiku/.test(modelText)) {
+      return buildResult('claude', 'claude', 'claude');
+    }
+    if (/\bcursor\b|\bcomposer\b/.test(modelText)) {
+      return buildResult('cursor', 'cursor', 'gemini');
+    }
+    if (/\bgemini\b|\bgoogle\b/.test(modelText)) {
+      return buildResult('gemini', 'gemini', 'gemini');
+    }
+    if (/\bcopilot\b/.test(modelText)) return buildResult('copilot', 'copilot', 'gemini');
+    if (/opencode/.test(modelText)) return buildResult('opencode-go', 'opencode-go', 'gemini');
+    if (/deepseek/.test(modelText)) return buildResult('deepseek', 'deepseek', 'gemini');
+    if (/kimi|moonshot/.test(modelText)) return buildResult('kimi', 'kimi', 'gemini');
+    if (/minimax/.test(modelText)) return buildResult('minimax', 'minimax', 'gemini');
+    if (/\bgrok\b|\bxai\b/.test(modelText)) return buildResult('grok', 'grok', 'gemini');
+    if (/zcode/.test(modelText)) return buildResult('zcode', 'zcode', 'gemini');
+    if (/\bmuse\b/.test(modelText)) return buildResult('muse', 'muse', 'gemini');
+
+    return {
+      provider: 'unknown',
+      pool: 'unknown',
+      explicitAgent: '',
+      source: 'model-name',
+      label: '',
+      shortLabel: '',
+      camp: 'gemini',
+    };
+  }
+
   function classifyGroupIdentity(text, providerKey) {
     var s = String(text || '').toLowerCase();
-    var p = String(providerKey || '').toLowerCase();
-    if (/argon/.test(s)) {
-      return { id: 'argon', key: 'argon', shortLabel: 'Argon', label: 'Gemini (Argon)' };
+    var p = normalizeAgentToken(providerKey) || String(providerKey || '').toLowerCase();
+
+    if (p === 'antigravity') {
+      if (/argon/.test(s)) {
+        return { id: 'argon', key: 'argon', sourceProvider: 'antigravity', shortLabel: 'Argon', label: 'Gemini (Argon)' };
+      }
+      if (/claude|gpt|anthropic|openai|sonnet|opus|haiku|3p/.test(s)) {
+        return { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity', shortLabel: 'Claude', label: 'Claude / GPT' };
+      }
+      return { id: 'gemini', key: 'gemini', sourceProvider: 'antigravity', shortLabel: 'Gemini', label: 'Gemini' };
     }
-    if (/claude|gpt|anthropic|openai|sonnet|opus|haiku/.test(s) || p === 'claude') {
+    if (p === 'gemini') {
+      return { id: 'gemini-cli', key: 'gemini', sourceProvider: 'gemini', shortLabel: 'Gemini', label: 'Gemini' };
+    }
+    if (p === 'codex') {
+      return { id: 'codex', key: 'codex', sourceProvider: 'codex', shortLabel: 'Codex', label: 'Codex' };
+    }
+    if (p === 'claude') {
+      return { id: 'claude', key: 'claude', sourceProvider: 'claude', shortLabel: 'Claude', label: 'Claude' };
+    }
+    if (p === 'cursor') {
+      return { id: 'cursor', key: 'cursor', sourceProvider: 'cursor', shortLabel: 'Cursor', label: 'Cursor' };
+    }
+    if (p && PROVIDER_DISPLAY_META[p]) {
+      return {
+        id: p,
+        key: p,
+        sourceProvider: p,
+        shortLabel: PROVIDER_DISPLAY_META[p].shortLabel,
+        label: PROVIDER_DISPLAY_META[p].label,
+      };
+    }
+
+    if (/argon/.test(s)) {
+      return { id: 'argon', key: 'argon', sourceProvider: 'antigravity', shortLabel: 'Argon', label: 'Gemini (Argon)' };
+    }
+    if (/claude|gpt|anthropic|openai|sonnet|opus|haiku/.test(s)) {
       return {
         id: /gpt|openai/.test(s) ? 'claude-gpt' : 'claude',
         key: 'claude',
+        sourceProvider: /gpt|openai/.test(s) ? 'antigravity' : 'claude',
         shortLabel: 'Claude',
         label: /gpt|openai/.test(s) ? 'Claude / GPT' : 'Claude',
       };
     }
-    if (/codex/.test(s) || p === 'codex') {
-      return { id: 'codex', key: 'codex', shortLabel: 'Codex', label: 'Codex' };
+    if (/codex/.test(s)) {
+      return { id: 'codex', key: 'codex', sourceProvider: 'codex', shortLabel: 'Codex', label: 'Codex' };
     }
-    if (/gemini|google/.test(s) || p === 'antigravity') {
-      return { id: 'gemini', key: 'gemini', shortLabel: 'Gemini', label: 'Gemini' };
+    if (/cursor/.test(s)) {
+      return { id: 'cursor', key: 'cursor', sourceProvider: 'cursor', shortLabel: 'Cursor', label: 'Cursor' };
+    }
+    if (/gemini|google/.test(s)) {
+      return { id: 'gemini', key: 'gemini', sourceProvider: 'gemini', shortLabel: 'Gemini', label: 'Gemini' };
     }
     return {
       id: p || 'other',
-      key: 'other',
+      key: p || 'other',
+      sourceProvider: p || 'other',
       shortLabel: String(providerKey || 'Quota').slice(0, 10),
       label: String(providerKey || 'Quota'),
     };
   }
 
-  function classifyWindowType(text, fallbackKey) {
+  function classifyWindowType(text, fallbackKey, bucket) {
+    var mins = bucket && typeof bucket === 'object' ? Number(bucket.windowMinutes) : NaN;
+    if (isFiniteNum(mins) && mins > 0) {
+      if (mins >= 43200) return 'monthly';
+      if (mins >= 4320) return 'weekly';
+      if (mins >= 1200) return 'daily';
+      return '5h';
+    }
     var s = String(text || fallbackKey || '').toLowerCase();
-    if (/week|7d|7\s*day|周/.test(s)) return 'weekly';
+    if (/month|30d|月/.test(s)) return 'monthly';
+    if (/week|7d|7\s*day|周|週/.test(s)) return 'weekly';
+    if (/day|24h|1d|日|天/.test(s)) return 'daily';
     if (/five\s*hour|5\s*h|5h|session|5小时/.test(s)) return '5h';
-    return fallbackKey === 'weekly' ? 'weekly' : '5h';
+    if (fallbackKey === 'monthly' || fallbackKey === 'weekly' || fallbackKey === 'daily') return fallbackKey;
+    return '5h';
   }
 
   function parseRateLimitsPayload(raw, nowTs) {
@@ -383,6 +628,7 @@
         group = {
           id: identity.id,
           key: identity.key,
+          sourceProvider: identity.sourceProvider || identity.key,
           shortLabel: identity.shortLabel,
           label: identity.label,
           windows: {},
@@ -402,7 +648,10 @@
 
     function ingestProvider(providerKey, entry) {
       if (!entry || typeof entry !== 'object') return;
-      if (entry.status && String(entry.status).toLowerCase() !== 'ok') return;
+      var entryStatus = entry.status !== undefined ? String(entry.status).toLowerCase() : 'ok';
+      if (entryStatus && entryStatus !== 'ok' && entryStatus !== 'ready' && entryStatus !== 'active') return;
+
+      var addedStructured = false;
 
       if (Array.isArray(entry.buckets)) {
         for (var i = 0; i < entry.buckets.length; i += 1) {
@@ -410,7 +659,8 @@
           if (!b || typeof b !== 'object') continue;
           var labelStr = String(b.label || b.name || b.id || '');
           var idObj = classifyGroupIdentity(labelStr, providerKey);
-          var winType = classifyWindowType(labelStr, b.window);
+          var winType = classifyWindowType(labelStr, b.window, b);
+          if (normalizeRemainingFraction(b) !== null) addedStructured = true;
           upsertWindow(idObj, winType, b);
         }
       }
@@ -421,23 +671,43 @@
           if (!g || typeof g !== 'object') continue;
           var gId = classifyGroupIdentity(String(g.name || g.id || ''), providerKey);
           var wObj = g.windows || g;
-          if (wObj['5h'] || wObj.fiveHour || wObj.five_hour) {
-            upsertWindow(gId, '5h', wObj['5h'] || wObj.fiveHour || wObj.five_hour);
+          var w5 = wObj['5h'] || wObj.fiveHour || wObj.five_hour;
+          var ww = wObj.weekly || wObj.sevenDay || wObj.seven_day;
+          var wm = wObj.monthly;
+          var wd = wObj.daily;
+          if (w5 && normalizeRemainingFraction(w5) !== null) {
+            addedStructured = true;
+            upsertWindow(gId, '5h', w5);
           }
-          if (wObj.weekly || wObj.sevenDay || wObj.seven_day) {
-            upsertWindow(gId, 'weekly', wObj.weekly || wObj.sevenDay || wObj.seven_day);
+          if (ww && normalizeRemainingFraction(ww) !== null) {
+            addedStructured = true;
+            upsertWindow(gId, 'weekly', ww);
+          }
+          if (wd && normalizeRemainingFraction(wd) !== null) {
+            addedStructured = true;
+            upsertWindow(gId, 'daily', wd);
+          }
+          if (wm && normalizeRemainingFraction(wm) !== null) {
+            addedStructured = true;
+            upsertWindow(gId, 'monthly', wm);
           }
         }
       }
 
-      var directId = classifyGroupIdentity(String(entry.label || entry.name || providerKey), providerKey);
-      var five = entry.fiveHour || entry.five_hour || entry.windows?.['5h'] || entry.session;
-      var week = entry.weekly || entry.sevenDay || entry.seven_day || entry.windows?.weekly;
-      if (five) upsertWindow(directId, '5h', five);
-      if (week) upsertWindow(directId, 'weekly', week);
+      if (!addedStructured) {
+        var directId = classifyGroupIdentity(String(entry.label || entry.name || providerKey), providerKey);
+        var five = entry.fiveHour || entry.five_hour || entry.windows?.['5h'] || entry.session || entry.primary;
+        var week = entry.weekly || entry.sevenDay || entry.seven_day || entry.windows?.weekly || entry.secondary;
+        var daily = entry.daily || entry.windows?.daily;
+        var monthly = entry.monthly || entry.windows?.monthly;
+        if (five) upsertWindow(directId, classifyWindowType('', '5h', five), five);
+        if (week) upsertWindow(directId, classifyWindowType('', 'weekly', week), week);
+        if (daily) upsertWindow(directId, classifyWindowType('', 'daily', daily), daily);
+        if (monthly) upsertWindow(directId, classifyWindowType('', 'monthly', monthly), monthly);
+      }
     }
 
-    // Support both keyed provider maps ({ antigravity, claude, codex }) and top-level { buckets } / { groups }
+    // Support both keyed provider maps ({ antigravity, claude, codex, cursor }) and top-level { buckets } / { groups }
     if (Array.isArray(raw.buckets) || Array.isArray(raw.groups)) {
       ingestProvider(raw.provider || 'antigravity', raw);
     } else {
@@ -450,14 +720,17 @@
     }
 
     var out = [];
+    var winOrder = ['5h', 'weekly', 'daily', 'monthly'];
     groupMap.forEach(function (g) {
       var winList = [];
-      if (g.windows['5h']) winList.push(g.windows['5h']);
-      if (g.windows.weekly) winList.push(g.windows.weekly);
+      for (var wi = 0; wi < winOrder.length; wi += 1) {
+        if (g.windows[winOrder[wi]]) winList.push(g.windows[winOrder[wi]]);
+      }
       if (winList.length > 0) {
         out.push({
           id: g.id,
           key: g.key,
+          sourceProvider: g.sourceProvider,
           shortLabel: g.shortLabel,
           label: g.label,
           windows: g.windows,
@@ -466,37 +739,117 @@
       }
     });
 
-    var order = { gemini: 0, claude: 1, codex: 2, argon: 3, other: 4 };
+    var order = { gemini: 0, claude: 1, codex: 2, cursor: 3, argon: 4, copilot: 5, 'opencode-go': 6, deepseek: 7, kimi: 8, minimax: 9, grok: 10, zcode: 11, muse: 12, other: 20 };
     out.sort(function (a, b) {
-      return (order[a.key] ?? 9) - (order[b.key] ?? 9);
+      return (order[a.key] ?? 15) - (order[b.key] ?? 15);
     });
     return out;
   }
 
-  function chooseQuotaGroup(groups, modelName, selectedId) {
+  /**
+   * Select the matching quota group for the active model/provider without misleading cross-provider fallback.
+   * When `selectedId` (manual peek) is set, honors it until the caller resets it on model change.
+   * When the active model resolves to a known or unknown provider whose quota data is absent, returns `null`
+   * instead of silently displaying another provider's quota.
+   */
+  function chooseQuotaGroup(groups, modelOrInfo, selectedId) {
     if (!Array.isArray(groups) || groups.length === 0) return null;
     if (selectedId) {
       var bySel = groups.find(function (g) {
-        return g.id === selectedId || g.key === selectedId;
+        return g.id === selectedId || g.key === selectedId || g.sourceProvider === selectedId;
       });
       if (bySel) return bySel;
     }
-    var m = String(modelName || '').toLowerCase();
-    var targetKey = /argon/.test(m)
-      ? 'argon'
-      : /codex/.test(m)
-        ? 'codex'
-        : /claude|sonnet|opus|haiku|\bgpt\b|openai/.test(m)
-          ? 'claude'
-          : 'gemini';
+
+    var info =
+      typeof modelOrInfo === 'object' && modelOrInfo !== null && typeof modelOrInfo.provider === 'string'
+        ? modelOrInfo
+        : resolveModelProvider(modelOrInfo);
+
+    if (!info.provider) {
+      return (
+        groups.find(function (g) {
+          return g.key === 'gemini';
+        }) || groups[0]
+      );
+    }
+
+    if (info.provider === 'unknown') {
+      return null;
+    }
+
+    if (info.provider === 'antigravity') {
+      if (info.pool === 'claude-gpt') {
+        return (
+          groups.find(function (g) {
+            return g.id === 'claude-gpt' || (g.sourceProvider === 'antigravity' && g.key === 'claude');
+          }) || null
+        );
+      }
+      if (info.pool === 'argon') {
+        return (
+          groups.find(function (g) {
+            return g.id === 'argon';
+          }) ||
+          groups.find(function (g) {
+            return g.sourceProvider === 'antigravity' && g.key === 'gemini';
+          }) ||
+          null
+        );
+      }
+      return (
+        groups.find(function (g) {
+          return g.sourceProvider === 'antigravity' && g.key === 'gemini';
+        }) ||
+        groups.find(function (g) {
+          return g.id === 'gemini' || g.sourceProvider === 'antigravity';
+        }) ||
+        null
+      );
+    }
+
+    if (info.provider === 'gemini') {
+      if (info.explicitAgent === 'gemini') {
+        return (
+          groups.find(function (g) {
+            return g.sourceProvider === 'gemini' || g.id === 'gemini-cli';
+          }) || null
+        );
+      }
+      return (
+        groups.find(function (g) {
+          return g.sourceProvider === 'gemini' || g.id === 'gemini-cli';
+        }) ||
+        groups.find(function (g) {
+          return g.key === 'gemini';
+        }) ||
+        null
+      );
+    }
+
+    if (info.provider === 'claude') {
+      if (info.explicitAgent === 'claude') {
+        return (
+          groups.find(function (g) {
+            return g.id === 'claude' || g.sourceProvider === 'claude';
+          }) || null
+        );
+      }
+      return (
+        groups.find(function (g) {
+          return g.id === 'claude' || g.sourceProvider === 'claude';
+        }) ||
+        groups.find(function (g) {
+          return g.key === 'claude';
+        }) ||
+        null
+      );
+    }
+
     return (
       groups.find(function (g) {
-        return g.key === targetKey;
-      }) ||
-      groups.find(function (g) {
-        return g.key === 'gemini';
-      }) ||
-      groups[0]
+        return g.key === info.provider || g.id === info.provider || g.sourceProvider === info.provider;
+      }) || null
     );
   }
 
@@ -569,26 +922,98 @@
   var MAX_TURN_HISTORY = 5;
   var CURVE_SAMPLE_INTERVAL_MS = 150;
 
-  function readActiveModelLabel(doc) {
-    if (!doc || typeof doc.querySelector !== 'function') return null;
+  function findVisiblePrimaryComposer(doc) {
+    if (!doc || typeof doc.querySelectorAll !== 'function') return null;
+    var cards = Array.from(doc.querySelectorAll('.native-chat-composer-card'));
+    if (!cards.length) return null;
+    var ae = doc.activeElement;
+    if (ae && typeof ae.closest === 'function') {
+      var focused = ae.closest('.native-chat-composer-card');
+      if (focused) {
+        var fr = focused.getBoundingClientRect ? focused.getBoundingClientRect() : null;
+        if (!fr || (fr.width > 8 && fr.height > 8)) return focused;
+      }
+    }
+    var visible = cards.filter(function (el) {
+      if (!el || el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+      var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      return Boolean(r && r.width > 8 && r.height > 8);
+    });
+    if (!visible.length) return cards[0];
+    visible.sort(function (a, b) {
+      var ra = a.getBoundingClientRect();
+      var rb = b.getBoundingClientRect();
+      return rb.width * rb.height - ra.width * ra.height;
+    });
+    return visible[0];
+  }
+
+  function readFiberAgentHint(el) {
+    if (!el) return '';
+    return safe(function () {
+      var cur = findReactFiber(el);
+      var hops = 0;
+      while (cur && hops < 14) {
+        var props = cur.memoizedProps || cur.pendingProps;
+        if (props && typeof props === 'object') {
+          var cand =
+            props.agent ||
+            (props.harnessSwitch && (props.harnessSwitch.activeAgent || props.harnessSwitch.selectedAgent)) ||
+            props.provider ||
+            '';
+          if (typeof cand === 'string' && cand.trim()) {
+            var norm = normalizeAgentToken(cand);
+            if (norm) return norm;
+          }
+        }
+        cur = cur.return;
+        hops += 1;
+      }
+      return '';
+    }) || '';
+  }
+
+  function readActiveModelDetails(doc, composer) {
+    var empty = {
+      name: '',
+      effort: '',
+      display: '',
+      ariaLabel: '',
+      agentIcon: '',
+      fiberAgent: '',
+      tabAgent: '',
+      provider: '',
+      pool: '',
+      explicitAgent: '',
+      providerLabel: '',
+      shortLabel: '',
+      camp: 'gemini',
+      source: 'none',
+    };
+    if (!doc || typeof doc.querySelector !== 'function') return empty;
+    var activeComposer = composer || findVisiblePrimaryComposer(doc);
+    var scope = activeComposer || doc;
     var trigger =
+      scope.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]:not([data-orca-pb-part])') ||
+      scope.querySelector('[data-composer-control="model"] button:not([data-orca-pb-part])') ||
       doc.querySelector('[data-composer-control="model"] button[aria-haspopup="dialog"]:not([data-orca-pb-part])') ||
       doc.querySelector('[data-composer-control="model"] button:not([data-orca-pb-part])') ||
       doc.querySelector('[data-testid="model-selector-trigger"]');
-    if (!trigger) return null;
+    if (!trigger) return empty;
 
     var labelRoot = trigger.querySelector('[data-composer-label="true"]') || trigger;
     var spans = Array.from(labelRoot.querySelectorAll('span')).filter(function (s) {
       return s.children.length === 0 && (s.textContent || '').trim().length > 0;
     });
 
+    var ariaLabel = (trigger.getAttribute('aria-label') || '').trim();
     var name = '';
     var effort = '';
     if (spans.length >= 2) {
       name = (spans[0].textContent || '').trim();
       effort = (spans[1].textContent || '').trim();
     } else {
-      var raw = (labelRoot.textContent || trigger.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ');
+      var raw = (labelRoot.textContent || ariaLabel.split(',')[0] || '').trim().replace(/\s+/g, ' ');
       var effRe = /\b(XHigh|Extra|Max|High|Medium|Low|Minimal|Off)\b/i;
       var m = effRe.exec(raw);
       if (m) {
@@ -598,8 +1023,68 @@
         name = raw;
       }
     }
+
     var display = name && effort ? name + ' (' + effort + ')' : name || effort;
-    return display || null;
+
+    var iconNode = trigger.querySelector('[data-agent-icon], [data-agent], [data-provider]');
+    var agentIcon =
+      (iconNode && (iconNode.getAttribute('data-agent-icon') || iconNode.getAttribute('data-agent') || iconNode.getAttribute('data-provider'))) ||
+      trigger.getAttribute('data-agent-icon') ||
+      trigger.getAttribute('data-agent') ||
+      trigger.getAttribute('data-provider') ||
+      '';
+    if (!agentIcon) {
+      var fallbackIconEl = trigger.querySelector('svg[aria-label], svg[data-icon], img[alt]');
+      if (fallbackIconEl) {
+        agentIcon = fallbackIconEl.getAttribute('aria-label') || fallbackIconEl.getAttribute('data-icon') || fallbackIconEl.getAttribute('alt') || '';
+      }
+    }
+
+    var fiberNode = trigger.closest?.('[data-composer-control="model"]') || trigger;
+    var fiberAgent = readFiberAgentHint(fiberNode);
+
+    var tabAgent = '';
+    var activeTab = doc.querySelector(
+      '[role="tab"][aria-selected="true"], [data-tab-group-strip-id] [data-state="active"], [data-testid="sortable-tab"][data-active="true"]'
+    );
+    if (activeTab) {
+      var tabIcon = activeTab.querySelector('[data-agent-icon], [data-agent], [data-provider]');
+      tabAgent =
+        (tabIcon && (tabIcon.getAttribute('data-agent-icon') || tabIcon.getAttribute('data-agent') || tabIcon.getAttribute('data-provider'))) ||
+        activeTab.getAttribute('data-agent-icon') ||
+        activeTab.getAttribute('data-agent') ||
+        '';
+    }
+
+    var resolved = resolveModelProvider({
+      name: name,
+      display: display,
+      ariaLabel: ariaLabel,
+      agentIcon: agentIcon,
+      fiberAgent: fiberAgent,
+      tabAgent: tabAgent,
+    });
+
+    return {
+      name: name,
+      effort: effort,
+      display: display,
+      ariaLabel: ariaLabel,
+      agentIcon: agentIcon,
+      fiberAgent: fiberAgent,
+      tabAgent: tabAgent,
+      provider: resolved.provider,
+      pool: resolved.pool,
+      explicitAgent: resolved.explicitAgent,
+      providerLabel: resolved.label,
+      shortLabel: resolved.shortLabel,
+      camp: resolved.camp,
+      source: resolved.source,
+    };
+  }
+
+  function readActiveModelLabel(doc, composer) {
+    return readActiveModelDetails(doc, composer).display || null;
   }
 
   function createStreamTelemetryTracker(options) {
@@ -1100,8 +1585,14 @@
     formatTps: formatTps,
     formatTtft: formatTtft,
     formatDurationCompact: formatDurationCompact,
+    PROVIDER_DISPLAY_META: PROVIDER_DISPLAY_META,
+    normalizeAgentToken: normalizeAgentToken,
+    extractAriaAgentHint: extractAriaAgentHint,
+    resolveModelProvider: resolveModelProvider,
+    readActiveModelDetails: readActiveModelDetails,
     parseRateLimitsPayload: parseRateLimitsPayload,
     chooseQuotaGroup: chooseQuotaGroup,
+    readActiveModelLabel: readActiveModelLabel,
     createStreamTelemetryTracker: createStreamTelemetryTracker,
   });
 });

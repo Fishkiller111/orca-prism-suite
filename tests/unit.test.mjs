@@ -1435,24 +1435,36 @@ test('clicking .orca-pb-quota opens minimal dual horizontal water vial popover (
   assert.equal(dbg1.quotaVialWeeklyMode, 'webgl2');
   assert.equal(vialMountedCount, 2, 'must mount TWO independent physical water vials');
 
-  // Verify ONLY two tubes (5h + 周额度) exist and ZERO extra cards/tabs/buttons/pace badges
+  // Verify provider header + status badge + provider tabs + dual tubes (5h窗口 + 周额度)
+  const pname = pop.querySelector('.orca-qv-pname');
+  const pace = pop.querySelector('.orca-qv-pace');
+  const tabs = pop.querySelectorAll('.orca-qv-tab');
+  assert.equal(pname?.textContent, 'Gemini');
+  assert.equal(pace?.textContent, '充裕');
+  assert.equal(tabs.length, 2, 'must show provider switcher tabs when multiple providers exist');
+  assert.equal(tabs[0].getAttribute('data-qgroup'), 'gemini');
+  assert.equal(tabs[0].getAttribute('aria-pressed'), 'true');
+  assert.equal(tabs[1].getAttribute('data-qgroup'), 'codex');
+  assert.equal(tabs[1].getAttribute('aria-pressed'), 'false');
+
   const tubes = pop.querySelectorAll('[data-quota-tube]');
   assert.equal(tubes.length, 2);
   const tube5h = pop.querySelector('[data-quota-tube="5h"]');
   const tubeWk = pop.querySelector('[data-quota-tube="weekly"]');
   assert.ok(tube5h && tubeWk);
-  assert.equal(tube5h.querySelector('.orca-qv-tube-lbl').textContent, '5h');
+  assert.equal(tube5h.querySelector('.orca-qv-tube-lbl').textContent, '5h窗口');
   assert.equal(tube5h.querySelector('.orca-qv-tube-pct').textContent, '80%');
   assert.equal(tubeWk.querySelector('.orca-qv-tube-lbl').textContent, '周额度');
   assert.equal(tubeWk.querySelector('.orca-qv-tube-pct').textContent, '63%');
   assert.ok(tube5h.querySelector('.orca-qv-tube-cd').textContent.length > 0);
   assert.ok(tubeWk.querySelector('.orca-qv-tube-cd').textContent.length > 0);
-  assert.equal(pop.querySelectorAll('button').length, 0, 'minimal dual-vial popover must have zero buttons');
-  assert.equal(pop.querySelectorAll('.orca-qv-card, .orca-qv-ptab, .orca-qv-wbtn, .orca-qv-refresh, .orca-qv-pace, .orca-qv-hero').length, 0);
+  assert.equal(pop.querySelectorAll('.orca-qv-card, .orca-qv-ptab, .orca-qv-wbtn, .orca-qv-refresh, .orca-qv-hero').length, 0);
 
   // 2. Switch active model to Codex (weekly-only 4% remaining) -> 5h degrades symmetrically to -- & empty glass vial, weekly turns critical crimson
   modelName.textContent = 'GPT-5.3 Codex';
   ctl.sync();
+  assert.equal(pname?.textContent, 'Codex');
+  assert.equal(tabs[1].getAttribute('aria-pressed'), 'true');
   assert.equal(tube5h.querySelector('.orca-qv-tube-pct').textContent, '--');
   assert.equal(tube5h.querySelector('.orca-qv-tube-cd').textContent, '--');
   assert.equal(tube5h.getAttribute('data-empty'), '1');
@@ -7791,4 +7803,338 @@ test('orca-effort-slider, orca-button-fx & orca-prism.css enhance + New Tab Agen
   assert.equal(effortLabel.hasAttribute('data-orca-prism-native-hidden'), false);
   assert.equal(slider.querySelector('.ces-root'), null);
   assert.equal(effortRow.querySelector('.ces-ag-effort-head'), null);
+});
+
+test('resolveModelProvider & chooseQuotaGroup map Gemini, Orchestrator, Codex/GPT/o-series, Claude, Cursor & disambiguate Antigravity vs native agents with zero cross-provider fallback', () => {
+  const now = Date.parse('2026-12-12T10:00:00Z');
+  const payload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { id: 'gemini-5h', name: 'Gemini Models · Five Hour', usedPercent: 0, windowMinutes: 300, resetsAt: new Date(now + 18000_000).toISOString() },
+        { id: 'gemini-weekly', name: 'Gemini Models · Weekly', usedPercent: 62, windowMinutes: 10080, resetsAt: new Date(now + 43200_000).toISOString() },
+        { id: '3p-5h', name: 'Claude and GPT models · Five Hour', usedPercent: 10, windowMinutes: 300, resetsAt: new Date(now + 18000_000).toISOString() },
+        { id: '3p-weekly', name: 'Claude and GPT models · Weekly', usedPercent: 20, windowMinutes: 10080, resetsAt: new Date(now + 43200_000).toISOString() },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      session: { usedPercent: 55, windowMinutes: 300, resetsAt: new Date(now + 7200_000).toISOString() },
+      weekly: { usedPercent: 9, windowMinutes: 10080, resetsAt: new Date(now + 5 * 86400_000).toISOString() },
+    },
+    cursor: {
+      status: 'ok',
+      monthly: { usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * 86400_000).toISOString() },
+      buckets: [{ name: 'Cursor Models', usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * 86400_000).toISOString() }],
+    },
+    claude: {
+      status: 'unavailable',
+      error: 'No subscription plan',
+    },
+    gemini: {
+      status: 'unavailable',
+    },
+  };
+
+  const groups = streamTelemetry.parseRateLimitsPayload(payload, now);
+  const cursorGrp = groups.find((g) => g.key === 'cursor');
+  assert.ok(cursorGrp, 'Cursor provider must be parsed with canonical key');
+  assert.equal(cursorGrp.label, 'Cursor');
+  assert.ok(cursorGrp.windows.weekly, 'Cursor 10080-minute window must classify as weekly, not 5h');
+  assert.equal(cursorGrp.windows['5h'], undefined);
+
+  // 1. Antigravity models (Gemini 4 Neon/Carbon/Hydrogen, Orchestrator)
+  for (const name of ['Gemini 4 Neon', 'Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Orchestrator (Neon/Carbon/Argon)']) {
+    const r = streamTelemetry.resolveModelProvider({ name, agentIcon: 'antigravity' });
+    assert.equal(r.provider, 'antigravity');
+    assert.equal(r.pool, 'gemini');
+    assert.equal(streamTelemetry.chooseQuotaGroup(groups, r)?.id, 'gemini');
+  }
+
+  // 2. Codex / GPT / o-series models (including GPT-6.3-Astra which must NEVER map to claude or gemini)
+  for (const name of ['GPT-6.3-Astra', 'GPT-5.3 Codex', 'GPT-5.4', 'o1', 'o3-pro', 'o4-mini']) {
+    const rNoIcon = streamTelemetry.resolveModelProvider(name);
+    assert.equal(rNoIcon.provider, 'codex', `${name} must map to codex`);
+    assert.equal(streamTelemetry.chooseQuotaGroup(groups, rNoIcon)?.id, 'codex');
+  }
+  const codexByIcon = streamTelemetry.resolveModelProvider({
+    name: 'GPT-6.3-Astra',
+    ariaLabel: 'GPT-6.3-Astra XHigh, Codex',
+    agentIcon: 'codex',
+  });
+  assert.equal(codexByIcon.provider, 'codex');
+  assert.equal(codexByIcon.source, 'agent-icon');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, codexByIcon)?.id, 'codex');
+
+  // 3. Disambiguation: Antigravity running Claude Opus 5.5 vs native Claude Code running Claude Opus 4.5
+  const agClaude = streamTelemetry.resolveModelProvider({
+    name: 'Claude Opus 5.5',
+    ariaLabel: 'Claude Opus 5.5, Antigravity',
+    agentIcon: 'antigravity',
+  });
+  assert.equal(agClaude.provider, 'antigravity');
+  assert.equal(agClaude.pool, 'claude-gpt');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, agClaude)?.id, 'claude-gpt');
+
+  const nativeClaude = streamTelemetry.resolveModelProvider({
+    name: 'Claude Opus 4.5',
+    ariaLabel: 'Claude Opus 4.5, Claude Code',
+    agentIcon: 'claude',
+  });
+  assert.equal(nativeClaude.provider, 'claude');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, nativeClaude), null, 'unavailable native Claude must NOT fall back to Antigravity 3P or Gemini');
+
+  // 4. Disambiguation: Cursor running Claude or GPT maps to Cursor quota, NOT Claude/Codex
+  const cursorClaude = streamTelemetry.resolveModelProvider({
+    name: 'Claude 4.5 Sonnet',
+    agentIcon: 'cursor',
+  });
+  assert.equal(cursorClaude.provider, 'cursor');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, cursorClaude)?.id, 'cursor');
+
+  const composerModel = streamTelemetry.resolveModelProvider('Composer 1');
+  assert.equal(composerModel.provider, 'cursor');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, composerModel)?.id, 'cursor');
+
+  // 5. Native Gemini CLI unavailable must NOT fall back to Antigravity when agentIcon === 'gemini'
+  const nativeGemini = streamTelemetry.resolveModelProvider({ name: 'Gemini 2.5 Pro', agentIcon: 'gemini' });
+  assert.equal(nativeGemini.provider, 'gemini');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, nativeGemini), null);
+
+  // 6. Unknown model must return null (no cross-provider fallback to Gemini)
+  const unknown = streamTelemetry.resolveModelProvider('Local Llama 3 70B');
+  assert.equal(unknown.provider, 'unknown');
+  assert.equal(streamTelemetry.chooseQuotaGroup(groups, unknown), null);
+
+  // 7. Precedence: agentIcon > fiberAgent > ariaLabel > tabAgent > modelName
+  const precFiber = streamTelemetry.resolveModelProvider({
+    name: 'Claude 4.5 Sonnet',
+    fiberAgent: 'cursor',
+    ariaLabel: 'Claude 4.5 Sonnet, Codex',
+  });
+  assert.equal(precFiber.provider, 'cursor');
+  assert.equal(precFiber.source, 'fiber');
+
+  const precAria = streamTelemetry.resolveModelProvider({
+    name: 'GPT-6.3-Astra',
+    ariaLabel: 'GPT-6.3-Astra XHigh, Codex',
+  });
+  assert.equal(precAria.provider, 'codex');
+  assert.equal(precAria.source, 'aria-label');
+
+  const precTab = streamTelemetry.resolveModelProvider({
+    name: 'Claude 4.5 Sonnet',
+    tabAgent: 'antigravity',
+  });
+  assert.equal(precTab.provider, 'antigravity');
+  assert.equal(precTab.pool, 'claude-gpt');
+  assert.equal(precTab.source, 'tab-agent');
+});
+
+test('quota pill auto-switches with composer model/agent, resets manual peek on model change, never falls back across providers, and Context Window popover omits all quota data', async () => {
+  const doc = createFakeDom();
+  const composer = doc.createElement('div');
+  composer.className = 'native-chat-composer-card';
+  composer._rect = { left: 200, top: 680, width: 640, height: 120 };
+
+  const toolbar = doc.createElement('div');
+  toolbar.className = 'group/toolbar';
+  const leftSide = doc.createElement('div');
+  const modelCtrl = doc.createElement('div');
+  modelCtrl.setAttribute('data-composer-control', 'model');
+  const modelBtn = doc.createElement('button');
+  modelBtn.setAttribute('aria-haspopup', 'dialog');
+  modelBtn.setAttribute('aria-label', 'Gemini 4 Neon XHigh, Antigravity');
+  const modelLbl = doc.createElement('span');
+  modelLbl.setAttribute('data-composer-label', 'true');
+  const agentIcon = doc.createElement('span');
+  agentIcon.setAttribute('data-agent-icon', 'antigravity');
+  const modelName = doc.createElement('span');
+  modelName.textContent = 'Gemini 4 Neon';
+  const modelEff = doc.createElement('span');
+  modelEff.textContent = 'XHigh';
+  modelLbl.appendChild(agentIcon);
+  modelLbl.appendChild(modelName);
+  modelLbl.appendChild(modelEff);
+  modelBtn.appendChild(modelLbl);
+  modelCtrl.appendChild(modelBtn);
+  leftSide.appendChild(modelCtrl);
+
+  const rightSide = doc.createElement('div');
+  const ctxCtrl = doc.createElement('div');
+  ctxCtrl.setAttribute('data-composer-control', 'context');
+  const ctxBtn = doc.createElement('button');
+  ctxBtn.setAttribute('data-native-chat-context-usage', '10');
+  ctxBtn.setAttribute('aria-label', '上下文 106k/1M token，已用 10%');
+  ctxBtn.setAttribute('aria-expanded', 'true');
+  ctxBtn._rect = { left: 740, top: 760, width: 28, height: 24 };
+  ctxCtrl.appendChild(ctxBtn);
+  rightSide.appendChild(ctxCtrl);
+
+  toolbar.appendChild(leftSide);
+  toolbar.appendChild(rightSide);
+  composer.appendChild(toolbar);
+  doc.body.appendChild(composer);
+
+  // Open Context Window popover fixture
+  const ctxPopover = doc.createElement('div');
+  ctxPopover.id = 'ctx-popover';
+  ctxPopover.setAttribute('data-slot', 'popover-content');
+  ctxPopover.setAttribute('data-state', 'open');
+  ctxPopover.setAttribute('data-native-chat-context-popover', '1');
+  ctxPopover._rect = { left: 440, top: 380, width: 396, height: 240 };
+  const nativeInner = doc.createElement('div');
+  nativeInner.textContent = 'Native Context';
+  ctxPopover.appendChild(nativeInner);
+  doc.body.appendChild(ctxPopover);
+  ctxBtn.addEventListener('click', () => {
+    const isOpen = ctxPopover.getAttribute('data-state') === 'open';
+    ctxPopover.setAttribute('data-state', isOpen ? 'closed' : 'open');
+    ctxBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+  });
+
+  const now = Date.now();
+  const HOUR = 3600_000;
+  const DAY = 86400_000;
+  const payload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { id: 'gemini-5h', name: 'Gemini Models · Five Hour', usedPercent: 0, windowMinutes: 300, resetsAt: new Date(now + 4 * HOUR + 59 * 60_000).toISOString() },
+        { id: 'gemini-weekly', name: 'Gemini Models · Weekly', usedPercent: 62, windowMinutes: 10080, resetsAt: new Date(now + 12 * HOUR).toISOString() },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      session: { usedPercent: 55, windowMinutes: 300, resetsAt: new Date(now + 2 * HOUR).toISOString() },
+      weekly: { usedPercent: 9, windowMinutes: 10080, resetsAt: new Date(now + 6 * DAY).toISOString() },
+    },
+    cursor: {
+      status: 'ok',
+      monthly: { usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY).toISOString() },
+      buckets: [{ name: 'Cursor Models', usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY).toISOString() }],
+    },
+    claude: { status: 'unavailable' },
+  };
+
+  const stubVialCore = {
+    mountPhysicalWaterVial() {
+      return {
+        step() {},
+        wake() {},
+        impulse() {},
+        isSettled() { return true; },
+        getDebugState() { return { rendererMode: 'webgl2' }; },
+        dispose() {},
+      };
+    },
+  };
+
+  const win = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    navigator: { language: 'zh-CN' },
+    addEventListener() {},
+    removeEventListener() {},
+    api: {
+      rateLimits: {
+        get: () => Promise.resolve(payload),
+        onUpdate: () => () => {},
+      },
+    },
+  };
+
+  const ctl = contextVial.createContextVialController({
+    doc,
+    win,
+    telemetryApi: streamTelemetry,
+    vialCore: stubVialCore,
+    forecastApi: usageForecast,
+    getTelemetry: () => ({ latestTps: 2500.0, ttftSeconds: 12.1 }),
+    getConfig: () => ({}),
+  });
+
+  await new Promise((r) => setTimeout(r, 15));
+
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+  assert.ok(quotaBtn);
+  quotaBtn._rect = { left: 660, top: 760, width: 88, height: 22, bottom: 782 };
+
+  // A. Context Window popover must contain ZERO quota rows, tabs, or text
+  assert.equal(ctxPopover.getAttribute('data-orca-prism-context-popover'), '1');
+  assert.equal(ctxPopover.querySelector('.orca-pv-qt'), null, 'Context Window popover must NOT mount .orca-pv-qt');
+  assert.equal(ctxPopover.querySelectorAll('.orca-pv-qtab, .orca-pv-qrow').length, 0);
+  const ctxText = ctxPopover.textContent;
+  assert.equal(/5h\s*配额|周配额|5h窗口|周额度|5h Quota|5h Win/.test(ctxText), false, `Context popover must not show quota text, got: ${ctxText}`);
+  assert.ok(ctxText.includes('当前模型') && ctxText.includes('剩余容量') && ctxText.includes('吞吐速率'), 'Context popover must render pure context details');
+
+  // B. Gemini 4 Neon -> Antigravity Gemini 100% 5h
+  assert.equal(quotaBtn.getAttribute('data-provider'), 'antigravity');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qlbl').textContent, '5h');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '100%');
+  assert.ok(quotaBtn.title.startsWith('Gemini'));
+
+  // C. Switch to GPT-6.3-Astra (Codex) -> immediately switches to Codex 45% 5h
+  agentIcon.setAttribute('data-agent-icon', 'codex');
+  modelName.textContent = 'GPT-6.3-Astra';
+  modelBtn.setAttribute('aria-label', 'GPT-6.3-Astra XHigh, Codex');
+  ctl.sync();
+  assert.equal(quotaBtn.getAttribute('data-provider'), 'codex');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qlbl').textContent, '5h');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '45%');
+  assert.ok(quotaBtn.title.startsWith('Codex'));
+
+  // D. Switch to Cursor -> immediately switches to Cursor weekly 0%
+  agentIcon.setAttribute('data-agent-icon', 'cursor');
+  modelName.textContent = 'Composer 1';
+  modelBtn.setAttribute('aria-label', 'Composer 1, Cursor');
+  ctl.sync();
+  assert.equal(quotaBtn.getAttribute('data-provider'), 'cursor');
+  assert.equal(quotaBtn.getAttribute('data-window'), 'weekly');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qlbl').textContent, '周');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '0%');
+  assert.equal(quotaBtn.getAttribute('data-warn'), '2');
+
+  // E. Switch to unavailable native Claude Code -> honest '--' unavailable state, NEVER Gemini's 100%
+  agentIcon.setAttribute('data-agent-icon', 'claude');
+  modelName.textContent = 'Claude Opus 4.5';
+  modelBtn.setAttribute('aria-label', 'Claude Opus 4.5, Claude Code');
+  ctl.sync();
+  assert.equal(quotaBtn.getAttribute('data-unavailable'), '1');
+  assert.equal(quotaBtn.getAttribute('data-provider'), 'claude');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qlbl').textContent, 'Claude');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '--');
+
+  // F. Open Quota Popover, manually peek at Codex via tab, verify manual peek holds on same-model sync(),
+  //    then change model back to Gemini 4 Neon and verify manual override resets & auto-syncs to Gemini
+  quotaBtn.click();
+  const qPop = doc.getElementById('orca-prism-quota-vial-popover');
+  assert.ok(qPop);
+  assert.equal(qPop.querySelector('.orca-qv-pname').textContent, 'Claude');
+  assert.equal(qPop.querySelector('.orca-qv-pace').getAttribute('data-pace'), 'unavailable');
+  assert.equal(qPop.querySelector('.orca-qv-pace').textContent, '未配置');
+
+  const codexTab = qPop.querySelector('.orca-qv-tab[data-qgroup="codex"]');
+  assert.ok(codexTab);
+  codexTab.click();
+  assert.equal(qPop.querySelector('.orca-qv-pname').textContent, 'Codex');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '45%');
+
+  // Same model sync() must preserve manual peek
+  ctl.sync();
+  assert.equal(qPop.querySelector('.orca-qv-pname').textContent, 'Codex');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '45%');
+
+  // Changing active composer model overrides manual peek and auto-syncs to Gemini
+  agentIcon.setAttribute('data-agent-icon', 'antigravity');
+  modelName.textContent = 'Gemini 4 Neon';
+  modelBtn.setAttribute('aria-label', 'Gemini 4 Neon XHigh, Antigravity');
+  ctl.sync();
+  assert.equal(qPop.querySelector('.orca-qv-pname').textContent, 'Gemini');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '100%');
+  assert.equal(ctl.getDebugState().selectedQuotaGroupId, null);
+
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null);
+  assert.equal(ctxPopover.hasAttribute('data-orca-prism-context-popover'), false);
 });

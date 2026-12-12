@@ -2323,6 +2323,9 @@
           const nextLen = m.target.data?.length || 0;
           textLenMap.set(m.target, nextLen);
           if (nextLen > prevLen) enqueueStreamFade(m.target, prevLen, nextLen);
+          if (m.target.parentElement?.closest?.('[data-composer-control="model"], [data-composer-control="context"]')) {
+            needsSync = true;
+          }
           continue;
         }
         if (m.type === 'childList') {
@@ -2331,6 +2334,9 @@
               const len = added.data?.length || 0;
               textLenMap.set(added, len);
               if (len > 0) enqueueStreamFade(added, 0, len);
+              if (m.target?.closest?.('[data-composer-control="model"], [data-composer-control="context"]')) {
+                needsSync = true;
+              }
             } else if (added.nodeType === 1) {
               if (added.getAttribute?.('data-orca-prism-owned') === '1') continue;
               needsSync = true;
