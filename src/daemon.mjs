@@ -10,6 +10,7 @@ import {
   getOrcaDevToolsPortPath,
   getThemesDir,
   loadConfig,
+  normalizeHiddenQuotaProviders,
   redactText,
   saveConfigPatch,
 } from './config.mjs';
@@ -23,6 +24,7 @@ import {
 import {
   buildApplyThemeScript,
   buildAutoBridgeStateScript,
+  buildHiddenQuotaProvidersScript,
   buildIconStateScript,
   buildInjectBundle,
   buildRemoveScript,
@@ -239,6 +241,7 @@ export async function runStatusOnce(opts = {}) {
       appVersion,
       autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
       coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
+      hiddenQuotaProviders: cfg.hiddenQuotaProviders,
       update: updateSummary,
       targets: [],
     };
@@ -259,6 +262,7 @@ export async function runStatusOnce(opts = {}) {
       appVersion,
       autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
       coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
+      hiddenQuotaProviders: cfg.hiddenQuotaProviders,
       update: updateSummary,
       targets: [],
     };
@@ -286,6 +290,7 @@ export async function runStatusOnce(opts = {}) {
     appVersion,
     autoBridgeColdLaunch: cfg.autoBridgeColdLaunch !== false,
     coldLaunchWindowSeconds: cfg.coldLaunchWindowSeconds,
+    hiddenQuotaProviders: cfg.hiddenQuotaProviders,
     update: updateSummary,
     targets,
   };
@@ -522,6 +527,23 @@ export async function startWatchDaemon(opts = {}) {
     await Promise.all(promises);
   }
 
+  async function pushHiddenQuotaProvidersToAttached(nextHiddenList, excludeTargetId = null) {
+    currentBundle = buildCurrentBundle();
+    const script = buildHiddenQuotaProvidersScript(nextHiddenList);
+    const promises = [];
+    for (const [targetId, entry] of [...attached.entries()]) {
+      if (stopped || !entry || entry.session.closed || targetId === excludeTargetId) continue;
+      promises.push(
+        entry.session.evaluate(script, { timeoutMs: 2000 }).catch((err) => {
+          if (!stopped && !entry.session.closed) {
+            logger.warn(`Failed to push hiddenQuotaProviders to ${targetId}: ${err?.message || err}`);
+          }
+        })
+      );
+    }
+    await Promise.all(promises);
+  }
+
   let activeUpdateOp = null;
 
   async function performUpdateCheck({ trigger = 'auto' } = {}) {
@@ -631,6 +653,9 @@ export async function startWatchDaemon(opts = {}) {
             .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
             .catch(() => {});
           await entry.session.evaluate(buildIconStateScript(currentIconState), { timeoutMs: 2000 }).catch(() => {});
+          await entry.session
+            .evaluate(buildHiddenQuotaProvidersScript(bundle.config?.hiddenQuotaProviders || []), { timeoutMs: 2000 })
+            .catch(() => {});
           continue;
         } catch {}
       }
@@ -871,6 +896,18 @@ export async function startWatchDaemon(opts = {}) {
         } catch (err) {
           logger.warn(`Failed to refresh icon state: ${err?.message || err}`);
         }
+      } else if (msg.type === 'set-hidden-quota-providers') {
+        const nextHidden = normalizeHiddenQuotaProviders(msg.hiddenQuotaProviders);
+        try {
+          const updatedCfg = saveConfigPatch({ hiddenQuotaProviders: nextHidden }, configPath);
+          await pushHiddenQuotaProvidersToAttached(updatedCfg.hiddenQuotaProviders, pageId);
+          await syncBundleAcrossAttached(currentBundle, pageId);
+          logger.info(
+            `Persisted hiddenQuotaProviders=[${updatedCfg.hiddenQuotaProviders.join(',')}] from ${pageId}`
+          );
+        } catch (err) {
+          logger.error(`Failed to persist set-hidden-quota-providers: ${err?.message || err}`);
+        }
       }
     };
     session.on('Runtime.bindingCalled', onBindingCalled);
@@ -963,6 +1000,9 @@ export async function startWatchDaemon(opts = {}) {
           .evaluate(buildAutoBridgeStateScript(bundle.config?.autoBridgeColdLaunch !== false), { timeoutMs: 2000 })
           .catch(() => {});
         await existing.session.evaluate(buildIconStateScript(currentIconState), { timeoutMs: 2000 }).catch(() => {});
+        await existing.session
+          .evaluate(buildHiddenQuotaProvidersScript(bundle.config?.hiddenQuotaProviders || []), { timeoutMs: 2000 })
+          .catch(() => {});
         return;
       } catch {}
     }

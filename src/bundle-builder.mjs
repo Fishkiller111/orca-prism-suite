@@ -280,6 +280,20 @@ export function buildIconStateScript(iconStateOrResult) {
 })();`;
 }
 
+export function buildHiddenQuotaProvidersScript(hiddenQuotaProviders) {
+  return `(function () {
+  "use strict";
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { updated: false, reason: "no-dom" };
+  }
+  const api = window.__orcaPrism;
+  if (!api || typeof api.setHiddenQuotaProviders !== "function" || document.documentElement?.getAttribute("data-orca-prism") !== "on") {
+    return { updated: false, reason: "not-mounted" };
+  }
+  return api.setHiddenQuotaProviders(${JSON.stringify(Array.isArray(hiddenQuotaProviders) ? hiddenQuotaProviders : [])});
+})();`;
+}
+
 export function buildApplyThemeScript(payload) {
   return `(function () {
   "use strict";
@@ -416,6 +430,7 @@ export function buildRemoveScript() {
     "data-orca-prism-usage-footer-item",
     "data-orca-prism-pace",
     "data-orca-prism-pace-label",
+    "data-orca-usage-hidden",
   ];
   for (const attr of usageAttrs) {
     document.querySelectorAll("[" + attr + "]").forEach((n) => n.removeAttribute(attr));

@@ -353,6 +353,122 @@
     muse: { shortLabel: 'Muse', label: 'Muse' },
   });
 
+  var QUOTA_PROVIDER_ALIASES = Object.freeze({
+    anthropic: 'claude',
+    'claude-gpt': 'claude',
+    'claude-code': 'claude',
+    'claude/gpt': 'claude',
+    claude_gpt: 'claude',
+    'claude and gpt': 'claude',
+    '3p': 'claude',
+    openai: 'codex',
+    gpt: 'codex',
+    google: 'gemini',
+    'gemini-cli': 'gemini',
+    'gemini-4': 'gemini',
+    agy: 'antigravity',
+    opencode: 'opencode-go',
+    opencode_go: 'opencode-go',
+    moonshot: 'kimi',
+    xai: 'grok',
+    'gemini-argon': 'argon',
+  });
+
+  function normalizeQuotaProviderToken(raw) {
+    if (typeof raw !== 'string') return '';
+    var s = raw.trim().toLowerCase();
+    if (!s) return '';
+    return QUOTA_PROVIDER_ALIASES[s] || s;
+  }
+
+  function normalizeHiddenQuotaProviders(raw) {
+    if (raw === null || raw === undefined) return [];
+    var items;
+    if (Array.isArray(raw)) {
+      items = raw;
+    } else if (typeof raw === 'string') {
+      var trimmed = raw.trim();
+      if (!trimmed || trimmed === '[]' || trimmed.toLowerCase() === 'none') return [];
+      if (trimmed[0] === '[' && trimmed[trimmed.length - 1] === ']') {
+        try {
+          var parsed = JSON.parse(trimmed);
+          items = Array.isArray(parsed) ? parsed : trimmed.split(',');
+        } catch {
+          items = trimmed.split(',');
+        }
+      } else {
+        items = trimmed.split(',');
+      }
+    } else {
+      return [];
+    }
+    var out = [];
+    var seen = new Set();
+    for (var i = 0; i < items.length; i += 1) {
+      if (typeof items[i] !== 'string') continue;
+      var tok = normalizeQuotaProviderToken(items[i]);
+      if (!tok || seen.has(tok)) continue;
+      seen.add(tok);
+      out.push(tok);
+    }
+    return out;
+  }
+
+  function isQuotaProviderHidden(groupOrProvider, hiddenList) {
+    if (!groupOrProvider) return false;
+    var hidden = normalizeHiddenQuotaProviders(hiddenList);
+    if (hidden.length === 0) return false;
+    var hiddenSet = new Set(hidden);
+
+    function matchesToken(val) {
+      if (typeof val !== 'string') return false;
+      var low = val.trim().toLowerCase();
+      if (!low) return false;
+      if (hiddenSet.has(low)) return true;
+      var norm = normalizeQuotaProviderToken(low);
+      return Boolean(norm && hiddenSet.has(norm));
+    }
+
+    if (typeof groupOrProvider === 'string') {
+      return matchesToken(groupOrProvider);
+    }
+    if (typeof groupOrProvider !== 'object') return false;
+
+    // Inspect explicit identity fields only (never match antigravity sourceProvider when hiding claude/gemini)
+    var hasStructured = false;
+    var fields = [
+      groupOrProvider.id,
+      groupOrProvider.key,
+      groupOrProvider.pool,
+      groupOrProvider.provider,
+      groupOrProvider.sourceProvider,
+      groupOrProvider.rawKey,
+      groupOrProvider.groupId,
+    ];
+    for (var i = 0; i < fields.length; i += 1) {
+      var f = fields[i];
+      if (typeof f === 'string' && f.trim()) {
+        hasStructured = true;
+        if (matchesToken(f)) return true;
+      }
+    }
+    if (!hasStructured) {
+      if (matchesToken(groupOrProvider.name) || matchesToken(groupOrProvider.label)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function filterVisibleQuotaGroups(groups, hiddenList) {
+    if (!Array.isArray(groups)) return [];
+    var hidden = normalizeHiddenQuotaProviders(hiddenList);
+    if (hidden.length === 0) return groups.slice();
+    return groups.filter(function (g) {
+      return !isQuotaProviderHidden(g, hidden);
+    });
+  }
+
   function normalizeAgentToken(raw) {
     var s = String(raw || '').trim().toLowerCase();
     if (!s) return '';
@@ -1586,6 +1702,10 @@
     formatTtft: formatTtft,
     formatDurationCompact: formatDurationCompact,
     PROVIDER_DISPLAY_META: PROVIDER_DISPLAY_META,
+    normalizeQuotaProviderToken: normalizeQuotaProviderToken,
+    normalizeHiddenQuotaProviders: normalizeHiddenQuotaProviders,
+    isQuotaProviderHidden: isQuotaProviderHidden,
+    filterVisibleQuotaGroups: filterVisibleQuotaGroups,
     normalizeAgentToken: normalizeAgentToken,
     extractAriaAgentHint: extractAriaAgentHint,
     resolveModelProvider: resolveModelProvider,

@@ -51,6 +51,7 @@
     'data-orca-prism-usage-footer-item',
     'data-orca-prism-pace',
     'data-orca-prism-pace-label',
+    'data-orca-usage-hidden',
   ]);
 
   var UNIT_TEXT_RE = /^(?:剩余|已用|remaining|used|left)$/i;
@@ -153,6 +154,7 @@
     if (!el || typeof el.getAttribute !== 'function') return '';
     var direct =
       el.getAttribute('data-measure-chip') ||
+      el.getAttribute('data-usage-chip-id') ||
       el.getAttribute('data-usage-provider') ||
       el.getAttribute('data-provider') ||
       el.getAttribute('aria-label') ||
@@ -160,6 +162,18 @@
       '';
     var hit = inferProviderKey(direct);
     if (hit) return hit;
+
+    var labeled = el.querySelector?.('[title], [aria-label], [data-usage-chip-id], [data-provider]');
+    if (labeled) {
+      var lblHint =
+        labeled.getAttribute('data-usage-chip-id') ||
+        labeled.getAttribute('data-provider') ||
+        labeled.getAttribute('title') ||
+        labeled.getAttribute('aria-label') ||
+        '';
+      hit = inferProviderKey(lblHint);
+      if (hit) return hit;
+    }
 
     var img = el.querySelector?.('img[alt], img[src], svg[aria-label], svg[data-icon], [data-provider]');
     if (img) {
@@ -181,6 +195,49 @@
     }
 
     return '';
+  }
+
+  function collectHintText(el) {
+    if (!el || typeof el.getAttribute !== 'function') return '';
+    var innerTitleEl = el.querySelector?.('[title]');
+    var innerAriaEl = el.querySelector?.('[aria-label]');
+    return [
+      el.getAttribute('data-measure-chip'),
+      el.getAttribute('data-usage-chip-id'),
+      el.getAttribute('data-usage-provider'),
+      el.getAttribute('data-provider'),
+      el.getAttribute('title'),
+      el.getAttribute('aria-label'),
+      innerTitleEl?.getAttribute?.('title'),
+      innerAriaEl?.getAttribute?.('aria-label'),
+      el.textContent,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+  }
+
+  function resolveUsageIdentity(el, fallbackProv) {
+    var prov = inferProviderFromElement(el) || String(fallbackProv || '').trim().toLowerCase();
+    var hintText = collectHintText(el);
+    if (!prov && !hintText) return null;
+    if (prov === 'antigravity' || /antigravity/.test(hintText)) {
+      var hasGemini = /gemini/.test(hintText);
+      var hasClaudeGpt = /claude|gpt|3p/.test(hintText);
+      var hasArgon = /argon/.test(hintText);
+      if (hasArgon && !hasGemini && !hasClaudeGpt) {
+        return { id: 'argon', key: 'argon', sourceProvider: 'antigravity', stampProvider: 'antigravity' };
+      }
+      if (hasGemini && !hasClaudeGpt) {
+        return { id: 'gemini', key: 'gemini', sourceProvider: 'antigravity', stampProvider: 'antigravity' };
+      }
+      if (hasClaudeGpt && !hasGemini) {
+        return { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity', stampProvider: 'antigravity' };
+      }
+      return { id: 'antigravity', key: 'antigravity', sourceProvider: 'antigravity', stampProvider: 'antigravity' };
+    }
+    if (!prov) return null;
+    return { id: prov, key: prov, sourceProvider: prov, stampProvider: prov };
   }
 
   function svgSignature(el) {
@@ -272,6 +329,7 @@
     var win = opts.win || (typeof window !== 'undefined' ? window : G);
     var prismRim = opts.prismRim || null;
     var forecastApi = opts.forecastApi || G.__ORCA_PRISM_USAGE_FORECAST__ || null;
+    var telemetryApi = opts.telemetryApi || G.__orcaPrismStreamTelemetry || null;
     var config = opts.config && typeof opts.config === 'object' ? { ...opts.config } : {};
     var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return config; };
     var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
@@ -337,6 +395,7 @@
       mounted: true,
       usageAreaFound: false,
       styledChips: 0,
+      hiddenChips: 0,
       styledBars: 0,
       menuOpen: false,
       hudVisible: false,
@@ -344,7 +403,155 @@
       criticalProvider: null,
       criticalRemainingPct: null,
       criticalStatus: null,
+      hiddenQuotaProviders: [],
     };
+
+    var FALLBACK_ALIASES = {
+      anthropic: 'claude',
+      'claude-gpt': 'claude',
+      'claude-code': 'claude',
+      'claude/gpt': 'claude',
+      openai: 'codex',
+      gpt: 'codex',
+      google: 'gemini',
+      'gemini-cli': 'gemini',
+      agy: 'antigravity',
+    };
+
+    function normalizeHiddenList(raw) {
+      if (telemetryApi && typeof telemetryApi.normalizeHiddenQuotaProviders === 'function') {
+        return telemetryApi.normalizeHiddenQuotaProviders(raw);
+      }
+      if (!Array.isArray(raw)) return [];
+      var out = [];
+      var seen = new Set();
+      for (var i = 0; i < raw.length; i += 1) {
+        if (typeof raw[i] !== 'string') continue;
+        var s = raw[i].trim().toLowerCase();
+        if (!s) continue;
+        var norm = FALLBACK_ALIASES[s] || s;
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          out.push(norm);
+        }
+      }
+      return out;
+    }
+
+    function getHiddenQuotaProviders() {
+      var cfg = safe(getConfig) || config || {};
+      return normalizeHiddenList(cfg.hiddenQuotaProviders);
+    }
+
+    function isProviderHidden(identityOrKey, hiddenProviders) {
+      var hidden = hiddenProviders || getHiddenQuotaProviders();
+      if (!identityOrKey || hidden.length === 0) return false;
+      if (telemetryApi && typeof telemetryApi.isQuotaProviderHidden === 'function') {
+        return telemetryApi.isQuotaProviderHidden(identityOrKey, hidden);
+      }
+      var hiddenSet = new Set(hidden);
+      if (typeof identityOrKey === 'string') {
+        var low = identityOrKey.trim().toLowerCase();
+        return Boolean(low && (hiddenSet.has(low) || hiddenSet.has(FALLBACK_ALIASES[low] || low)));
+      }
+      var fields = [
+        identityOrKey.id,
+        identityOrKey.key,
+        identityOrKey.pool,
+        identityOrKey.provider,
+        identityOrKey.sourceProvider,
+        identityOrKey.rawKey,
+      ];
+      for (var i = 0; i < fields.length; i += 1) {
+        var f = fields[i];
+        if (typeof f === 'string' && f.trim()) {
+          var l = f.trim().toLowerCase();
+          if (hiddenSet.has(l) || hiddenSet.has(FALLBACK_ALIASES[l] || l)) return true;
+        }
+      }
+      return false;
+    }
+
+    function filterProviderSnapshots(snapshots, hiddenProviders) {
+      if (!Array.isArray(snapshots) || snapshots.length === 0) return [];
+      if (!hiddenProviders || hiddenProviders.length === 0) return snapshots.slice();
+      var rank = (forecastApi && forecastApi.STATUS_RANK) || { idle: 0, ok: 1, tight: 2, exhaust: 3 };
+      var out = [];
+      for (var i = 0; i < snapshots.length; i += 1) {
+        var snap = snapshots[i];
+        if (!snap) continue;
+        if (
+          isProviderHidden(
+            { id: snap.provider, key: snap.provider, provider: snap.provider, rawKey: snap.rawKey },
+            hiddenProviders
+          )
+        ) {
+          continue;
+        }
+        if (snap.provider === 'antigravity' && Array.isArray(snap.windows) && snap.windows.length > 0) {
+          var visWins = snap.windows.filter(function (w) {
+            var lbl = String(w && (w.label || w.key) || '').toLowerCase();
+            var winIdentity;
+            if (/argon/.test(lbl)) {
+              winIdentity = { id: 'argon', key: 'argon', sourceProvider: 'antigravity' };
+            } else if (/claude|gpt|3p/.test(lbl) && !/gemini/.test(lbl)) {
+              winIdentity = { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity' };
+            } else if (/gemini/.test(lbl)) {
+              winIdentity = { id: 'gemini', key: 'gemini', sourceProvider: 'antigravity' };
+            } else {
+              winIdentity = { id: 'antigravity', key: 'antigravity', sourceProvider: 'antigravity' };
+            }
+            return !isProviderHidden(winIdentity, hiddenProviders);
+          });
+          if (visWins.length === 0) continue;
+          if (visWins.length !== snap.windows.length) {
+            var lowest = null;
+            var worst = null;
+            for (var wi = 0; wi < visWins.length; wi += 1) {
+              var cur = visWins[wi];
+              if (!lowest || cur.remaining < lowest.remaining) lowest = cur;
+              if (
+                !worst ||
+                (rank[cur.forecast.status] || 0) > (rank[worst.status] || 0) ||
+                ((rank[cur.forecast.status] || 0) === (rank[worst.status] || 0) &&
+                  cur.remaining < worst.remaining)
+              ) {
+                worst = cur.forecast;
+              }
+            }
+            out.push({
+              ...snap,
+              windows: visWins,
+              lowestRemaining: lowest ? lowest.remaining : 1,
+              criticalWindow: lowest,
+              worstForecast: worst,
+              status: worst ? worst.status : 'idle',
+            });
+            continue;
+          }
+        }
+        out.push(snap);
+      }
+      return out;
+    }
+
+    function recomputeForecastState() {
+      var hiddenProviders = getHiddenQuotaProviders();
+      state.hiddenQuotaProviders = hiddenProviders.slice();
+      if (forecastApi && rawRateLimits) {
+        var now = Date.now();
+        var allSnaps = forecastApi.extractProviderSnapshots(rawRateLimits, now);
+        providerSnapshots = filterProviderSnapshots(allSnaps, hiddenProviders);
+        criticalWindow = forecastApi.pickCriticalWindow(providerSnapshots, now);
+      } else {
+        providerSnapshots = [];
+        criticalWindow = null;
+      }
+      state.providerCount = providerSnapshots.length;
+      state.criticalProvider = criticalWindow ? criticalWindow.provider : null;
+      state.criticalRemainingPct = criticalWindow ? Math.round(criticalWindow.remaining * 100) : null;
+      state.criticalStatus = criticalWindow ? criticalWindow.status : null;
+    }
 
     function setStamp(el, attr, val) {
       if (!el || !el.setAttribute) return;
@@ -385,18 +592,7 @@
     function ingestRateLimits(payload) {
       if (destroyed) return;
       rawRateLimits = payload && typeof payload === 'object' ? payload : null;
-      if (forecastApi && rawRateLimits) {
-        var now = Date.now();
-        providerSnapshots = forecastApi.extractProviderSnapshots(rawRateLimits, now);
-        criticalWindow = forecastApi.pickCriticalWindow(providerSnapshots, now);
-      } else {
-        providerSnapshots = [];
-        criticalWindow = null;
-      }
-      state.providerCount = providerSnapshots.length;
-      state.criticalProvider = criticalWindow ? criticalWindow.provider : null;
-      state.criticalRemainingPct = criticalWindow ? Math.round(criticalWindow.remaining * 100) : null;
-      state.criticalStatus = criticalWindow ? criticalWindow.status : null;
+      recomputeForecastState();
       sync();
     }
 
@@ -429,6 +625,7 @@
       pollTimer = setInterval(function () {
         if (!destroyed && !doc.hidden) fetchRateLimits();
       }, 60000);
+      pollTimer.unref?.();
     }
 
     function isPureIconWrapper(el) {
@@ -570,6 +767,9 @@
       var area = doc.querySelector('[data-usage-area]');
       state.usageAreaFound = Boolean(area);
       state.styledChips = 0;
+      state.hiddenChips = 0;
+      var hiddenProviders = getHiddenQuotaProviders();
+      state.hiddenQuotaProviders = hiddenProviders.slice();
       if (!area) return;
 
       var statusBar = area.closest('[data-orca-status-bar]');
@@ -605,7 +805,11 @@
         if (sig && prov && !svgToProvider.has(sig)) {
           svgToProvider.set(sig, prov);
         }
+        var mcIdentity = resolveUsageIdentity(mc, prov);
+        var mcHidden = Boolean(mcIdentity && isProviderHidden(mcIdentity, hiddenProviders));
+        setStamp(mc, 'data-orca-usage-hidden', mcHidden ? '1' : null);
         var chipBox = mc.firstElementChild && mc.firstElementChild.tagName === 'SPAN' ? mc.firstElementChild : mc;
+        if (chipBox !== mc) setStamp(chipBox, 'data-orca-usage-hidden', null);
         setStamp(chipBox, 'data-orca-prism-usage-chip', '1');
         if (prov) setStamp(chipBox, 'data-orca-prism-provider', prov);
       }
@@ -619,7 +823,11 @@
 
       var isRemainingMode = true;
       var unitStamped = false;
+      var unitEl = null;
       var chipIdx = 0;
+      var totalChips = 0;
+      var visibleChips = 0;
+      var triggerNodes = [];
 
       // Inspect direct children of trigger first (standard Orca structure)
       var directChildren = Array.from(trigger.children);
@@ -641,8 +849,15 @@
         // Unit label ("剩余" / "已用" / "Remaining" / "Used")
         if (!unitStamped && !hasIcon && !hasBar && txt && UNIT_TEXT_RE.test(txt)) {
           setStamp(child, 'data-orca-prism-usage-unit', '1');
+          unitEl = child;
           isRemainingMode = !/已用|used/i.test(txt);
           unitStamped = true;
+          continue;
+        }
+
+        // Standalone separator node if present in non-flex layouts
+        if (!hasIcon && !hasBar && (child.hasAttribute('data-usage-sep') || /^[·•|,/\-\s]+$/.test(txt))) {
+          triggerNodes.push({ kind: 'sep', el: child, hidden: false });
           continue;
         }
 
@@ -658,10 +873,26 @@
           }
           chipIdx += 1;
 
+          var chipIdentity = resolveUsageIdentity(child, chipProv);
+          var stampProv = (chipIdentity && chipIdentity.stampProvider) || chipProv;
+          var chipHidden = Boolean(chipIdentity && isProviderHidden(chipIdentity, hiddenProviders));
+
+          setStamp(child, 'data-orca-prism-usage-chip', '1');
+          if (stampProv) setStamp(child, 'data-orca-prism-provider', stampProv);
+          setStamp(child, 'data-orca-usage-hidden', chipHidden ? '1' : null);
+
+          totalChips += 1;
+          triggerNodes.push({ kind: 'chip', el: child, hidden: chipHidden });
+
+          if (chipHidden) {
+            state.hiddenChips += 1;
+            continue;
+          }
+
           var bars = child.querySelectorAll('[data-usage-bar="true"], [data-usage-bar]');
           var maxWarn = 0;
           for (var b = 0; b < bars.length; b += 1) {
-            var bw = Number(stampUsageBar(bars[b], chipProv, isRemainingMode)) || 0;
+            var bw = Number(stampUsageBar(bars[b], stampProv, isRemainingMode)) || 0;
             if (bw > maxWarn) maxWarn = bw;
           }
           // Fallback warn check if chip has no bars (e.g. "0%" text)
@@ -677,11 +908,33 @@
             }
           }
 
-          setStamp(child, 'data-orca-prism-usage-chip', '1');
-          if (chipProv) setStamp(child, 'data-orca-prism-provider', chipProv);
           setStamp(child, 'data-orca-prism-usage-warn', String(maxWarn));
+          visibleChips += 1;
           state.styledChips += 1;
         }
+      }
+
+      // Collapse any leading, trailing, or consecutive separator nodes when adjacent chips are hidden
+      var seenVisibleChip = false;
+      for (var t = 0; t < triggerNodes.length; t += 1) {
+        var tn = triggerNodes[t];
+        if (tn.kind === 'chip') {
+          if (!tn.hidden) seenVisibleChip = true;
+          continue;
+        }
+        var hasVisibleAfter = false;
+        for (var u = t + 1; u < triggerNodes.length; u += 1) {
+          if (triggerNodes[u].kind === 'chip' && !triggerNodes[u].hidden) {
+            hasVisibleAfter = true;
+            break;
+          }
+        }
+        var sepHidden = !seenVisibleChip || !hasVisibleAfter;
+        setStamp(tn.el, 'data-orca-usage-hidden', sepHidden ? '1' : null);
+      }
+
+      if (unitEl) {
+        setStamp(unitEl, 'data-orca-usage-hidden', totalChips > 0 && visibleChips === 0 ? '1' : null);
       }
 
       // Bind area observer if not already attached to this exact area
@@ -763,6 +1016,7 @@
       decorateSegmentedTabs(menuEl);
 
       // Provider cards
+      var hiddenProviders = getHiddenQuotaProviders();
       var modeNodes = Array.from(menuEl.querySelectorAll('[data-usage-mode]'));
       var cardMenuItems = new Set();
 
@@ -773,11 +1027,34 @@
 
         var rowText = (modeEl.textContent || '').trim();
         var prov = inferProviderFromElement(modeEl) || inferProviderFromElement(cardEl);
+        var cardIdentity = resolveUsageIdentity(modeEl, prov) || resolveUsageIdentity(cardEl, prov);
+        var cardHidden = Boolean(cardIdentity && isProviderHidden(cardIdentity, hiddenProviders));
 
         setStamp(cardEl, 'data-orca-prism-usage-card', '1');
         if (prov) {
           setStamp(cardEl, 'data-orca-prism-provider', prov);
           setStamp(modeEl, 'data-orca-prism-provider', prov);
+        }
+        setStamp(cardEl, 'data-orca-usage-hidden', cardHidden ? '1' : null);
+
+        if (cardHidden) {
+          clearStampsOn(modeEl, ['data-orca-prism-pace', 'data-orca-prism-pace-label']);
+          continue;
+        }
+
+        if (prov === 'antigravity') {
+          var subWindows = modeEl.querySelectorAll('[data-usage-window]');
+          for (var sw = 0; sw < subWindows.length; sw += 1) {
+            var swEl = subWindows[sw];
+            var swTxt = (swEl.textContent || '').toLowerCase();
+            var swId = null;
+            if (/claude|gpt|3p/.test(swTxt) && !/gemini/.test(swTxt)) {
+              swId = { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity' };
+            } else if (/gemini/.test(swTxt) && !/claude|gpt|3p/.test(swTxt)) {
+              swId = { id: 'gemini', key: 'gemini', sourceProvider: 'antigravity' };
+            }
+            setStamp(swEl, 'data-orca-usage-hidden', swId && isProviderHidden(swId, hiddenProviders) ? '1' : null);
+          }
         }
 
         // Decorate bars inside this provider card
@@ -831,6 +1108,7 @@
     }
 
     function decorateSecondaryUsageSurfaces() {
+      var hiddenProviders = getHiddenQuotaProviders();
       // 1. Submenus
       var subs = doc.querySelectorAll('[data-slot="dropdown-menu-sub-content"][data-state="open"]');
       for (var i = 0; i < subs.length; i += 1) {
@@ -840,6 +1118,10 @@
         setStamp(sub, 'data-orca-prism-usage-sub', '1');
         var remMode = detectRemainingMode(sub, true);
         var subProv = inferProviderFromElement(sub);
+        sub.querySelectorAll('[role="menuitem"], [data-usage-mode]').forEach(function (row) {
+          var rowId = resolveUsageIdentity(row, subProv);
+          setStamp(row, 'data-orca-usage-hidden', rowId && isProviderHidden(rowId, hiddenProviders) ? '1' : null);
+        });
         sub.querySelectorAll('[data-usage-bar="true"], [data-usage-bar]').forEach(function (bar) {
           var rowProv = inferProviderFromElement(bar.closest('[role="menuitem"], [data-usage-mode], [data-usage-window]')) || subProv;
           stampUsageBar(bar, rowProv, remMode);
@@ -871,6 +1153,10 @@
           clearStampsOn(dlg, ['data-orca-prism-usage-dialog']);
         }
         var dlgRem = detectRemainingMode(dlg, true);
+        dlg.querySelectorAll('[data-usage-mode]').forEach(function (row) {
+          var rowId = resolveUsageIdentity(row, inferProviderFromElement(row));
+          setStamp(row, 'data-orca-usage-hidden', rowId && isProviderHidden(rowId, hiddenProviders) ? '1' : null);
+        });
         dlg.querySelectorAll('[data-usage-bar="true"], [data-usage-bar]').forEach(function (bar) {
           var rowProv = inferProviderFromElement(bar.closest('[data-usage-mode], [data-usage-window], section, article, div'));
           stampUsageBar(bar, rowProv, dlgRem);
@@ -1089,12 +1375,8 @@
       if (!hudEl || !hudEl.isConnected) return;
       var zh = isZhLocale(doc, win, menuEl);
 
-      // Compute fresh forecast snapshot from real rateLimits
-      if (forecastApi && rawRateLimits) {
-        var now = Date.now();
-        providerSnapshots = forecastApi.extractProviderSnapshots(rawRateLimits, now);
-        criticalWindow = forecastApi.pickCriticalWindow(providerSnapshots, now);
-      }
+      // Compute fresh forecast snapshot from real rateLimits (filtered by hiddenQuotaProviders)
+      recomputeForecastState();
 
       var overallStatus = criticalWindow ? criticalWindow.status : 'idle';
       hudStatus = overallStatus;
@@ -1426,6 +1708,7 @@
         if (nextConfig && typeof nextConfig === 'object') {
           config = { ...config, ...nextConfig };
         }
+        recomputeForecastState();
         sync();
       },
       refresh: function () {
@@ -1442,7 +1725,7 @@
       },
       sync: sync,
       getState: function () {
-        return { ...state };
+        return { ...state, hiddenQuotaProviders: (state.hiddenQuotaProviders || []).slice() };
       },
     };
   }

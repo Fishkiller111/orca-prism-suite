@@ -44,6 +44,7 @@
     autoBridgeColdLaunch: true,
     coldLaunchWindowSeconds: 15,
     autoSyncOrcaIcon: true,
+    hiddenQuotaProviders: Object.freeze([]),
   });
 
   const PRISM_BOX_SELECTORS = [
@@ -164,7 +165,40 @@
           ? clamp(Math.round(Number(src.coldLaunchWindowSeconds)), 3, 60)
           : DEFAULT_CONFIG.coldLaunchWindowSeconds,
       autoSyncOrcaIcon: src.autoSyncOrcaIcon !== false,
+      hiddenQuotaProviders: normalizeHiddenQuotaProviders(src.hiddenQuotaProviders),
     };
+  }
+
+  function normalizeHiddenQuotaProviders(raw) {
+    const tel = G.__orcaPrismStreamTelemetry;
+    if (tel && typeof tel.normalizeHiddenQuotaProviders === 'function') {
+      return tel.normalizeHiddenQuotaProviders(raw);
+    }
+    if (!Array.isArray(raw)) return [];
+    const aliases = {
+      anthropic: 'claude',
+      'claude-gpt': 'claude',
+      'claude-code': 'claude',
+      'claude/gpt': 'claude',
+      openai: 'codex',
+      gpt: 'codex',
+      google: 'gemini',
+      'gemini-cli': 'gemini',
+      agy: 'antigravity',
+    };
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const low = item.trim().toLowerCase();
+      if (!low) continue;
+      const tok = aliases[low] || low;
+      if (!seen.has(tok)) {
+        seen.add(tok);
+        out.push(tok);
+      }
+    }
+    return out;
   }
 
   function isElementVisible(el) {
@@ -2179,6 +2213,48 @@
       return { ok: true, enabled: nextEnabled, dispatched: sent, autoBridgeColdLaunch: nextEnabled };
     }
 
+    function getHiddenQuotaProviders() {
+      return Array.isArray(config.hiddenQuotaProviders) ? config.hiddenQuotaProviders.slice() : [];
+    }
+
+    function getKnownQuotaProviders() {
+      const out = [];
+      const seen = new Set();
+      const add = (tok) => {
+        if (typeof tok !== 'string') return;
+        const norm = normalizeHiddenQuotaProviders([tok])[0] || '';
+        if (!norm || seen.has(norm)) return;
+        seen.add(norm);
+        out.push(norm);
+      };
+      const vialKeys = contextVialCtl?.getDebugState?.()?.availableQuotaKeys || [];
+      for (const k of vialKeys) add(k);
+      doc.querySelectorAll?.('[data-orca-prism-provider]').forEach((el) => {
+        add(el.getAttribute('data-orca-prism-provider'));
+      });
+      for (const h of getHiddenQuotaProviders()) add(h);
+      return out;
+    }
+
+    function setHiddenQuotaProviders(nextList) {
+      if (destroyed) return { updated: false, reason: 'destroyed' };
+      const normalized = normalizeHiddenQuotaProviders(nextList);
+      config = { ...config, hiddenQuotaProviders: normalized };
+      safe(() => contextVialCtl?.updateConfig?.({ hiddenQuotaProviders: normalized }));
+      safe(() => usagePanelCtl?.updateConfig?.({ hiddenQuotaProviders: normalized }));
+      safe(() => settingsThemesCtl?.refreshHiddenQuotaProviders?.(normalized));
+      syncPhase2State();
+      return { updated: true, hiddenQuotaProviders: normalized.slice() };
+    }
+
+    function handleUiChangeHiddenQuotaProviders(nextList) {
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const res = setHiddenQuotaProviders(nextList);
+      const nextHidden = res.hiddenQuotaProviders || [];
+      const sent = sendBridgeMessage({ type: 'set-hidden-quota-providers', hiddenQuotaProviders: nextHidden });
+      return { ok: true, dispatched: sent, hiddenQuotaProviders: nextHidden };
+    }
+
     if (contextVialApi && config.contextVial) {
       contextVialCtl = contextVialApi.createContextVialController({
         doc,
@@ -2215,6 +2291,7 @@
       usagePanelCtl = usagePanelApi.mountUsagePanel({
         config,
         prismRim: rimCtl,
+        telemetryApi: streamTelemetryApi,
         doc,
         win,
         getConfig: () => config,
@@ -2233,12 +2310,15 @@
         getThemeCatalog: getThemesCatalogInfo,
         getUpdateState,
         getAutoBridgeColdLaunch: () => config.autoBridgeColdLaunch !== false,
+        getHiddenQuotaProviders,
+        getKnownQuotaProviders,
         onSelectTheme: handleUiSelectTheme,
         onApplyThemeIcon: applyOrcaIcon,
         onCheckUpdates: checkForUpdates,
         onInstallUpdate: installUpdate,
         onToggleAutoCheckUpdates: setAutoCheckUpdates,
         onToggleAutoBridgeColdLaunch: setAutoBridgeColdLaunch,
+        onChangeHiddenQuotaProviders: handleUiChangeHiddenQuotaProviders,
         onStateChange: syncPhase2State,
         runGuardedMut,
       });
@@ -2593,6 +2673,8 @@
       setAutoCheckUpdates,
       setAutoBridgeState,
       setAutoBridgeColdLaunch,
+      getHiddenQuotaProviders,
+      setHiddenQuotaProviders,
       getIconSyncState,
       setIconSyncState,
       applyOrcaIcon,
@@ -2632,7 +2714,13 @@
       __themeHash: currentThemeHash,
       updateConfig(nextConfig) {
         if (destroyed) return;
-        return mountOrcaPrism({ ...config, ...(nextConfig || {}) }, cssText, themePayload);
+        const patch = nextConfig && typeof nextConfig === 'object' ? nextConfig : {};
+        const patchKeys = Object.keys(patch);
+        if (patchKeys.length > 0 && patchKeys.every((k) => k === 'hiddenQuotaProviders')) {
+          setHiddenQuotaProviders(patch.hiddenQuotaProviders);
+          return api;
+        }
+        return mountOrcaPrism({ ...config, ...patch }, cssText, themePayload);
       },
       destroy,
     };

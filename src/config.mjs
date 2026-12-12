@@ -35,6 +35,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   autoBridgeColdLaunch: true,
   coldLaunchWindowSeconds: 15,
   autoSyncOrcaIcon: true,
+  hiddenQuotaProviders: Object.freeze([]),
 });
 
 function resolvePathLib(platform) {
@@ -213,6 +214,68 @@ export function normalizeColdLaunchWindowSeconds(raw) {
   return Math.max(3, Math.min(60, Math.round(n)));
 }
 
+const QUOTA_PROVIDER_ALIASES = Object.freeze({
+  anthropic: 'claude',
+  'claude-gpt': 'claude',
+  'claude-code': 'claude',
+  'claude/gpt': 'claude',
+  claude_gpt: 'claude',
+  'claude and gpt': 'claude',
+  '3p': 'claude',
+  openai: 'codex',
+  gpt: 'codex',
+  google: 'gemini',
+  'gemini-cli': 'gemini',
+  'gemini-4': 'gemini',
+  agy: 'antigravity',
+  opencode: 'opencode-go',
+  opencode_go: 'opencode-go',
+  moonshot: 'kimi',
+  xai: 'grok',
+  'gemini-argon': 'argon',
+});
+
+export function normalizeQuotaProviderToken(raw) {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim().toLowerCase();
+  if (!s) return '';
+  return QUOTA_PROVIDER_ALIASES[s] || s;
+}
+
+export function normalizeHiddenQuotaProviders(raw) {
+  if (raw === null || raw === undefined) return [];
+  let items;
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '[]' || trimmed.toLowerCase() === 'none') return [];
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        items = Array.isArray(parsed) ? parsed : trimmed.split(',');
+      } catch {
+        items = trimmed.split(',');
+      }
+    } else {
+      items = trimmed.split(',');
+    }
+  } else {
+    return [];
+  }
+
+  const out = [];
+  const seen = new Set();
+  for (const item of items) {
+    if (typeof item !== 'string') continue;
+    const token = normalizeQuotaProviderToken(item);
+    if (!token || seen.has(token)) continue;
+    seen.add(token);
+    out.push(token);
+  }
+  return out;
+}
+
 export function mergeConfig(userConfig = {}) {
   const src = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const themeOverrides =
@@ -232,6 +295,7 @@ export function mergeConfig(userConfig = {}) {
     autoBridgeColdLaunch: src.autoBridgeColdLaunch !== false,
     coldLaunchWindowSeconds: normalizeColdLaunchWindowSeconds(src.coldLaunchWindowSeconds),
     autoSyncOrcaIcon: src.autoSyncOrcaIcon !== false,
+    hiddenQuotaProviders: normalizeHiddenQuotaProviders(src.hiddenQuotaProviders),
   };
   return merged;
 }
@@ -273,6 +337,9 @@ export function saveConfigPatch(patch = {}, configPath = getConfigPath()) {
     existing = {};
   }
   const nextRaw = { ...existing, ...(patch && typeof patch === 'object' ? patch : {}) };
+  if (Object.prototype.hasOwnProperty.call(nextRaw, 'hiddenQuotaProviders')) {
+    nextRaw.hiddenQuotaProviders = normalizeHiddenQuotaProviders(nextRaw.hiddenQuotaProviders);
+  }
   const merged = mergeConfig(nextRaw);
   const tmpPath = path.join(dir, `.config.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`);
   try {

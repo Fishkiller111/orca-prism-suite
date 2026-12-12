@@ -2933,6 +2933,149 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_SETTINGS_THEMES, Buffer.from(settingsShot.data, 'base64'));
     console.log(`[smoke] Saved Settings → Appearance theme switcher screenshot to ${SCREENSHOT_SETTINGS_THEMES}`);
 
+    // Item 173: Toggle Cursor & Claude hidden in Settings Quota Providers row, capture screenshots, verify live hiding & instant restore
+    const quotaToggleReport = await monitorSession.evaluate(`(() => {
+      const cursorPill = document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="cursor"]');
+      const claudePill = document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="claude"]');
+      const geminiPill = document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="gemini"]');
+      if (!cursorPill || !claudePill || !geminiPill) return { found: false };
+      cursorPill.click();
+      claudePill.click();
+      window.__orcaPrism?.refresh?.();
+      const cursorPillAfter = document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="cursor"]');
+      return {
+        found: true,
+        sameNode: cursorPill === cursorPillAfter,
+        cursorVisible: cursorPill.getAttribute('data-visible'),
+        cursorHidden: cursorPill.getAttribute('data-hidden'),
+        claudeVisible: claudePill.getAttribute('data-visible'),
+        geminiVisible: geminiPill.getAttribute('data-visible'),
+        configHidden: window.__orcaPrism?.config?.hiddenQuotaProviders || [],
+      };
+    })()`);
+    console.log('[smoke] Settings Quota Providers toggle report:', JSON.stringify(quotaToggleReport));
+    assert.equal(quotaToggleReport.found, true, 'Settings Quota Providers toggle pills must render');
+    assert.equal(quotaToggleReport.sameNode, true, 'Quota Provider pill node identity must survive refresh()');
+    assert.equal(quotaToggleReport.cursorVisible, '0');
+    assert.equal(quotaToggleReport.cursorHidden, '1');
+    assert.equal(quotaToggleReport.claudeVisible, '0');
+    assert.equal(quotaToggleReport.geminiVisible, '1');
+    assert.deepEqual(quotaToggleReport.configHidden, ['cursor', 'claude']);
+    assert.ok(
+      bridgeEvents.some(
+        (e) => e.type === 'set-hidden-quota-providers' && Array.isArray(e.hiddenQuotaProviders) && e.hiddenQuotaProviders.includes('cursor') && e.hiddenQuotaProviders.includes('claude')
+      ),
+      'toggling Quota Providers in Settings must emit set-hidden-quota-providers over __orcaPrismBridge'
+    );
+
+    const hiddenSettingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync('/tmp/orca-hidden-providers-settings.png', Buffer.from(hiddenSettingsShot.data, 'base64'));
+    console.log('[smoke] Saved hidden providers Settings screenshot to /tmp/orca-hidden-providers-settings.png');
+
+    // Close Settings; while still on Claude Opus 5.5, .orca-pb-quota must hide cleanly; then switch to Gemini 4 Neon and open Quota Popover
+    await monitorSession.evaluate(`(() => {
+      window.__setSettingsOpen(false);
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const hiddenClaudePill = await monitorSession.evaluate(`(() => ({
+      modelName: document.getElementById('model-name-span')?.textContent || '',
+      quotaHidden: document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.hidden,
+    }))()`);
+    assert.equal(hiddenClaudePill.quotaHidden, true, '.orca-pb-quota must hide while active model is Claude and claude is hidden');
+
+    await monitorSession.evaluate(`(() => {
+      const span = document.getElementById('model-name-span');
+      const btn = document.getElementById('model-btn');
+      if (span) span.textContent = 'Gemini 4 Neon';
+      if (btn) btn.setAttribute('aria-label', 'Gemini 4 Neon High, Antigravity');
+      window.__orcaPrism?.refresh?.();
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+    await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-pulse-bar button.orca-pb-quota')?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 260));
+
+    const hiddenPopoverAndUsageReport = await monitorSession.evaluate(`(() => {
+      const pop = document.getElementById('orca-prism-quota-vial-popover');
+      const tabs = Array.from(pop?.querySelectorAll('.orca-qv-tab') || []).map((t) => t.getAttribute('data-qgroup'));
+      const trigger = document.querySelector('[data-usage-trigger]');
+      const chips = Array.from(trigger?.querySelectorAll('[data-orca-prism-usage-chip="1"]') || []).map((c) => ({
+        provider: c.getAttribute('data-orca-prism-provider'),
+        hiddenAttr: c.getAttribute('data-orca-usage-hidden'),
+        display: getComputedStyle(c).display,
+      }));
+      return {
+        popOpen: Boolean(pop),
+        tabs,
+        chips,
+        criticalProvider: window.__orcaPrism?.state?.usagePanel?.criticalProvider || null,
+        visibleQuotaGroups: window.__orcaPrism?.state?.contextVial?.visibleQuotaGroups || [],
+        hiddenQuotaProviders: window.__orcaPrism?.state?.contextVial?.hiddenQuotaProviders || [],
+      };
+    })()`);
+    console.log('[smoke] Hidden providers Popover & Usage bar report:', JSON.stringify(hiddenPopoverAndUsageReport, null, 2));
+    assert.equal(hiddenPopoverAndUsageReport.popOpen, true);
+    assert.deepEqual(hiddenPopoverAndUsageReport.tabs, ['gemini', 'codex']);
+    assert.deepEqual(hiddenPopoverAndUsageReport.visibleQuotaGroups, ['gemini', 'codex']);
+    assert.deepEqual(hiddenPopoverAndUsageReport.hiddenQuotaProviders, ['cursor', 'claude']);
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'cursor')?.hiddenAttr, '1');
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'cursor')?.display, 'none');
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'claude')?.hiddenAttr, '1');
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'claude')?.display, 'none');
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'codex')?.hiddenAttr, null);
+    assert.notEqual(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'codex')?.display, 'none');
+    assert.equal(hiddenPopoverAndUsageReport.chips.find((c) => c.provider === 'antigravity')?.hiddenAttr, null);
+    assert.equal(hiddenPopoverAndUsageReport.criticalProvider, 'codex', 'hidden cursor (0% exhaust) must be excluded from criticalProvider');
+
+    const hiddenPopoverShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync('/tmp/orca-hidden-providers-popover.png', Buffer.from(hiddenPopoverShot.data, 'base64'));
+    console.log('[smoke] Saved hidden providers Popover & Usage screenshot to /tmp/orca-hidden-providers-popover.png');
+
+    // Switch composer model to Cursor (hidden) -> .orca-pb-quota hides cleanly and popover closes, then restore Gemini & clear hiddenQuotaProviders
+    await monitorSession.evaluate(`(() => {
+      const span = document.getElementById('model-name-span');
+      const btn = document.getElementById('model-btn');
+      if (span) span.textContent = 'Composer 1';
+      if (btn) btn.setAttribute('aria-label', 'Composer 1, Cursor');
+      window.__orcaPrism?.refresh?.();
+    })()`);
+    await new Promise((r) => setTimeout(r, 140));
+    const hiddenActiveModelCheck = await monitorSession.evaluate(`(() => ({
+      quotaHidden: document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.hidden,
+      popOpen: Boolean(document.getElementById('orca-prism-quota-vial-popover')),
+    }))()`);
+    assert.equal(hiddenActiveModelCheck.quotaHidden, true, '.orca-pb-quota must hide when active model is a hidden provider');
+    assert.equal(hiddenActiveModelCheck.popOpen, false, 'quota popover must close when active model pill hides');
+
+    // Restore Gemini 4 Neon, reopen Settings, click Cursor & Claude pills back on -> verify full instant restore
+    await monitorSession.evaluate(`(() => {
+      const span = document.getElementById('model-name-span');
+      const btn = document.getElementById('model-btn');
+      if (span) span.textContent = 'Gemini 4 Neon';
+      if (btn) btn.setAttribute('aria-label', 'Gemini 4 Neon High, Antigravity');
+      window.__setSettingsOpen(true);
+    })()`);
+    await new Promise((r) => setTimeout(r, 180));
+    const restoreCheck = await monitorSession.evaluate(`(() => {
+      document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="cursor"]')?.click();
+      document.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="claude"]')?.click();
+      const trigger = document.querySelector('[data-usage-trigger]');
+      const cursorChip = trigger?.querySelector('[data-orca-prism-usage-chip="1"][data-orca-prism-provider="cursor"]');
+      return {
+        configHidden: window.__orcaPrism?.config?.hiddenQuotaProviders || null,
+        cursorChipHiddenAttr: cursorChip?.getAttribute('data-orca-usage-hidden') || null,
+        cursorChipDisplay: cursorChip ? getComputedStyle(cursorChip).display : null,
+        criticalProvider: window.__orcaPrism?.state?.usagePanel?.criticalProvider || null,
+        quotaPillHidden: document.querySelector('#orca-prism-pulse-bar .orca-pb-quota')?.hidden,
+      };
+    })()`);
+    assert.deepEqual(restoreCheck.configHidden, []);
+    assert.equal(restoreCheck.cursorChipHiddenAttr, null);
+    assert.notEqual(restoreCheck.cursorChipDisplay, 'none');
+    assert.equal(restoreCheck.criticalProvider, 'cursor');
+    assert.equal(restoreCheck.quotaPillHidden, false);
+
     // Click auto-check toggle, auto-bridge toggle, check-updates, and install-update buttons & verify bridge events
     const autoBridgeToggleRes = await monitorSession.evaluate(`(() => {
       document.querySelector('#orca-prism-settings-themes button.orca-st-update-auto')?.click();
@@ -5198,7 +5341,7 @@ async function main() {
       prismBoxAttrCount: document.querySelectorAll('[data-ag-cs-prism-box]').length,
       caretCount: document.querySelectorAll('.ag-cs-smooth-caret').length,
       usageHudEl: Boolean(document.getElementById('orca-prism-usage-hud')),
-      usageAttrCount: document.querySelectorAll('[data-orca-prism-usage-area], [data-orca-prism-usage-trigger], [data-orca-prism-usage-unit], [data-orca-prism-usage-chip], [data-orca-prism-usage-more], [data-orca-prism-usage-refresh], [data-orca-prism-usage-bar], [data-orca-prism-usage-fill], [data-orca-prism-usage-warn], [data-orca-prism-usage-menu], [data-orca-prism-usage-sub], [data-orca-prism-usage-tooltip], [data-orca-prism-usage-dialog], [data-orca-prism-usage-card], [data-orca-prism-usage-card-head], [data-orca-prism-usage-card-title], [data-orca-prism-usage-tabs], [data-orca-prism-usage-tab], [data-orca-prism-usage-tab-active], [data-orca-prism-usage-toggle], [data-orca-prism-usage-footer-item], [data-orca-prism-pace], [data-orca-prism-pace-label], [data-orca-prism-provider], [data-orca-prism-status-bar]').length,
+      usageAttrCount: document.querySelectorAll('[data-orca-prism-usage-area], [data-orca-prism-usage-trigger], [data-orca-prism-usage-unit], [data-orca-prism-usage-chip], [data-orca-prism-usage-more], [data-orca-prism-usage-refresh], [data-orca-prism-usage-bar], [data-orca-prism-usage-fill], [data-orca-prism-usage-warn], [data-orca-prism-usage-menu], [data-orca-prism-usage-sub], [data-orca-prism-usage-tooltip], [data-orca-prism-usage-dialog], [data-orca-prism-usage-card], [data-orca-prism-usage-card-head], [data-orca-prism-usage-card-title], [data-orca-prism-usage-tabs], [data-orca-prism-usage-tab], [data-orca-prism-usage-tab-active], [data-orca-prism-usage-toggle], [data-orca-prism-usage-footer-item], [data-orca-prism-pace], [data-orca-prism-pace-label], [data-orca-prism-provider], [data-orca-prism-status-bar], [data-orca-usage-hidden]').length,
       modelEffortRestoredColor: document.getElementById('model-effort-span')?.style?.color || '',
       restoredTabGroupCanvasBg: (() => {
         const el = document.querySelector('.tab-group-canvas');

@@ -241,7 +241,8 @@
     var onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
     var getTelemetry = typeof opts.getTelemetry === 'function' ? opts.getTelemetry : function () { return {}; };
     var clearTelemetryHistory = typeof opts.clearTelemetryHistory === 'function' ? opts.clearTelemetryHistory : null;
-    var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return {}; };
+    var localConfig = opts.config && typeof opts.config === 'object' ? { ...opts.config } : {};
+    var getConfig = typeof opts.getConfig === 'function' ? opts.getConfig : function () { return localConfig; };
     var getTheme = typeof opts.getTheme === 'function' ? opts.getTheme : function () { return null; };
     var cachedTheme = null;
     var isDarkTheme = typeof opts.isDarkTheme === 'function' ? opts.isDarkTheme : function () { return true; };
@@ -298,7 +299,7 @@
     var selectedQuotaGroupId = '';
     var manualPeekModelKey = '';
     var lastModelSyncKey = '';
-    var quotaGroups = [];
+    var allQuotaGroups = [];
     var quotaUnsubscribers = [];
     var quotaPollTimer = 0;
     var modelSelectSyncTimer = 0;
@@ -542,10 +543,40 @@
     }
 
     /* ── Real IPC Rate-Limits Integration ───────────────────────────────── */
+    function getHiddenQuotaProviders() {
+      var cfg = safe(getConfig) || localConfig || {};
+      if (typeof telemetryApi.normalizeHiddenQuotaProviders === 'function') {
+        return telemetryApi.normalizeHiddenQuotaProviders(cfg.hiddenQuotaProviders);
+      }
+      return Array.isArray(cfg.hiddenQuotaProviders) ? cfg.hiddenQuotaProviders : [];
+    }
+
+    function getVisibleQuotaGroups(hiddenOverride) {
+      var hidden = hiddenOverride || getHiddenQuotaProviders();
+      if (typeof telemetryApi.filterVisibleQuotaGroups === 'function') {
+        return telemetryApi.filterVisibleQuotaGroups(allQuotaGroups, hidden);
+      }
+      return allQuotaGroups.slice();
+    }
+
+    function pruneSelectedQuotaGroup(visibleGroups, hiddenProviders) {
+      if (!selectedQuotaGroupId) return;
+      var isHidden =
+        typeof telemetryApi.isQuotaProviderHidden === 'function' &&
+        telemetryApi.isQuotaProviderHidden(selectedQuotaGroupId, hiddenProviders);
+      var existsInVisible = visibleGroups.some(function (g) {
+        return g.id === selectedQuotaGroupId || g.key === selectedQuotaGroupId || g.sourceProvider === selectedQuotaGroupId;
+      });
+      if (isHidden || (allQuotaGroups.length > 0 && !existsInVisible)) {
+        selectedQuotaGroupId = '';
+        manualPeekModelKey = '';
+      }
+    }
+
     function ingestRateLimits(raw) {
       if (destroyed) return;
       var parsed = telemetryApi.parseRateLimitsPayload(raw, Date.now());
-      quotaGroups = parsed;
+      allQuotaGroups = parsed;
       renderFooter();
       if (activePopoverEl && popoverShellEl) renderPopoverContent();
       if (quotaPopoverEl && quotaPopoverEl.isConnected) renderQuotaPopoverContent(false);
@@ -827,7 +858,20 @@
       var str = getStrings(zh);
 
       // 1. Real 5h quota capsule with progress bar (falls back to weekly/monthly/daily ONLY within the active provider)
-      var activeGroup = telemetryApi.chooseQuotaGroup(quotaGroups, getModelLookup(), selectedQuotaGroupId);
+      var hiddenProviders = getHiddenQuotaProviders();
+      var visibleGroups = getVisibleQuotaGroups(hiddenProviders);
+      pruneSelectedQuotaGroup(visibleGroups, hiddenProviders);
+
+      var modelLookup = getModelLookup();
+      var isActiveModelHidden = Boolean(
+        (modelLookup.provider || modelLookup.pool) &&
+          typeof telemetryApi.isQuotaProviderHidden === 'function' &&
+          telemetryApi.isQuotaProviderHidden(modelLookup, hiddenProviders)
+      );
+      var activeGroup =
+        !selectedQuotaGroupId && isActiveModelHidden
+          ? null
+          : telemetryApi.chooseQuotaGroup(visibleGroups, modelLookup, selectedQuotaGroupId);
       var fiveWin = activeGroup && activeGroup.windows && activeGroup.windows['5h'];
       var weeklyWin = activeGroup && activeGroup.windows && activeGroup.windows.weekly;
       var monthlyWin = activeGroup && activeGroup.windows && activeGroup.windows.monthly;
@@ -839,7 +883,20 @@
       var primaryWin = hasFive ? fiveWin : hasWeekly ? weeklyWin : hasMonthly ? monthlyWin : hasDaily ? dailyWin : null;
       var primaryType = hasFive ? '5h' : hasWeekly ? 'weekly' : hasMonthly ? 'monthly' : hasDaily ? 'daily' : '';
 
-      if (primaryWin && activeGroup) {
+      if (visibleGroups.length === 0 || (isActiveModelHidden && !selectedQuotaGroupId)) {
+        pulseQuotaEl.hidden = true;
+        pulseSep1El.hidden = true;
+        pulseQuotaEl.removeAttribute('data-unavailable');
+        pulseQuotaEl.removeAttribute('data-provider');
+        pulseQuotaEl.removeAttribute('data-qgroup');
+        pulseQuotaEl.removeAttribute('data-window');
+        pulseQuotaEl.removeAttribute('data-warn');
+        pulseQuotaEl.title = '';
+        pulseQuotaEl.removeAttribute('aria-label');
+        if (quotaPopoverEl && quotaPopoverEl.isConnected) {
+          closeQuotaVialPopover();
+        }
+      } else if (primaryWin && activeGroup) {
         var qPct = Math.round(clamp(primaryWin.remaining * 100, 0, 100));
         var qWarn = qPct <= 15 ? '2' : qPct <= 35 ? '1' : '0';
         pulseQuotaEl.hidden = false;
@@ -885,7 +942,7 @@
         var tipStr = tipParts.join(' · ');
         pulseQuotaEl.title = tipStr;
         pulseQuotaEl.setAttribute('aria-label', tipStr);
-      } else if (quotaGroups.length > 0 && state.provider) {
+      } else if (visibleGroups.length > 0 && state.provider) {
         // Honest unconfigured/unavailable state for the active model's provider — never fall back to another provider's quota
         var provLabel = state.providerLabel || (state.provider !== 'unknown' ? state.provider : str.quotaShort);
         var unavailStr = provLabel + ' · ' + str.quotaUnavailable;
@@ -1787,9 +1844,18 @@
       var zh = isZhLocale(doc, win);
       var str = getStrings(zh);
 
+      var hiddenProviders = getHiddenQuotaProviders();
+      var visibleGroups = getVisibleQuotaGroups(hiddenProviders);
+      pruneSelectedQuotaGroup(visibleGroups, hiddenProviders);
+
+      if (allQuotaGroups.length > 0 && visibleGroups.length === 0) {
+        closeQuotaVialPopover();
+        return;
+      }
+
       quotaPopoverEl.setAttribute('aria-label', str.quotaDialogLabel);
 
-      var activeGroup = telemetryApi.chooseQuotaGroup(quotaGroups, getModelLookup(), selectedQuotaGroupId);
+      var activeGroup = telemetryApi.chooseQuotaGroup(visibleGroups, getModelLookup(), selectedQuotaGroupId);
       var activeProviderAttr =
         (activeGroup && (activeGroup.sourceProvider || activeGroup.key)) || state.provider || 'unknown';
       quotaPopoverEl.setAttribute('data-provider', activeProviderAttr);
@@ -1807,13 +1873,13 @@
       }
 
       if (quotaUi.tabsEl) {
-        if (quotaGroups.length > 1) {
+        if (visibleGroups.length > 1) {
           quotaUi.tabsEl.hidden = false;
-          var nextTabsSig = quotaGroups.map(function (g) { return g.id + ':' + g.shortLabel; }).join('|');
+          var nextTabsSig = visibleGroups.map(function (g) { return g.id + ':' + g.shortLabel; }).join('|');
           if (nextTabsSig !== quotaPopTabsSig) {
             quotaPopTabsSig = nextTabsSig;
             quotaUi.tabsEl.textContent = '';
-            for (var j = 0; j < quotaGroups.length; j += 1) {
+            for (var j = 0; j < visibleGroups.length; j += 1) {
               (function (grp) {
                 var isSelected = Boolean(activeGroup && grp.id === activeGroup.id);
                 var tab = el('button', 'orca-qv-tab', grp.shortLabel, {
@@ -1832,7 +1898,7 @@
                   notifyStateChange();
                 });
                 quotaUi.tabsEl.appendChild(tab);
-              })(quotaGroups[j]);
+              })(visibleGroups[j]);
             }
           } else {
             var existingTabs = quotaUi.tabsEl.querySelectorAll('button.orca-qv-tab[data-qgroup]');
@@ -1910,6 +1976,11 @@
 
     function openQuotaVialPopover(openOpts) {
       if (destroyed || !doc.body) return;
+      var visibleGroups = getVisibleQuotaGroups();
+      if (allQuotaGroups.length > 0 && visibleGroups.length === 0) {
+        closeQuotaVialPopover();
+        return;
+      }
       var fromHover = Boolean(openOpts && openOpts.fromHover);
 
       // 3-way mutual exclusion: close Token Speed & Context Window Popovers
@@ -2922,6 +2993,14 @@
 
     return {
       sync: sync,
+      updateConfig: function (nextConfig) {
+        if (destroyed) return;
+        if (nextConfig && typeof nextConfig === 'object') {
+          localConfig = { ...localConfig, ...nextConfig };
+        }
+        sync();
+        notifyStateChange();
+      },
       refreshTheme: function (nextTheme) {
         if (destroyed) return;
         if (nextTheme !== undefined) cachedTheme = nextTheme;
@@ -2951,6 +3030,8 @@
         var mode5h = quotaTubes['5h'].inst?.getDebugState?.()?.rendererMode || null;
         var modeWk = quotaTubes.weekly.inst?.getDebugState?.()?.rendererMode || null;
         var qOpen = Boolean(quotaPopoverEl && quotaPopoverEl.isConnected);
+        var hiddenProviders = getHiddenQuotaProviders();
+        var visibleGroups = getVisibleQuotaGroups(hiddenProviders);
         return {
           mode: mode,
           footerMounted: Boolean(pulseBarEl && pulseBarEl.isConnected),
@@ -2964,7 +3045,11 @@
           quotaVialWeeklyMode: modeWk,
           quotaVialTubeCount: qOpen ? quotaPopoverEl.querySelectorAll('[data-quota-tube]').length : 0,
           tokPopoverOpen: Boolean(tokPopoverEl && tokPopoverEl.isConnected),
-          quotaGroups: quotaGroups.length,
+          quotaGroups: visibleGroups.length,
+          totalQuotaGroups: allQuotaGroups.length,
+          visibleQuotaGroups: visibleGroups.map(function (g) { return g.id; }),
+          availableQuotaKeys: allQuotaGroups.map(function (g) { return g.key || g.id; }),
+          hiddenQuotaProviders: hiddenProviders,
           activeProvider: state.provider || null,
           activePool: state.pool || null,
           selectedQuotaGroupId: selectedQuotaGroupId || null,

@@ -47,6 +47,7 @@ function loadUmdModule(relPath) {
 
 import {
   buildApplyThemeScript,
+  buildHiddenQuotaProvidersScript,
   buildIconStateScript,
   buildInjectBundle,
   buildRemoveScript,
@@ -101,6 +102,7 @@ import {
   loadConfig,
   mergeConfig,
   normalizeColdLaunchWindowSeconds,
+  normalizeHiddenQuotaProviders,
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
@@ -860,6 +862,7 @@ function createFakeDom() {
 
   class FakeElement {
     constructor(tagName, ownerDocument) {
+      this.nodeType = 1;
       this.tagName = String(tagName || 'div').toUpperCase();
       this.ownerDocument = ownerDocument;
       this.parentNode = null;
@@ -887,6 +890,7 @@ function createFakeDom() {
     get className() { return this._attrs.get('class') || ''; }
     set className(v) { this._attrs.set('class', String(v)); }
     get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get lastElementChild() { return this.children[this.children.length - 1] || null; }
     get textContent() {
       if (this.children.length === 0) return this._text;
@@ -8137,4 +8141,620 @@ test('quota pill auto-switches with composer model/agent, resets manual peek on 
   ctl.dispose();
   assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null);
   assert.equal(ctxPopover.hasAttribute('data-orca-prism-context-popover'), false);
+});
+
+test('hiddenQuotaProviders config default, alias normalization, deduplication, atomic persistence, and CLI config command', () => {
+  assert.deepEqual(DEFAULT_CONFIG.hiddenQuotaProviders, []);
+  assert.deepEqual(
+    normalizeHiddenQuotaProviders(['  Cursor ', 'ANTHROPIC', '', null, 42, 'claude-gpt', 'OpenAI', 'google', 'gemini-cli', 'cursor', 'custom-x']),
+    ['cursor', 'claude', 'codex', 'gemini', 'custom-x']
+  );
+  assert.deepEqual(normalizeHiddenQuotaProviders('Cursor, anthropic, gemini-cli, cursor'), ['cursor', 'claude', 'gemini']);
+  assert.deepEqual(normalizeHiddenQuotaProviders(''), []);
+  assert.deepEqual(normalizeHiddenQuotaProviders('[]'), []);
+  assert.deepEqual(normalizeHiddenQuotaProviders(123), []);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-hidden-quota-cfg-'));
+  try {
+    const cfgPath = path.join(tmpDir, 'config.json');
+    const cliBin = path.join(REPO_ROOT, 'bin', 'orca-prism.mjs');
+
+    const saved = saveConfigPatch({ hiddenQuotaProviders: ['Cursor', 'anthropic', 'cursor'] }, cfgPath);
+    assert.deepEqual(saved.hiddenQuotaProviders, ['cursor', 'claude']);
+    assert.deepEqual(loadConfig(cfgPath).hiddenQuotaProviders, ['cursor', 'claude']);
+
+    // CLI config set/get/reset
+    const setOut = execFileSync(
+      process.execPath,
+      [cliBin, 'config', 'set', 'hiddenQuotaProviders', 'cursor,claude', '--config', cfgPath, '--json'],
+      { encoding: 'utf8' }
+    );
+    const setJson = JSON.parse(setOut);
+    assert.equal(setJson.ok, true);
+    assert.deepEqual(setJson.value, ['cursor', 'claude']);
+
+    const getOut = execFileSync(
+      process.execPath,
+      [cliBin, 'config', 'get', 'hiddenQuotaProviders', '--config', cfgPath, '--json'],
+      { encoding: 'utf8' }
+    );
+    assert.deepEqual(JSON.parse(getOut).value, ['cursor', 'claude']);
+
+    const clearOut = execFileSync(
+      process.execPath,
+      [cliBin, 'config', 'set', 'hiddenQuotaProviders', '', '--config', cfgPath, '--json'],
+      { encoding: 'utf8' }
+    );
+    assert.deepEqual(JSON.parse(clearOut).value, []);
+    assert.deepEqual(loadConfig(cfgPath).hiddenQuotaProviders, []);
+
+    execFileSync(
+      process.execPath,
+      [cliBin, 'config', 'set', 'hiddenQuotaProviders', '["cursor","openai"]', '--config', cfgPath, '--json'],
+      { encoding: 'utf8' }
+    );
+    assert.deepEqual(loadConfig(cfgPath).hiddenQuotaProviders, ['cursor', 'codex']);
+
+    const resetOut = execFileSync(
+      process.execPath,
+      [cliBin, 'config', 'reset', 'hiddenQuotaProviders', '--config', cfgPath, '--json'],
+      { encoding: 'utf8' }
+    );
+    assert.deepEqual(JSON.parse(resetOut).value, []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('isQuotaProviderHidden distinguishes Antigravity Claude/GPT pool from Antigravity Gemini pool', () => {
+  const gemGroup = { id: 'gemini', key: 'gemini', sourceProvider: 'antigravity', shortLabel: 'Gemini', label: 'Gemini' };
+  const claude3pGroup = { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity', shortLabel: 'Claude', label: 'Claude / GPT' };
+  const nativeClaudeGroup = { id: 'claude', key: 'claude', sourceProvider: 'claude', shortLabel: 'Claude', label: 'Claude' };
+  const codexGroup = { id: 'codex', key: 'codex', sourceProvider: 'codex', shortLabel: 'Codex', label: 'Codex' };
+  const cursorGroup = { id: 'cursor', key: 'cursor', sourceProvider: 'cursor', shortLabel: 'Cursor', label: 'Cursor' };
+  const geminiCliGroup = { id: 'gemini-cli', key: 'gemini', sourceProvider: 'gemini', shortLabel: 'Gemini', label: 'Gemini' };
+
+  // Hiding "claude" hides claude-gpt AND native claude, NEVER gemini (even though sourceProvider === "antigravity")
+  assert.equal(streamTelemetry.isQuotaProviderHidden(claude3pGroup, ['claude']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(nativeClaudeGroup, ['claude']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(gemGroup, ['claude']), false);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(codexGroup, ['claude']), false);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(cursorGroup, ['claude']), false);
+
+  // Hiding "cursor"
+  assert.equal(streamTelemetry.isQuotaProviderHidden(cursorGroup, ['cursor']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden('cursor', ['cursor']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(gemGroup, ['cursor']), false);
+
+  // Hiding "gemini"
+  assert.equal(streamTelemetry.isQuotaProviderHidden(gemGroup, ['gemini']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(geminiCliGroup, ['gemini']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(claude3pGroup, ['gemini']), false);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(codexGroup, ['gemini']), false);
+
+  // Hiding "codex"
+  assert.equal(streamTelemetry.isQuotaProviderHidden(codexGroup, ['codex']), true);
+  assert.equal(streamTelemetry.isQuotaProviderHidden(claude3pGroup, ['codex']), false);
+});
+
+test('orca-context-vial filters Quota Popover tabs, hides composer pill on hidden active model, and restores live on config reset', async () => {
+  const doc = createFakeDom();
+  const composer = doc.createElement('div');
+  composer.className = 'native-chat-composer-card';
+  composer._rect = { left: 200, top: 680, width: 640, height: 120 };
+
+  const toolbar = doc.createElement('div');
+  toolbar.className = 'group/toolbar';
+  const leftSide = doc.createElement('div');
+  const modelCtrl = doc.createElement('div');
+  modelCtrl.setAttribute('data-composer-control', 'model');
+  const modelBtn = doc.createElement('button');
+  modelBtn.setAttribute('aria-haspopup', 'dialog');
+  modelBtn.setAttribute('aria-label', 'Gemini 4 Neon XHigh, Antigravity');
+  const modelLbl = doc.createElement('span');
+  modelLbl.setAttribute('data-composer-label', 'true');
+  const agentIcon = doc.createElement('span');
+  agentIcon.setAttribute('data-agent-icon', 'antigravity');
+  const modelName = doc.createElement('span');
+  modelName.textContent = 'Gemini 4 Neon';
+  const modelEff = doc.createElement('span');
+  modelEff.textContent = 'XHigh';
+  modelLbl.appendChild(agentIcon);
+  modelLbl.appendChild(modelName);
+  modelLbl.appendChild(modelEff);
+  modelBtn.appendChild(modelLbl);
+  modelCtrl.appendChild(modelBtn);
+  leftSide.appendChild(modelCtrl);
+
+  const rightSide = doc.createElement('div');
+  const ctxCtrl = doc.createElement('div');
+  ctxCtrl.setAttribute('data-composer-control', 'context');
+  const ctxBtn = doc.createElement('button');
+  ctxBtn.setAttribute('data-native-chat-context-usage', '25');
+  ctxBtn.setAttribute('aria-label', '上下文 250k/1M token，已用 25%');
+  ctxBtn._rect = { left: 740, top: 760, width: 28, height: 24 };
+  ctxCtrl.appendChild(ctxBtn);
+  rightSide.appendChild(ctxCtrl);
+
+  toolbar.appendChild(leftSide);
+  toolbar.appendChild(rightSide);
+  composer.appendChild(toolbar);
+  doc.body.appendChild(composer);
+
+  const now = Date.now();
+  const HOUR = 3600_000;
+  const DAY = 86400_000;
+  const payload = {
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { id: 'gemini-5h', name: 'Gemini Models · Five Hour', usedPercent: 4, windowMinutes: 300, resetsAt: new Date(now + 4 * HOUR).toISOString() },
+        { id: 'gemini-weekly', name: 'Gemini Models · Weekly', usedPercent: 64, windowMinutes: 10080, resetsAt: new Date(now + 2 * DAY).toISOString() },
+        { id: '3p-5h', name: 'Claude and GPT models · Five Hour', usedPercent: 0, windowMinutes: 300, resetsAt: new Date(now + 5 * HOUR).toISOString() },
+        { id: '3p-weekly', name: 'Claude and GPT models · Weekly', usedPercent: 10, windowMinutes: 10080, resetsAt: new Date(now + 5 * DAY).toISOString() },
+      ],
+    },
+    codex: {
+      status: 'ok',
+      session: { usedPercent: 85, windowMinutes: 300, resetsAt: new Date(now + HOUR).toISOString() },
+      weekly: { usedPercent: 13, windowMinutes: 10080, resetsAt: new Date(now + 6 * DAY).toISOString() },
+    },
+    cursor: {
+      status: 'ok',
+      monthly: { usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY).toISOString() },
+      buckets: [{ name: 'Cursor Models', usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY).toISOString() }],
+    },
+  };
+
+  let liveConfig = { hiddenQuotaProviders: ['cursor', 'claude'] };
+  const stubVialCore = {
+    mountPhysicalWaterVial() {
+      return {
+        step() {},
+        wake() {},
+        impulse() {},
+        isSettled() { return true; },
+        getDebugState() { return { rendererMode: 'webgl2' }; },
+        dispose() {},
+      };
+    },
+  };
+  const win = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    navigator: { language: 'zh-CN' },
+    addEventListener() {},
+    removeEventListener() {},
+    api: {
+      rateLimits: {
+        get: () => Promise.resolve(payload),
+        onUpdate: () => () => {},
+      },
+    },
+  };
+
+  const ctl = contextVial.createContextVialController({
+    doc,
+    win,
+    telemetryApi: streamTelemetry,
+    vialCore: stubVialCore,
+    forecastApi: usageForecast,
+    getTelemetry: () => ({ latestTps: 120 }),
+    getConfig: () => liveConfig,
+  });
+  await new Promise((r) => setTimeout(r, 15));
+
+  const quotaBtn = doc.querySelector('#orca-prism-pulse-bar .orca-pb-quota');
+  assert.ok(quotaBtn);
+  quotaBtn._rect = { left: 660, top: 760, width: 88, height: 22, bottom: 782 };
+  assert.equal(quotaBtn.hidden, false);
+  assert.deepEqual([...ctl.getDebugState().hiddenQuotaProviders], ['cursor', 'claude']);
+  assert.deepEqual([...ctl.getDebugState().visibleQuotaGroups], ['gemini', 'codex']);
+
+  // Open Quota Popover -> ONLY Gemini & Codex tabs render
+  quotaBtn.click();
+  const qPop = doc.getElementById('orca-prism-quota-vial-popover');
+  assert.ok(qPop);
+  assert.deepEqual(
+    qPop.querySelectorAll('.orca-qv-tab').map((t) => t.getAttribute('data-qgroup')),
+    ['gemini', 'codex']
+  );
+
+  // Switch composer model to Codex -> pill switches cleanly to Codex 15%
+  agentIcon.setAttribute('data-agent-icon', 'codex');
+  modelName.textContent = 'GPT-6.3-Astra';
+  modelBtn.setAttribute('aria-label', 'GPT-6.3-Astra XHigh, Codex');
+  ctl.sync();
+  assert.equal(quotaBtn.hidden, false);
+  assert.equal(quotaBtn.getAttribute('data-provider'), 'codex');
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '15%');
+
+  // Switch composer model to Cursor (hidden) -> pill hides cleanly without fallback, popover closes
+  agentIcon.setAttribute('data-agent-icon', 'cursor');
+  modelName.textContent = 'Composer 1';
+  modelBtn.setAttribute('aria-label', 'Composer 1, Cursor');
+  ctl.sync();
+  assert.equal(quotaBtn.hidden, true, '.orca-pb-quota must hide cleanly when active model is a hidden provider');
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null, 'open popover must close when active pill hides');
+
+  // Switch composer model to Antigravity Claude Opus 5.5 (hidden via claude pool) -> pill stays hidden!
+  agentIcon.setAttribute('data-agent-icon', 'antigravity');
+  modelName.textContent = 'Claude Opus 5.5';
+  modelBtn.setAttribute('aria-label', 'Claude Opus 5.5, Antigravity');
+  ctl.sync();
+  assert.equal(quotaBtn.hidden, true, '.orca-pb-quota must hide for Antigravity claude-gpt pool when claude is hidden');
+
+  // Switch back to Gemini 4 Neon -> pill immediately reappears
+  agentIcon.setAttribute('data-agent-icon', 'antigravity');
+  modelName.textContent = 'Gemini 4 Neon';
+  modelBtn.setAttribute('aria-label', 'Gemini 4 Neon XHigh, Antigravity');
+  ctl.sync();
+  assert.equal(quotaBtn.hidden, false);
+  assert.equal(quotaBtn.querySelector('.orca-pb-qpct').textContent, '96%');
+
+  // Peek at Codex, then update config to hide Codex too -> selectedQuotaGroupId clears cleanly
+  quotaBtn.click();
+  doc.querySelector('#orca-prism-quota-vial-popover .orca-qv-tab[data-qgroup="codex"]')?.click();
+  assert.equal(ctl.getDebugState().selectedQuotaGroupId, 'codex');
+  liveConfig = { hiddenQuotaProviders: ['cursor', 'claude', 'codex'] };
+  ctl.updateConfig(liveConfig);
+  assert.equal(ctl.getDebugState().selectedQuotaGroupId, null, 'selectedQuotaGroupId must clear when peeked provider becomes hidden');
+  assert.deepEqual([...ctl.getDebugState().visibleQuotaGroups], ['gemini']);
+
+  // Hide ALL remaining providers -> pill hides and popover closes
+  liveConfig = { hiddenQuotaProviders: ['cursor', 'claude', 'codex', 'gemini'] };
+  ctl.updateConfig(liveConfig);
+  assert.equal(quotaBtn.hidden, true);
+  assert.equal(doc.getElementById('orca-prism-quota-vial-popover'), null);
+
+  // Restore [] -> pill and all 4 popover tabs reappear instantly
+  liveConfig = { hiddenQuotaProviders: [] };
+  ctl.updateConfig(liveConfig);
+  assert.equal(quotaBtn.hidden, false);
+  assert.deepEqual([...ctl.getDebugState().visibleQuotaGroups], ['gemini', 'claude-gpt', 'codex', 'cursor']);
+  quotaBtn.click();
+  assert.deepEqual(
+    doc.querySelectorAll('#orca-prism-quota-vial-popover .orca-qv-tab').map((t) => t.getAttribute('data-qgroup')),
+    ['gemini', 'claude-gpt', 'codex', 'cursor']
+  );
+
+  ctl.dispose();
+});
+
+test('orca-usage-panel hides configured providers React-safely via data-orca-usage-hidden, excludes them from critical alert, and cleans up completely', async () => {
+  const doc = createFakeDom();
+  const statusBar = doc.createElement('footer');
+  statusBar.setAttribute('data-orca-status-bar', '');
+  const usageArea = doc.createElement('div');
+  usageArea.setAttribute('data-usage-area', '');
+  const usageRow = doc.createElement('div');
+  usageRow.setAttribute('data-usage-row', '');
+  const trigger = doc.createElement('button');
+  trigger.setAttribute('data-usage-trigger', '');
+  const unitSpan = doc.createElement('span');
+  unitSpan.textContent = '剩余';
+
+  function makeChip(chipId, title, pctText) {
+    const outer = doc.createElement('span');
+    outer.className = 'inline-flex items-center';
+    if (chipId) outer.setAttribute('data-usage-chip-id', chipId);
+    const inner = doc.createElement('span');
+    inner.setAttribute('title', title);
+    inner.textContent = pctText;
+    outer.appendChild(inner);
+    return outer;
+  }
+
+  const cursorChip = makeChip('', 'Cursor Models 剩余 0%', '0%');
+  const codexChip = makeChip('', 'Codex 剩余 15%', '15%');
+  const agGeminiChip = makeChip('', 'Antigravity Gemini 周 剩余 36%', '36%');
+  const claudeChip = makeChip('claude', 'Claude 剩余 90%', '90%');
+
+  trigger.appendChild(unitSpan);
+  trigger.appendChild(cursorChip);
+  trigger.appendChild(codexChip);
+  trigger.appendChild(agGeminiChip);
+  trigger.appendChild(claudeChip);
+  usageRow.appendChild(trigger);
+  usageArea.appendChild(usageRow);
+
+  const measureWrap = doc.createElement('div');
+  measureWrap.setAttribute('aria-hidden', 'true');
+  for (const [mId, mTxt] of [['cursor', '0%'], ['codex', '15%'], ['antigravity', '36%'], ['claude', '90%']]) {
+    const mc = doc.createElement('span');
+    mc.setAttribute('data-measure-chip', mId);
+    const inner = doc.createElement('span');
+    inner.textContent = mTxt;
+    mc.appendChild(inner);
+    measureWrap.appendChild(mc);
+  }
+  usageArea.appendChild(measureWrap);
+  statusBar.appendChild(usageArea);
+  doc.body.appendChild(statusBar);
+
+  // Also test Usage Roster dropdown menu
+  const menu = doc.createElement('div');
+  menu.setAttribute('data-slot', 'dropdown-menu-content');
+  menu.setAttribute('data-state', 'open');
+  menu._rect = { left: 100, top: 400, width: 320, height: 300 };
+  const toggleBtn = doc.createElement('button');
+  toggleBtn.setAttribute('data-usage-display-toggle', 'remaining');
+  toggleBtn.textContent = '剩余';
+  menu.appendChild(toggleBtn);
+  function makeMenuCard(title) {
+    const item = doc.createElement('div');
+    item.setAttribute('role', 'menuitem');
+    const mode = doc.createElement('div');
+    mode.setAttribute('data-usage-mode', 'verbose');
+    const head = doc.createElement('div');
+    head.textContent = title;
+    mode.appendChild(head);
+    item.appendChild(mode);
+    return item;
+  }
+  const cursorCard = makeMenuCard('Cursor');
+  const claudeCard = makeMenuCard('Claude');
+  const codexCard = makeMenuCard('Codex');
+  menu.appendChild(cursorCard);
+  menu.appendChild(claudeCard);
+  menu.appendChild(codexCard);
+  doc.body.appendChild(menu);
+
+  const now = Date.now();
+  const DAY = 86400_000;
+  const payload = {
+    cursor: {
+      status: 'ok',
+      monthly: { usedPercent: 100, windowMinutes: 10080, resetsAt: new Date(now + 3 * DAY).toISOString() },
+    },
+    codex: {
+      status: 'ok',
+      session: { usedPercent: 85, windowMinutes: 300, resetsAt: new Date(now + 3600_000).toISOString() },
+    },
+    antigravity: {
+      status: 'ok',
+      buckets: [
+        { name: 'Gemini Models · Weekly', usedPercent: 64, windowMinutes: 10080, resetsAt: new Date(now + 2 * DAY).toISOString() },
+        { name: 'Claude and GPT models · Five Hour', usedPercent: 99, windowMinutes: 300, resetsAt: new Date(now + 3600_000).toISOString() },
+      ],
+    },
+    claude: {
+      status: 'ok',
+      session: { usedPercent: 10, windowMinutes: 300, resetsAt: new Date(now + 2 * 3600_000).toISOString() },
+    },
+  };
+
+  let liveCfg = { hiddenQuotaProviders: ['cursor', 'claude'] };
+  const win = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    navigator: { language: 'zh-CN' },
+    addEventListener() {},
+    removeEventListener() {},
+    api: {
+      rateLimits: {
+        get: () => Promise.resolve(payload),
+        onUpdate: () => () => {},
+      },
+    },
+  };
+
+  const panel = usagePanel.mountUsagePanel({
+    doc,
+    win,
+    config: liveCfg,
+    getConfig: () => liveCfg,
+    forecastApi: usageForecast,
+    telemetryApi: streamTelemetry,
+  });
+  await new Promise((r) => setTimeout(r, 15));
+
+  // React-safe: all 4 chips stay in trigger.children, only hidden ones get data-orca-usage-hidden="1"
+  assert.equal(trigger.children.length, 5, 'React-safe hiding must never remove DOM children');
+  assert.equal(cursorChip.getAttribute('data-orca-usage-hidden'), '1');
+  assert.equal(claudeChip.getAttribute('data-orca-usage-hidden'), '1');
+  assert.equal(codexChip.hasAttribute('data-orca-usage-hidden'), false);
+  assert.equal(agGeminiChip.hasAttribute('data-orca-usage-hidden'), false, 'Antigravity Gemini chip must stay visible when only claude is hidden');
+  assert.equal(cursorCard.getAttribute('data-orca-usage-hidden'), '1');
+  assert.equal(claudeCard.getAttribute('data-orca-usage-hidden'), '1');
+  assert.equal(codexCard.hasAttribute('data-orca-usage-hidden'), false);
+
+  // Critical alert must exclude Cursor (0%) and hidden Antigravity Claude/GPT (99% used) and pick Codex!
+  const st = panel.getState();
+  assert.equal(st.providerCount, 2, 'only codex and antigravity(gemini) remain visible');
+  assert.equal(st.criticalProvider, 'codex');
+  assert.equal(st.criticalRemainingPct, 15);
+
+  // CSS rule check
+  const bundle = buildInjectBundle({ hiddenQuotaProviders: ['cursor', 'claude'] });
+  assert.ok(bundle.script.includes('data-orca-usage-hidden'));
+  assert.ok(buildRemoveScript().includes('data-orca-usage-hidden'));
+
+  // Reset config to [] -> data-orca-usage-hidden immediately clears and Cursor becomes criticalProvider again
+  liveCfg = { hiddenQuotaProviders: [] };
+  panel.updateConfig(liveCfg);
+  assert.equal(cursorChip.hasAttribute('data-orca-usage-hidden'), false);
+  assert.equal(claudeChip.hasAttribute('data-orca-usage-hidden'), false);
+  assert.equal(cursorCard.hasAttribute('data-orca-usage-hidden'), false);
+  assert.equal(panel.getState().criticalProvider, 'cursor');
+  assert.equal(panel.getState().criticalRemainingPct, 0);
+
+  // Re-hide and test dispose() cleanup
+  liveCfg = { hiddenQuotaProviders: ['cursor', 'claude'] };
+  panel.updateConfig(liveCfg);
+  assert.equal(cursorChip.getAttribute('data-orca-usage-hidden'), '1');
+  panel.dispose();
+  assert.equal(doc.querySelectorAll('[data-orca-usage-hidden]').length, 0, 'dispose() must strip all data-orca-usage-hidden attributes');
+});
+
+test('Settings Quota Providers toggles preserve button identity, update hiddenQuotaProviders via daemon bridge IPC, and push live CDP sync', async () => {
+  const settingsThemes = loadUmdModule('src/orca-settings-themes.js');
+  const doc = createFakeDom();
+  const appearanceSec = doc.createElement('section');
+  appearanceSec.id = 'appearance';
+  appearanceSec.setAttribute('data-settings-section', 'appearance');
+  const headerEl = doc.createElement('header');
+  headerEl.textContent = '外观';
+  const bodyEl = doc.createElement('div');
+  appearanceSec.appendChild(headerEl);
+  appearanceSec.appendChild(bodyEl);
+  doc.body.appendChild(appearanceSec);
+
+  const resolved = resolveActiveTheme({ theme: 'obsidian' }, { rootDir: REPO_ROOT, themesDir: null, iconsDir: '/tmp/orca-prism-unit-icons' });
+  const bridgeMessages = [];
+  let hiddenProviders = [];
+  const win = {
+    navigator: { language: 'zh-CN' },
+    __orcaPrismBridge: (payload) => bridgeMessages.push(JSON.parse(payload)),
+  };
+
+  const ctl = settingsThemes.createSettingsThemesController({
+    doc,
+    win,
+    getThemeCatalog: () => ({ activeThemeId: 'obsidian', catalog: resolved.catalogSummaries }),
+    getHiddenQuotaProviders: () => hiddenProviders,
+    getKnownQuotaProviders: () => ['gemini', 'claude', 'codex', 'cursor', 'deepseek'],
+    onChangeHiddenQuotaProviders: (nextList) => {
+      hiddenProviders = nextList.slice();
+      win.__orcaPrismBridge(JSON.stringify({ type: 'set-hidden-quota-providers', hiddenQuotaProviders: nextList }));
+    },
+  });
+
+  const cursorBtnBefore = doc.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="cursor"]');
+  const claudeBtnBefore = doc.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="claude"]');
+  const deepseekBtn = doc.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="deepseek"]');
+  assert.ok(cursorBtnBefore && claudeBtnBefore && deepseekBtn);
+  assert.equal(cursorBtnBefore.getAttribute('data-visible'), '1');
+
+  ctl.sync();
+  assert.strictEqual(
+    doc.querySelector('#orca-prism-settings-themes button.orca-st-quota-pill[data-quota-provider="cursor"]'),
+    cursorBtnBefore,
+    'quota provider pill DOM node identity must survive sync()'
+  );
+
+  cursorBtnBefore.click();
+  claudeBtnBefore.click();
+  assert.deepEqual([...hiddenProviders], ['cursor', 'claude']);
+  assert.equal(cursorBtnBefore.getAttribute('data-visible'), '0');
+  assert.equal(cursorBtnBefore.getAttribute('data-hidden'), '1');
+  assert.equal(claudeBtnBefore.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(JSON.parse(JSON.stringify(bridgeMessages.at(-1))), { type: 'set-hidden-quota-providers', hiddenQuotaProviders: ['cursor', 'claude'] });
+
+  // Toggle cursor back on -> restored immediately
+  cursorBtnBefore.click();
+  assert.deepEqual([...hiddenProviders], ['claude']);
+  assert.equal(cursorBtnBefore.getAttribute('data-visible'), '1');
+
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-settings-themes'), null);
+
+  // End-to-end daemon bridge IPC for set-hidden-quota-providers across 2 attached pages
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-daemon-hidden-quota-'));
+  const cfgPath = path.join(tmpDir, 'config.json');
+  const lockPath = path.join(tmpDir, 'daemon.lock');
+  const logPath = path.join(tmpDir, 'daemon.log');
+  const iconsDir = path.join(tmpDir, 'icons');
+  const portFile = path.join(tmpDir, 'orca-user', 'DevToolsActivePort');
+  fs.mkdirSync(path.dirname(portFile), { recursive: true });
+
+  const evalByPage = { PAGE_Q1: [], PAGE_Q2: [] };
+  const sockets = new Map();
+  const server = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      const addr = server.address();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([
+        {
+          id: 'PAGE_Q1',
+          type: 'page',
+          title: 'Orca 1',
+          url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/index.html',
+          webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_Q1`,
+        },
+        {
+          id: 'PAGE_Q2',
+          type: 'page',
+          title: 'Orca 2',
+          url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/space.html',
+          webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_Q2`,
+        },
+      ]));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  server.on('upgrade', (req, socket) => {
+    const pageId = req.url.endsWith('PAGE_Q2') ? 'PAGE_Q2' : 'PAGE_Q1';
+    const key = req.headers['sec-websocket-key'];
+    const accept = crypto.createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    );
+    sockets.set(pageId, socket);
+    let recvBuf = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      recvBuf = Buffer.concat([recvBuf, chunk]);
+      const parsed = parseWsFrames(recvBuf, (raw) => {
+        const msg = JSON.parse(raw);
+        let result = {};
+        if (msg.method === 'Page.addScriptToEvaluateOnNewDocument') {
+          result = { identifier: `SCRIPT_${pageId}` };
+        } else if (msg.method === 'Runtime.evaluate') {
+          evalByPage[pageId].push(String(msg.params?.expression || ''));
+          result = { result: { value: { updated: true } } };
+        }
+        socket.write(createWsFrame(JSON.stringify({ id: msg.id, result })));
+      });
+      recvBuf = parsed.remaining;
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  fs.writeFileSync(portFile, `${server.address().port}\n/devtools/browser/MOCK\n`, 'utf8');
+
+  let daemon = null;
+  try {
+    daemon = await startWatchDaemon({
+      configPath: cfgPath,
+      lockPath,
+      logPath,
+      iconsDir,
+      portFile,
+      pollIntervalMs: 500,
+      silent: true,
+      disableAutoUpdateCheck: true,
+    });
+    assert.ok(sockets.get('PAGE_Q1') && sockets.get('PAGE_Q2'));
+
+    sockets.get('PAGE_Q1').write(createWsFrame(JSON.stringify({
+      method: 'Runtime.bindingCalled',
+      params: {
+        name: '__orcaPrismBridge',
+        payload: JSON.stringify({ type: 'set-hidden-quota-providers', hiddenQuotaProviders: ['Cursor', 'anthropic'] }),
+      },
+    })));
+
+    for (let i = 0; i < 40 && loadConfig(cfgPath).hiddenQuotaProviders.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.deepEqual(loadConfig(cfgPath).hiddenQuotaProviders, ['cursor', 'claude']);
+
+    const expectedPush = buildHiddenQuotaProvidersScript(['cursor', 'claude']);
+    for (let i = 0; i < 40 && !evalByPage.PAGE_Q2.some((s) => s.includes('setHiddenQuotaProviders(["cursor","claude"])')); i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(
+      evalByPage.PAGE_Q2.some((s) => s === expectedPush),
+      'daemon must broadcast buildHiddenQuotaProvidersScript to sibling Orca windows'
+    );
+  } finally {
+    daemon?.stop();
+    for (const s of sockets.values()) { try { s.destroy(); } catch {} }
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

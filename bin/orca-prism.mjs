@@ -2,7 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
-import { getAppSupportDir, getConfigPath, getIconsDir, getThemesDir, loadConfig, saveConfigPatch } from '../src/config.mjs';
+import {
+  DEFAULT_CONFIG,
+  getAppSupportDir,
+  getConfigPath,
+  getIconsDir,
+  getThemesDir,
+  loadConfig,
+  normalizeHiddenQuotaProviders,
+  saveConfigPatch,
+} from '../src/config.mjs';
 import { syncExportedThemeIcons } from '../src/app-icon-sync.mjs';
 import { runInjectOnce, runRemoveOnce, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
@@ -104,6 +113,9 @@ Commands:
   theme set <id>         Validate and set active theme in config.json (live hot-swaps via daemon)
   theme validate <file>  Validate a custom theme JSON file, asset paths, and SVG safety
   theme icon             Print (and sync) the active theme's exported PNG app icon path
+  config get [key]       Show merged configuration or a single config key (e.g. hiddenQuotaProviders)
+  config set <key> <val> Set a config key in config.json (e.g. hiddenQuotaProviders cursor,claude or "")
+  config reset <key>     Reset a config key back to its default value
 
 Update Options:
   --check                Check for updates without downloading or installing
@@ -317,6 +329,172 @@ function runThemeCommand(subArgs, flags) {
   process.exitCode = 2;
 }
 
+const CONFIG_BOOLEAN_KEYS = new Set([
+  'homeRipple',
+  'prismRim',
+  'convAura',
+  'smoothCaret',
+  'streamFade',
+  'glassmorphism',
+  'hideVideoWallpaper',
+  'contextVial',
+  'effortSlider',
+  'streamTelemetry',
+  'clickRipple',
+  'usageComponent',
+  'autoCheckUpdates',
+  'includePrereleases',
+  'autoBridgeColdLaunch',
+  'autoSyncOrcaIcon',
+]);
+
+function parseCliBoolean(raw) {
+  const low = String(raw ?? '').trim().toLowerCase();
+  if (low === 'true' || low === '1' || low === 'on' || low === 'yes') return true;
+  if (low === 'false' || low === '0' || low === 'off' || low === 'no') return false;
+  return null;
+}
+
+function runConfigCommand(subArgs, flags) {
+  const sub = subArgs[0] || 'get';
+  const configPath = flags.configPath || getConfigPath();
+
+  if (sub === 'get') {
+    const key = subArgs[1] ? String(subArgs[1]).trim() : '';
+    const cfg = loadConfig(configPath);
+    if (!key) {
+      if (flags.json) {
+        process.stdout.write(JSON.stringify({ ok: true, configPath, config: cfg }, null, 2) + '\n');
+      } else {
+        process.stdout.write(JSON.stringify(cfg, null, 2) + '\n');
+      }
+      return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, key)) {
+      const msg = `Unknown config key: "${key}"`;
+      if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+      else process.stderr.write(`${msg}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    const value = cfg[key];
+    if (flags.json) {
+      process.stdout.write(JSON.stringify({ ok: true, key, value, configPath }, null, 2) + '\n');
+    } else if (Array.isArray(value)) {
+      process.stdout.write(`${value.join(',')}\n`);
+    } else if (value && typeof value === 'object') {
+      process.stdout.write(JSON.stringify(value, null, 2) + '\n');
+    } else {
+      process.stdout.write(`${String(value)}\n`);
+    }
+    return;
+  }
+
+  if (sub === 'set') {
+    const key = subArgs[1] ? String(subArgs[1]).trim() : '';
+    const hasValue = subArgs.length >= 3;
+    if (!key || !hasValue) {
+      const msg = 'Usage: orca-prism config set <key> <value> [--json]';
+      if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+      else process.stderr.write(`${msg}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, key)) {
+      const msg = `Unknown config key: "${key}"`;
+      if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+      else process.stderr.write(`${msg}\n`);
+      process.exitCode = 1;
+      return;
+    }
+
+    const rawValues = subArgs.slice(2);
+    const rawJoined = rawValues.length > 1 ? rawValues.join(',') : String(rawValues[0] ?? '');
+    let patchValue;
+
+    if (key === 'hiddenQuotaProviders') {
+      patchValue = normalizeHiddenQuotaProviders(rawJoined);
+    } else if (CONFIG_BOOLEAN_KEYS.has(key)) {
+      const b = parseCliBoolean(rawJoined);
+      if (b === null) {
+        const msg = `Invalid boolean value for "${key}": "${rawJoined}"`;
+        if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+        else process.stderr.write(`${msg}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      patchValue = b;
+    } else if (key === 'ambientIntensity' || key === 'updateCheckIntervalHours' || key === 'coldLaunchWindowSeconds') {
+      const n = Number(rawJoined);
+      if (!Number.isFinite(n)) {
+        const msg = `Invalid numeric value for "${key}": "${rawJoined}"`;
+        if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+        else process.stderr.write(`${msg}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      patchValue = n;
+    } else if (key === 'themeOverrides') {
+      try {
+        const parsed = JSON.parse(rawJoined);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Must be a JSON object');
+        }
+        patchValue = parsed;
+      } catch (err) {
+        const msg = `Invalid JSON object for "${key}": ${err?.message || err}`;
+        if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+        else process.stderr.write(`${msg}\n`);
+        process.exitCode = 1;
+        return;
+      }
+    } else {
+      patchValue = rawJoined.trim();
+    }
+
+    const updated = saveConfigPatch({ [key]: patchValue }, configPath);
+    const finalVal = updated[key];
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ ok: true, key, value: finalVal, configPath, config: updated }, null, 2) + '\n'
+      );
+    } else {
+      const displayVal = Array.isArray(finalVal) ? (finalVal.length ? finalVal.join(', ') : '(none)') : JSON.stringify(finalVal);
+      process.stdout.write(`Set ${key} = ${displayVal} in ${configPath}\n`);
+    }
+    return;
+  }
+
+  if (sub === 'reset') {
+    const key = subArgs[1] ? String(subArgs[1]).trim() : '';
+    if (!key || !Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, key)) {
+      const msg = key ? `Unknown config key: "${key}"` : 'Usage: orca-prism config reset <key> [--json]';
+      if (flags.json) process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+      else process.stderr.write(`${msg}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    const defVal = Array.isArray(DEFAULT_CONFIG[key])
+      ? [...DEFAULT_CONFIG[key]]
+      : DEFAULT_CONFIG[key] && typeof DEFAULT_CONFIG[key] === 'object'
+        ? { ...DEFAULT_CONFIG[key] }
+        : DEFAULT_CONFIG[key];
+    const updated = saveConfigPatch({ [key]: defVal }, configPath);
+    if (flags.json) {
+      process.stdout.write(
+        JSON.stringify({ ok: true, key, value: updated[key], configPath, config: updated }, null, 2) + '\n'
+      );
+    } else {
+      process.stdout.write(`Reset ${key} to default in ${configPath}\n`);
+    }
+    return;
+  }
+
+  process.stderr.write(`Unknown config subcommand: ${sub}\n\n`);
+  printHelp();
+  process.exitCode = 2;
+}
+
 async function main() {
   const { command, positionals, flags } = parseArgs(process.argv);
   if (flags.help) {
@@ -326,6 +504,11 @@ async function main() {
 
   if (command === 'theme' || command === 'themes') {
     runThemeCommand(positionals, flags);
+    return;
+  }
+
+  if (command === 'config') {
+    runConfigCommand(positionals, flags);
     return;
   }
 

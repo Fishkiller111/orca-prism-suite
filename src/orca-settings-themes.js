@@ -18,6 +18,47 @@
 
   var SETTINGS_THEMES_ID = 'orca-prism-settings-themes';
   var DEFAULT_SWATCHES = ['#4285F4', '#9B72CB', '#EA4335', '#FBBC04'];
+  var BASE_QUOTA_PROVIDERS = ['gemini', 'claude', 'codex', 'cursor'];
+  var QUOTA_PROVIDER_LABELS = {
+    gemini: 'Gemini',
+    claude: 'Claude',
+    codex: 'Codex',
+    cursor: 'Cursor',
+    copilot: 'Copilot',
+    deepseek: 'DeepSeek',
+    kimi: 'Kimi',
+    minimax: 'MiniMax',
+    grok: 'Grok',
+    'opencode-go': 'OpenCode Go',
+    zcode: 'ZCode',
+    muse: 'Muse',
+    argon: 'Argon',
+    antigravity: 'Antigravity',
+  };
+
+  function formatQuotaProviderLabel(key) {
+    var k = String(key || '').trim().toLowerCase();
+    if (!k) return '';
+    return QUOTA_PROVIDER_LABELS[k] || (k.charAt(0).toUpperCase() + k.slice(1));
+  }
+
+  function normalizeQuotaProviderList(raw) {
+    var tel = G.__orcaPrismStreamTelemetry;
+    if (tel && typeof tel.normalizeHiddenQuotaProviders === 'function') {
+      return tel.normalizeHiddenQuotaProviders(raw);
+    }
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    var seen = new Set();
+    for (var i = 0; i < raw.length; i += 1) {
+      if (typeof raw[i] !== 'string') continue;
+      var s = raw[i].trim().toLowerCase();
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      out.push(s);
+    }
+    return out;
+  }
 
   function safe(fn) {
     try {
@@ -99,6 +140,11 @@
         statusRestarting: '重启守护进程中...',
         statusUpdatedPrefix: '已更新至 v',
         statusErrorPrefix: '更新异常：',
+        quotaTitle: '配额显示',
+        quotaHint: '点击隐藏或恢复对应供应商的额度显示（实时同步 config.json）',
+        quotaShowPrefix: '点击恢复显示 ',
+        quotaHidePrefix: '点击隐藏 ',
+        quotaHiddenBadge: '已隐藏',
       };
     }
     return {
@@ -138,6 +184,11 @@
       statusRestarting: 'Restarting daemon...',
       statusUpdatedPrefix: 'Updated to v',
       statusErrorPrefix: 'Update error: ',
+      quotaTitle: 'Quota Providers',
+      quotaHint: 'Click to hide or restore quota providers live (syncs to config.json)',
+      quotaShowPrefix: 'Click to show ',
+      quotaHidePrefix: 'Click to hide ',
+      quotaHiddenBadge: 'Hidden',
     };
   }
 
@@ -217,6 +268,19 @@
         : function () {
             return true;
           };
+    var fallbackHiddenQuotaProviders = [];
+    var getHiddenQuotaProviders =
+      typeof opts.getHiddenQuotaProviders === 'function'
+        ? opts.getHiddenQuotaProviders
+        : function () {
+            return fallbackHiddenQuotaProviders;
+          };
+    var getKnownQuotaProviders =
+      typeof opts.getKnownQuotaProviders === 'function'
+        ? opts.getKnownQuotaProviders
+        : function () {
+            return [];
+          };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
     var onApplyThemeIcon = typeof opts.onApplyThemeIcon === 'function' ? opts.onApplyThemeIcon : null;
     var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
@@ -225,6 +289,8 @@
       typeof opts.onToggleAutoCheckUpdates === 'function' ? opts.onToggleAutoCheckUpdates : null;
     var onToggleAutoBridgeColdLaunch =
       typeof opts.onToggleAutoBridgeColdLaunch === 'function' ? opts.onToggleAutoBridgeColdLaunch : null;
+    var onChangeHiddenQuotaProviders =
+      typeof opts.onChangeHiddenQuotaProviders === 'function' ? opts.onChangeHiddenQuotaProviders : null;
     var onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : null;
     var runGuardedMut =
       typeof opts.runGuardedMut === 'function'
@@ -239,6 +305,7 @@
         refreshTheme: function () {},
         refreshUpdateState: function () {},
         refreshAutoBridgeState: function () {},
+        refreshHiddenQuotaProviders: function () {},
         getDebugState: function () {
           return { mounted: false, cardCount: 0, activeThemeId: 'obsidian' };
         },
@@ -265,11 +332,16 @@
     var updateReleaseEl = null;
     var updateNotesEl = null;
     var updateLinkEl = null;
+    var quotaBoxEl = null;
+    var quotaTitleEl = null;
+    var quotaHintEl = null;
+    var quotaPillsEl = null;
     var gridEl = null;
     var hintEl = null;
     var iconBtnEl = null;
     var feedbackEl = null;
     var gridClickHandler = null;
+    var quotaClickHandler = null;
     var iconBtnClickHandler = null;
     var updateCheckHandler = null;
     var updateInstallHandler = null;
@@ -278,8 +350,10 @@
     var feedbackTimer = 0;
 
     var lastCatalogSig = '';
+    var lastQuotaSig = '';
     var lastActiveThemeId = 'obsidian';
     var cardRefsById = Object.create(null);
+    var quotaRefsByKey = Object.create(null);
     var cardCount = 0;
 
     function el(tag, className, text, attrs) {
@@ -340,6 +414,11 @@
           gridEl.removeEventListener('click', gridClickHandler);
         });
       }
+      if (quotaPillsEl && quotaClickHandler) {
+        safe(function () {
+          quotaPillsEl.removeEventListener('click', quotaClickHandler);
+        });
+      }
       if (iconBtnEl && iconBtnClickHandler) {
         safe(function () {
           iconBtnEl.removeEventListener('click', iconBtnClickHandler);
@@ -366,6 +445,7 @@
         });
       }
       gridClickHandler = null;
+      quotaClickHandler = null;
       iconBtnClickHandler = null;
       updateCheckHandler = null;
       updateInstallHandler = null;
@@ -396,12 +476,18 @@
       updateReleaseEl = null;
       updateNotesEl = null;
       updateLinkEl = null;
+      quotaBoxEl = null;
+      quotaTitleEl = null;
+      quotaHintEl = null;
+      quotaPillsEl = null;
       gridEl = null;
       hintEl = null;
       iconBtnEl = null;
       feedbackEl = null;
       lastCatalogSig = '';
+      lastQuotaSig = '';
       cardRefsById = Object.create(null);
+      quotaRefsByKey = Object.create(null);
       cardCount = 0;
       if (wasMounted) notifyStateChange();
     }
@@ -637,6 +723,7 @@
       setTextIfChanged(activePillEl, str.activePrefix + activeName);
       setTextIfChanged(countPillEl, String(list.length) + str.countSuffix);
       updateVersionBarInPlace(zh, str);
+      updateQuotaBarInPlace(zh, str);
       setAttrIfChanged(gridEl, 'aria-label', str.gridLabel);
       setTextIfChanged(hintEl, str.hint);
       if (iconBtnEl) {
@@ -664,6 +751,101 @@
         setAttrIfChanged(ref.statusEl, 'data-active', isAct ? '1' : '0');
         setTextIfChanged(ref.statusLbl, isAct ? str.activeBadge : '');
         setTextIfChanged(ref.statusCheck, isAct ? '✓' : '');
+      }
+    }
+
+    function buildQuotaPillNode(key, isHidden, str) {
+      var isVisible = !isHidden;
+      var label = formatQuotaProviderLabel(key);
+      var btn = el('button', 'orca-st-quota-pill', null, {
+        type: 'button',
+        'data-quota-provider': key,
+        'data-visible': isVisible ? '1' : '0',
+        'data-hidden': isHidden ? '1' : '0',
+        'aria-pressed': String(isVisible),
+        title: (isHidden ? str.quotaShowPrefix : str.quotaHidePrefix) + label,
+      });
+      var dot = el('span', 'orca-st-quota-dot', null, { 'aria-hidden': 'true' });
+      var name = el('span', 'orca-st-quota-name', label);
+      var badge = el('span', 'orca-st-quota-badge', isHidden ? str.quotaHiddenBadge : '');
+      badge.hidden = !isHidden;
+      btn.appendChild(dot);
+      btn.appendChild(name);
+      btn.appendChild(badge);
+      return {
+        key: key,
+        btn: btn,
+        nameEl: name,
+        badgeEl: badge,
+      };
+    }
+
+    function collectQuotaProviderKeys(hiddenList) {
+      var out = [];
+      var seen = new Set();
+      function addKey(raw) {
+        var norm = normalizeQuotaProviderList([raw])[0] || '';
+        if (!norm || seen.has(norm)) return;
+        seen.add(norm);
+        out.push(norm);
+      }
+      for (var i = 0; i < BASE_QUOTA_PROVIDERS.length; i += 1) {
+        addKey(BASE_QUOTA_PROVIDERS[i]);
+      }
+      var known = normalizeQuotaProviderList(safe(getKnownQuotaProviders) || []);
+      var hiddenSet = new Set(hiddenList);
+      for (var j = 0; j < known.length; j += 1) {
+        var k = known[j];
+        if (k === 'antigravity' && !hiddenSet.has('antigravity')) continue;
+        addKey(k);
+      }
+      for (var h = 0; h < hiddenList.length; h += 1) {
+        addKey(hiddenList[h]);
+      }
+      return out;
+    }
+
+    function updateQuotaBarInPlace(zh, str, overrideHidden) {
+      if (!quotaBoxEl || !quotaPillsEl) return;
+      var hiddenList = normalizeQuotaProviderList(
+        overrideHidden !== undefined ? overrideHidden : safe(getHiddenQuotaProviders)
+      );
+      var hiddenSet = new Set(hiddenList);
+      var keys = collectQuotaProviderKeys(hiddenList);
+      var sig = (zh ? 'zh::' : 'en::') + keys.join(',');
+
+      setAttrIfChanged(quotaBoxEl, 'aria-label', str.quotaTitle);
+      setTextIfChanged(quotaTitleEl, str.quotaTitle);
+      setTextIfChanged(quotaHintEl, str.quotaHint);
+
+      if (sig !== lastQuotaSig) {
+        lastQuotaSig = sig;
+        quotaPillsEl.textContent = '';
+        quotaRefsByKey = Object.create(null);
+        for (var i = 0; i < keys.length; i += 1) {
+          var key = keys[i];
+          var rec = buildQuotaPillNode(key, hiddenSet.has(key), str);
+          quotaRefsByKey[key] = rec;
+          quotaPillsEl.appendChild(rec.btn);
+        }
+      } else {
+        for (var j = 0; j < keys.length; j += 1) {
+          var k = keys[j];
+          var ref = quotaRefsByKey[k];
+          if (!ref || !ref.btn) continue;
+          var isHid = hiddenSet.has(k);
+          var isVis = !isHid;
+          var lbl = formatQuotaProviderLabel(k);
+          setAttrIfChanged(ref.btn, 'data-visible', isVis ? '1' : '0');
+          setAttrIfChanged(ref.btn, 'data-hidden', isHid ? '1' : '0');
+          setAttrIfChanged(ref.btn, 'aria-pressed', String(isVis));
+          setAttrIfChanged(ref.btn, 'title', (isHid ? str.quotaShowPrefix : str.quotaHidePrefix) + lbl);
+          setTextIfChanged(ref.nameEl, lbl);
+          if (ref.badgeEl) {
+            setTextIfChanged(ref.badgeEl, isHid ? str.quotaHiddenBadge : '');
+            ref.badgeEl.hidden = !isHid;
+          }
+        }
       }
     }
 
@@ -817,6 +999,19 @@
         updateBox.appendChild(updateProgress);
         updateBox.appendChild(updateRelease);
 
+        var quotaBox = el('div', 'orca-st-quota', null, {
+          role: 'group',
+          'aria-label': str.quotaTitle,
+        });
+        var quotaHead = el('div', 'orca-st-quota-head');
+        var quotaTitle = el('span', 'orca-st-quota-title', str.quotaTitle);
+        var quotaHint = el('span', 'orca-st-quota-hint', str.quotaHint);
+        quotaHead.appendChild(quotaTitle);
+        quotaHead.appendChild(quotaHint);
+        var quotaPills = el('div', 'orca-st-quota-pills');
+        quotaBox.appendChild(quotaHead);
+        quotaBox.appendChild(quotaPills);
+
         var grid = el('div', 'orca-st-grid', null, {
           role: 'group',
           'aria-label': str.gridLabel,
@@ -842,8 +1037,41 @@
 
         rootCard.appendChild(head);
         rootCard.appendChild(updateBox);
+        rootCard.appendChild(quotaBox);
         rootCard.appendChild(grid);
         rootCard.appendChild(footer);
+
+        quotaClickHandler = function (ev) {
+          if (destroyed) return;
+          var target = ev && ev.target;
+          var btn =
+            target && typeof target.closest === 'function'
+              ? target.closest('button.orca-st-quota-pill[data-quota-provider]')
+              : null;
+          if (!btn || !quotaPills.contains(btn)) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          var provKey = btn.getAttribute('data-quota-provider');
+          if (!provKey) return;
+          var cur = normalizeQuotaProviderList(safe(getHiddenQuotaProviders));
+          var exists = cur.includes(provKey);
+          var nextHidden = exists ? cur.filter(function (k) { return k !== provKey; }) : cur.concat([provKey]);
+          fallbackHiddenQuotaProviders = nextHidden.slice();
+          if (onChangeHiddenQuotaProviders) {
+            safe(function () {
+              onChangeHiddenQuotaProviders(nextHidden);
+            });
+          } else if (typeof (win && win.__orcaPrismBridge) === 'function') {
+            safe(function () {
+              win.__orcaPrismBridge(
+                JSON.stringify({ type: 'set-hidden-quota-providers', hiddenQuotaProviders: nextHidden })
+              );
+            });
+          }
+          refreshHiddenQuotaProviders(nextHidden);
+          notifyStateChange();
+        };
+        quotaPills.addEventListener('click', quotaClickHandler);
 
         updateCheckHandler = function (ev) {
           if (destroyed) return;
@@ -1030,6 +1258,10 @@
         updateReleaseEl = updateRelease;
         updateNotesEl = updateNotes;
         updateLinkEl = updateLink;
+        quotaBoxEl = quotaBox;
+        quotaTitleEl = quotaTitle;
+        quotaHintEl = quotaHint;
+        quotaPillsEl = quotaPills;
         gridEl = grid;
         hintEl = hint;
         iconBtnEl = iconBtn;
@@ -1087,6 +1319,15 @@
       });
     }
 
+    function refreshHiddenQuotaProviders(overrideList) {
+      if (destroyed || !cardEl || !cardEl.isConnected || !quotaPillsEl) return;
+      var zh = isZhLocale(doc, win, hostSectionEl);
+      var str = getStrings(zh, themesDirDisplay, isWin);
+      runGuardedMut(function () {
+        updateQuotaBarInPlace(zh, str, overrideList);
+      });
+    }
+
     function getDebugState() {
       var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
       var mounted = Boolean(cardEl && cardEl.isConnected);
@@ -1110,6 +1351,7 @@
       refreshTheme: refreshTheme,
       refreshUpdateState: refreshUpdateState,
       refreshAutoBridgeState: refreshAutoBridgeState,
+      refreshHiddenQuotaProviders: refreshHiddenQuotaProviders,
       getDebugState: getDebugState,
       dispose: dispose,
     };
