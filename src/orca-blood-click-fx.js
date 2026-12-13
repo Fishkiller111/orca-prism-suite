@@ -109,6 +109,7 @@
     var totalClicks = 0;
     var lastBurstParticles = 0;
     var bursts = [];
+    var clickPalette = opts.clickPalette && typeof opts.clickPalette === 'object' ? { ...opts.clickPalette } : null;
 
     function syncCanvasBacking() {
       if (!canvas || !doc) return;
@@ -868,6 +869,14 @@
       win.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
     }
 
+    function sync(next) {
+      if (disposed || isDestroyed()) return;
+      if (next && typeof next === 'object' && next.clickPalette !== undefined) {
+        clickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? { ...next.clickPalette } : null;
+      }
+      syncCanvasBacking();
+    }
+
     function getState() {
       return {
         mounted: !disposed && Boolean(canvas && canvas.isConnected),
@@ -876,6 +885,7 @@
         activeBurstCount: bursts.length,
         totalClicks: totalClicks,
         lastBurstParticles: lastBurstParticles,
+        clickPalette: clickPalette ? { ...clickPalette } : null,
       };
     }
 
@@ -908,7 +918,7 @@
     var ctl = {
       getState: getState,
       trigger: spawnAt,
-      sync: syncCanvasBacking,
+      sync: sync,
       dispose: dispose,
     };
 

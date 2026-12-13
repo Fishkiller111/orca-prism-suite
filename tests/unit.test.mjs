@@ -86,11 +86,15 @@ import {
   buildThemeCssVars,
   deriveChatPalette,
   listBuiltInThemes,
+  listThemes,
   loadThemesCatalog,
   MAX_ASSET_BYTES,
   resolveActiveTheme,
+  resolveTheme,
   resolveThemeAssets,
+  SUBTHEME_ID_RE,
   THEME_ID_RE,
+  validateSubthemeFile,
   validateThemeObject,
 } from '../src/theme-resolver.mjs';
 import {
@@ -103,6 +107,7 @@ import {
   mergeConfig,
   normalizeColdLaunchWindowSeconds,
   normalizeHiddenQuotaProviders,
+  normalizeThemeSubthemes,
   redactText,
   saveConfigPatch,
 } from '../src/config.mjs';
@@ -9942,5 +9947,601 @@ test('orca-chaos-click-fx.js enforces zero idle CPU, DPR resize, burst/particle 
     assert.equal(winListeners.get('pointerdown')?.length || 0, 0);
   } finally {
     globalThis.performance.now = origPerfNow;
+  }
+});
+
+test('themeSubthemes config normalization, prototype-pollution defense, and atomic per-mother persistence', () => {
+  assert.deepEqual(DEFAULT_CONFIG.themeSubthemes, {});
+  const badInput = Object.create(null);
+  badInput['warhammer-chaos'] = 'chaos-daemons';
+  badInput['bloodborne'] = 'yharnam-paleblood';
+  badInput['InvalidKey!'] = 'ok-id';
+  badInput['cyberpunk-2077'] = 'UpperCaseRejected';
+  badInput['aurum-sovereign'] = 'bad sub!';
+  Object.defineProperty(badInput, '__proto__', { value: 'pwned', enumerable: true });
+  Object.defineProperty(badInput, 'constructor', { value: 'pwned', enumerable: true });
+  badInput['prototype'] = 'pwned';
+
+  const normalized = normalizeThemeSubthemes(badInput);
+  assert.deepEqual(
+    { ...normalized },
+    { 'warhammer-chaos': 'chaos-daemons', bloodborne: 'yharnam-paleblood' }
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(normalized, 'constructor'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(normalized, 'prototype'), false);
+
+  const merged = mergeConfig({ theme: 'warhammer-chaos', themeSubthemes: badInput });
+  assert.deepEqual({ ...merged.themeSubthemes }, { 'warhammer-chaos': 'chaos-daemons', bloodborne: 'yharnam-paleblood' });
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-subtheme-cfg-'));
+  const cfgPath = path.join(tmpDir, 'config.json');
+  try {
+    saveConfigPatch({ theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': 'chaos-daemons', bloodborne: 'yharnam-paleblood' } }, cfgPath);
+    // Updating warhammer-chaos atomically preserves bloodborne selection
+    const p1 = saveConfigPatch({ themeSubthemes: { 'warhammer-chaos': 'imperium-astartes' } }, cfgPath);
+    assert.deepEqual(
+      { ...p1.themeSubthemes },
+      { 'warhammer-chaos': 'imperium-astartes', bloodborne: 'yharnam-paleblood' }
+    );
+    // Switching mother theme and back remembers each mother theme's sub-theme
+    saveConfigPatch({ theme: 'bloodborne' }, cfgPath);
+    const p2 = loadConfig(cfgPath);
+    assert.equal(p2.themeSubthemes['warhammer-chaos'], 'imperium-astartes');
+    assert.equal(p2.themeSubthemes['bloodborne'], 'yharnam-paleblood');
+    // Resetting replaces cleanly
+    const p3 = saveConfigPatch({ themeSubthemes: {} }, cfgPath, { replaceThemeSubthemes: true });
+    assert.deepEqual({ ...p3.themeSubthemes }, {});
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+function createImperiumSubthemeFixture(themesDir) {
+  const subDir = path.join(themesDir, 'subthemes', 'warhammer-chaos');
+  fs.mkdirSync(subDir, { recursive: true });
+  const marineSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="44" rx="8" fill="#1D4ED8" stroke="#F6C945" stroke-width="4"/><circle cx="32" cy="26" r="10" fill="#F6C945"/></svg>';
+  fs.writeFileSync(path.join(subDir, 'space-marine.svg'), marineSvg, 'utf8');
+  const subJsonPath = path.join(subDir, 'imperium-astartes.json');
+  const subJson = {
+    id: 'imperium-astartes',
+    parentTheme: 'warhammer-chaos',
+    name: '帝国阿斯塔特',
+    nameEn: 'Imperium Astartes',
+    badge: '帝皇圣光',
+    badgeEn: 'Aquila',
+    description: 'Ultramarine ceramite & Imperial gold trim',
+    descriptionEn: 'Ultramarine ceramite & Imperial gold trim',
+    swatches: ['#1D4ED8', '#F6C945', '#38BDF8', '#FFF4C2'],
+    mascot: {
+      mode: 'sprite-pack',
+      format: 'frames',
+      pixelated: false,
+      actors: [
+        {
+          id: 'space-marine',
+          name: '星际战士',
+          nameEn: 'Space Marine',
+          pixelated: false,
+          width: 58,
+          height: 68,
+          states: {
+            idle: { frames: ['./space-marine.svg'], fps: 2, width: 58, height: 68 },
+            walk: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
+            typing: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
+            working: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
+            poke: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
+          },
+        },
+      ],
+    },
+    frameStyle: {
+      emblem: 'aquila',
+      cornerStyle: 'imperial-laurel',
+      trimPrimary: '#F6C945',
+      trimSecondary: '#D9A72A',
+      trimHighlight: '#FFF4C2',
+      trimDark: '#4D380E',
+      ironPrimary: '#1E3A8A',
+      ironSecondary: '#172554',
+      ironDark: '#0B132B',
+      glowPrimary: '#38BDF8',
+      glowSecondary: '#F6C945',
+      coreHot: '#FFFFFF',
+      coreGlow: '#F6C945',
+      coreOuter: '#38BDF8',
+      runeColor: '#FFF4C2',
+      runeAccent: '#38BDF8',
+      wispColors: ['#38BDF8', '#F6C945', '#FFF4C2'],
+      emberColors: ['#F6C945', '#38BDF8', '#FFFFFF'],
+    },
+    buttonPalette: {
+      bg: 'rgba(23, 37, 84, 0.78)',
+      hoverBg: 'rgba(30, 58, 138, 0.92)',
+      activeBg: 'rgba(29, 78, 216, 0.96)',
+      border: 'rgba(246, 201, 69, 0.56)',
+      hoverBorder: 'rgba(255, 244, 194, 0.92)',
+      activeBorder: '#F6C945',
+      glow: '0 0 18px -4px rgba(56, 189, 248, 0.52)',
+      sheen: 'rgba(255, 244, 194, 0.28)',
+      accent: 'rgba(56, 189, 248, 0.34)',
+      text: '#F8FAFC',
+    },
+    clickPalette: {
+      primary: '#F6C945',
+      secondary: '#38BDF8',
+      tertiary: '#FFF4C2',
+      core: '#FFFFFF',
+      ash: '#1E3A8A',
+    },
+    accentOverrides: {
+      accent: '#F6C945',
+      accent2: '#38BDF8',
+      rim: 'rgba(56, 189, 248, 0.55)',
+      glow: 'rgba(246, 201, 69, 0.45)',
+    },
+  };
+  fs.writeFileSync(subJsonPath, JSON.stringify(subJson, null, 2), 'utf8');
+  return { subDir, subJsonPath, subJson };
+}
+
+test('resolveTheme sub-theme inheritance, drop-in discovery, mother layout invariance, fallback, and traversal rejection', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-subtheme-resolver-'));
+  const themesDir = path.join(tmpDir, 'themes');
+  try {
+    // 1. Built-in defaults & non-flagship isolation
+    const nonFlagship = resolveTheme('obsidian', { themesDir });
+    assert.equal(nonFlagship.activeSubthemeId, null);
+    assert.deepEqual(nonFlagship.subthemes, []);
+
+    const catalogDefault = listThemes({ themesDir });
+    for (const [id, defSub] of [
+      ['warhammer-chaos', 'chaos-daemons'],
+      ['bloodborne', 'yharnam-paleblood'],
+      ['cyberpunk-2077', 'edgerunners'],
+    ]) {
+      const entry = catalogDefault.find((t) => t.id === id);
+      assert.ok(entry, `${id} must exist in catalog`);
+      assert.ok(Array.isArray(entry.subthemes) && entry.subthemes.length >= 1, `${id} must expose subthemes`);
+      assert.equal(entry.subthemes[0].id, defSub);
+    }
+
+    // 2. Drop-in 2nd sub-theme under warhammer-chaos
+    createImperiumSubthemeFixture(themesDir);
+
+    // Malicious path traversal sub-theme file must be rejected by validateSubthemeFile & safely skipped
+    const badSubPath = path.join(themesDir, 'subthemes', 'warhammer-chaos', 'bad-traversal.json');
+    fs.writeFileSync(
+      badSubPath,
+      JSON.stringify({
+        id: 'bad-traversal',
+        parentTheme: 'warhammer-chaos',
+        name: 'Bad',
+        mascot: { tier: 'L2', mode: 'pixel-custom', actors: [{ id: 'evil', sprite: '../../outside.svg' }] },
+      }),
+      'utf8'
+    );
+    const badVal = validateSubthemeFile(badSubPath);
+    assert.equal(badVal.ok, false, 'path traversal in subtheme asset must fail validation');
+
+    const defaultRes = resolveTheme('warhammer-chaos', { themesDir, subtheme: 'chaos-daemons' });
+    const impRes = resolveTheme('warhammer-chaos', { themesDir, subtheme: 'imperium-astartes' });
+
+    assert.equal(impRes.activeSubthemeId, 'imperium-astartes');
+    assert.equal(impRes.activeSubthemeName, '帝国阿斯塔特');
+    assert.equal(impRes.mascot.actors.length, 1);
+    assert.equal(impRes.mascot.actors[0].id, 'space-marine');
+    assert.ok(impRes.mascot.actors[0].states.idle.frames[0].startsWith('data:image/svg+xml'));
+    assert.equal(impRes.frameStyle.emblem, 'aquila');
+    assert.equal(impRes.frameStyle.cornerStyle, 'imperial-laurel');
+    assert.equal(impRes.buttonPalette.border, 'rgba(246, 201, 69, 0.56)');
+    assert.equal(impRes.clickPalette.secondary, '#38BDF8');
+
+    // CRITICAL: Mother theme surface & typography layout MUST remain 100% invariant
+    assert.deepEqual(impRes.surfaces, defaultRes.surfaces);
+    assert.deepEqual(impRes.typography, defaultRes.typography);
+
+    // buildThemeCssVars emits --orca-sub-btn-* and keeps --op-bg-* intact
+    const parseCssVars = (cssStr) => {
+      const map = {};
+      for (const m of cssStr.matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gm)) {
+        map[m[1]] = m[2].replace(/\s*!important\s*$/, '').trim();
+      }
+      return map;
+    };
+    const defaultVars = parseCssVars(buildThemeCssVars(defaultRes));
+    const impVars = parseCssVars(buildThemeCssVars(impRes));
+    assert.equal(impVars['--op-bg-0'], defaultVars['--op-bg-0']);
+    assert.equal(impVars['--op-bg-2'], defaultVars['--op-bg-2']);
+    assert.equal(impVars['--orca-sub-btn-border'], 'rgba(246, 201, 69, 0.56)');
+    assert.equal(impVars['--orca-sub-btn-hover-border'], 'rgba(255, 244, 194, 0.92)');
+    assert.ok(impVars['--orca-sub-btn-hover-bg-grad'].startsWith('linear-gradient('));
+    assert.equal(impVars['--op-rim'], 'rgba(56, 189, 248, 0.55)');
+
+    // Unknown subtheme safely falls back to defaultSubtheme
+    const fallbackRes = resolveTheme('warhammer-chaos', { themesDir, subtheme: 'nonexistent-sub' });
+    assert.equal(fallbackRes.activeSubthemeId, 'chaos-daemons');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runtime live sub-theme hot-swap switches mascots, frameStyle, clickPalette & buttonPalette with Item 175 idempotency and zero-residue teardown', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-subtheme-runtime-'));
+  const themesDir = path.join(tmpDir, 'themes');
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+  const editor = doc.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  composerCard.appendChild(editor);
+  doc.body.appendChild(composerCard);
+
+  const winListeners = new Map();
+  let nextRafId = 1;
+  const rafQueue = new Map();
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  let ctx = null;
+
+  try {
+    createImperiumSubthemeFixture(themesDir);
+    const bundle = buildInjectBundle(
+      {
+        theme: 'warhammer-chaos',
+        themeSubthemes: { 'warhammer-chaos': 'chaos-daemons' },
+        homeRipple: false,
+        convAura: false,
+        mascot: 'crab',
+      },
+      { themesDir }
+    );
+
+    class MockResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    ctx = {
+      document: doc,
+      console,
+      Date,
+      Math,
+      Number,
+      String,
+      Array,
+      Object,
+      Map,
+      Set,
+      WeakMap,
+      Float32Array,
+      Uint8Array,
+      Promise,
+      JSON,
+      RegExp,
+      Error,
+      location: { href: 'file:///app/index.html' },
+      navigator: { language: 'zh-CN' },
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      ResizeObserver: MockResizeObserver,
+      performance: globalThis.performance,
+      MutationObserver: class { observe() {} disconnect() {} },
+      requestAnimationFrame(fn) {
+        const id = nextRafId++;
+        rafQueue.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id) {
+        rafQueue.delete(id);
+      },
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, []);
+        winListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = winListeners.get(type);
+        if (!arr) return;
+        const idx = arr.indexOf(fn);
+        if (idx >= 0) arr.splice(idx, 1);
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      setTimeout(fn, ms, ...args) {
+        const id = globalThis.setTimeout(() => {
+          trackedTimers.delete(id);
+          fn(...args);
+        }, ms);
+        trackedTimers.add(id);
+        return id;
+      },
+      clearTimeout(id) {
+        trackedTimers.delete(id);
+        globalThis.clearTimeout(id);
+      },
+      setInterval(fn, ms, ...args) {
+        const id = globalThis.setInterval(() => fn(...args), ms);
+        trackedIntervals.add(id);
+        return id;
+      },
+      clearInterval(id) {
+        trackedIntervals.delete(id);
+        globalThis.clearInterval(id);
+      },
+    };
+    ctx.globalThis = ctx;
+    ctx.window = ctx;
+    doc.defaultView = ctx;
+
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-subtheme-runtime.js' });
+    const api = ctx.__orcaPrism;
+    assert.ok(api, 'runtime must mount __orcaPrism');
+    assert.equal(api.activeSubthemeId, 'chaos-daemons');
+    assert.equal(api.availableSubthemes.length, 2);
+    assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), 'chaos-daemons');
+    assert.deepEqual(
+      Array.from(api.state.mascotDebug.actors, (a) => a.id),
+      ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette']
+    );
+
+    const altarCanvasBefore = doc.getElementById('orca-prism-chaos-altar')?.querySelector('canvas.orca-wh-altar-canvas');
+    assert.ok(altarCanvasBefore, 'Chaos Warp Altar canvas must be mounted');
+
+    // Hot-swap to imperium-astartes
+    const res = api.applySubtheme('imperium-astartes');
+    assert.equal(res.applied, true);
+    assert.equal(res.activeSubthemeId, 'imperium-astartes');
+    assert.equal(api.activeSubthemeId, 'imperium-astartes');
+    assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), 'imperium-astartes');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), '1');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn-border'), '1');
+    const themeStyleText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(themeStyleText.includes('--orca-sub-btn-border: rgba(246, 201, 69, 0.56);'), 'theme vars style must emit --orca-sub-btn-border');
+
+    // Mascots cleanly replaced (zero old Chaos actors left)
+    assert.deepEqual(
+      Array.from(api.state.mascotDebug.actors, (a) => a.id),
+      ['space-marine']
+    );
+    // Decorative frame updated in-place on the same canvas (C1 continuity preserved)
+    const altarCanvasAfter = doc.getElementById('orca-prism-chaos-altar')?.querySelector('canvas.orca-wh-altar-canvas');
+    assert.strictEqual(altarCanvasAfter, altarCanvasBefore, 'same frame engine must update C1 frameStyle in-place');
+    assert.equal(api.state.chaosWarpAltar?.frameStyle?.emblem, 'aquila');
+
+    // Item 175 idempotency: updateConfig with identical theme + themeSubthemes MUST NOT remount mascot actor
+    const mascotNodesBefore = doc.querySelectorAll('.orca-custom-mascot-actor[data-mascot-id]');
+    api.updateConfig({ theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': 'imperium-astartes' } });
+    const mascotNodesAfter = doc.querySelectorAll('.orca-custom-mascot-actor[data-mascot-id]');
+    assert.equal(mascotNodesAfter.length, 1);
+    assert.strictEqual(mascotNodesAfter[0], mascotNodesBefore[0], 'identical updateConfig must not remount mascot');
+
+    // Switch back to chaos-daemons
+    api.applySubtheme('chaos-daemons');
+    assert.equal(api.activeSubthemeId, 'chaos-daemons');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), null);
+    assert.equal((doc.getElementById('orca-prism-theme-vars')?.textContent || '').includes('--orca-sub-btn-border:'), false);
+    assert.deepEqual(
+      Array.from(api.state.mascotDebug.actors, (a) => a.id),
+      ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette']
+    );
+
+    // Zero-residue teardown
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-subtheme.js' });
+    assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), null);
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), null);
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn-border'), null);
+    assert.equal(doc.getElementById('orca-prism-theme-vars'), null);
+    assert.equal(ctx.__orcaPrism, undefined);
+  } finally {
+    if (ctx && ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-subtheme-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Settings sub-theme strip, daemon set-theme-subtheme IPC, and CLI sub-theme commands work end-to-end', async () => {
+  const settingsThemes = loadUmdModule('src/orca-settings-themes.js');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-subtheme-e2e-'));
+  const themesDir = path.join(tmpDir, 'themes');
+  const cfgPath = path.join(tmpDir, 'config.json');
+  const lockPath = path.join(tmpDir, 'daemon.lock');
+  const logPath = path.join(tmpDir, 'daemon.log');
+  const iconsDir = path.join(tmpDir, 'icons');
+  const portFile = path.join(tmpDir, 'orca-user', 'DevToolsActivePort');
+  fs.mkdirSync(path.dirname(portFile), { recursive: true });
+
+  const { subJsonPath } = createImperiumSubthemeFixture(themesDir);
+
+  // 1. Settings Appearance Sub-Theme Strip
+  const doc = createFakeDom();
+  const appearanceSec = doc.createElement('section');
+  appearanceSec.id = 'appearance';
+  appearanceSec.setAttribute('data-settings-section', 'appearance');
+  appearanceSec.appendChild(doc.createElement('header'));
+  appearanceSec.appendChild(doc.createElement('div'));
+  doc.body.appendChild(appearanceSec);
+
+  let activeThemeId = 'obsidian';
+  let activeSubthemeId = null;
+  const subClicks = [];
+  const bridgeMsgs = [];
+  const initialRes = resolveActiveTheme({ theme: 'obsidian' }, { themesDir, iconsDir });
+  const win = {
+    navigator: { language: 'zh-CN' },
+    __orcaPrismBridge: (payload) => bridgeMsgs.push(JSON.parse(payload)),
+  };
+
+  const ctl = settingsThemes.createSettingsThemesController({
+    doc,
+    win,
+    themesDirDisplay: themesDir,
+    getThemeCatalog: () => {
+      const cat = resolveActiveTheme(
+        { theme: activeThemeId, themeSubthemes: activeSubthemeId ? { [activeThemeId]: activeSubthemeId } : {} },
+        { themesDir, iconsDir }
+      );
+      return { activeThemeId, activeSubthemeId: cat.theme.activeSubthemeId || null, catalog: cat.catalogSummaries };
+    },
+    onSelectSubtheme: (subId, motherId) => {
+      subClicks.push({ subId, motherId });
+      activeSubthemeId = subId;
+      win.__orcaPrismBridge(JSON.stringify({ type: 'set-theme-subtheme', themeId: motherId, subthemeId: subId }));
+    },
+  });
+
+  // Hidden on non-flagship obsidian
+  assert.equal(ctl.getSubthemeDebugState().subthemeVisible, false);
+
+  // Visible on flagship warhammer-chaos with 2 pills
+  activeThemeId = 'warhammer-chaos';
+  activeSubthemeId = 'chaos-daemons';
+  ctl.refreshTheme();
+  assert.equal(ctl.getSubthemeDebugState().subthemeVisible, true);
+  assert.equal(ctl.getSubthemeDebugState().subthemeCount, 2);
+
+  const pillsBefore = doc.querySelectorAll('#orca-prism-settings-themes button.orca-st-subtheme-pill');
+  assert.deepEqual(pillsBefore.map((b) => b.getAttribute('data-subtheme-id')), ['chaos-daemons', 'imperium-astartes']);
+  assert.equal(pillsBefore[0].getAttribute('data-active'), '1');
+
+  // Preserve DOM identity across sync() & click
+  ctl.sync();
+  const pillsAfterSync = doc.querySelectorAll('#orca-prism-settings-themes button.orca-st-subtheme-pill');
+  assert.strictEqual(pillsBefore[0], pillsAfterSync[0]);
+  assert.strictEqual(pillsBefore[1], pillsAfterSync[1]);
+
+  pillsAfterSync[1].querySelector('.orca-st-subtheme-name').click();
+  assert.deepEqual(subClicks, [{ subId: 'imperium-astartes', motherId: 'warhammer-chaos' }]);
+  assert.equal(pillsAfterSync[1].getAttribute('data-active'), '1');
+  assert.equal(pillsAfterSync[0].getAttribute('data-active'), '0');
+  assert.strictEqual(doc.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="imperium-astartes"]'), pillsAfterSync[1]);
+
+  ctl.dispose();
+  assert.equal(doc.getElementById('orca-prism-settings-themes'), null);
+
+  // 2. CLI theme validate, theme set <id>:<subId>, and theme list --json
+  const cliPath = path.join(REPO_ROOT, 'bin', 'orca-prism.mjs');
+  const valOut = JSON.parse(execFileSync(process.execPath, [cliPath, 'theme', 'validate', subJsonPath, '--json'], { encoding: 'utf8' }));
+  assert.equal(valOut.ok, true);
+  assert.equal(valOut.type, 'subtheme');
+  assert.equal(valOut.subthemeId, 'imperium-astartes');
+
+  const setOut = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cliPath, 'theme', 'set', 'warhammer-chaos:imperium-astartes', '--config', cfgPath, '--themes-dir', themesDir, '--icons-dir', iconsDir, '--json'],
+      { encoding: 'utf8' }
+    )
+  );
+  assert.equal(setOut.ok, true);
+  assert.equal(setOut.theme, 'warhammer-chaos');
+  assert.equal(setOut.subtheme, 'imperium-astartes');
+
+  const listOut = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cliPath, 'theme', 'list', '--config', cfgPath, '--themes-dir', themesDir, '--icons-dir', iconsDir, '--json'],
+      { encoding: 'utf8' }
+    )
+  );
+  assert.equal(listOut.activeThemeId, 'warhammer-chaos');
+  assert.equal(listOut.activeSubthemeId, 'imperium-astartes');
+
+  // 3. Daemon bridge IPC set-theme-subtheme pushes live switch to sibling page
+  const evalByPage = { PAGE_S1: [], PAGE_S2: [] };
+  const sockets = new Map();
+  const server = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      const addr = server.address();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify([
+          { id: 'PAGE_S1', type: 'page', title: 'S1', url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/index.html', webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_S1` },
+          { id: 'PAGE_S2', type: 'page', title: 'S2', url: 'file:///Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/renderer/space.html', webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/PAGE_S2` },
+        ])
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  server.on('upgrade', (req, socket) => {
+    const pageId = req.url.endsWith('PAGE_S2') ? 'PAGE_S2' : 'PAGE_S1';
+    const key = req.headers['sec-websocket-key'];
+    const accept = crypto.createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    sockets.set(pageId, socket);
+    let recvBuf = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      recvBuf = Buffer.concat([recvBuf, chunk]);
+      const parsed = parseWsFrames(recvBuf, (raw) => {
+        const msg = JSON.parse(raw);
+        let result = {};
+        if (msg.method === 'Page.addScriptToEvaluateOnNewDocument') result = { identifier: `SCRIPT_${pageId}` };
+        else if (msg.method === 'Runtime.evaluate') {
+          evalByPage[pageId].push(String(msg.params?.expression || ''));
+          result = { result: { value: { active: true } } };
+        }
+        socket.write(createWsFrame(JSON.stringify({ id: msg.id, result })));
+      });
+      recvBuf = parsed.remaining;
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  fs.writeFileSync(portFile, `${server.address().port}\n/devtools/browser/MOCK\n`, 'utf8');
+
+  let daemon = null;
+  try {
+    daemon = await startWatchDaemon({
+      configPath: cfgPath,
+      themesDir,
+      lockPath,
+      logPath,
+      iconsDir,
+      portFile,
+      pollIntervalMs: 500,
+      silent: true,
+      disableAutoUpdateCheck: true,
+    });
+    assert.ok(sockets.get('PAGE_S1') && sockets.get('PAGE_S2'));
+
+    sockets.get('PAGE_S1').write(
+      createWsFrame(
+        JSON.stringify({
+          method: 'Runtime.bindingCalled',
+          params: {
+            name: '__orcaPrismBridge',
+            payload: JSON.stringify({ type: 'set-theme-subtheme', themeId: 'warhammer-chaos', subthemeId: 'chaos-daemons' }),
+          },
+        })
+      )
+    );
+
+    for (let i = 0; i < 40 && loadConfig(cfgPath).themeSubthemes['warhammer-chaos'] !== 'chaos-daemons'; i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(loadConfig(cfgPath).themeSubthemes['warhammer-chaos'], 'chaos-daemons');
+
+    for (let i = 0; i < 40 && !evalByPage.PAGE_S2.some((s) => s.includes('applySubtheme') || s.includes('chaos-daemons')); i += 1) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(
+      evalByPage.PAGE_S2.some((s) => s.includes('chaos-daemons')),
+      'daemon must live-push sub-theme change to attached Orca pages'
+    );
+  } finally {
+    daemon?.stop();
+    for (const s of sockets.values()) { try { s.destroy(); } catch {} }
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

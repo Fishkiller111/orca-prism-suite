@@ -18,7 +18,9 @@ import {
   loadThemesCatalog,
   resolveActiveTheme,
   resolveThemeAssets,
+  SUBTHEME_ID_RE,
   THEME_ID_RE,
+  validateSubthemeFile,
   validateThemeObject,
 } from '../src/theme-resolver.mjs';
 import { applyUpdate, checkForUpdates, getInstalledAppVersion, validateFeedUrl } from '../src/updater.mjs';
@@ -33,6 +35,7 @@ function parseArgs(argv) {
     configPath: null,
     themesDir: null,
     iconsDir: null,
+    subtheme: null,
     json: false,
     help: false,
     versionFlag: false,
@@ -86,6 +89,8 @@ function parseArgs(argv) {
       flags.themesDir = args[++i];
     } else if (a === '--icons-dir' && args[i + 1]) {
       flags.iconsDir = args[++i];
+    } else if (a === '--subtheme' && args[i + 1]) {
+      flags.subtheme = args[++i];
     } else if (a === '--poll-ms' && args[i + 1]) {
       flags.pollIntervalMs = Number(args[++i]);
     } else if (!a.startsWith('-')) {
@@ -109,9 +114,9 @@ Commands:
   watch                  Run persistent background daemon watching DevToolsActivePort & new windows
   version                Print installed Orca Prism app & runtime version
   update                 Check for or install Orca Prism updates from GitHub Releases / custom feed
-  theme list             List all built-in and custom themes with active marker and mascot tier
-  theme set <id>         Validate and set active theme in config.json (live hot-swaps via daemon)
-  theme validate <file>  Validate a custom theme JSON file, asset paths, and SVG safety
+  theme list             List all built-in, custom, and flagship sub-themes
+  theme set <id[:sub]>   Set active theme (and optional flagship sub-theme) in config.json
+  theme validate <file>  Validate a custom theme or sub-theme JSON file, assets, and SVG safety
   theme icon             Print (and sync) the active theme's exported PNG app icon path
   config get [key]       Show merged configuration or a single config key (e.g. hiddenQuotaProviders)
   config set <key> <val> Set a config key in config.json (e.g. hiddenQuotaProviders cursor,claude or "")
@@ -130,6 +135,7 @@ Options:
   --config <path>        Override config.json path (default: ${getConfigPath()})
   --themes-dir <path>    Override user custom themes directory (default: ${getThemesDir()})
   --icons-dir <path>     Override exported app icons directory (default: ${getIconsDir()})
+  --subtheme <id>        Target flagship sub-theme ID for \`theme set\`
   --poll-ms <ms>         Poll interval in watch mode (default: 1500)
   --json                 Output machine-readable JSON
   -v, --version          Show version
@@ -153,17 +159,28 @@ function runThemeCommand(subArgs, flags) {
     const cfg = loadConfig(configPath);
     const resolved = resolveActiveTheme(cfg, { themesDir, iconsDir });
     const activeId = resolved.theme.id;
+    const activeSubId = resolved.theme.activeSubthemeId || null;
     const items = resolved.catalogSummaries.map((t) => ({
       ...t,
       active: t.id === activeId,
     }));
     if (flags.json) {
       process.stdout.write(
-        JSON.stringify({ activeThemeId: activeId, themesDir, themes: items, warnings: resolved.warnings }, null, 2) + '\n'
+        JSON.stringify(
+          {
+            activeThemeId: activeId,
+            activeSubthemeId: activeSubId,
+            themesDir,
+            themes: items,
+            warnings: resolved.warnings,
+          },
+          null,
+          2
+        ) + '\n'
       );
       return;
     }
-    process.stdout.write(`Active theme: ${activeId}\n`);
+    process.stdout.write(`Active theme: ${activeId}${activeSubId ? `:${activeSubId}` : ''}\n`);
     for (const item of items) {
       const mark = item.active ? '*' : ' ';
       const tier = item.mascotTier || 'L1';
@@ -171,6 +188,19 @@ function runThemeCommand(subArgs, flags) {
       process.stdout.write(
         `  ${mark} ${item.id.padEnd(14)} ${item.name} [${tier} · ${item.mascotMode}] (${src})\n`
       );
+      if (Array.isArray(item.subthemes) && item.subthemes.length > 0) {
+        const selectedForMother = item.active
+          ? activeSubId
+          : item.activeSubthemeId || cfg.themeSubthemes?.[item.id] || null;
+        for (const subItem of item.subthemes) {
+          const subMark = item.active && subItem.id === activeSubId ? '*' : subItem.id === selectedForMother ? '+' : '-';
+          const subBadge = subItem.badge ? ` (${subItem.badge})` : '';
+          const subSrc = subItem.source === 'user' ? 'user' : 'built-in';
+          process.stdout.write(
+            `      ${subMark} ${subItem.id.padEnd(18)} ${subItem.name}${subBadge} [${subSrc}]\n`
+          );
+        }
+      }
     }
     if (resolved.warnings.length) {
       process.stdout.write(`Warnings (${resolved.warnings.length}):\n`);
@@ -182,7 +212,12 @@ function runThemeCommand(subArgs, flags) {
   }
 
   if (sub === 'set') {
-    const targetId = String(subArgs[1] || '').trim();
+    const rawTarget = String(subArgs[1] || '').trim();
+    const colonIdx = rawTarget.indexOf(':');
+    const targetId = colonIdx >= 0 ? rawTarget.slice(0, colonIdx).trim() : rawTarget;
+    const colonSubId = colonIdx >= 0 ? rawTarget.slice(colonIdx + 1).trim() : '';
+    const requestedSubId = String(flags.subtheme || colonSubId || '').trim() || null;
+
     if (!targetId || !THEME_ID_RE.test(targetId)) {
       const msg = `Invalid theme ID: "${targetId}". Must match ${THEME_ID_RE}`;
       if (flags.json) {
@@ -205,12 +240,48 @@ function runThemeCommand(subArgs, flags) {
       process.exitCode = 1;
       return;
     }
-    const updated = saveConfigPatch(
-      { theme: targetId, palette: targetId === 'ember' ? 'warm' : 'obsidian' },
-      configPath
-    );
+
+    const motherThemeObj = catalog.byId.get(targetId);
+    const motherSubs = Array.isArray(motherThemeObj?.subthemes) ? motherThemeObj.subthemes : [];
+    if (requestedSubId) {
+      if (!SUBTHEME_ID_RE.test(requestedSubId)) {
+        const msg = `Invalid sub-theme ID: "${requestedSubId}". Must match ${SUBTHEME_ID_RE}`;
+        if (flags.json) {
+          process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
+        } else {
+          process.stderr.write(`${msg}\n`);
+        }
+        process.exitCode = 1;
+        return;
+      }
+      const match = motherSubs.find((s) => s.id === requestedSubId);
+      if (!match) {
+        const availableSubs = motherSubs.map((s) => s.id);
+        const msg =
+          availableSubs.length > 0
+            ? `Unknown sub-theme "${requestedSubId}" for theme "${targetId}". Available sub-themes: ${availableSubs.join(', ')}`
+            : `Theme "${targetId}" does not define any sub-themes.`;
+        if (flags.json) {
+          process.stdout.write(
+            JSON.stringify({ ok: false, error: msg, theme: targetId, availableSubthemes: availableSubs }, null, 2) + '\n'
+          );
+        } else {
+          process.stderr.write(`${msg}\n`);
+        }
+        process.exitCode = 1;
+        return;
+      }
+    }
+
+    const patchPayload = {
+      theme: targetId,
+      palette: targetId === 'ember' ? 'warm' : 'obsidian',
+      ...(requestedSubId ? { themeSubthemes: { [targetId]: requestedSubId } } : {}),
+    };
+    const updated = saveConfigPatch(patchPayload, configPath);
     const chosen = catalog.byId.get(targetId);
     const resolved = resolveActiveTheme(updated, { themesDir, iconsDir });
+    const activeSubId = resolved.theme.activeSubthemeId || null;
     const iconSync = syncExportedThemeIcons({
       catalogEntries: resolved.catalogEntries,
       activeThemeId: targetId,
@@ -223,7 +294,9 @@ function runThemeCommand(subArgs, flags) {
           {
             ok: true,
             theme: targetId,
+            subtheme: activeSubId,
             name: chosen?.name || targetId,
+            subthemeName: resolved.theme.activeSubthemeName || null,
             configPath,
             iconsDir: iconSync.iconsDir,
             iconPath,
@@ -234,7 +307,8 @@ function runThemeCommand(subArgs, flags) {
         ) + '\n'
       );
     } else {
-      process.stdout.write(`Theme set to "${targetId}" (${chosen?.name || targetId}) in ${configPath}\n`);
+      const subSuffix = activeSubId ? ` [sub-theme: ${activeSubId}]` : '';
+      process.stdout.write(`Theme set to "${targetId}" (${chosen?.name || targetId})${subSuffix} in ${configPath}\n`);
       if (iconPath) {
         process.stdout.write(`Icon PNG: ${iconPath}\n`);
       }
@@ -295,6 +369,51 @@ function runThemeCommand(subArgs, flags) {
     } catch (err) {
       errors.push(`Failed to read/parse JSON: ${err?.message || err}`);
     }
+    const parentGrandDir = path.basename(path.dirname(path.dirname(absPath)));
+    const isSubthemeJson = Boolean(
+      parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        (parsed.parentTheme !== undefined ||
+          parentGrandDir === 'subthemes' ||
+          ((parsed.frameStyle !== undefined ||
+            parsed.buttonPalette !== undefined ||
+            parsed.clickPalette !== undefined ||
+            parsed.accentOverrides !== undefined) &&
+            !parsed.surfaces))
+    );
+    if (isSubthemeJson) {
+      const res = validateSubthemeFile(absPath);
+      const ok = res.ok;
+      if (flags.json) {
+        process.stdout.write(
+          JSON.stringify(
+            {
+              ok,
+              type: 'subtheme',
+              file: absPath,
+              subthemeId: res.subthemeId,
+              parentTheme: res.parentTheme,
+              errors: res.errors,
+              warnings: res.warnings,
+            },
+            null,
+            2
+          ) + '\n'
+        );
+      } else if (ok) {
+        process.stdout.write(
+          `VALID: ${absPath} (subtheme=${res.subthemeId}, parent=${res.parentTheme || 'any'})\n`
+        );
+        for (const w of res.warnings) process.stdout.write(`  warn: ${w}\n`);
+      } else {
+        process.stderr.write(`INVALID: ${absPath}\n`);
+        for (const e of res.errors) process.stderr.write(`  error: ${e}\n`);
+        for (const w of res.warnings) process.stderr.write(`  warn: ${w}\n`);
+      }
+      if (!ok) process.exitCode = 1;
+      return;
+    }
     if (parsed !== null) {
       const v = validateThemeObject(parsed);
       errors.push(...v.errors);
@@ -310,7 +429,7 @@ function runThemeCommand(subArgs, flags) {
     const ok = errors.length === 0;
     if (flags.json) {
       process.stdout.write(
-        JSON.stringify({ ok, file: absPath, themeId: parsed?.id || null, errors, warnings }, null, 2) + '\n'
+        JSON.stringify({ ok, type: 'theme', file: absPath, themeId: parsed?.id || null, errors, warnings }, null, 2) + '\n'
       );
     } else if (ok) {
       process.stdout.write(`VALID: ${absPath} (id=${parsed.id}, mode=${parsed.mode})\n`);
@@ -434,7 +553,7 @@ function runConfigCommand(subArgs, flags) {
         return;
       }
       patchValue = n;
-    } else if (key === 'themeOverrides') {
+    } else if (key === 'themeOverrides' || key === 'themeSubthemes') {
       try {
         const parsed = JSON.parse(rawJoined);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -479,7 +598,11 @@ function runConfigCommand(subArgs, flags) {
       : DEFAULT_CONFIG[key] && typeof DEFAULT_CONFIG[key] === 'object'
         ? { ...DEFAULT_CONFIG[key] }
         : DEFAULT_CONFIG[key];
-    const updated = saveConfigPatch({ [key]: defVal }, configPath);
+    const updated = saveConfigPatch(
+      { [key]: defVal },
+      configPath,
+      key === 'themeSubthemes' ? { replaceThemeSubthemes: true } : {}
+    );
     if (flags.json) {
       process.stdout.write(
         JSON.stringify({ ok: true, key, value: updated[key], configPath, config: updated }, null, 2) + '\n'

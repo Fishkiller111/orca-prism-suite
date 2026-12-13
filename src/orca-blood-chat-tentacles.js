@@ -447,6 +447,8 @@
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
     var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
     var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
+    var frameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? { ...opts.frameStyle } : null;
+    var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
 
     var canvasEl = null;
     var ctx = null;
@@ -902,6 +904,10 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+        }
       }
       applyLayout();
     }
@@ -913,6 +919,10 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+        }
       }
       drawFrame();
       ensureAnimRunning();
@@ -941,6 +951,8 @@
         bloodDropCount: curBloodDropCount,
         frameCount: frameCount,
         targetFps: P.resolveTargetFps(performanceMode, motionLevel),
+        frameVariant: frameVariant,
+        frameStyle: frameStyle ? { ...frameStyle } : null,
         clipRect: curVisible || curClipRect.width > 0 ? { ...curClipRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
         motionSnapshot: curVisible ? lastMotionSnapshot : null,

@@ -9,6 +9,24 @@
   "interactionFx": "paleblood-hunt",
   "clickEffect": "blood-rune-slash",
   "composerFrame": "yharnam-altar",
+  "defaultSubtheme": "yharnam-paleblood",
+  "subthemes": [
+    {
+      "id": "yharnam-paleblood",
+      "name": "亚楠苍白之血",
+      "nameEn": "Yharnam Paleblood",
+      "badge": "猎人梦境",
+      "badgeEn": "Hunter's Dream",
+      "description": "Plain Doll, Great One, Dream Messenger Lantern & Yharnam Hunter with Yharnam Gothic Altar & Blood-Rune Slash VFX",
+      "descriptionEn": "Plain Doll, Great One, Dream Messenger Lantern & Yharnam Hunter with Yharnam Gothic Altar & Blood-Rune Slash VFX",
+      "swatches": ["#B81D2B", "#C4A470", "#C8D3E6", "#16141D"],
+      "overrides": ["mascot", "frame", "buttons"],
+      "composerFrame": "yharnam-altar",
+      "composerFrameVariant": "yharnam-paleblood",
+      "interactionFx": "paleblood-hunt",
+      "clickEffect": "blood-rune-slash"
+    }
+  ],
   "appIcon": "assets/icons/bloodborne.png",
   "appIconThumb": "assets/icons/bloodborne-thumb.png",
   "previewSwatches": ["#B81D2B", "#C4A470", "#C8D3E6", "#16141D"],

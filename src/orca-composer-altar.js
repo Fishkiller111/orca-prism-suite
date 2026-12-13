@@ -2148,6 +2148,8 @@
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
     var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
     var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
+    var frameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? { ...opts.frameStyle } : null;
+    var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
     var altarState = 'rest';
 
     var rootEl = null;
@@ -2204,6 +2206,7 @@
         rootEl.setAttribute('data-orca-prism-owned', '1');
         rootEl.setAttribute('data-orca-prism-composer-altar', '1');
         rootEl.setAttribute('data-altar-state', altarState);
+        if (frameVariant) rootEl.setAttribute('data-frame-variant', frameVariant);
         rootEl.setAttribute('data-visible', '0');
 
         svgEl = createSvgNode(doc, 'svg', {
@@ -2261,6 +2264,15 @@
         );
         defs.appendChild(aoFilter);
 
+        var fsObj = frameStyle && typeof frameStyle === 'object' ? frameStyle : {};
+        var bbIron0 = fsObj.ironPrimary || '#2B2629';
+        var bbIron1 = fsObj.ironSecondary || '#18151A';
+        var bbIron2 = fsObj.ironDark || '#121014';
+        var bbBronze0 = fsObj.trimDark || '#241F1E';
+        var bbBronze1 = fsObj.trimSecondary || '#5E4D39';
+        var bbBronze2 = fsObj.trimPrimary || fsObj.metalColor || '#745F44';
+        var bbBronze3 = fsObj.trimHighlight || '#3E3630';
+
         var ironGrad = createSvgNode(doc, 'linearGradient', {
           id: 'orca-bb-iron-grad',
           x1: '0%',
@@ -2268,10 +2280,10 @@
           x2: '100%',
           y2: '100%',
         });
-        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': '#2B2629' }));
-        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '32%', 'stop-color': '#18151A' }));
-        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '66%', 'stop-color': '#2F2827' }));
-        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': '#121014' }));
+        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': bbIron0 }));
+        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '32%', 'stop-color': bbIron1 }));
+        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '66%', 'stop-color': bbIron0 }));
+        ironGrad.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': bbIron2 }));
         defs.appendChild(ironGrad);
 
         var bronzeGrad = createSvgNode(doc, 'linearGradient', {
@@ -2281,11 +2293,11 @@
           x2: '100%',
           y2: '0%',
         });
-        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': '#241F1E' }));
-        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '22%', 'stop-color': '#5E4D39' }));
-        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '50%', 'stop-color': '#745F44' }));
-        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '78%', 'stop-color': '#3E3630' }));
-        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': '#18151A' }));
+        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': bbBronze0 }));
+        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '22%', 'stop-color': bbBronze1 }));
+        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '50%', 'stop-color': bbBronze2 }));
+        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '78%', 'stop-color': bbBronze3 }));
+        bronzeGrad.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': bbIron1 }));
         defs.appendChild(bronzeGrad);
 
         var bronzeVert = createSvgNode(doc, 'linearGradient', {
@@ -2295,9 +2307,9 @@
           x2: '0%',
           y2: '100%',
         });
-        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': '#745F44' }));
-        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '45%', 'stop-color': '#3E3630' }));
-        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': '#18151A' }));
+        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '0%', 'stop-color': bbBronze2 }));
+        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '45%', 'stop-color': bbBronze3 }));
+        bronzeVert.appendChild(createSvgNode(doc, 'stop', { offset: '100%', 'stop-color': bbIron1 }));
         defs.appendChild(bronzeVert);
 
         var silverBevel = createSvgNode(doc, 'linearGradient', {
@@ -2966,12 +2978,25 @@
 
     function sync(next) {
       if (disposed || isDestroyed()) return;
+      var styleChanged = false;
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          styleChanged = true;
+          if (rootEl) {
+            runGuardedMut(function () {
+              if (frameVariant) setAttrIfChanged(rootEl, 'data-frame-variant', frameVariant);
+              else rootEl.removeAttribute?.('data-frame-variant');
+            });
+          }
+        }
       }
+      if (styleChanged) lastSizeSig = '';
       applyLayout();
     }
 
@@ -2982,6 +3007,11 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          lastSizeSig = '';
+        }
       }
       updateStateAttr();
       ensureAnimRunning();
@@ -3016,6 +3046,8 @@
         rivuletCount: curVisible ? tentacleRivulets.length : 0,
         pointerActive: pointerState.active,
         chatOrnamentsReady: chatOrnamentsReady,
+        frameVariant: frameVariant,
+        frameStyle: frameStyle ? { ...frameStyle } : null,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },

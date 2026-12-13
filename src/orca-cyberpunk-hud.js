@@ -480,6 +480,8 @@
     var disposed = false;
     var streaming = Boolean(opts.streaming);
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
+    var frameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? { ...opts.frameStyle } : null;
+    var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
     var windowBlurred = false;
     var hudState = 'idle';
 
@@ -522,6 +524,7 @@
         rootEl.setAttribute('data-orca-prism-owned', '1');
         rootEl.setAttribute('data-orca-prism-cyberpunk-hud', '1');
         rootEl.setAttribute('data-hud-state', hudState);
+        if (frameVariant) rootEl.setAttribute('data-frame-variant', frameVariant);
         rootEl.setAttribute('data-visible', '0');
 
         canvasEl = doc.createElement('canvas');
@@ -1093,6 +1096,16 @@
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          if (rootEl) {
+            runGuardedMut(function () {
+              if (frameVariant) setAttrIfChanged(rootEl, 'data-frame-variant', frameVariant);
+              else rootEl.removeAttribute?.('data-frame-variant');
+            });
+          }
+        }
       }
       applyLayout();
     }
@@ -1102,6 +1115,10 @@
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+        }
       }
       updateStateAttr();
       ensureAnimRunning();
@@ -1115,6 +1132,8 @@
         streaming: streaming,
         bracketCount: curVisible ? BRACKET_COUNT : 0,
         hudMode: HUD_MODE,
+        frameVariant: frameVariant,
+        frameStyle: frameStyle ? { ...frameStyle } : null,
         chatOrnamentsReady: chatOrnamentsReady,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,

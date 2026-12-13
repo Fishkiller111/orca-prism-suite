@@ -145,6 +145,10 @@
         quotaShowPrefix: '点击恢复显示 ',
         quotaHidePrefix: '点击隐藏 ',
         quotaHiddenBadge: '已隐藏',
+        subthemeTitle: '典藏子主题',
+        subthemeScope: '替换：萌宠 · 装饰框 · 按钮（继承母版排版）',
+        subthemeActiveBadge: '当前',
+        subthemeDirPrefix: '扩展目录：',
       };
     }
     return {
@@ -189,6 +193,10 @@
       quotaShowPrefix: 'Click to show ',
       quotaHidePrefix: 'Click to hide ',
       quotaHiddenBadge: 'Hidden',
+      subthemeTitle: 'Flagship Sub-Themes',
+      subthemeScope: 'Replaces: Mascots · Frames · Buttons (Mother layout intact)',
+      subthemeActiveBadge: 'Active',
+      subthemeDirPrefix: 'Drop-in: ',
     };
   }
 
@@ -225,6 +233,14 @@
       var iconSig = item.appIconPreview
         ? String(item.appIconPreview.length) + ':' + item.appIconPreview.slice(-24)
         : '';
+      var subList = Array.isArray(item.subthemes) ? item.subthemes : [];
+      var subSig = subList
+        .map(function (sub) {
+          var s = sub || {};
+          var sSw = Array.isArray(s.swatches) ? s.swatches.join(',') : '';
+          return [s.id || '', s.name || '', s.nameEn || '', s.badge || '', s.badgeEn || '', sSw].join('^');
+        })
+        .join('~');
       parts.push(
         [
           item.id || '',
@@ -238,6 +254,7 @@
           iconSig,
           item.exportedIconPath || '',
           sw,
+          subSig,
         ].join('|')
       );
     }
@@ -282,6 +299,7 @@
             return [];
           };
     var onSelectTheme = typeof opts.onSelectTheme === 'function' ? opts.onSelectTheme : null;
+    var onSelectSubtheme = typeof opts.onSelectSubtheme === 'function' ? opts.onSelectSubtheme : null;
     var onApplyThemeIcon = typeof opts.onApplyThemeIcon === 'function' ? opts.onApplyThemeIcon : null;
     var onCheckUpdates = typeof opts.onCheckUpdates === 'function' ? opts.onCheckUpdates : null;
     var onInstallUpdate = typeof opts.onInstallUpdate === 'function' ? opts.onInstallUpdate : null;
@@ -308,6 +326,9 @@
         refreshHiddenQuotaProviders: function () {},
         getDebugState: function () {
           return { mounted: false, cardCount: 0, activeThemeId: 'obsidian' };
+        },
+        getSubthemeDebugState: function () {
+          return { activeSubthemeId: null, subthemeVisible: false, subthemeCount: 0 };
         },
         dispose: function () {},
       };
@@ -337,10 +358,17 @@
     var quotaHintEl = null;
     var quotaPillsEl = null;
     var gridEl = null;
+    var subthemeBoxEl = null;
+    var subthemeTitleEl = null;
+    var subthemeMotherEl = null;
+    var subthemeScopeEl = null;
+    var subthemeDirEl = null;
+    var subthemePillsEl = null;
     var hintEl = null;
     var iconBtnEl = null;
     var feedbackEl = null;
     var gridClickHandler = null;
+    var subthemeClickHandler = null;
     var quotaClickHandler = null;
     var iconBtnClickHandler = null;
     var updateCheckHandler = null;
@@ -351,8 +379,11 @@
 
     var lastCatalogSig = '';
     var lastQuotaSig = '';
+    var lastSubthemeStructSig = '';
     var lastActiveThemeId = 'obsidian';
+    var lastActiveSubthemeId = null;
     var cardRefsById = Object.create(null);
+    var subthemeRefsById = Object.create(null);
     var quotaRefsByKey = Object.create(null);
     var cardCount = 0;
 
@@ -414,6 +445,11 @@
           gridEl.removeEventListener('click', gridClickHandler);
         });
       }
+      if (subthemePillsEl && subthemeClickHandler) {
+        safe(function () {
+          subthemePillsEl.removeEventListener('click', subthemeClickHandler);
+        });
+      }
       if (quotaPillsEl && quotaClickHandler) {
         safe(function () {
           quotaPillsEl.removeEventListener('click', quotaClickHandler);
@@ -445,6 +481,7 @@
         });
       }
       gridClickHandler = null;
+      subthemeClickHandler = null;
       quotaClickHandler = null;
       iconBtnClickHandler = null;
       updateCheckHandler = null;
@@ -481,12 +518,21 @@
       quotaHintEl = null;
       quotaPillsEl = null;
       gridEl = null;
+      subthemeBoxEl = null;
+      subthemeTitleEl = null;
+      subthemeMotherEl = null;
+      subthemeScopeEl = null;
+      subthemeDirEl = null;
+      subthemePillsEl = null;
       hintEl = null;
       iconBtnEl = null;
       feedbackEl = null;
       lastCatalogSig = '';
       lastQuotaSig = '';
+      lastSubthemeStructSig = '';
+      lastActiveSubthemeId = null;
       cardRefsById = Object.create(null);
+      subthemeRefsById = Object.create(null);
       quotaRefsByKey = Object.create(null);
       cardCount = 0;
       if (wasMounted) notifyStateChange();
@@ -706,7 +752,138 @@
       }
     }
 
-    function updateHeaderAndActiveState(list, activeId, zh, str) {
+    function buildSubthemePillNode(sub, isActive, zh, str) {
+      var sw = Array.isArray(sub.swatches) && sub.swatches.length > 0 ? sub.swatches.slice(0, 5) : DEFAULT_SWATCHES.slice(0, 3);
+      var label = zh ? sub.name || sub.id : sub.nameEn || sub.name || sub.id;
+      var badgeLabel = zh ? sub.badge || sub.badgeEn || '' : sub.badgeEn || sub.badge || '';
+      var titleDesc = zh ? sub.description || sub.descriptionEn || '' : sub.descriptionEn || sub.description || '';
+      var btn = el('button', 'orca-st-subtheme-pill', null, {
+        type: 'button',
+        'data-subtheme-id': sub.id,
+        'data-active': isActive ? '1' : '0',
+        'aria-pressed': String(Boolean(isActive)),
+        title: titleDesc ? label + ' — ' + titleDesc : label,
+      });
+      var swatchesWrap = el('span', 'orca-st-subtheme-swatches', null, { 'aria-hidden': 'true' });
+      for (var i = 0; i < sw.length; i += 1) {
+        var dot = el('span', 'orca-st-subtheme-swatch');
+        dot.style.background = sw[i];
+        swatchesWrap.appendChild(dot);
+      }
+      var nameEl = el('span', 'orca-st-subtheme-name', label);
+      var badgeEl = el('span', 'orca-st-subtheme-badge', badgeLabel);
+      if (!badgeLabel) badgeEl.hidden = true;
+      var checkEl = el('span', 'orca-st-subtheme-check', '✓', { 'aria-hidden': 'true' });
+      checkEl.hidden = !isActive;
+
+      btn.appendChild(swatchesWrap);
+      btn.appendChild(nameEl);
+      btn.appendChild(badgeEl);
+      btn.appendChild(checkEl);
+      return {
+        id: sub.id,
+        btn: btn,
+        nameEl: nameEl,
+        badgeEl: badgeEl,
+        checkEl: checkEl,
+      };
+    }
+
+    function computeSubthemeStructSig(activeItem, zh) {
+      if (!activeItem || !Array.isArray(activeItem.subthemes) || activeItem.subthemes.length === 0) {
+        return 'none';
+      }
+      var prefix = (zh ? 'zh::' : 'en::') + (activeItem.id || '') + '::';
+      var parts = [];
+      for (var i = 0; i < activeItem.subthemes.length; i += 1) {
+        var s = activeItem.subthemes[i] || {};
+        parts.push(
+          [
+            s.id || '',
+            s.name || '',
+            s.nameEn || '',
+            s.badge || '',
+            s.badgeEn || '',
+            s.description || '',
+            s.descriptionEn || '',
+            Array.isArray(s.swatches) ? s.swatches.join(',') : '',
+          ].join('|')
+        );
+      }
+      return prefix + parts.join('||');
+    }
+
+    function updateSubthemeBarInPlace(activeItem, activeId, activeSubId, zh, str) {
+      if (!subthemeBoxEl || !subthemePillsEl) return;
+      var subs = activeItem && Array.isArray(activeItem.subthemes) ? activeItem.subthemes : [];
+      var hasSubs = subs.length > 0;
+      subthemeBoxEl.hidden = !hasSubs;
+      setAttrIfChanged(subthemeBoxEl, 'data-visible', hasSubs ? '1' : '0');
+      setAttrIfChanged(subthemeBoxEl, 'data-mother-theme', activeId || '');
+      if (!hasSubs) {
+        lastActiveSubthemeId = null;
+        if (lastSubthemeStructSig !== 'none') {
+          lastSubthemeStructSig = 'none';
+          subthemePillsEl.textContent = '';
+          subthemeRefsById = Object.create(null);
+        }
+        return;
+      }
+
+      var resolvedSubId = activeSubId || (activeItem && activeItem.activeSubthemeId) || (subs[0] && subs[0].id) || null;
+      lastActiveSubthemeId = resolvedSubId;
+
+      var motherName = activeItem
+        ? zh
+          ? activeItem.name || activeItem.id
+          : activeItem.nameEn || activeItem.name || activeItem.id
+        : activeId;
+      var sep = isWin ? '\\' : '/';
+      var cleanDirBase = themesDirDisplay ? themesDirDisplay.replace(/[\\/]+$/, '') : 'themes';
+      var dirHint = str.subthemeDirPrefix + cleanDirBase + sep + 'subthemes' + sep + activeId;
+
+      setAttrIfChanged(subthemeBoxEl, 'aria-label', str.subthemeTitle);
+      setTextIfChanged(subthemeTitleEl, str.subthemeTitle);
+      setTextIfChanged(subthemeMotherEl, motherName);
+      setTextIfChanged(subthemeScopeEl, str.subthemeScope);
+      setTextIfChanged(subthemeDirEl, dirHint);
+
+      var sig = computeSubthemeStructSig(activeItem, zh);
+      if (sig !== lastSubthemeStructSig) {
+        lastSubthemeStructSig = sig;
+        subthemePillsEl.textContent = '';
+        subthemeRefsById = Object.create(null);
+        for (var i = 0; i < subs.length; i += 1) {
+          var sub = subs[i];
+          if (!sub || !sub.id) continue;
+          var rec = buildSubthemePillNode(sub, sub.id === resolvedSubId, zh, str);
+          subthemeRefsById[sub.id] = rec;
+          subthemePillsEl.appendChild(rec.btn);
+        }
+      } else {
+        for (var j = 0; j < subs.length; j += 1) {
+          var s = subs[j];
+          if (!s || !s.id) continue;
+          var ref = subthemeRefsById[s.id];
+          if (!ref || !ref.btn) continue;
+          var isAct = s.id === resolvedSubId;
+          var lbl = zh ? s.name || s.id : s.nameEn || s.name || s.id;
+          var bdg = zh ? s.badge || s.badgeEn || '' : s.badgeEn || s.badge || '';
+          setAttrIfChanged(ref.btn, 'data-active', isAct ? '1' : '0');
+          setAttrIfChanged(ref.btn, 'aria-pressed', String(isAct));
+          setTextIfChanged(ref.nameEl, lbl);
+          if (ref.badgeEl) {
+            setTextIfChanged(ref.badgeEl, bdg);
+            ref.badgeEl.hidden = !bdg;
+          }
+          if (ref.checkEl) {
+            ref.checkEl.hidden = !isAct;
+          }
+        }
+      }
+    }
+
+    function updateHeaderAndActiveState(list, activeId, activeSubId, zh, str) {
       lastActiveThemeId = activeId;
       var activeItem = findActiveCatalogItem(list, activeId);
       var activeName = activeItem
@@ -724,6 +901,7 @@
       setTextIfChanged(countPillEl, String(list.length) + str.countSuffix);
       updateVersionBarInPlace(zh, str);
       updateQuotaBarInPlace(zh, str);
+      updateSubthemeBarInPlace(activeItem, activeId, activeSubId, zh, str);
       setAttrIfChanged(gridEl, 'aria-label', str.gridLabel);
       setTextIfChanged(hintEl, str.hint);
       if (iconBtnEl) {
@@ -849,11 +1027,16 @@
       }
     }
 
-    function reconcileContent(fallbackActiveId) {
+    function reconcileContent(fallbackActiveId, fallbackSubId) {
       if (destroyed || !cardEl || !cardEl.isConnected || !gridEl) return;
-      var info = safe(getThemeCatalog) || { activeThemeId: 'obsidian', catalog: [] };
+      var info = safe(getThemeCatalog) || { activeThemeId: 'obsidian', activeSubthemeId: null, catalog: [] };
       var list = Array.isArray(info.catalog) ? info.catalog : [];
       var activeId = info.activeThemeId || fallbackActiveId || 'obsidian';
+      var activeItem = findActiveCatalogItem(list, activeId);
+      var activeSubId =
+        fallbackSubId !== undefined
+          ? fallbackSubId
+          : info.activeSubthemeId || (activeItem && activeItem.activeSubthemeId) || null;
       var zh = isZhLocale(doc, win, hostSectionEl);
       var str = getStrings(zh, themesDirDisplay, isWin);
       var nextSig = computeCatalogSignature(list, zh);
@@ -872,12 +1055,12 @@
             cardCount += 1;
             gridEl.appendChild(rec.btn);
           }
-          updateHeaderAndActiveState(list, activeId, zh, str);
+          updateHeaderAndActiveState(list, activeId, activeSubId, zh, str);
         });
       } else {
         // Catalog structure unchanged: strictly in-place attribute/text updates ONLY
         runGuardedMut(function () {
-          updateHeaderAndActiveState(list, activeId, zh, str);
+          updateHeaderAndActiveState(list, activeId, activeSubId, zh, str);
         });
       }
     }
@@ -1017,6 +1200,30 @@
           'aria-label': str.gridLabel,
         });
 
+        var subthemeBox = el('div', 'orca-st-subtheme', null, {
+          role: 'group',
+          'aria-label': str.subthemeTitle,
+          'data-visible': '0',
+        });
+        subthemeBox.hidden = true;
+        var subthemeHead = el('div', 'orca-st-subtheme-head');
+        var subthemeHeadLeft = el('div', 'orca-st-subtheme-head-left');
+        var subthemeTitle = el('span', 'orca-st-subtheme-title', str.subthemeTitle);
+        var subthemeMother = el('span', 'orca-st-subtheme-mother', '');
+        var subthemeScope = el('span', 'orca-st-subtheme-scope', str.subthemeScope);
+        subthemeHeadLeft.appendChild(subthemeTitle);
+        subthemeHeadLeft.appendChild(subthemeMother);
+        subthemeHeadLeft.appendChild(subthemeScope);
+        var subthemeDir = el('span', 'orca-st-subtheme-dir', '');
+        subthemeHead.appendChild(subthemeHeadLeft);
+        subthemeHead.appendChild(subthemeDir);
+        var subthemePills = el('div', 'orca-st-subtheme-pills', null, {
+          role: 'group',
+          'aria-label': str.subthemeTitle,
+        });
+        subthemeBox.appendChild(subthemeHead);
+        subthemeBox.appendChild(subthemePills);
+
         var footer = el('div', 'orca-st-footer');
         var footerRow = el('div', 'orca-st-footer-row');
         var hint = el('div', 'orca-st-hint', str.hint);
@@ -1039,7 +1246,38 @@
         rootCard.appendChild(updateBox);
         rootCard.appendChild(quotaBox);
         rootCard.appendChild(grid);
+        rootCard.appendChild(subthemeBox);
         rootCard.appendChild(footer);
+
+        subthemeClickHandler = function (ev) {
+          if (destroyed) return;
+          var target = ev && ev.target;
+          var btn =
+            target && typeof target.closest === 'function'
+              ? target.closest('button.orca-st-subtheme-pill[data-subtheme-id]')
+              : null;
+          if (!btn || !subthemePills.contains(btn)) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          var subId = btn.getAttribute('data-subtheme-id');
+          if (!subId) return;
+          var infoNow = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, catalog: [] };
+          var motherId = infoNow.activeThemeId || lastActiveThemeId || 'obsidian';
+          if (onSelectSubtheme) {
+            safe(function () {
+              onSelectSubtheme(subId, motherId);
+            });
+          } else if (typeof (win && win.__orcaPrismBridge) === 'function') {
+            safe(function () {
+              win.__orcaPrismBridge(
+                JSON.stringify({ type: 'set-theme-subtheme', themeId: motherId, subthemeId: subId })
+              );
+            });
+          }
+          reconcileContent(motherId, subId);
+          notifyStateChange();
+        };
+        subthemePills.addEventListener('click', subthemeClickHandler);
 
         quotaClickHandler = function (ev) {
           if (destroyed) return;
@@ -1263,6 +1501,12 @@
         quotaHintEl = quotaHint;
         quotaPillsEl = quotaPills;
         gridEl = grid;
+        subthemeBoxEl = subthemeBox;
+        subthemeTitleEl = subthemeTitle;
+        subthemeMotherEl = subthemeMother;
+        subthemeScopeEl = subthemeScope;
+        subthemeDirEl = subthemeDir;
+        subthemePillsEl = subthemePills;
         hintEl = hint;
         iconBtnEl = iconBtn;
         feedbackEl = feedback;
@@ -1338,6 +1582,18 @@
       };
     }
 
+    function getSubthemeDebugState() {
+      var info = safe(getThemeCatalog) || { activeThemeId: lastActiveThemeId, activeSubthemeId: lastActiveSubthemeId, catalog: [] };
+      var mounted = Boolean(cardEl && cardEl.isConnected);
+      var subVisible = Boolean(mounted && subthemeBoxEl && !subthemeBoxEl.hidden);
+      var subCount = subVisible ? Object.keys(subthemeRefsById).length : 0;
+      return {
+        activeSubthemeId: info.activeSubthemeId || lastActiveSubthemeId || null,
+        subthemeVisible: subVisible,
+        subthemeCount: subCount,
+      };
+    }
+
     function dispose() {
       if (destroyed) return;
       destroyed = true;
@@ -1353,6 +1609,7 @@
       refreshAutoBridgeState: refreshAutoBridgeState,
       refreshHiddenQuotaProviders: refreshHiddenQuotaProviders,
       getDebugState: getDebugState,
+      getSubthemeDebugState: getSubthemeDebugState,
       dispose: dispose,
     };
   }

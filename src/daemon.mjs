@@ -32,7 +32,7 @@ import {
   buildUpdateStateScript,
 } from './bundle-builder.mjs';
 import { createColdLaunchGuard } from './cold-launch-guard.mjs';
-import { loadThemesCatalog, THEME_ID_RE } from './theme-resolver.mjs';
+import { loadThemesCatalog, SUBTHEME_ID_RE, THEME_ID_RE } from './theme-resolver.mjs';
 import {
   applyUpdate,
   checkForUpdates,
@@ -713,19 +713,81 @@ export async function startWatchDaemon(opts = {}) {
           return;
         }
         const catalog = loadThemesCatalog({ rootDir: opts.rootDir, themesDir });
-        if (!catalog.byId.has(themeId)) {
+        const mother = catalog.byId.get(themeId);
+        if (!mother) {
           logger.warn(`Ignored unknown set-theme ID from ${pageId}: ${themeId}`);
           return;
         }
+        const rawSub =
+          typeof msg.subthemeId === 'string'
+            ? msg.subthemeId.trim()
+            : typeof msg.subtheme === 'string'
+              ? msg.subtheme.trim()
+              : '';
+        const patch = { theme: themeId, palette: themeId === 'ember' ? 'warm' : 'obsidian' };
+        if (rawSub && SUBTHEME_ID_RE.test(rawSub)) {
+          const validSub = Array.isArray(mother.subthemes) && mother.subthemes.some((s) => s && s.id === rawSub);
+          if (validSub) {
+            patch.themeSubthemes = { [themeId]: rawSub };
+          } else {
+            logger.warn(`Ignored unknown subtheme "${rawSub}" under "${themeId}" from ${pageId}`);
+          }
+        }
         try {
-          saveConfigPatch({ theme: themeId, palette: themeId === 'ember' ? 'warm' : 'obsidian' }, configPath);
+          saveConfigPatch(patch, configPath);
           const nextBundle = buildCurrentBundle();
           currentBundle = nextBundle;
-          logger.info(`Persisted UI theme switch from ${pageId}: ${themeId} [${nextBundle.themeHash}]`);
+          logger.info(
+            `Persisted UI theme switch from ${pageId}: ${themeId}${nextBundle.theme?.activeSubthemeId ? `:${nextBundle.theme.activeSubthemeId}` : ''} [${nextBundle.themeHash}]`
+          );
           scheduleIconSync(nextBundle);
           await syncBundleAcrossAttached(nextBundle, pageId);
         } catch (err) {
           logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
+        }
+      } else if (msg.type === 'set-theme-subtheme') {
+        const cfgNow = loadConfig(configPath);
+        const themeId =
+          typeof msg.themeId === 'string' && msg.themeId.trim() ? msg.themeId.trim() : cfgNow.theme || 'obsidian';
+        const subthemeId =
+          typeof msg.subthemeId === 'string'
+            ? msg.subthemeId.trim()
+            : typeof msg.subtheme === 'string'
+              ? msg.subtheme.trim()
+              : '';
+        if (!THEME_ID_RE.test(themeId) || !SUBTHEME_ID_RE.test(subthemeId)) {
+          logger.warn(`Ignored invalid set-theme-subtheme from ${pageId}: ${themeId}:${subthemeId}`);
+          return;
+        }
+        const catalog = loadThemesCatalog({ rootDir: opts.rootDir, themesDir });
+        const mother = catalog.byId.get(themeId);
+        if (!mother) {
+          logger.warn(`Ignored set-theme-subtheme for unknown theme "${themeId}" from ${pageId}`);
+          return;
+        }
+        const validSub = Array.isArray(mother.subthemes) && mother.subthemes.some((s) => s && s.id === subthemeId);
+        if (!validSub) {
+          logger.warn(`Ignored unknown subtheme "${subthemeId}" under "${themeId}" from ${pageId}`);
+          return;
+        }
+        try {
+          saveConfigPatch(
+            {
+              theme: themeId,
+              themeSubthemes: { [themeId]: subthemeId },
+              palette: themeId === 'ember' ? 'warm' : 'obsidian',
+            },
+            configPath
+          );
+          const nextBundle = buildCurrentBundle();
+          currentBundle = nextBundle;
+          logger.info(
+            `Persisted UI sub-theme switch from ${pageId}: ${themeId}:${subthemeId} [${nextBundle.themeHash}]`
+          );
+          scheduleIconSync(nextBundle);
+          await syncBundleAcrossAttached(nextBundle, pageId);
+        } catch (err) {
+          logger.error(`Failed to persist set-theme-subtheme (${themeId}:${subthemeId}): ${err?.message || err}`);
         }
       } else if (msg.type === 'update-check') {
         performUpdateCheck({ trigger: 'ui' }).catch(() => {});
@@ -797,10 +859,12 @@ export async function startWatchDaemon(opts = {}) {
         }
         try {
           const exportedPng = path.join(iconsDir, `${themeId}.png`);
-          let sourcePngPath = fs.existsSync(exportedPng) ? exportedPng : catEntry.appIconPath || catEntry.appIconAbsPath || null;
-          if ((!sourcePngPath || !fs.existsSync(sourcePngPath)) && catEntry.appIconPath) {
-            sourcePngPath = catEntry.appIconPath;
-          }
+          let sourcePngPath =
+            catEntry.appIconPath && fs.existsSync(catEntry.appIconPath)
+              ? catEntry.appIconPath
+              : fs.existsSync(exportedPng)
+                ? exportedPng
+                : catEntry.appIconAbsPath || null;
           if (sourcePngPath && fs.existsSync(sourcePngPath) && sourcePngPath !== exportedPng) {
             try {
               syncExportedThemeIcons({
@@ -1122,6 +1186,24 @@ export async function startWatchDaemon(opts = {}) {
           const st = fs.statSync(full);
           parts.push(`${ent.name}:${st.mtimeMs}`);
           if (ent.isDirectory()) {
+            if (ent.name === 'subthemes') {
+              try {
+                const mothers = fs.readdirSync(full, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+                for (const m of mothers) {
+                  if (m.name.startsWith('.') || !m.isDirectory()) continue;
+                  const mDir = path.join(full, m.name);
+                  const subFiles = fs.readdirSync(mDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+                  for (const sf of subFiles) {
+                    if (sf.name.startsWith('.')) continue;
+                    const sfPath = path.join(mDir, sf.name);
+                    try {
+                      parts.push(`subthemes/${m.name}/${sf.name}:${fs.statSync(sfPath).mtimeMs}`);
+                    } catch {}
+                  }
+                }
+              } catch {}
+              continue;
+            }
             const sub = path.join(full, 'theme.json');
             if (fs.existsSync(sub)) {
               parts.push(`${ent.name}/theme.json:${fs.statSync(sub).mtimeMs}`);
@@ -1171,7 +1253,8 @@ export async function startWatchDaemon(opts = {}) {
     }, 120);
     watchDebounce.unref?.();
   };
-  for (const watchPath of [path.dirname(configPath), themesDir].filter(Boolean)) {
+  const subthemesWatchDir = themesDir ? path.join(themesDir, 'subthemes') : null;
+  for (const watchPath of [path.dirname(configPath), themesDir, subthemesWatchDir].filter(Boolean)) {
     try {
       if (fs.existsSync(watchPath)) {
         const w = fs.watch(watchPath, { persistent: false }, () => triggerWatchedReload());

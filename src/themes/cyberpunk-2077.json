@@ -9,6 +9,24 @@
   "interactionFx": "cyber-glitch",
   "clickEffect": "sandevistan-glitch",
   "composerFrame": "nightcity-hud",
+  "defaultSubtheme": "edgerunners",
+  "subthemes": [
+    {
+      "id": "edgerunners",
+      "name": "边缘行者 S1×S2",
+      "nameEn": "Edgerunners S1×S2",
+      "badge": "夜之城",
+      "badgeEn": "Night City",
+      "description": "David Martinez, Lucy, Weak Kingsley & Talia Yang with Night City Tactical HUD & Sandevistan Glitch VFX",
+      "descriptionEn": "David Martinez, Lucy, Weak Kingsley & Talia Yang with Night City Tactical HUD & Sandevistan Glitch VFX",
+      "swatches": ["#FCEE0A", "#00F0FF", "#FF1F7D", "#FF3B30"],
+      "overrides": ["mascot", "frame", "buttons"],
+      "composerFrame": "nightcity-hud",
+      "composerFrameVariant": "edgerunners",
+      "interactionFx": "cyber-glitch",
+      "clickEffect": "sandevistan-glitch"
+    }
+  ],
   "appIcon": "assets/icons/cyberpunk-2077.png",
   "appIconThumb": "assets/icons/cyberpunk-2077-thumb.png",
   "previewSwatches": ["#FCEE0A", "#00F0FF", "#FF1F7D", "#FF3B30"],

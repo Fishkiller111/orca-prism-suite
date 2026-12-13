@@ -38,6 +38,7 @@
     'button.orca-pb-quota',
     'button.orca-pb-tok',
     'button.orca-st-card',
+    'button.orca-st-subtheme-pill',
     'button.orca-st-icon-btn',
     'button.orca-st-update-btn',
     'button.orca-st-update-install-btn',
@@ -144,6 +145,7 @@
     var runGuardedMut = isFn(opts.runGuardedMut) ? opts.runGuardedMut : function (fn) { return fn(); };
 
     var disposed = false;
+    var activeButtonPalette = opts.buttonPalette && typeof opts.buttonPalette === 'object' ? { ...opts.buttonPalette } : null;
     var hoveredEl = null;
     var rafPending = false;
     var rafId = 0;
@@ -301,10 +303,22 @@
       win.addEventListener('blur', onWindowBlur, { passive: true });
     }
 
+    function syncTheme(nextPalette) {
+      if (disposed) return;
+      activeButtonPalette = nextPalette && typeof nextPalette === 'object' ? { ...nextPalette } : null;
+    }
+
     function getDebugState() {
       return {
         active: !disposed,
         hovered: Boolean(hoveredEl && hoveredEl.isConnected),
+      };
+    }
+
+    function getPaletteState() {
+      return {
+        subthemeButtonPaletteActive: Boolean(activeButtonPalette && Object.keys(activeButtonPalette).length > 0),
+        buttonPalette: activeButtonPalette ? { ...activeButtonPalette } : null,
       };
     }
 
@@ -334,7 +348,9 @@
     }
 
     return {
+      syncTheme: syncTheme,
       getDebugState: getDebugState,
+      getPaletteState: getPaletteState,
       dispose: dispose,
     };
   }

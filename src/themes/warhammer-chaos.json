@@ -9,6 +9,24 @@
   "interactionFx": "chaos-warp-forge",
   "clickEffect": "chaos-warp-rift",
   "composerFrame": "chaos-warp-altar",
+  "defaultSubtheme": "chaos-daemons",
+  "subthemes": [
+    {
+      "id": "chaos-daemons",
+      "name": "混沌恶魔",
+      "nameEn": "Chaos Daemons",
+      "badge": "四神降临",
+      "badgeEn": "Four Gods",
+      "description": "Khorne Bloodletter, Nurgle Nurgling, Tzeentch Pink Horror & Slaanesh Daemonette with Chaos Warp Altar & Warp-Rift VFX",
+      "descriptionEn": "Khorne Bloodletter, Nurgle Nurgling, Tzeentch Pink Horror & Slaanesh Daemonette with Chaos Warp Altar & Warp-Rift VFX",
+      "swatches": ["#C9964A", "#C026D3", "#C81E2B", "#130B15"],
+      "overrides": ["mascot", "frame", "buttons"],
+      "composerFrame": "chaos-warp-altar",
+      "composerFrameVariant": "chaos-daemons",
+      "interactionFx": "chaos-warp-forge",
+      "clickEffect": "chaos-warp-rift"
+    }
+  ],
   "appIcon": "assets/icons/warhammer-chaos.png",
   "appIconThumb": "assets/icons/warhammer-chaos-thumb.png",
   "previewSwatches": ["#C9964A", "#C026D3", "#C81E2B", "#130B15"],

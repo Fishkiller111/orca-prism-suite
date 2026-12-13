@@ -4,9 +4,12 @@ import path from 'node:path';
 
 export const DEFAULT_UPDATE_REPO = 'Fishkiller111/orca-prism-suite';
 export const UPDATE_REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+export const SUBTHEME_TOKEN_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const DEFAULT_CONFIG = Object.freeze({
   theme: 'obsidian',
+  themeSubthemes: Object.freeze({}),
   themeOverrides: Object.freeze({}),
   palette: 'obsidian',
   motionLevel: 'ultra',
@@ -276,15 +279,32 @@ export function normalizeHiddenQuotaProviders(raw) {
   return out;
 }
 
+export function normalizeThemeSubthemes(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+    if (typeof k !== 'string' || typeof v !== 'string') continue;
+    const cleanKey = k.trim();
+    const cleanVal = v.trim();
+    if (FORBIDDEN_PROTO_KEYS.has(cleanKey) || FORBIDDEN_PROTO_KEYS.has(cleanVal)) continue;
+    if (!SUBTHEME_TOKEN_RE.test(cleanKey) || !SUBTHEME_TOKEN_RE.test(cleanVal)) continue;
+    out[cleanKey] = cleanVal;
+  }
+  return out;
+}
+
 export function mergeConfig(userConfig = {}) {
   const src = userConfig && typeof userConfig === 'object' ? userConfig : {};
   const themeOverrides =
     src.themeOverrides && typeof src.themeOverrides === 'object' && !Array.isArray(src.themeOverrides)
       ? { ...src.themeOverrides }
       : {};
+  const themeSubthemes = normalizeThemeSubthemes(src.themeSubthemes);
   const merged = {
     ...DEFAULT_CONFIG,
     ...src,
+    themeSubthemes,
     themeOverrides,
     autoCheckUpdates: src.autoCheckUpdates !== false,
     updateCheckIntervalHours: normalizeUpdateIntervalHours(src.updateCheckIntervalHours),
@@ -322,7 +342,7 @@ export function ensureDefaultConfigFile(configPath = getConfigPath()) {
   return false;
 }
 
-export function saveConfigPatch(patch = {}, configPath = getConfigPath()) {
+export function saveConfigPatch(patch = {}, configPath = getConfigPath(), opts = {}) {
   const dir = path.dirname(configPath);
   fs.mkdirSync(dir, { recursive: true });
   let existing = {};
@@ -336,7 +356,35 @@ export function saveConfigPatch(patch = {}, configPath = getConfigPath()) {
   } catch {
     existing = {};
   }
-  const nextRaw = { ...existing, ...(patch && typeof patch === 'object' ? patch : {}) };
+  const safePatch = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
+  const nextRaw = { ...existing, ...safePatch };
+  if (Object.prototype.hasOwnProperty.call(safePatch, 'themeSubthemes')) {
+    if (opts && opts.replaceThemeSubthemes === true) {
+      nextRaw.themeSubthemes = normalizeThemeSubthemes(safePatch.themeSubthemes);
+    } else {
+      const baseMap = normalizeThemeSubthemes(existing.themeSubthemes);
+      const patchMap =
+        safePatch.themeSubthemes && typeof safePatch.themeSubthemes === 'object' && !Array.isArray(safePatch.themeSubthemes)
+          ? safePatch.themeSubthemes
+          : {};
+      for (const [k, v] of Object.entries(patchMap)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k) || typeof k !== 'string') continue;
+        const cleanKey = k.trim();
+        if (FORBIDDEN_PROTO_KEYS.has(cleanKey) || !SUBTHEME_TOKEN_RE.test(cleanKey)) continue;
+        if (v === null || v === '') {
+          delete baseMap[cleanKey];
+        } else if (typeof v === 'string') {
+          const cleanVal = v.trim();
+          if (!FORBIDDEN_PROTO_KEYS.has(cleanVal) && SUBTHEME_TOKEN_RE.test(cleanVal)) {
+            baseMap[cleanKey] = cleanVal;
+          }
+        }
+      }
+      nextRaw.themeSubthemes = baseMap;
+    }
+  } else if (Object.prototype.hasOwnProperty.call(nextRaw, 'themeSubthemes')) {
+    nextRaw.themeSubthemes = normalizeThemeSubthemes(nextRaw.themeSubthemes);
+  }
   if (Object.prototype.hasOwnProperty.call(nextRaw, 'hiddenQuotaProviders')) {
     nextRaw.hiddenQuotaProviders = normalizeHiddenQuotaProviders(nextRaw.hiddenQuotaProviders);
   }

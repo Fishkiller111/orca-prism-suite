@@ -106,6 +106,141 @@
     return typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now();
   }
 
+  function parseCssColorToRgbTriplet(val, fallback) {
+    if (typeof val !== 'string' || !val.trim()) return fallback;
+    var s = val.trim();
+    if (/^\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}$/.test(s)) {
+      return s.replace(/\s+/g, ' ');
+    }
+    if (s[0] === '#') {
+      var h = s.slice(1);
+      if (/^[0-9a-f]{3}$/i.test(h)) {
+        return (
+          parseInt(h[0] + h[0], 16) +
+          ', ' +
+          parseInt(h[1] + h[1], 16) +
+          ', ' +
+          parseInt(h[2] + h[2], 16)
+        );
+      }
+      if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(h)) {
+        return (
+          parseInt(h.slice(0, 2), 16) +
+          ', ' +
+          parseInt(h.slice(2, 4), 16) +
+          ', ' +
+          parseInt(h.slice(4, 6), 16)
+        );
+      }
+    }
+    var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) {
+      return (
+        Math.max(0, Math.min(255, Math.round(Number(m[1])))) +
+        ', ' +
+        Math.max(0, Math.min(255, Math.round(Number(m[2])))) +
+        ', ' +
+        Math.max(0, Math.min(255, Math.round(Number(m[3]))))
+      );
+    }
+    return fallback;
+  }
+
+  function resolveChaosFramePalette(frameStyle, variant) {
+    var fs = frameStyle && typeof frameStyle === 'object' ? frameStyle : {};
+    var pickStr = function (keys, fb) {
+      for (var i = 0; i < keys.length; i += 1) {
+        var v = fs[keys[i]];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+      }
+      return fb;
+    };
+    var trimPrimary = pickStr(['trimPrimary', 'metalColor', 'borderColor'], '#C9964A');
+    var trimSecondary = pickStr(['trimSecondary'], '#9C6D2C');
+    var trimHighlight = pickStr(['trimHighlight'], '#F0C77A');
+    var trimDark = pickStr(['trimDark'], '#4C3114');
+    var ironPrimary = pickStr(['ironPrimary'], '#2C1B30');
+    var ironSecondary = pickStr(['ironSecondary'], '#160D19');
+    var ironDark = pickStr(['ironDark'], '#09050B');
+    var glowPrimary = pickStr(['glowPrimary', 'accentColor'], '#C026D3');
+    var glowSecondary = pickStr(['glowSecondary'], '#C81E2B');
+    var coreHot = pickStr(['coreHot'], '#FFE9FF');
+    var coreGlow = pickStr(['coreGlow', 'glowPrimary', 'accentColor'], '#D946EF');
+    var coreOuter = pickStr(['coreOuter', 'glowSecondary'], '#C81E2B');
+    var runeColor = pickStr(['runeColor', 'glowPrimary', 'accentColor'], '#E879F9');
+    var runeAccent = pickStr(['runeAccent', 'trimPrimary', 'metalColor'], '#E6B35C');
+    var emblem = pickStr(['emblem', 'sigil'], '8-pointed-star');
+    var cornerStyle = pickStr(['cornerStyle'], 'barbed-chaos');
+
+    var glowPrimaryRgb = parseCssColorToRgbTriplet(glowPrimary, '192, 38, 211');
+    var glowSecondaryRgb = parseCssColorToRgbTriplet(glowSecondary, '200, 30, 43');
+    var trimPrimaryRgb = parseCssColorToRgbTriplet(trimPrimary, '201, 150, 74');
+    var trimHighlightRgb = parseCssColorToRgbTriplet(trimHighlight, '243, 208, 138');
+    var runeRgb = parseCssColorToRgbTriplet(runeColor, '232, 121, 249');
+    var runeAccentRgb = parseCssColorToRgbTriplet(runeAccent, '230, 179, 92');
+
+    var defaultWisps = ['217, 70, 239', '220, 38, 38', '56, 189, 248', '201, 150, 74'];
+    var rawWisps = Array.isArray(fs.wispColors) && fs.wispColors.length > 0
+      ? fs.wispColors
+      : typeof fs.wispColor === 'string' && fs.wispColor.trim()
+        ? [fs.wispColor, glowSecondary, trimPrimary]
+        : null;
+    var wispRgbs = rawWisps
+      ? rawWisps.map(function (c, idx) {
+          return parseCssColorToRgbTriplet(c, defaultWisps[idx % defaultWisps.length]);
+        })
+      : defaultWisps;
+
+    var defaultEmbers = ['243, 208, 138', '232, 121, 249', '220, 38, 38'];
+    var rawEmbers = Array.isArray(fs.emberColors) && fs.emberColors.length > 0
+      ? fs.emberColors
+      : typeof fs.emberColor === 'string' && fs.emberColor.trim()
+        ? [fs.emberColor, trimHighlight, glowPrimary]
+        : null;
+    var emberRgbs = rawEmbers
+      ? rawEmbers.map(function (c, idx) {
+          return parseCssColorToRgbTriplet(c, defaultEmbers[idx % defaultEmbers.length]);
+        })
+      : [trimHighlightRgb, runeRgb, glowSecondaryRgb];
+
+    var defaultLightning = ['232, 121, 249', '220, 38, 38', '56, 189, 248'];
+    var rawLightning = Array.isArray(fs.lightningColors) && fs.lightningColors.length > 0
+      ? fs.lightningColors
+      : null;
+    var lightningRgbs = rawLightning
+      ? rawLightning.map(function (c, idx) {
+          return parseCssColorToRgbTriplet(c, defaultLightning[idx % defaultLightning.length]);
+        })
+      : [wispRgbs[0] || glowPrimaryRgb, wispRgbs[1] || glowSecondaryRgb, wispRgbs[2] || trimPrimaryRgb];
+
+    return {
+      variant: typeof variant === 'string' && variant.trim() ? variant.trim() : null,
+      emblem: emblem,
+      cornerStyle: cornerStyle,
+      trimPrimary: trimPrimary,
+      trimSecondary: trimSecondary,
+      trimHighlight: trimHighlight,
+      trimDark: trimDark,
+      trimPrimaryRgb: trimPrimaryRgb,
+      trimHighlightRgb: trimHighlightRgb,
+      ironPrimary: ironPrimary,
+      ironSecondary: ironSecondary,
+      ironDark: ironDark,
+      glowPrimary: glowPrimary,
+      glowSecondary: glowSecondary,
+      glowPrimaryRgb: glowPrimaryRgb,
+      glowSecondaryRgb: glowSecondaryRgb,
+      coreHot: coreHot,
+      coreGlow: coreGlow,
+      coreOuter: coreOuter,
+      runeRgb: runeRgb,
+      runeAccentRgb: runeAccentRgb,
+      wispRgbs: wispRgbs,
+      emberRgbs: emberRgbs,
+      lightningRgbs: lightningRgbs,
+    };
+  }
+
   function resolveTargetFps(perfMode, motionLevel) {
     if (motionLevel === 'off') return 0;
     if (perfMode === 'eco') return 30;
@@ -260,8 +395,9 @@
     }
   }
 
-  // Draw tiny photorealistic bolted brass rivet
-  function drawRivet(ctx, rx, ry, r, intensity) {
+  // Draw tiny photorealistic bolted brass/metal rivet
+  function drawRivet(ctx, rx, ry, r, intensity, pal) {
+    var p = pal || resolveChaosFramePalette(null, null);
     ctx.save?.();
     ctx.beginPath?.();
     ctx.arc?.(rx, ry, r + 0.55, 0, Math.PI * 2);
@@ -272,16 +408,16 @@
     ctx.arc?.(rx, ry, r, 0, Math.PI * 2);
     if (isFn(ctx.createRadialGradient)) {
       var rg = ctx.createRadialGradient(rx - r * 0.35, ry - r * 0.35, 0.1, rx, ry, r);
-      rg.addColorStop(0, '#FFF1C8');
-      rg.addColorStop(0.45, '#D19A4B');
-      rg.addColorStop(1, '#4C3012');
+      rg.addColorStop(0, p.trimHighlight);
+      rg.addColorStop(0.45, p.trimPrimary);
+      rg.addColorStop(1, p.trimDark);
       ctx.fillStyle = rg;
     } else {
-      ctx.fillStyle = '#C9964A';
+      ctx.fillStyle = p.trimPrimary;
     }
     ctx.fill?.();
     ctx.lineWidth = 0.45;
-    ctx.strokeStyle = 'rgba(230, 179, 92, ' + (0.35 + intensity * 0.30).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', ' + (0.35 + intensity * 0.30).toFixed(3) + ')';
     ctx.stroke?.();
     ctx.restore?.();
   }
@@ -314,8 +450,9 @@
     }
   }
 
-  // Draw forged blackened daemon-iron & tarnished Chaos-brass corner bracket with barbed spikes + rivets
+  // Draw forged blackened daemon-iron & tarnished metal corner bracket with style-aware spurs + rivets
   function drawChaosCornerBracket(ctx, cx, cy, sx, sy, opts) {
+    var p = opts.palette || resolveChaosFramePalette(null, null);
     var armH = opts.armH;
     var armV = opts.armV;
     var out = opts.out;
@@ -330,7 +467,7 @@
     var iy = cy + sy * thick;
 
     ctx.save?.();
-    // 1. Forged daemon-iron beveled corner armor flange
+    // 1. Forged armor corner flange
     ctx.beginPath?.();
     ctx.moveTo?.(ox, oy + sy * 6.5);
     ctx.lineTo?.(ox + sx * 6.5, oy);
@@ -344,16 +481,16 @@
 
     if (isFn(ctx.createLinearGradient)) {
       var ironGrad = ctx.createLinearGradient(ox, oy, ox + sx * armH * 0.75, oy + sy * armV * 0.75);
-      ironGrad.addColorStop(0, '#2C1B30');
-      ironGrad.addColorStop(0.45, '#160D19');
-      ironGrad.addColorStop(1, '#09050B');
+      ironGrad.addColorStop(0, p.ironPrimary);
+      ironGrad.addColorStop(0.45, p.ironSecondary);
+      ironGrad.addColorStop(1, p.ironDark);
       ctx.fillStyle = ironGrad;
     } else {
-      ctx.fillStyle = '#160D19';
+      ctx.fillStyle = p.ironSecondary;
     }
     ctx.fill?.();
 
-    // Tarnished Chaos-brass machined rim along outer edge
+    // Machined metallic rim along outer edge
     ctx.beginPath?.();
     ctx.moveTo?.(ox, oy + sy * (armV - 2));
     ctx.lineTo?.(ox, oy + sy * 6.5);
@@ -363,14 +500,14 @@
     ctx.lineJoin = 'miter';
     if (isFn(ctx.createLinearGradient)) {
       var brassGrad = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
-      brassGrad.addColorStop(0, '#6F4A1E');
-      brassGrad.addColorStop(0.35, '#C9964A');
-      brassGrad.addColorStop(0.55, '#F0C77A');
-      brassGrad.addColorStop(0.82, '#9E6D2C');
-      brassGrad.addColorStop(1, '#4C3114');
+      brassGrad.addColorStop(0, p.trimDark);
+      brassGrad.addColorStop(0.35, p.trimPrimary);
+      brassGrad.addColorStop(0.55, p.trimHighlight);
+      brassGrad.addColorStop(0.82, p.trimSecondary);
+      brassGrad.addColorStop(1, p.trimDark);
       ctx.strokeStyle = brassGrad;
     } else {
-      ctx.strokeStyle = '#C9964A';
+      ctx.strokeStyle = p.trimPrimary;
     }
     ctx.stroke?.();
 
@@ -381,10 +518,10 @@
     ctx.moveTo?.(ox + sx * 2.2, oy + sy * 8);
     ctx.lineTo?.(ox + sx * 2.2, oy + sy * (armV - 7));
     ctx.lineWidth = 0.75;
-    ctx.strokeStyle = 'rgba(243, 208, 138, ' + (0.28 + intensity * 0.34).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', ' + (0.28 + intensity * 0.34).toFixed(3) + ')';
     ctx.stroke?.();
 
-    // 2. Iconic Chaos Barbed-Arrow Spikes (diagonal + horizontal + vertical spurs)
+    // 2. Corner Spikes / Finials
     var diagInv = 0.70710678;
     var diagUx = -sx * diagInv;
     var diagUy = -sy * diagInv;
@@ -393,81 +530,101 @@
     var diagTipX = diagBaseX + diagUx * spikeReach;
     var diagTipY = diagBaseY + diagUy * spikeReach;
 
-    // Shaft
-    ctx.beginPath?.();
-    ctx.moveTo?.(diagBaseX, diagBaseY);
-    ctx.lineTo?.(diagTipX - diagUx * 4, diagTipY - diagUy * 4);
-    ctx.lineWidth = slim ? 1.5 : 2.1;
-    ctx.strokeStyle = '#9C6D2C';
-    ctx.stroke?.();
-
-    var spikeFill = '#C9964A';
-    var spikeStroke = 'rgba(245, 214, 152, ' + (0.50 + intensity * 0.35).toFixed(3) + ')';
+    var spikeStroke = 'rgba(' + p.trimHighlightRgb + ', ' + (0.50 + intensity * 0.35).toFixed(3) + ')';
+    var spikeFill = p.trimPrimary;
     if (isFn(ctx.createLinearGradient)) {
       var sg = ctx.createLinearGradient(diagBaseX, diagBaseY, diagTipX, diagTipY);
-      sg.addColorStop(0, '#5A3A18');
-      sg.addColorStop(0.55, '#C9964A');
-      sg.addColorStop(1, '#F6D794');
+      sg.addColorStop(0, p.trimDark);
+      sg.addColorStop(0.55, p.trimPrimary);
+      sg.addColorStop(1, p.trimHighlight);
       spikeFill = sg;
     }
-    drawChaosArrowHead(
-      ctx,
-      diagTipX,
-      diagTipY,
-      diagUx,
-      diagUy,
-      slim ? 5.6 : 7.8,
-      slim ? 3.2 : 4.4,
-      spikeFill,
-      spikeStroke
-    );
 
-    // Horizontal & vertical barbed spurs hugging outer frame
-    if (!slim) {
-      var hTipX = ox + sx * (armH + 8.5);
-      var hTipY = oy - sy * 0.8;
+    if (p.cornerStyle === 'imperial-laurel' || p.cornerStyle === 'chamfer') {
+      var px0 = -diagUy;
+      var py0 = diagUx;
+      var tipLen = slim ? 7.5 : 10.5;
+      var wingW = slim ? 2.8 : 3.8;
+      var finX = diagBaseX + diagUx * tipLen;
+      var finY = diagBaseY + diagUy * tipLen;
       ctx.beginPath?.();
-      ctx.moveTo?.(ox + sx * (armH - 2), oy + sy * 0.4);
-      ctx.lineTo?.(hTipX - sx * 3, hTipY);
-      ctx.lineWidth = 1.45;
-      ctx.strokeStyle = '#9C6D2C';
+      ctx.moveTo?.(finX, finY);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.5 + px0 * wingW, diagBaseY + diagUy * 2.5 + py0 * wingW);
+      ctx.lineTo?.(diagBaseX, diagBaseY);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.5 - px0 * wingW, diagBaseY + diagUy * 2.5 - py0 * wingW);
+      ctx.closePath?.();
+      ctx.fillStyle = spikeFill;
+      ctx.fill?.();
+      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = spikeStroke;
       ctx.stroke?.();
-      drawChaosArrowHead(ctx, hTipX, hTipY, sx, 0, 5.2, 2.7, '#C9964A', spikeStroke);
+    } else {
+      ctx.beginPath?.();
+      ctx.moveTo?.(diagBaseX, diagBaseY);
+      ctx.lineTo?.(diagTipX - diagUx * 4, diagTipY - diagUy * 4);
+      ctx.lineWidth = slim ? 1.5 : 2.1;
+      ctx.strokeStyle = p.trimSecondary;
+      ctx.stroke?.();
 
-      var vTipX = ox - sx * 0.8;
-      var vTipY = oy + sy * (armV + 7.5);
-      ctx.beginPath?.();
-      ctx.moveTo?.(ox + sx * 0.4, oy + sy * (armV - 2));
-      ctx.lineTo?.(vTipX, vTipY - sy * 3);
-      ctx.lineWidth = 1.45;
-      ctx.strokeStyle = '#9C6D2C';
-      ctx.stroke?.();
-      drawChaosArrowHead(ctx, vTipX, vTipY, 0, sy, 4.8, 2.5, '#C9964A', spikeStroke);
+      drawChaosArrowHead(
+        ctx,
+        diagTipX,
+        diagTipY,
+        diagUx,
+        diagUy,
+        slim ? 5.6 : 7.8,
+        slim ? 3.2 : 4.4,
+        spikeFill,
+        spikeStroke
+      );
+
+      if (!slim) {
+        var hTipX = ox + sx * (armH + 8.5);
+        var hTipY = oy - sy * 0.8;
+        ctx.beginPath?.();
+        ctx.moveTo?.(ox + sx * (armH - 2), oy + sy * 0.4);
+        ctx.lineTo?.(hTipX - sx * 3, hTipY);
+        ctx.lineWidth = 1.45;
+        ctx.strokeStyle = p.trimSecondary;
+        ctx.stroke?.();
+        drawChaosArrowHead(ctx, hTipX, hTipY, sx, 0, 5.2, 2.7, p.trimPrimary, spikeStroke);
+
+        var vTipX = ox - sx * 0.8;
+        var vTipY = oy + sy * (armV + 7.5);
+        ctx.beginPath?.();
+        ctx.moveTo?.(ox + sx * 0.4, oy + sy * (armV - 2));
+        ctx.lineTo?.(vTipX, vTipY - sy * 3);
+        ctx.lineWidth = 1.45;
+        ctx.strokeStyle = p.trimSecondary;
+        ctx.stroke?.();
+        drawChaosArrowHead(ctx, vTipX, vTipY, 0, sy, 4.8, 2.5, p.trimPrimary, spikeStroke);
+      }
     }
 
-    // 3. Bolted Chaos Brass Rivets
+    // 3. Bolted Metal Rivets
     var rivetR = slim ? 1.15 : 1.45;
-    drawRivet(ctx, ox + sx * 4.5, oy + sy * 4.5, rivetR, intensity);
-    drawRivet(ctx, ox + sx * (armH * 0.56), oy + sy * 2.5, rivetR * 0.86, intensity);
+    drawRivet(ctx, ox + sx * 4.5, oy + sy * 4.5, rivetR, intensity, p);
+    drawRivet(ctx, ox + sx * (armH * 0.56), oy + sy * 2.5, rivetR * 0.86, intensity, p);
     if (!slim) {
-      drawRivet(ctx, ox + sx * 2.5, oy + sy * (armV * 0.58), rivetR * 0.86, intensity);
+      drawRivet(ctx, ox + sx * 2.5, oy + sy * (armV * 0.58), rivetR * 0.86, intensity, p);
     }
 
     ctx.restore?.();
   }
 
-  // Draw top-center 8-Pointed Star of Chaos (混沌八芒星) Medallion + streaming rune ring
-  function drawChaosStarMedallion(ctx, mx, my, sim, focusMix, streamMix, pointerBoost) {
+  // Draw top-center Medallion + streaming rune ring (supports 8-pointed-star / aquila / hex / rune emblems)
+  function drawChaosStarMedallion(ctx, mx, my, sim, focusMix, streamMix, pointerBoost, pal) {
+    var p = pal || resolveChaosFramePalette(null, null);
     ctx.save?.();
     var pulse = 0.5 + 0.5 * Math.sin(sim.starPhase);
     var glowAlpha = clamp(blendStateVal(0.28, 0.48, 0.78, focusMix, streamMix) + pointerBoost * 0.25, 0.12, 0.96);
 
-    // 1. Breathing Warp-Rift aura behind medallion
+    // 1. Breathing Aura behind medallion
     if (isFn(ctx.createRadialGradient)) {
       var haloR = lerp(17, 25, clamp(streamMix + pointerBoost * 0.4, 0, 1));
       var hg = ctx.createRadialGradient(mx, my, 1, mx, my, haloR);
-      hg.addColorStop(0, 'rgba(232, 121, 249, ' + (glowAlpha * (0.58 + 0.22 * pulse)).toFixed(3) + ')');
-      hg.addColorStop(0.45, 'rgba(200, 30, 43, ' + (glowAlpha * 0.36).toFixed(3) + ')');
+      hg.addColorStop(0, 'rgba(' + p.glowPrimaryRgb + ', ' + (glowAlpha * (0.58 + 0.22 * pulse)).toFixed(3) + ')');
+      hg.addColorStop(0.45, 'rgba(' + p.glowSecondaryRgb + ', ' + (glowAlpha * 0.36).toFixed(3) + ')');
       hg.addColorStop(1, 'rgba(11, 7, 12, 0)');
       ctx.fillStyle = hg;
       ctx.beginPath?.();
@@ -475,7 +632,7 @@
       ctx.fill?.();
     }
 
-    // 2. Streaming / Focus arcane rotating Chaos warp-rune ring behind the Star
+    // 2. Streaming / Focus rotating arcane rune ring behind emblem
     var runeAlpha = clamp(blendStateVal(0.08, 0.24, 0.78, focusMix, streamMix) + pointerBoost * 0.22, 0, 0.88);
     if (runeAlpha > 0.04) {
       var runeR = 16.5;
@@ -486,11 +643,10 @@
       ctx.arc?.(0, 0, runeR, 0, Math.PI * 2);
       ctx.lineWidth = 0.85;
       ctx.setLineDash?.([4.5, 3.2]);
-      ctx.strokeStyle = 'rgba(232, 121, 249, ' + (runeAlpha * (0.72 + 0.28 * pulse)).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(' + p.runeRgb + ', ' + (runeAlpha * (0.72 + 0.28 * pulse)).toFixed(3) + ')';
       ctx.stroke?.();
       ctx.setLineDash?.([]);
 
-      // 8 tiny rotating rune ticks
       for (var rt = 0; rt < 8; rt += 1) {
         var ra = (rt * Math.PI) / 4;
         ctx.beginPath?.();
@@ -499,14 +655,14 @@
         ctx.lineWidth = 1.05;
         ctx.strokeStyle =
           rt % 2 === 0
-            ? 'rgba(230, 179, 92, ' + (runeAlpha * 0.85).toFixed(3) + ')'
-            : 'rgba(220, 38, 38, ' + (runeAlpha * 0.85).toFixed(3) + ')';
+            ? 'rgba(' + p.runeAccentRgb + ', ' + (runeAlpha * 0.85).toFixed(3) + ')'
+            : 'rgba(' + p.glowSecondaryRgb + ', ' + (runeAlpha * 0.85).toFixed(3) + ')';
         ctx.stroke?.();
       }
       ctx.restore?.();
     }
 
-    // 3. Forged blackened daemon-iron octagonal backplate
+    // 3. Forged octagonal backplate
     ctx.beginPath?.();
     for (var k = 0; k < 8; k += 1) {
       var a0 = (k * Math.PI) / 4 + Math.PI / 8;
@@ -516,64 +672,103 @@
       else ctx.lineTo?.(rx, ry);
     }
     ctx.closePath?.();
-    ctx.fillStyle = '#0D0710';
+    ctx.fillStyle = p.ironDark;
     ctx.fill?.();
     ctx.lineWidth = 1.0;
-    ctx.strokeStyle = 'rgba(156, 109, 44, 0.72)';
+    ctx.strokeStyle = 'rgba(' + p.trimPrimaryRgb + ', 0.72)';
     ctx.stroke?.();
 
-    // 4. 8-Pointed Chaos Star (4 cardinal + 4 diagonal barbed arrows)
-    for (var s = 0; s < 8; s += 1) {
-      var ang = (s * Math.PI) / 4 - Math.PI / 2;
-      var ux = Math.cos(ang);
-      var uy = Math.sin(ang);
-      var isCardinal = s % 2 === 0;
-      var reach = isCardinal ? 14.2 : 11.4;
-      var innerR = 4.6;
-      var sx0 = mx + ux * innerR;
-      var sy0 = my + uy * innerR;
-      var tipX = mx + ux * reach;
-      var tipY = my + uy * reach;
-
+    // 4. Emblem geometry
+    if (p.emblem === 'aquila') {
+      for (var side = -1; side <= 1; side += 2) {
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + side * 3.2, my);
+        ctx.lineTo?.(mx + side * 16.5, my - 5.2);
+        ctx.lineTo?.(mx + side * 14.5, my - 1.5);
+        ctx.lineTo?.(mx + side * 12.5, my + 2.0);
+        ctx.lineTo?.(mx + side * 4.5, my + 3.2);
+        ctx.closePath?.();
+        ctx.fillStyle = p.trimPrimary;
+        ctx.fill?.();
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = p.trimHighlight;
+        ctx.stroke?.();
+      }
       ctx.beginPath?.();
-      ctx.moveTo?.(sx0, sy0);
-      ctx.lineTo?.(tipX - ux * 3.0, tipY - uy * 3.0);
-      ctx.lineWidth = isCardinal ? 1.85 : 1.45;
-      ctx.strokeStyle = '#9C6D2C';
+      ctx.moveTo?.(mx, my - 13.5);
+      ctx.lineTo?.(mx + 3.2, my);
+      ctx.lineTo?.(mx, my + 12.5);
+      ctx.lineTo?.(mx - 3.2, my);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimHighlight;
+      ctx.fill?.();
+    } else if (p.emblem === 'hex' || p.emblem === 'rune') {
+      var sides = p.emblem === 'hex' ? 6 : 4;
+      ctx.beginPath?.();
+      for (var hs = 0; hs < sides; hs += 1) {
+        var ha = (hs * Math.PI * 2) / sides - Math.PI / 2;
+        var hx = mx + Math.cos(ha) * 12.5;
+        var hy = my + Math.sin(ha) * 12.5;
+        if (hs === 0) ctx.moveTo?.(hx, hy);
+        else ctx.lineTo?.(hx, hy);
+      }
+      ctx.closePath?.();
+      ctx.lineWidth = 1.65;
+      ctx.strokeStyle = p.trimHighlight;
       ctx.stroke?.();
+    } else {
+      for (var s = 0; s < 8; s += 1) {
+        var ang = (s * Math.PI) / 4 - Math.PI / 2;
+        var ux = Math.cos(ang);
+        var uy = Math.sin(ang);
+        var isCardinal = s % 2 === 0;
+        var reach = isCardinal ? 14.2 : 11.4;
+        var innerR = 4.6;
+        var sx0 = mx + ux * innerR;
+        var sy0 = my + uy * innerR;
+        var tipX = mx + ux * reach;
+        var tipY = my + uy * reach;
 
-      drawChaosArrowHead(
-        ctx,
-        tipX,
-        tipY,
-        ux,
-        uy,
-        isCardinal ? 5.0 : 4.1,
-        isCardinal ? 2.7 : 2.2,
-        isCardinal ? '#DFAA58' : '#B9833A',
-        'rgba(255, 232, 182, 0.65)'
-      );
+        ctx.beginPath?.();
+        ctx.moveTo?.(sx0, sy0);
+        ctx.lineTo?.(tipX - ux * 3.0, tipY - uy * 3.0);
+        ctx.lineWidth = isCardinal ? 1.85 : 1.45;
+        ctx.strokeStyle = p.trimSecondary;
+        ctx.stroke?.();
+
+        drawChaosArrowHead(
+          ctx,
+          tipX,
+          tipY,
+          ux,
+          uy,
+          isCardinal ? 5.0 : 4.1,
+          isCardinal ? 2.7 : 2.2,
+          isCardinal ? p.trimPrimary : p.trimSecondary,
+          'rgba(' + p.trimHighlightRgb + ', 0.65)'
+        );
+      }
     }
 
-    // 5. Inner spiky brass ring & breathing Warp-Magenta / Crimson core
+    // 5. Inner ring & breathing core
     ctx.beginPath?.();
     ctx.arc?.(mx, my, 5.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#120816';
+    ctx.fillStyle = p.ironSecondary;
     ctx.fill?.();
     ctx.lineWidth = 1.45;
-    ctx.strokeStyle = '#D7A04F';
+    ctx.strokeStyle = p.trimPrimary;
     ctx.stroke?.();
 
     var coreR = 3.7 + 0.5 * pulse;
     if (isFn(ctx.createRadialGradient)) {
       var cg = ctx.createRadialGradient(mx, my, 0.2, mx, my, coreR);
-      cg.addColorStop(0, '#FFE9FF');
-      cg.addColorStop(0.42, '#D946EF');
-      cg.addColorStop(0.82, '#C81E2B');
-      cg.addColorStop(1, 'rgba(120, 14, 30, 0.4)');
+      cg.addColorStop(0, p.coreHot);
+      cg.addColorStop(0.42, p.coreGlow);
+      cg.addColorStop(0.82, p.coreOuter);
+      cg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.4)');
       ctx.fillStyle = cg;
     } else {
-      ctx.fillStyle = '#D946EF';
+      ctx.fillStyle = p.coreGlow;
     }
     ctx.beginPath?.();
     ctx.arc?.(mx, my, coreR, 0, Math.PI * 2);
@@ -746,6 +941,9 @@
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
     var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
     var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
+    var rawFrameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? opts.frameStyle : null;
+    var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
+    var palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
 
     var canvasEl = null;
     var ctx = null;
@@ -1031,7 +1229,7 @@
           traceRoundedRect(ctx, x + 2, y + 2, Math.max(4, w - 4), Math.max(4, h - 4), t.radius);
           if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-          // 1. Forged Chaos-brass barbed corner trims (TL + BR)
+          // 1. Forged metallic corner trims (TL + BR)
           drawChaosCornerBracket(ctx, x + 1.5, y + 1.5, 1, 1, {
             armH: t.slim ? 20 : 25,
             armV: t.slim ? 12 : 15,
@@ -1040,6 +1238,7 @@
             spikeReach: t.slim ? 7.5 : 9.5,
             intensity: intensity,
             slim: true,
+            palette: palette,
           });
           drawChaosCornerBracket(ctx, x + w - 1.5, y + h - 1.5, -1, -1, {
             armH: t.slim ? 20 : 25,
@@ -1049,10 +1248,11 @@
             spikeReach: t.slim ? 7.5 : 9.5,
             intensity: intensity,
             slim: true,
+            palette: palette,
           });
           totalCorners += 2;
 
-          // 2. Two creeping warpfire wisps hugging outer TL & BR bevels
+          // 2. Two creeping wisps hugging outer TL & BR bevels
           var wLen = Math.min(52, Math.max(26, w * 0.16));
           var pTL = localSim.dialogWispPhase + seed.phaseOffset;
           var tlPts = [];
@@ -1065,7 +1265,7 @@
           var wSnap0 = drawWarpWisp(
             ctx,
             tlPts,
-            seed.variant === 0 ? '217, 70, 239' : '220, 38, 38',
+            palette.wispRgbs[seed.variant % palette.wispRgbs.length],
             1.15,
             0.46 + 0.24 * Math.sin(pTL * 0.7),
             pTL,
@@ -1087,7 +1287,7 @@
           var wSnap1 = drawWarpWisp(
             ctx,
             brPts,
-            seed.variant === 1 ? '56, 189, 248' : '217, 70, 239',
+            palette.wispRgbs[(seed.variant + 1) % palette.wispRgbs.length],
             1.15,
             0.46 + 0.24 * Math.cos(pBR * 0.7),
             pBR,
@@ -1099,7 +1299,7 @@
           }
           totalWisps += 2;
 
-          // 3. Two tiny rising molten embers per target
+          // 3. Two tiny rising embers per target
           for (var ei = 0; ei < 2; ei += 1) {
             var ep = (localSim.dialogEmberClock * (0.78 + ei * 0.22) + seed.phaseOffset * 0.16 + ei * 0.48) % 1;
             var eAlpha = Math.sin(ep * Math.PI) * (0.62 + sMix * 0.28);
@@ -1107,10 +1307,8 @@
             var anchorY = ei === 0 ? y - 2 : y + h - 4;
             var ex = clamp(anchorX + Math.sin(localSim.swayPhase + ep * 5 + ei) * 3.2, clipBounds.minX, clipBounds.maxX);
             var ey = clamp(anchorY - ep * 12.5, clipBounds.minY, clipBounds.maxY);
-            ctx.fillStyle =
-              ei === 0
-                ? 'rgba(243, 208, 138, ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')'
-                : 'rgba(232, 121, 249, ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')';
+            var eRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
+            ctx.fillStyle = 'rgba(' + eRgb + ', ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')';
             ctx.beginPath?.();
             ctx.arc?.(ex, ey, 1.15, 0, Math.PI * 2);
             ctx.fill?.();
@@ -1246,6 +1444,11 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+        }
       }
       applyLayout();
     }
@@ -1257,6 +1460,11 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+        }
       }
       drawFrame();
       ensureAnimRunning();
@@ -1387,6 +1595,9 @@
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
     var performanceMode = typeof opts.performanceMode === 'string' ? opts.performanceMode : 'balanced';
     var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
+    var rawFrameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? opts.frameStyle : null;
+    var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
+    var palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
     var altarState = 'rest';
 
     var rootEl = null;
@@ -1420,6 +1631,8 @@
           reducedMotion: reducedMotion,
           performanceMode: performanceMode,
           motionLevel: motionLevel,
+          frameStyle: rawFrameStyle,
+          composerFrameVariant: frameVariant,
           isMotionReduced: isMotionReduced,
           isDestroyed: isDestroyed,
           runGuardedMut: runGuardedMut,
@@ -1447,6 +1660,7 @@
         rootEl.setAttribute('data-orca-prism-owned', '1');
         rootEl.setAttribute('data-orca-prism-chaos-altar', '1');
         rootEl.setAttribute('data-altar-state', altarState);
+        if (palette.variant) rootEl.setAttribute('data-frame-variant', palette.variant);
         rootEl.setAttribute('data-visible', '0');
 
         canvasEl = doc.createElement('canvas');
@@ -1554,8 +1768,8 @@
           var flankR = Math.min(PAD_X - SAFE_MARGIN - 2, 40);
           var glowAlpha = clamp(blendStateVal(0.14, 0.24, 0.38, fMix, sMix) + ptr * 0.14, 0.05, 0.55);
           var lg = ctx.createRadialGradient(fx, midY, 2, fx, midY, flankR);
-          lg.addColorStop(0, 'rgba(192, 38, 211, ' + glowAlpha.toFixed(3) + ')');
-          lg.addColorStop(0.55, 'rgba(140, 20, 36, ' + (glowAlpha * 0.65).toFixed(3) + ')');
+          lg.addColorStop(0, 'rgba(' + palette.glowPrimaryRgb + ', ' + glowAlpha.toFixed(3) + ')');
+          lg.addColorStop(0.55, 'rgba(' + palette.glowSecondaryRgb + ', ' + (glowAlpha * 0.65).toFixed(3) + ')');
           lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = lg;
           ctx.beginPath?.();
@@ -1563,8 +1777,8 @@
           ctx.fill?.();
 
           var rg = ctx.createRadialGradient(fx + fw, midY, 2, fx + fw, midY, flankR);
-          rg.addColorStop(0, 'rgba(192, 38, 211, ' + glowAlpha.toFixed(3) + ')');
-          rg.addColorStop(0.55, 'rgba(140, 20, 36, ' + (glowAlpha * 0.65).toFixed(3) + ')');
+          rg.addColorStop(0, 'rgba(' + palette.glowPrimaryRgb + ', ' + glowAlpha.toFixed(3) + ')');
+          rg.addColorStop(0.55, 'rgba(' + palette.glowSecondaryRgb + ', ' + (glowAlpha * 0.65).toFixed(3) + ')');
           rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = rg;
           ctx.beginPath?.();
@@ -1572,40 +1786,40 @@
           ctx.fill?.();
         }
 
-        // Outer hammered daemon-iron chassis rail
+        // Outer hammered armor chassis rail
         ctx.beginPath?.();
         traceRoundedRect(ctx, fx - 1.5, fy - 1.5, fw + 3, fh + 3, 15);
         ctx.lineWidth = 3.4;
         if (isFn(ctx.createLinearGradient)) {
           var ig = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
-          ig.addColorStop(0, '#2B1B2E');
-          ig.addColorStop(0.35, '#130B15');
-          ig.addColorStop(0.7, '#241428');
-          ig.addColorStop(1, '#0B070C');
+          ig.addColorStop(0, palette.ironPrimary);
+          ig.addColorStop(0.35, palette.ironSecondary);
+          ig.addColorStop(0.7, palette.ironPrimary);
+          ig.addColorStop(1, palette.ironDark);
           ctx.strokeStyle = ig;
         } else {
-          ctx.strokeStyle = '#180E1B';
+          ctx.strokeStyle = palette.ironSecondary;
         }
         ctx.stroke?.();
 
-        // Burnished Chaos Brass inner rail
+        // Burnished metallic inner rail
         ctx.beginPath?.();
         traceRoundedRect(ctx, fx + 0.5, fy + 0.5, Math.max(10, fw - 1), Math.max(10, fh - 1), 13.5);
         ctx.lineWidth = 1.35;
         if (isFn(ctx.createLinearGradient)) {
           var bg = ctx.createLinearGradient(fx, fy, fx + fw, fy);
-          bg.addColorStop(0.0, '#5A3B18');
-          bg.addColorStop(0.22, '#C9964A');
-          bg.addColorStop(0.50, '#E8BA6D');
-          bg.addColorStop(0.78, '#9C6D2C');
-          bg.addColorStop(1.0, '#4A2F12');
+          bg.addColorStop(0.0, palette.trimDark);
+          bg.addColorStop(0.22, palette.trimPrimary);
+          bg.addColorStop(0.50, palette.trimHighlight);
+          bg.addColorStop(0.78, palette.trimSecondary);
+          bg.addColorStop(1.0, palette.trimDark);
           ctx.strokeStyle = bg;
         } else {
-          ctx.strokeStyle = '#C9964A';
+          ctx.strokeStyle = palette.trimPrimary;
         }
         ctx.stroke?.();
 
-        // Recessed side daemon-iron armor flanges with tiny brass rivets
+        // Recessed side armor flanges with tiny metallic rivets
         for (var sideSign = -1; sideSign <= 1; sideSign += 2) {
           var sxAnchor = sideSign < 0 ? fx - 1.5 : fx + fw + 1.5;
           var plateW = 5.5;
@@ -1616,16 +1830,16 @@
           ctx.lineTo?.(sxAnchor + sideSign * plateW, midY + plateH * 0.35);
           ctx.lineTo?.(sxAnchor, midY + plateH * 0.5);
           ctx.closePath?.();
-          ctx.fillStyle = '#170D1A';
+          ctx.fillStyle = palette.ironSecondary;
           ctx.fill?.();
           ctx.lineWidth = 0.9;
-          ctx.strokeStyle = '#8F642B';
+          ctx.strokeStyle = palette.trimSecondary;
           ctx.stroke?.();
-          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY - plateH * 0.22, 1.05, intensity);
-          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY + plateH * 0.22, 1.05, intensity);
+          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY - plateH * 0.22, 1.05, intensity, palette);
+          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY + plateH * 0.22, 1.05, intensity, palette);
         }
 
-        // Living animated Warp-Rift plasma wisps coiling around flanks & perimeter rails
+        // Living animated plasma wisps coiling around flanks & perimeter rails
         for (var wi = 0; wi < wispSpecs.length; wi += 1) {
           var ws = wispSpecs[wi];
           var ph = sim.wispPhase * ws.speed + ws.phase;
@@ -1653,7 +1867,8 @@
             });
           }
           var wAlpha = clamp(blendStateVal(0.42, 0.64, 0.88, fMix, sMix) + ptr * 0.14, 0.15, 0.95) * (0.76 + 0.24 * Math.sin(ph * 0.8));
-          var wSnap = drawWarpWisp(ctx, pts, ws.rgb, 1.35 + sMix * 0.35, wAlpha, ph, safeBounds);
+          var wRgb = palette.wispRgbs[wi % palette.wispRgbs.length];
+          var wSnap = drawWarpWisp(ctx, pts, wRgb, 1.35 + sMix * 0.35, wAlpha, ph, safeBounds);
           if (wSnap) {
             wSnap.id = ws.id;
             wispSnapshots.push(wSnap);
@@ -1662,7 +1877,7 @@
 
         ctx.restore?.();
 
-        // 2. Four Forged Metallic Corner Brackets with Chaos Barbed-Arrow Spikes & Rivets
+        // 2. Four Forged Metallic Corner Brackets with Spikes & Rivets
         var cCfg = {
           armH: 30,
           armV: 18,
@@ -1671,22 +1886,23 @@
           spikeReach: 13.5,
           intensity: intensity,
           slim: false,
+          palette: palette,
         };
         drawChaosCornerBracket(ctx, fx, fy, 1, 1, cCfg);
         drawChaosCornerBracket(ctx, fx + fw, fy, -1, 1, cCfg);
         drawChaosCornerBracket(ctx, fx, fy + fh, 1, -1, cCfg);
         drawChaosCornerBracket(ctx, fx + fw, fy + fh, -1, -1, cCfg);
 
-        // 3. Top-Center 8-Pointed Star of Chaos (混沌八芒星) Medallion
-        drawChaosStarMedallion(ctx, midX, fy - 1, sim, fMix, sMix, ptr);
+        // 3. Top-Center Medallion
+        drawChaosStarMedallion(ctx, midX, fy - 1, sim, fMix, sMix, ptr, palette);
 
-        // 4. Streaming Warp-Storm Lightning Filaments jumping between corner spikes & Star
+        // 4. Streaming Lightning Filaments jumping between corner spikes & Medallion
         if (sMix > 0.04) {
           var arcs = [
-            { x0: fx - 10, y0: fy - 10, x1: fx + 34, y1: fy - 4, rgb: '232, 121, 249', off: 0.0 },
-            { x0: fx + fw + 10, y0: fy - 10, x1: fx + fw - 34, y1: fy - 4, rgb: '220, 38, 38', off: 1.7 },
-            { x0: midX - 18, y0: fy - 2, x1: midX - 58, y1: fy - 3, rgb: '232, 121, 249', off: 3.1 },
-            { x0: midX + 18, y0: fy - 2, x1: midX + 58, y1: fy - 3, rgb: '56, 189, 248', off: 4.5 },
+            { x0: fx - 10, y0: fy - 10, x1: fx + 34, y1: fy - 4, rgb: palette.lightningRgbs[0], off: 0.0 },
+            { x0: fx + fw + 10, y0: fy - 10, x1: fx + fw - 34, y1: fy - 4, rgb: palette.lightningRgbs[1 % palette.lightningRgbs.length], off: 1.7 },
+            { x0: midX - 18, y0: fy - 2, x1: midX - 58, y1: fy - 3, rgb: palette.lightningRgbs[0], off: 3.1 },
+            { x0: midX + 18, y0: fy - 2, x1: midX + 58, y1: fy - 3, rgb: palette.lightningRgbs[2 % palette.lightningRgbs.length], off: 4.5 },
           ];
           for (var ai = 0; ai < arcs.length; ai += 1) {
             var arc = arcs[ai];
@@ -1741,7 +1957,7 @@
           var ex = clamp(ex0 + sway, safeBounds.minX, safeBounds.maxX);
           var ey = clamp(ey0 - rise, safeBounds.minY, safeBounds.maxY);
           var alpha = Math.sin(ep * Math.PI) * emberVisScale * 0.85;
-          var colRgb = em.kind === 'brass' ? '243, 208, 138' : em.kind === 'magenta' ? '232, 121, 249' : '220, 38, 38';
+          var colRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
 
           ctx.fillStyle = 'rgba(' + colRgb + ', ' + clamp(alpha, 0.04, 0.90).toFixed(3) + ')';
           ctx.beginPath?.();
@@ -1980,6 +2196,17 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+          if (rootEl) {
+            runGuardedMut(function () {
+              if (palette.variant) setAttrIfChanged(rootEl, 'data-frame-variant', palette.variant);
+              else rootEl.removeAttribute?.('data-frame-variant');
+            });
+          }
+        }
       }
       if (chatWarpCtl) chatWarpCtl.sync(next);
       applyLayout();
@@ -1992,6 +2219,11 @@
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
         if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
         if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
+        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
+          rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
+          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+        }
       }
       updateStateAttr();
       drawCanvasFrame();
@@ -2029,6 +2261,15 @@
         pointerActive: pointerState.active,
         pointerStrength: Number(pointerState.strength.toFixed(3)),
         frameMode: FRAME_MODE,
+        frameVariant: palette.variant,
+        frameStyle: rawFrameStyle ? { ...rawFrameStyle } : null,
+        paletteSummary: {
+          emblem: palette.emblem,
+          cornerStyle: palette.cornerStyle,
+          trimPrimary: palette.trimPrimary,
+          glowPrimaryRgb: palette.glowPrimaryRgb,
+          glowSecondaryRgb: palette.glowSecondaryRgb,
+        },
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },

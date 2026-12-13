@@ -120,6 +120,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
 
   const themeConfigSlice = {
     theme: config.theme,
+    themeSubthemes: config.themeSubthemes,
     themeOverrides: config.themeOverrides,
     palette: config.palette,
     accentTone: config.accentTone,
@@ -159,6 +160,8 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     `  const __ORCA_PRISM_THEME__ = ${JSON.stringify(resolved.theme)};`,
     `  const __ORCA_PRISM_THEME_CSS__ = ${JSON.stringify(themeCss)};`,
     `  const __ORCA_PRISM_THEMES__ = ${JSON.stringify(resolved.resolvedThemesMap)};`,
+    `  const __ORCA_PRISM_MOTHER_THEMES__ = ${JSON.stringify(resolved.motherThemesMap || {})};`,
+    `  const __ORCA_PRISM_SUBTHEMES_BY_MOTHER__ = ${JSON.stringify(resolved.subthemesByMother || {})};`,
     `  const __ORCA_PRISM_THEME_CATALOG__ = ${JSON.stringify(resolved.catalogSummaries)};`,
     `  const __ORCA_PRISM_THEME_CSS_MAP__ = ${JSON.stringify(themeCssById)};`,
     '  function __orcaPrismRun() {',
@@ -187,6 +190,8 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
   parts.push('      activeTheme: __ORCA_PRISM_THEME__,');
   parts.push('      themeCss: __ORCA_PRISM_THEME_CSS__,');
   parts.push('      themesMap: __ORCA_PRISM_THEMES__,');
+  parts.push('      motherThemesMap: __ORCA_PRISM_MOTHER_THEMES__,');
+  parts.push('      subthemesByMother: __ORCA_PRISM_SUBTHEMES_BY_MOTHER__,');
   parts.push('      catalog: __ORCA_PRISM_THEME_CATALOG__,');
   parts.push('      themeCssById: __ORCA_PRISM_THEME_CSS_MAP__,');
   parts.push('      codeHash: __ORCA_PRISM_CODE_HASH__,');
@@ -214,6 +219,8 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     theme: resolved.theme,
     themeCss,
     themesMap: resolved.resolvedThemesMap,
+    motherThemesMap: resolved.motherThemesMap || {},
+    subthemesByMother: resolved.subthemesByMother || {},
     catalog: resolved.catalogSummaries,
     themeCssById,
     codeHash,
@@ -233,6 +240,8 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     themeCss,
     themeCssById,
     themesMap: resolved.resolvedThemesMap,
+    motherThemesMap: resolved.motherThemesMap || {},
+    subthemesByMother: resolved.subthemesByMother || {},
     catalog: resolved.catalogSummaries,
     catalogEntries: resolved.catalogEntries,
     themePayload,
@@ -464,10 +473,16 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-prism");
   document.documentElement?.removeAttribute("data-orca-theme");
   document.documentElement?.removeAttribute("data-orca-prism-theme");
+  document.documentElement?.removeAttribute("data-orca-prism-subtheme");
   document.documentElement?.removeAttribute("data-orca-prism-fx");
   document.documentElement?.removeAttribute("data-orca-prism-click-fx");
   document.documentElement?.removeAttribute("data-orca-prism-composer-frame");
   document.documentElement?.removeAttribute("data-orca-prism-frame");
+  document.documentElement?.removeAttribute("data-orca-prism-frame-variant");
+  document.documentElement?.removeAttribute("data-orca-sub-btn");
+  document.documentElement?.removeAttribute("data-orca-sub-btn-bg");
+  document.documentElement?.removeAttribute("data-orca-sub-btn-border");
+  document.documentElement?.removeAttribute("data-orca-sub-btn-text");
   document.documentElement?.removeAttribute("data-orca-bb-live-chat-tentacles");
   document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
   return { removed: true, hadInstance };
@@ -485,6 +500,8 @@ export function buildStatusScript() {
     version: api?.version || null,
     appVersion: api?.appVersion || null,
     buildHash: api?.__buildHash || null,
+    activeSubthemeId: api?.activeSubthemeId || null,
+    activeSubthemeName: api?.activeSubthemeName || null,
     config: api?.config || null,
     state: api?.state || null,
     updateState: typeof api?.getUpdateState === "function" ? api.getUpdateState() : null,

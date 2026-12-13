@@ -14,6 +14,47 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..');
 
 export const THEME_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+export const SUBTHEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
+export const FRAME_VARIANT_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const ALLOWED_ACCENT_OVERRIDE_KEYS = new Set([
+  'accent',
+  'accent2',
+  'accentGlow',
+  'accentBorder',
+  'accentSoft',
+  'rim',
+  'glow',
+]);
+const ALLOWED_BUTTON_PALETTE_KEYS = new Set([
+  'bg',
+  'hoverBg',
+  'activeBg',
+  'border',
+  'hoverBorder',
+  'activeBorder',
+  'glow',
+  'sheen',
+  'text',
+  'accent',
+  'primaryBg',
+  'primaryFg',
+  'primaryBorder',
+  'primaryShadow',
+]);
+const ALLOWED_CLICK_PALETTE_KEYS = new Set([
+  'primary',
+  'secondary',
+  'tertiary',
+  'core',
+  'ash',
+  'ray',
+  'rayTip',
+  'arc',
+  'spark',
+  'colors',
+]);
+const DISALLOWED_SUBTHEME_MUTATION_KEYS = ['surfaces', 'colors', 'chat', 'layout', 'spectrum', 'vial', 'effort'];
 export const MAX_ASSET_BYTES = 512 * 1024;
 export const MAX_APP_ICON_BYTES = 1024 * 1024;
 export const MAX_APP_ICON_THUMB_BYTES = 256 * 1024;
@@ -199,10 +240,265 @@ export function parseColorToRgb(color) {
 function isSafeCssValue(val) {
   if (typeof val !== 'string') return false;
   const s = val.trim();
-  if (!s || s.length > 160) return false;
+  if (!s || s.length > 320) return false;
   // Block CSS injection characters
   if (/[;{}<>]|url\s*\(|expression\s*\(|@import/i.test(s)) return false;
   return true;
+}
+
+function validateMascotObject(mascot, errors, prefix = 'Theme "mascot"') {
+  if (!isPlainObject(mascot)) {
+    errors.push(`${prefix} must be an object`);
+    return;
+  }
+  const mode = mascot.mode;
+  if (mode !== undefined && !VALID_MASCOT_MODES.has(mode)) {
+    errors.push(`Invalid mascot.mode "${String(mode)}"`);
+  }
+  if (mode === 'pixel-custom') {
+    const list = Array.isArray(mascot.species)
+      ? mascot.species
+      : isPlainObject(mascot.species)
+        ? [mascot.species]
+        : [];
+    if (list.length === 0 || list.length > 2) {
+      errors.push('pixel-custom mascot requires 1 or 2 species definitions');
+    } else {
+      for (let i = 0; i < list.length; i += 1) {
+        const sp = list[i];
+        if (!isPlainObject(sp) || !isPlainObject(sp.palette) || !isPlainObject(sp.frames)) {
+          errors.push(`pixel-custom species[${i}] requires palette and frames objects`);
+          continue;
+        }
+        if (!Array.isArray(sp.frames.idle) || sp.frames.idle.length === 0) {
+          errors.push(`pixel-custom species[${i}] requires non-empty frames.idle`);
+        }
+      }
+    }
+  } else if (mode === 'sprite-pack') {
+    const validateSpriteStates = (statesObj, stPrefix) => {
+      if (!isPlainObject(statesObj) || !isPlainObject(statesObj.idle)) {
+        errors.push(`${stPrefix} requires states.idle definition`);
+        return;
+      }
+      for (const [stName, stDef] of Object.entries(statesObj)) {
+        if (!isPlainObject(stDef)) {
+          errors.push(`${stPrefix}.states.${stName} must be an object`);
+          continue;
+        }
+        const hasFrames = Array.isArray(stDef.frames) && stDef.frames.length > 0;
+        const hasSheet = typeof stDef.sheet === 'string' && stDef.sheet.trim().length > 0;
+        if (!hasFrames && !hasSheet) {
+          errors.push(`${stPrefix}.states.${stName} must specify non-empty frames[] or sheet`);
+        }
+      }
+    };
+    const spriteActors = Array.isArray(mascot.actors)
+      ? mascot.actors
+      : Array.isArray(mascot.species)
+        ? mascot.species
+        : null;
+    if (spriteActors) {
+      if (spriteActors.length === 0 || spriteActors.length > 4) {
+        errors.push('sprite-pack actors/species requires 1 to 4 definitions');
+      } else {
+        for (let i = 0; i < spriteActors.length; i += 1) {
+          const actorDef = spriteActors[i];
+          if (!isPlainObject(actorDef)) {
+            errors.push(`sprite-pack actors[${i}] must be an object`);
+            continue;
+          }
+          validateSpriteStates(actorDef.states, `sprite-pack actors[${i}]`);
+        }
+      }
+    } else {
+      validateSpriteStates(mascot.states, 'sprite-pack');
+    }
+  }
+}
+
+export function validateSubthemeObject(raw, opts = {}) {
+  const errors = [];
+  const warnings = [];
+  const label = opts.label || 'Sub-theme';
+
+  if (!isPlainObject(raw)) {
+    return { ok: false, errors: [`${label} must be a JSON object`], warnings };
+  }
+
+  if (typeof raw.id !== 'string' || !SUBTHEME_ID_RE.test(raw.id) || FORBIDDEN_PROTO_KEYS.has(raw.id)) {
+    errors.push(`Invalid subtheme id "${String(raw.id ?? '')}" (must match ${SUBTHEME_ID_RE})`);
+  }
+
+  const effectiveParent =
+    typeof raw.parentTheme === 'string' && raw.parentTheme.trim()
+      ? raw.parentTheme.trim()
+      : typeof opts.expectedParentTheme === 'string' && opts.expectedParentTheme.trim()
+        ? opts.expectedParentTheme.trim()
+        : '';
+
+  if (opts.requireParentTheme && !effectiveParent) {
+    errors.push(`${label} missing required "parentTheme"`);
+  } else if (raw.parentTheme !== undefined) {
+    if (
+      typeof raw.parentTheme !== 'string' ||
+      !THEME_ID_RE.test(raw.parentTheme) ||
+      FORBIDDEN_PROTO_KEYS.has(raw.parentTheme)
+    ) {
+      errors.push(`Invalid parentTheme "${String(raw.parentTheme)}" (must match ${THEME_ID_RE})`);
+    } else if (opts.expectedParentTheme && raw.parentTheme !== opts.expectedParentTheme) {
+      errors.push(
+        `Subtheme "${raw.id || '?'}" parentTheme "${raw.parentTheme}" does not match expected "${opts.expectedParentTheme}"`
+      );
+    }
+  }
+
+  if (raw.mode !== undefined && raw.mode !== 'dark') {
+    errors.push(`Unsupported subtheme mode "${String(raw.mode)}": must be "dark"`);
+  }
+
+  for (const forbidden of DISALLOWED_SUBTHEME_MUTATION_KEYS) {
+    if (raw[forbidden] !== undefined) {
+      errors.push(
+        `Sub-theme cannot mutate mother layout/surface field "${forbidden}"; use bounded "accentOverrides", "frameStyle", "buttonPalette", "clickPalette", or "mascot"`
+      );
+    }
+  }
+
+  if (raw.interactionFx !== undefined) {
+    if (typeof raw.interactionFx !== 'string' || !VALID_INTERACTION_FX_SET.has(raw.interactionFx)) {
+      errors.push(
+        `Invalid subtheme interactionFx "${String(raw.interactionFx)}"; allowed: ${VALID_INTERACTION_FX.join(', ')}`
+      );
+    }
+  }
+
+  if (raw.clickEffect !== undefined) {
+    if (typeof raw.clickEffect !== 'string' || !VALID_CLICK_EFFECT_SET.has(raw.clickEffect)) {
+      errors.push(
+        `Invalid subtheme clickEffect "${String(raw.clickEffect)}"; allowed: ${VALID_CLICK_EFFECTS.join(', ')}`
+      );
+    }
+  }
+
+  if (raw.composerFrame !== undefined) {
+    if (typeof raw.composerFrame !== 'string' || !VALID_COMPOSER_FRAME_SET.has(raw.composerFrame)) {
+      errors.push(
+        `Invalid subtheme composerFrame "${String(raw.composerFrame)}"; allowed: ${VALID_COMPOSER_FRAMES.join(', ')}`
+      );
+    }
+  }
+
+  if (raw.composerFrameVariant !== undefined) {
+    if (typeof raw.composerFrameVariant !== 'string' || !FRAME_VARIANT_RE.test(raw.composerFrameVariant)) {
+      errors.push(`Invalid subtheme composerFrameVariant "${String(raw.composerFrameVariant)}"`);
+    }
+  }
+
+  for (const iconField of ['icon', 'iconThumb', 'appIcon', 'appIconThumb']) {
+    if (raw[iconField] !== undefined && (typeof raw[iconField] !== 'string' || !raw[iconField].trim())) {
+      errors.push(`Subtheme "${iconField}" must be a non-empty string path or data URI`);
+    }
+  }
+
+  if (raw.swatches !== undefined) {
+    if (!Array.isArray(raw.swatches) || raw.swatches.length === 0 || raw.swatches.length > 5) {
+      errors.push('Subtheme "swatches" must be an array of 1 to 5 colors');
+    } else if (raw.swatches.some((c) => !isSafeCssValue(c))) {
+      errors.push('Subtheme "swatches" contains invalid CSS color value');
+    }
+  }
+
+  if (raw.frameStyle !== undefined) {
+    if (!isPlainObject(raw.frameStyle)) {
+      errors.push('Subtheme "frameStyle" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.frameStyle)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (Array.isArray(v)) {
+          if (v.length === 0 || v.length > 8 || v.some((item) => !isSafeCssValue(item))) {
+            errors.push(`Invalid array value for frameStyle.${k}`);
+          }
+        } else if (isPlainObject(v)) {
+          for (const [sk, sv] of Object.entries(v)) {
+            if (FORBIDDEN_PROTO_KEYS.has(sk)) continue;
+            if (!isSafeCssValue(sv)) {
+              errors.push(`Unsafe or non-string value for frameStyle.${k}.${sk}`);
+            }
+          }
+        } else if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for frameStyle.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.buttonPalette !== undefined) {
+    if (!isPlainObject(raw.buttonPalette)) {
+      errors.push('Subtheme "buttonPalette" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.buttonPalette)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_BUTTON_PALETTE_KEYS.has(k)) {
+          errors.push(
+            `Unsupported buttonPalette key "${k}"; allowed: ${Array.from(ALLOWED_BUTTON_PALETTE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for buttonPalette.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.clickPalette !== undefined) {
+    if (!isPlainObject(raw.clickPalette)) {
+      errors.push('Subtheme "clickPalette" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.clickPalette)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_CLICK_PALETTE_KEYS.has(k)) {
+          errors.push(
+            `Unsupported clickPalette key "${k}"; allowed: ${Array.from(ALLOWED_CLICK_PALETTE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (k === 'colors') {
+          if (!Array.isArray(v) || v.length === 0 || v.length > 6 || v.some((c) => !isSafeCssValue(c))) {
+            errors.push('clickPalette.colors must be an array of 1 to 6 safe colors');
+          }
+        } else if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for clickPalette.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.accentOverrides !== undefined) {
+    if (!isPlainObject(raw.accentOverrides)) {
+      errors.push('Subtheme "accentOverrides" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.accentOverrides)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_ACCENT_OVERRIDE_KEYS.has(k)) {
+          errors.push(
+            `Disallowed accentOverrides key "${k}" (mother surfaces/layout immutable); allowed: ${Array.from(ALLOWED_ACCENT_OVERRIDE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for accentOverrides.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.mascot !== undefined) {
+    validateMascotObject(raw.mascot, errors, 'Subtheme "mascot"');
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
 }
 
 export function assertSafeSvgContent(svgText, label = 'svg') {
@@ -356,71 +652,34 @@ export function validateThemeObject(raw) {
   }
 
   if (raw.mascot !== undefined) {
-    if (!isPlainObject(raw.mascot)) {
-      errors.push('Theme "mascot" must be an object');
+    validateMascotObject(raw.mascot, errors, 'Theme "mascot"');
+  }
+
+  if (raw.defaultSubtheme !== undefined) {
+    if (typeof raw.defaultSubtheme !== 'string' || !SUBTHEME_ID_RE.test(raw.defaultSubtheme)) {
+      errors.push(`Invalid defaultSubtheme "${String(raw.defaultSubtheme)}" (must match ${SUBTHEME_ID_RE})`);
+    }
+  }
+
+  if (raw.subthemes !== undefined) {
+    if (!Array.isArray(raw.subthemes)) {
+      errors.push('Theme "subthemes" must be an array');
     } else {
-      const mode = raw.mascot.mode;
-      if (mode !== undefined && !VALID_MASCOT_MODES.has(mode)) {
-        errors.push(`Invalid mascot.mode "${String(mode)}"`);
-      }
-      if (mode === 'pixel-custom') {
-        const list = Array.isArray(raw.mascot.species)
-          ? raw.mascot.species
-          : isPlainObject(raw.mascot.species)
-            ? [raw.mascot.species]
-            : [];
-        if (list.length === 0 || list.length > 2) {
-          errors.push('pixel-custom mascot requires 1 or 2 species definitions');
-        } else {
-          for (let i = 0; i < list.length; i += 1) {
-            const sp = list[i];
-            if (!isPlainObject(sp) || !isPlainObject(sp.palette) || !isPlainObject(sp.frames)) {
-              errors.push(`pixel-custom species[${i}] requires palette and frames objects`);
-              continue;
-            }
-            if (!Array.isArray(sp.frames.idle) || sp.frames.idle.length === 0) {
-              errors.push(`pixel-custom species[${i}] requires non-empty frames.idle`);
-            }
+      const seenSubIds = new Set();
+      for (let i = 0; i < raw.subthemes.length; i += 1) {
+        const subRaw = raw.subthemes[i];
+        const subRes = validateSubthemeObject(subRaw, {
+          requireParentTheme: false,
+          expectedParentTheme: typeof raw.id === 'string' ? raw.id : undefined,
+          label: `subthemes[${i}]`,
+        });
+        errors.push(...subRes.errors);
+        warnings.push(...subRes.warnings);
+        if (subRaw && typeof subRaw.id === 'string') {
+          if (seenSubIds.has(subRaw.id)) {
+            errors.push(`Duplicate subtheme id "${subRaw.id}" in theme "${raw.id || '?'}"`);
           }
-        }
-      } else if (mode === 'sprite-pack') {
-        const validateSpriteStates = (statesObj, prefix) => {
-          if (!isPlainObject(statesObj) || !isPlainObject(statesObj.idle)) {
-            errors.push(`${prefix} requires states.idle definition`);
-            return;
-          }
-          for (const [stName, stDef] of Object.entries(statesObj)) {
-            if (!isPlainObject(stDef)) {
-              errors.push(`${prefix}.states.${stName} must be an object`);
-              continue;
-            }
-            const hasFrames = Array.isArray(stDef.frames) && stDef.frames.length > 0;
-            const hasSheet = typeof stDef.sheet === 'string' && stDef.sheet.trim().length > 0;
-            if (!hasFrames && !hasSheet) {
-              errors.push(`${prefix}.states.${stName} must specify non-empty frames[] or sheet`);
-            }
-          }
-        };
-        const spriteActors = Array.isArray(raw.mascot.actors)
-          ? raw.mascot.actors
-          : Array.isArray(raw.mascot.species)
-          ? raw.mascot.species
-          : null;
-        if (spriteActors) {
-          if (spriteActors.length === 0 || spriteActors.length > 4) {
-            errors.push('sprite-pack actors/species requires 1 to 4 definitions');
-          } else {
-            for (let i = 0; i < spriteActors.length; i += 1) {
-              const actorDef = spriteActors[i];
-              if (!isPlainObject(actorDef)) {
-                errors.push(`sprite-pack actors[${i}] must be an object`);
-                continue;
-              }
-              validateSpriteStates(actorDef.states, `sprite-pack actors[${i}]`);
-            }
-          }
-        } else {
-          validateSpriteStates(raw.mascot.states, 'sprite-pack');
+          seenSubIds.add(subRaw.id);
         }
       }
     }
@@ -429,19 +688,57 @@ export function validateThemeObject(raw) {
   return { ok: errors.length === 0, errors, warnings };
 }
 
-function readThemeJsonFile(filePath, source, baseDir) {
+function readJsonSafe(filePath) {
   let rawText;
   try {
     rawText = fs.readFileSync(filePath, 'utf8');
   } catch (err) {
-    return { ok: false, file: filePath, error: `Failed to read theme file: ${err.message}` };
+    return { ok: false, error: `Failed to read theme file: ${err.message}` };
   }
-  let parsed;
   try {
-    parsed = JSON.parse(rawText);
+    return { ok: true, parsed: JSON.parse(rawText) };
   } catch (err) {
-    return { ok: false, file: filePath, error: `Invalid JSON: ${err.message}` };
+    return { ok: false, error: `Invalid JSON: ${err.message}` };
   }
+}
+
+function readSubthemeJsonFile(filePath, source, baseDir, expectedParentTheme = null) {
+  const r = readJsonSafe(filePath);
+  if (!r.ok) {
+    return { ok: false, file: filePath, error: r.error };
+  }
+  const validation = validateSubthemeObject(r.parsed, {
+    requireParentTheme: !expectedParentTheme,
+    expectedParentTheme: expectedParentTheme || undefined,
+    label: `Subtheme "${r.parsed?.id || path.basename(filePath)}"`,
+  });
+  if (!validation.ok) {
+    return { ok: false, file: filePath, error: validation.errors.join('; '), warnings: validation.warnings };
+  }
+  const parentTheme =
+    typeof r.parsed.parentTheme === 'string' && r.parsed.parentTheme.trim()
+      ? r.parsed.parentTheme.trim()
+      : expectedParentTheme;
+  return {
+    ok: true,
+    subtheme: {
+      ...deepClone(r.parsed),
+      parentTheme,
+      name: r.parsed.name || r.parsed.id,
+      __source: source,
+      __baseDir: baseDir,
+      __filePath: filePath,
+    },
+    warnings: validation.warnings,
+  };
+}
+
+function readThemeJsonFile(filePath, source, baseDir) {
+  const r = readJsonSafe(filePath);
+  if (!r.ok) {
+    return { ok: false, file: filePath, error: r.error };
+  }
+  const parsed = r.parsed;
   const validation = validateThemeObject(parsed);
   if (!validation.ok) {
     return { ok: false, file: filePath, error: validation.errors.join('; '), warnings: validation.warnings };
@@ -486,6 +783,26 @@ export function listBuiltInThemes(rootDir = DEFAULT_ROOT_DIR) {
   return loaded;
 }
 
+function normalizeInlineSubthemes(motherTheme) {
+  const out = [];
+  const seen = new Set();
+  if (!Array.isArray(motherTheme.subthemes)) return out;
+  for (const rawSub of motherTheme.subthemes) {
+    if (!isPlainObject(rawSub) || typeof rawSub.id !== 'string') continue;
+    if (seen.has(rawSub.id)) continue;
+    seen.add(rawSub.id);
+    out.push({
+      ...deepClone(rawSub),
+      parentTheme: motherTheme.id,
+      name: rawSub.name || rawSub.id,
+      __source: motherTheme.__source || 'builtin',
+      __baseDir: motherTheme.__baseDir || null,
+      __filePath: motherTheme.__filePath || null,
+    });
+  }
+  return out;
+}
+
 export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getThemesDir() } = {}) {
   const warnings = [];
   const byId = new Map();
@@ -493,6 +810,8 @@ export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getT
   for (const t of listBuiltInThemes(rootDir)) {
     byId.set(t.id, t);
   }
+
+  const externalSubthemeCandidates = [];
 
   if (themesDir && fs.existsSync(themesDir)) {
     let entries = [];
@@ -512,6 +831,42 @@ export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getT
           baseDir: themesDir,
         });
       } else if (ent.isDirectory()) {
+        if (ent.name === 'subthemes') {
+          const subthemesRoot = path.join(themesDir, 'subthemes');
+          let motherDirs = [];
+          try {
+            motherDirs = fs.readdirSync(subthemesRoot, { withFileTypes: true });
+          } catch {}
+          for (const mEnt of motherDirs) {
+            if (mEnt.name.startsWith('.') || !mEnt.isDirectory()) continue;
+            if (!THEME_ID_RE.test(mEnt.name)) continue;
+            const motherSubDir = path.join(subthemesRoot, mEnt.name);
+            let subEntries = [];
+            try {
+              subEntries = fs.readdirSync(motherSubDir, { withFileTypes: true });
+            } catch {}
+            for (const sEnt of subEntries) {
+              if (sEnt.name.startsWith('.')) continue;
+              if (sEnt.isFile() && sEnt.name.endsWith('.json')) {
+                externalSubthemeCandidates.push({
+                  filePath: path.join(motherSubDir, sEnt.name),
+                  baseDir: motherSubDir,
+                  expectedParentTheme: mEnt.name,
+                });
+              } else if (sEnt.isDirectory()) {
+                const nestedSub = path.join(motherSubDir, sEnt.name, 'subtheme.json');
+                if (fs.existsSync(nestedSub)) {
+                  externalSubthemeCandidates.push({
+                    filePath: nestedSub,
+                    baseDir: path.join(motherSubDir, sEnt.name),
+                    expectedParentTheme: mEnt.name,
+                  });
+                }
+              }
+            }
+          }
+          continue;
+        }
         const subTheme = path.join(themesDir, ent.name, 'theme.json');
         if (fs.existsSync(subTheme)) {
           candidates.push({
@@ -524,6 +879,19 @@ export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getT
     candidates.sort((a, b) => a.filePath.localeCompare(b.filePath));
 
     for (const cand of candidates) {
+      const peek = readJsonSafe(cand.filePath);
+      if (!peek.ok) {
+        warnings.push({ file: cand.filePath, error: peek.error });
+        continue;
+      }
+      if (isPlainObject(peek.parsed) && peek.parsed.parentTheme !== undefined) {
+        externalSubthemeCandidates.push({
+          filePath: cand.filePath,
+          baseDir: cand.baseDir,
+          expectedParentTheme: null,
+        });
+        continue;
+      }
       const res = readThemeJsonFile(cand.filePath, 'user', cand.baseDir);
       if (!res.ok) {
         warnings.push({ file: cand.filePath, error: res.error, warnings: res.warnings || [] });
@@ -533,6 +901,54 @@ export function loadThemesCatalog({ rootDir = DEFAULT_ROOT_DIR, themesDir = getT
         warnings.push({ file: cand.filePath, warnings: res.warnings });
       }
       byId.set(res.theme.id, res.theme);
+    }
+  }
+
+  // Attach inline subthemes + discovered drop-in external subthemes to their mother themes
+  const subthemesByMother = new Map();
+  for (const mother of byId.values()) {
+    subthemesByMother.set(mother.id, normalizeInlineSubthemes(mother));
+  }
+
+  externalSubthemeCandidates.sort((a, b) => a.filePath.localeCompare(b.filePath));
+  for (const cand of externalSubthemeCandidates) {
+    const res = readSubthemeJsonFile(cand.filePath, 'user', cand.baseDir, cand.expectedParentTheme);
+    if (!res.ok) {
+      warnings.push({ file: cand.filePath, error: res.error, warnings: res.warnings || [] });
+      continue;
+    }
+    if (res.warnings && res.warnings.length > 0) {
+      warnings.push({ file: cand.filePath, warnings: res.warnings });
+    }
+    const sub = res.subtheme;
+    const mother = byId.get(sub.parentTheme);
+    if (!mother) {
+      warnings.push({
+        file: cand.filePath,
+        subthemeId: sub.id,
+        error: `Subtheme "${sub.id}" references unknown parentTheme "${sub.parentTheme}"`,
+      });
+      continue;
+    }
+    const list = subthemesByMother.get(mother.id) || [];
+    const existingIdx = list.findIndex((item) => item.id === sub.id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = sub;
+    } else {
+      list.push(sub);
+    }
+    subthemesByMother.set(mother.id, list);
+  }
+
+  for (const mother of byId.values()) {
+    const list = subthemesByMother.get(mother.id) || [];
+    if (list.length > 0) {
+      mother.subthemes = list;
+      if (!mother.defaultSubtheme) {
+        mother.defaultSubtheme = list[0].id;
+      }
+    } else if (mother.subthemes !== undefined) {
+      mother.subthemes = [];
     }
   }
 
@@ -791,6 +1207,223 @@ function summarizeMascotLabel(mascot) {
   return '像素萌宠';
 }
 
+function inferSubthemeOverrides(sub, mother = null) {
+  if (Array.isArray(sub.overrides) && sub.overrides.length > 0) {
+    return sub.overrides.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
+  }
+  const out = [];
+  if (sub.mascot) out.push('mascot');
+  if (
+    sub.composerFrame ||
+    sub.composerFrameVariant ||
+    sub.frameStyle ||
+    (mother && sub.composerFrame && sub.composerFrame !== mother.composerFrame)
+  ) {
+    out.push('frame');
+  }
+  if (
+    sub.interactionFx ||
+    sub.buttonPalette ||
+    (mother && sub.interactionFx && sub.interactionFx !== mother.interactionFx)
+  ) {
+    out.push('buttons');
+  }
+  if (sub.clickEffect || sub.clickPalette) {
+    out.push('click');
+  }
+  return out.length > 0 ? out : ['mascot', 'frame', 'buttons'];
+}
+
+export function resolveSubthemeAssets(subtheme, baseDir = null) {
+  const cloned = deepClone(subtheme);
+  if (typeof cloned.icon === 'string' && cloned.icon.trim() && !cloned.appIcon) {
+    cloned.appIcon = cloned.icon.trim();
+  }
+  if (typeof cloned.iconThumb === 'string' && cloned.iconThumb.trim() && !cloned.appIconThumb) {
+    cloned.appIconThumb = cloned.iconThumb.trim();
+  }
+  const resolved = resolveThemeAssets(cloned, baseDir || cloned.__baseDir || null);
+  delete resolved.icon;
+  delete resolved.iconThumb;
+  return resolved;
+}
+
+export function validateSubthemeFile(filePath, opts = {}) {
+  const absPath = path.resolve(String(filePath || ''));
+  const errors = [];
+  const warnings = [];
+  let parsed = null;
+  try {
+    const raw = fs.readFileSync(absPath, 'utf8');
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    return {
+      ok: false,
+      file: absPath,
+      subthemeId: null,
+      parentTheme: null,
+      errors: [`Failed to read/parse JSON: ${err?.message || err}`],
+      warnings,
+    };
+  }
+
+  const v = validateSubthemeObject(parsed, {
+    requireParentTheme: opts.requireParentTheme ?? false,
+    expectedParentTheme: opts.expectedParentTheme,
+    label: absPath,
+  });
+  errors.push(...v.errors);
+  warnings.push(...v.warnings);
+
+  if (v.ok) {
+    try {
+      resolveSubthemeAssets(parsed, path.dirname(absPath));
+    } catch (err) {
+      errors.push(`Asset validation failed: ${err?.message || err}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    file: absPath,
+    subthemeId: parsed?.id || null,
+    parentTheme: parsed?.parentTheme || opts.expectedParentTheme || null,
+    subtheme: errors.length === 0 ? parsed : null,
+    errors,
+    warnings,
+  };
+}
+
+function summarizeSubtheme(sub, mother = null) {
+  const swatches =
+    Array.isArray(sub.swatches) && sub.swatches.length > 0
+      ? sub.swatches.slice(0, 5)
+      : Array.isArray(mother?.previewSwatches)
+        ? mother.previewSwatches.slice(0, 4)
+        : ['#4285F4', '#9B72CB', '#EA4335', '#FBBC04'];
+  const mascot = sub.mascot || mother?.mascot || null;
+  const mode = mascot?.mode || 'pixel-rig';
+  const mascotTier = mode === 'pixel-rig' ? 'L1' : mode === 'pixel-custom' ? 'L2' : mode === 'sprite-pack' ? 'L3' : 'OFF';
+  return {
+    id: sub.id,
+    parentTheme: sub.parentTheme || mother?.id || null,
+    name: sub.name || sub.id,
+    nameEn: sub.nameEn || sub.name || sub.id,
+    badge: sub.badge || '',
+    badgeEn: sub.badgeEn || sub.badge || '',
+    description: sub.description || '',
+    descriptionEn: sub.descriptionEn || sub.description || '',
+    swatches,
+    overrides: inferSubthemeOverrides(sub, mother),
+    source: sub.__source || 'builtin',
+    mascotMode: mode,
+    mascotTier,
+    mascotLabel: summarizeMascotLabel(mascot),
+    composerFrame: normalizeComposerFrame(sub.composerFrame, mother?.composerFrame),
+    composerFrameVariant: sub.composerFrameVariant || null,
+    interactionFx: normalizeInteractionFx(sub.interactionFx, mother?.interactionFx),
+    clickEffect: normalizeClickEffect(sub.clickEffect, mother?.clickEffect),
+    hasCustomIcon: Boolean(sub.appIconPath || sub.appIconPreview || sub.appIcon),
+  };
+}
+
+function stripSubthemeInternalMeta(sub) {
+  const out = deepClone(sub);
+  delete out.__source;
+  delete out.__baseDir;
+  delete out.__filePath;
+  delete out.icon;
+  delete out.iconThumb;
+  return out;
+}
+
+function applySubthemeToMother(motherResolved, subResolved, subSummaries = []) {
+  const out = deepClone(motherResolved);
+  out.subthemes = deepClone(subSummaries);
+  if (!subResolved) {
+    out.activeSubthemeId = null;
+    out.activeSubthemeName = null;
+    out.activeSubthemeNameEn = null;
+    out.activeSubthemeBadge = null;
+    out.activeSubthemeBadgeEn = null;
+    return {
+      theme: out,
+      appIconPath: motherResolved.appIconPath || null,
+      appIconPreview: motherResolved.appIconPreview || null,
+    };
+  }
+
+  if (isPlainObject(subResolved.mascot)) {
+    const prevMode = out.mascot?.mode;
+    if (subResolved.mascot.mode && prevMode && subResolved.mascot.mode !== prevMode) {
+      out.mascot = deepClone(subResolved.mascot);
+    } else {
+      out.mascot = deepMerge(out.mascot, subResolved.mascot);
+      if (Array.isArray(subResolved.mascot.actors)) {
+        out.mascot.actors = deepClone(subResolved.mascot.actors);
+      }
+      if (Array.isArray(subResolved.mascot.species)) {
+        out.mascot.species = deepClone(subResolved.mascot.species);
+      }
+    }
+  }
+
+  if (subResolved.composerFrame !== undefined) {
+    out.composerFrame = normalizeComposerFrame(subResolved.composerFrame, out.composerFrame);
+  }
+  if (subResolved.composerFrameVariant !== undefined) {
+    out.composerFrameVariant = subResolved.composerFrameVariant;
+  } else {
+    out.composerFrameVariant = subResolved.id;
+  }
+  if (isPlainObject(subResolved.frameStyle)) {
+    out.frameStyle = deepClone(subResolved.frameStyle);
+  }
+  if (subResolved.interactionFx !== undefined) {
+    out.interactionFx = normalizeInteractionFx(subResolved.interactionFx, out.interactionFx);
+  }
+  if (isPlainObject(subResolved.buttonPalette)) {
+    out.buttonPalette = deepClone(subResolved.buttonPalette);
+  }
+  if (subResolved.clickEffect !== undefined) {
+    out.clickEffect = normalizeClickEffect(subResolved.clickEffect, out.clickEffect);
+  }
+  if (isPlainObject(subResolved.clickPalette)) {
+    out.clickPalette = deepClone(subResolved.clickPalette);
+  }
+
+  if (isPlainObject(subResolved.accentOverrides)) {
+    if (!isPlainObject(out.colors)) out.colors = {};
+    for (const [k, v] of Object.entries(subResolved.accentOverrides)) {
+      if (!ALLOWED_ACCENT_OVERRIDE_KEYS.has(k) || !isSafeCssValue(v)) continue;
+      if (k === 'glow') {
+        out.colors.accentGlow = v.trim();
+        out.colors.glow = v.trim();
+      } else {
+        out.colors[k] = v.trim();
+      }
+    }
+  }
+
+  let appIconPath = motherResolved.appIconPath || null;
+  let appIconPreview = motherResolved.appIconPreview || null;
+  if (subResolved.appIconPath || subResolved.appIconPreview || subResolved.appIcon) {
+    if (subResolved.appIconPath) appIconPath = subResolved.appIconPath;
+    if (subResolved.appIconPreview) appIconPreview = subResolved.appIconPreview;
+    if (subResolved.appIcon) out.appIcon = subResolved.appIcon;
+    out.appIconPath = appIconPath;
+    out.appIconPreview = appIconPreview;
+  }
+
+  out.activeSubthemeId = subResolved.id;
+  out.activeSubthemeName = subResolved.name || subResolved.id;
+  out.activeSubthemeNameEn = subResolved.nameEn || subResolved.name || subResolved.id;
+  out.activeSubthemeBadge = subResolved.badge || '';
+  out.activeSubthemeBadgeEn = subResolved.badgeEn || subResolved.badge || '';
+
+  return { theme: out, appIconPath, appIconPreview };
+}
+
 function summarizeTheme(theme, source, opts = {}) {
   const mode = theme.mascot?.mode || 'pixel-rig';
   const mascotTier = mode === 'pixel-rig' ? 'L1' : mode === 'pixel-custom' ? 'L2' : mode === 'sprite-pack' ? 'L3' : 'OFF';
@@ -801,6 +1434,7 @@ function summarizeTheme(theme, source, opts = {}) {
     iconsDir && appIconPath && path.extname(appIconPath).toLowerCase() === '.png'
       ? path.join(iconsDir, `${theme.id}.png`)
       : null;
+  const subthemes = Array.isArray(theme.subthemes) ? deepClone(theme.subthemes) : [];
   return {
     id: theme.id,
     name: theme.name || theme.id,
@@ -817,6 +1451,13 @@ function summarizeTheme(theme, source, opts = {}) {
     mascotLabel: summarizeMascotLabel(theme.mascot),
     appIconPreview,
     exportedIconPath,
+    defaultSubtheme: theme.defaultSubtheme || (subthemes[0]?.id || null),
+    activeSubthemeId: theme.activeSubthemeId || null,
+    activeSubthemeName: theme.activeSubthemeName || null,
+    activeSubthemeNameEn: theme.activeSubthemeNameEn || null,
+    activeSubthemeBadge: theme.activeSubthemeBadge || null,
+    activeSubthemeBadgeEn: theme.activeSubthemeBadgeEn || null,
+    subthemes,
     previewSwatches: Array.isArray(theme.previewSwatches)
       ? theme.previewSwatches.slice(0, 4)
       : Array.isArray(theme.spectrum?.stops)
@@ -843,14 +1484,35 @@ export function resolveActiveTheme(config = {}, opts = {}) {
   const baseObsidian = resolveThemeAssets(baseObsidianForMerge, baseObsidianRaw.__baseDir);
   const baseObsidianFull = resolveThemeAssets(baseObsidianRaw, baseObsidianRaw.__baseDir);
 
-  // Resolve all themes in catalog (merged onto obsidian base + resolved local assets)
+  // Determine requested active theme ID early so explicit opts.subtheme applies only to it
+  let requestedId = typeof config.theme === 'string' && config.theme.trim() ? config.theme.trim() : '';
+  if (!requestedId || requestedId === 'obsidian') {
+    if (config.palette === 'warm' || config.palette === 'claude') {
+      requestedId = 'ember';
+    } else {
+      requestedId = 'obsidian';
+    }
+  }
+
+  const themeSubthemesMap = isPlainObject(opts.themeSubthemes)
+    ? opts.themeSubthemes
+    : isPlainObject(config.themeSubthemes)
+      ? config.themeSubthemes
+      : {};
+
+  // Resolve all themes in catalog (merged onto obsidian base + resolved local assets + active subtheme)
   const resolvedThemesMap = {};
+  const motherThemesMap = {};
+  const subthemesByMother = {};
   const catalogSummaries = [];
   const catalogEntries = [];
 
   for (const rawTheme of catalog.themes) {
     try {
-      const mergedItem = rawTheme.id === 'obsidian' ? deepClone(rawTheme) : deepMerge(baseObsidian, rawTheme);
+      const rawSubthemes = Array.isArray(rawTheme.subthemes) ? rawTheme.subthemes : [];
+      const rawMotherClone = deepClone(rawTheme);
+      delete rawMotherClone.subthemes;
+      const mergedItem = rawTheme.id === 'obsidian' ? rawMotherClone : deepMerge(baseObsidian, rawMotherClone);
       if (rawTheme.id !== 'obsidian') {
         if (rawTheme.appIcon === undefined) delete mergedItem.appIcon;
         if (rawTheme.appIconThumb === undefined) delete mergedItem.appIconThumb;
@@ -863,27 +1525,97 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       ) {
         mergedItem.mascot = deepClone(rawTheme.mascot);
       }
+
       const withAssets = resolveThemeAssets(mergedItem, rawTheme.__baseDir);
-      const clean = stripInternalMeta(withAssets);
+      const motherClean = stripInternalMeta(withAssets);
+      motherClean.tier = normalizeTier(motherClean.tier);
+      motherClean.interactionFx = normalizeInteractionFx(motherClean.interactionFx);
+      motherClean.clickEffect = normalizeClickEffect(motherClean.clickEffect);
+      motherClean.composerFrame = normalizeComposerFrame(motherClean.composerFrame);
+      motherClean.chat = deriveChatPalette(motherClean);
+      motherClean.defaultSubtheme = rawTheme.defaultSubtheme || (rawSubthemes[0]?.id || null);
+
+      const resolvedSubDeltas = [];
+      const subSummaries = [];
+      for (const rawSub of rawSubthemes) {
+        try {
+          const subWithAssets = resolveSubthemeAssets(rawSub, rawSub.__baseDir || rawTheme.__baseDir);
+          const summary = summarizeSubtheme(subWithAssets, motherClean);
+          subSummaries.push(summary);
+          const cleanDelta = stripSubthemeInternalMeta(subWithAssets);
+          cleanDelta.source = rawSub.__source || 'builtin';
+          cleanDelta.swatches = summary.swatches;
+          cleanDelta.overrides = summary.overrides;
+          resolvedSubDeltas.push(cleanDelta);
+        } catch (subErr) {
+          warnings.push({
+            file: rawSub.__filePath || `${rawTheme.id}:${rawSub.id}`,
+            themeId: rawTheme.id,
+            subthemeId: rawSub.id,
+            error: `Skipped subtheme "${rawSub.id}" under "${rawTheme.id}" due to error: ${subErr.message}`,
+          });
+        }
+      }
+
+      if (resolvedSubDeltas.length > 0) {
+        motherThemesMap[motherClean.id] = deepClone(motherClean);
+        motherThemesMap[motherClean.id].subthemes = deepClone(subSummaries);
+        subthemesByMother[motherClean.id] = resolvedSubDeltas;
+      }
+
+      const explicitSub =
+        rawTheme.id === requestedId && typeof opts.subtheme === 'string' && opts.subtheme.trim()
+          ? opts.subtheme.trim()
+          : '';
+      const mappedSub =
+        typeof themeSubthemesMap[rawTheme.id] === 'string' && themeSubthemesMap[rawTheme.id].trim()
+          ? themeSubthemesMap[rawTheme.id].trim()
+          : '';
+      const defaultSubId = motherClean.defaultSubtheme || resolvedSubDeltas[0]?.id || null;
+      const desiredSubId = explicitSub || mappedSub || defaultSubId;
+
+      let chosenSub = resolvedSubDeltas.find((s) => s.id === desiredSubId) || null;
+      if (!chosenSub && desiredSubId && resolvedSubDeltas.length > 0) {
+        warnings.push({
+          themeId: rawTheme.id,
+          subthemeId: desiredSubId,
+          error: `Unknown subtheme "${desiredSubId}" under "${rawTheme.id}"; falling back to "${defaultSubId}"`,
+        });
+        chosenSub = resolvedSubDeltas.find((s) => s.id === defaultSubId) || resolvedSubDeltas[0];
+      }
+
+      const applied = applySubthemeToMother(
+        {
+          ...motherClean,
+          appIconPath: withAssets.appIconPath || null,
+          appIconPreview: withAssets.appIconPreview || null,
+        },
+        chosenSub,
+        subSummaries
+      );
+      const clean = stripInternalMeta(applied.theme);
+      clean.defaultSubtheme = motherClean.defaultSubtheme;
       clean.tier = normalizeTier(clean.tier);
       clean.interactionFx = normalizeInteractionFx(clean.interactionFx);
       clean.clickEffect = normalizeClickEffect(clean.clickEffect);
       clean.composerFrame = normalizeComposerFrame(clean.composerFrame);
       clean.chat = deriveChatPalette(clean);
       resolvedThemesMap[clean.id] = clean;
+
       const summary = summarizeTheme(clean, rawTheme.__source, {
         iconsDir,
-        appIconPath: withAssets.appIconPath,
-        appIconPreview: withAssets.appIconPreview,
+        appIconPath: applied.appIconPath,
+        appIconPreview: applied.appIconPreview,
       });
       catalogSummaries.push(summary);
       catalogEntries.push({
         id: clean.id,
         name: clean.name,
         source: rawTheme.__source,
-        appIconPath: withAssets.appIconPath || null,
-        appIconPreview: withAssets.appIconPreview || null,
+        appIconPath: applied.appIconPath || null,
+        appIconPreview: applied.appIconPreview || null,
         exportedIconPath: summary.exportedIconPath,
+        activeSubthemeId: clean.activeSubthemeId || null,
       });
     } catch (err) {
       warnings.push({
@@ -901,16 +1633,12 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     resolvedThemesMap.obsidian.interactionFx = normalizeInteractionFx(resolvedThemesMap.obsidian.interactionFx);
     resolvedThemesMap.obsidian.clickEffect = normalizeClickEffect(resolvedThemesMap.obsidian.clickEffect);
     resolvedThemesMap.obsidian.composerFrame = normalizeComposerFrame(resolvedThemesMap.obsidian.composerFrame);
-  }
-
-  // Determine active theme ID with legacy palette fallback
-  let requestedId = typeof config.theme === 'string' && config.theme.trim() ? config.theme.trim() : '';
-  if (!requestedId || requestedId === 'obsidian') {
-    if (config.palette === 'warm' || config.palette === 'claude') {
-      requestedId = 'ember';
-    } else {
-      requestedId = 'obsidian';
-    }
+    resolvedThemesMap.obsidian.activeSubthemeId = null;
+    resolvedThemesMap.obsidian.activeSubthemeName = null;
+    resolvedThemesMap.obsidian.activeSubthemeNameEn = null;
+    resolvedThemesMap.obsidian.activeSubthemeBadge = null;
+    resolvedThemesMap.obsidian.activeSubthemeBadgeEn = null;
+    resolvedThemesMap.obsidian.subthemes = [];
   }
 
   let selectedBase = resolvedThemesMap[requestedId];
@@ -1012,6 +1740,7 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     .createHash('sha256')
     .update(JSON.stringify(active))
     .update(JSON.stringify(resolvedThemesMap))
+    .update(JSON.stringify(subthemesByMother))
     .update(JSON.stringify(catalogSummaries))
     .digest('hex')
     .slice(0, 16);
@@ -1021,9 +1750,33 @@ export function resolveActiveTheme(config = {}, opts = {}) {
     catalogSummaries,
     catalogEntries,
     resolvedThemesMap,
+    motherThemesMap,
+    subthemesByMother,
     themeHash,
     warnings,
   };
+}
+
+export function resolveTheme(themeId, options = {}) {
+  const res = resolveActiveTheme(
+    {
+      theme: typeof themeId === 'string' && themeId.trim() ? themeId.trim() : 'obsidian',
+      themeSubthemes: isPlainObject(options.themeSubthemes) ? options.themeSubthemes : {},
+    },
+    options
+  );
+  return res.theme;
+}
+
+export function listThemes(options = {}) {
+  const res = resolveActiveTheme(
+    {
+      theme: options.activeThemeId || 'obsidian',
+      themeSubthemes: isPlainObject(options.themeSubthemes) ? options.themeSubthemes : {},
+    },
+    options
+  );
+  return res.catalogSummaries;
 }
 
 export function deriveChatPalette(theme) {
@@ -1127,6 +1880,8 @@ export function buildThemeCssVars(theme) {
     ['--op-accent-glow', c.accentGlow],
     ['--op-accent-border', c.accentBorder],
     ['--op-accent-soft', c.accentSoft],
+    ['--op-rim', c.rim],
+    ['--op-glow', c.glow || c.accentGlow],
     ['--op-backdrop-radial', c.backdropRadial],
     ['--op-tok-0', c.tok0],
     ['--op-tok-1', c.tok1],
@@ -1229,6 +1984,53 @@ export function buildThemeCssVars(theme) {
     ['--chat-sheet', chat.sheet],
     ['--chat-focus-ring', chat.focusRing],
   ];
+
+  if (isPlainObject(theme.buttonPalette)) {
+    const bp = theme.buttonPalette;
+    const asGrad = (val) => {
+      const s = String(val || '').trim();
+      return /gradient\s*\(/i.test(s) ? s : `linear-gradient(180deg, ${s}, ${s})`;
+    };
+    const asShadow = (glowVal, fallbackSpread) => {
+      const s = String(glowVal || '').trim();
+      return /^-?\d/.test(s) ? s : `${fallbackSpread} ${s}`;
+    };
+    const subBtnEntries = [
+      ['--orca-sub-btn-bg', bp.bg],
+      ['--orca-sub-btn-hover-bg', bp.hoverBg],
+      ['--orca-sub-btn-hover-bg-grad', bp.hoverBg ? asGrad(bp.hoverBg) : undefined],
+      ['--orca-sub-btn-active-bg', bp.activeBg],
+      ['--orca-sub-btn-active-bg-grad', bp.activeBg ? asGrad(bp.activeBg) : undefined],
+      ['--orca-sub-btn-border', bp.border],
+      ['--orca-sub-btn-hover-border', bp.hoverBorder],
+      ['--orca-sub-btn-active-border', bp.activeBorder],
+      ['--orca-sub-btn-glow', bp.glow],
+      [
+        '--orca-sub-btn-hover-shadow',
+        bp.glow
+          ? `inset 0 0 0 1px ${bp.hoverBorder || bp.border || bp.glow}, ${asShadow(bp.glow, '0 0 18px -4px')}`
+          : undefined,
+      ],
+      [
+        '--orca-sub-btn-active-shadow',
+        bp.glow
+          ? `inset 0 0 0 1px ${bp.activeBorder || bp.hoverBorder || bp.glow}, ${asShadow(bp.glow, '0 0 20px -3px')}`
+          : undefined,
+      ],
+      ['--orca-sub-btn-sheen', bp.sheen],
+      ['--orca-sub-btn-text', bp.text],
+      ['--orca-sub-btn-accent', bp.accent],
+      ['--orca-sub-btn-primary-bg', bp.primaryBg],
+      ['--orca-sub-btn-primary-fg', bp.primaryFg],
+      ['--orca-sub-btn-primary-border', bp.primaryBorder],
+      ['--orca-sub-btn-primary-shadow', bp.primaryShadow],
+    ];
+    for (const [prop, val] of subBtnEntries) {
+      if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
+        entries.push([prop, String(val).trim()]);
+      }
+    }
+  }
 
   const lines = [];
   for (const [prop, val] of entries) {

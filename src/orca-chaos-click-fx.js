@@ -54,6 +54,51 @@
     }
   }
 
+  function parseColorToRgbTriplet(val, fallback) {
+    if (typeof val !== 'string' || !val.trim()) return fallback;
+    var s = val.trim();
+    if (/^\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}$/.test(s)) return s.replace(/\s+/g, ' ');
+    if (s[0] === '#') {
+      var h = s.slice(1);
+      if (/^[0-9a-f]{3}$/i.test(h)) {
+        return parseInt(h[0] + h[0], 16) + ', ' + parseInt(h[1] + h[1], 16) + ', ' + parseInt(h[2] + h[2], 16);
+      }
+      if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(h)) {
+        return parseInt(h.slice(0, 2), 16) + ', ' + parseInt(h.slice(2, 4), 16) + ', ' + parseInt(h.slice(4, 6), 16);
+      }
+    }
+    var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+    if (m) {
+      return (
+        Math.max(0, Math.min(255, Math.round(Number(m[1])))) +
+        ', ' +
+        Math.max(0, Math.min(255, Math.round(Number(m[2])))) +
+        ', ' +
+        Math.max(0, Math.min(255, Math.round(Number(m[3]))))
+      );
+    }
+    return fallback;
+  }
+
+  function resolveClickPalette(raw) {
+    var cp = raw && typeof raw === 'object' ? raw : {};
+    var arr = Array.isArray(cp.colors) ? cp.colors : [];
+    var primary = parseColorToRgbTriplet(cp.primary || cp.ray || arr[0], '230, 179, 92');
+    var secondary = parseColorToRgbTriplet(cp.secondary || cp.arc || arr[1], '232, 121, 249');
+    var tertiary = parseColorToRgbTriplet(cp.tertiary || cp.spark || arr[2], '220, 38, 38');
+    var ash = parseColorToRgbTriplet(cp.ash, '74, 21, 75');
+    var core = parseColorToRgbTriplet(cp.core, '255, 232, 255');
+    var tip = parseColorToRgbTriplet(cp.rayTip || cp.primary || arr[0], '246, 215, 148');
+    return {
+      primary: primary,
+      secondary: secondary,
+      tertiary: tertiary,
+      ash: ash,
+      core: core,
+      tip: tip,
+    };
+  }
+
   function createChaosClickFxController(options) {
     var opts = options || {};
     var doc = opts.doc || (typeof document !== 'undefined' ? document : null);
@@ -83,6 +128,8 @@
     var totalClicks = 0;
     var lastBurstParticles = 0;
     var bursts = [];
+    var rawClickPalette = opts.clickPalette && typeof opts.clickPalette === 'object' ? opts.clickPalette : null;
+    var palette = resolveClickPalette(rawClickPalette);
 
     function syncCanvasBacking() {
       if (!canvas || !doc) return;
@@ -201,7 +248,7 @@
       var arcCount = 2 + (clickSeq % 2); // 2 or 3
       var arcs = [];
       var baseArcAng = Math.random() * Math.PI * 2;
-      var arcPal = ['232, 121, 249', '220, 38, 38', '192, 38, 211'];
+      var arcPal = [palette.secondary, palette.tertiary, palette.primary];
       for (var a = 0; a < arcCount; a += 1) {
         var ang = baseArcAng + (a / arcCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.48;
         var reach = 28 + Math.random() * 18;
@@ -247,7 +294,7 @@
           gravity: isAsh ? -0.025 : 0.045,
           r: isAsh ? 1.5 + Math.random() * 1.2 : 1.0 + Math.random() * 1.15,
           streak: !isAsh,
-          rgb: isAsh ? '74, 21, 75' : isMagenta ? '232, 121, 249' : isCrimson ? '220, 38, 38' : '230, 179, 92',
+          rgb: isAsh ? palette.ash : isMagenta ? palette.secondary : isCrimson ? palette.tertiary : palette.primary,
           life: isAsh ? 440 + Math.random() * 180 : 350 + Math.random() * 210,
         });
       }
@@ -283,12 +330,12 @@
       ctx.translate(burst.x, burst.y);
       ctx.rotate(burst.starRot + e * 0.12);
 
-      // Warp-violet core bloom
+      // Warp core bloom
       if (isFn(ctx.createRadialGradient)) {
         var cg = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR * 0.88);
-        cg.addColorStop(0, 'rgba(255, 232, 255, ' + (alpha * 0.88).toFixed(3) + ')');
-        cg.addColorStop(0.32, 'rgba(232, 121, 249, ' + (alpha * 0.62).toFixed(3) + ')');
-        cg.addColorStop(0.72, 'rgba(200, 30, 43, ' + (alpha * 0.28).toFixed(3) + ')');
+        cg.addColorStop(0, 'rgba(' + palette.core + ', ' + (alpha * 0.88).toFixed(3) + ')');
+        cg.addColorStop(0.32, 'rgba(' + palette.secondary + ', ' + (alpha * 0.62).toFixed(3) + ')');
+        cg.addColorStop(0.72, 'rgba(' + palette.tertiary + ', ' + (alpha * 0.28).toFixed(3) + ')');
         cg.addColorStop(1, 'rgba(11, 7, 12, 0)');
         ctx.fillStyle = cg;
         ctx.beginPath();
@@ -296,7 +343,7 @@
         ctx.fill();
       }
 
-      // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads in burnished gold-brass
+      // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads
       for (var k = 0; k < 8; k += 1) {
         var ang = (k * Math.PI) / 4;
         var ux = Math.cos(ang);
@@ -317,7 +364,7 @@
         ctx.moveTo(sx, sy);
         ctx.lineTo(tx - ux * 2.5, ty - uy * 2.5);
         ctx.lineWidth = isCard ? 1.55 : 1.15;
-        ctx.strokeStyle = 'rgba(230, 179, 92, ' + (alpha * 0.94).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
         ctx.stroke();
 
         // Barbed tip
@@ -327,7 +374,7 @@
         ctx.lineTo(tx - ux * (arrowLen * 0.65), ty - uy * (arrowLen * 0.65));
         ctx.lineTo(tx - ux * arrowLen - px * barbW, ty - uy * arrowLen - py * barbW);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(246, 215, 148, ' + (alpha * 0.96).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(' + palette.tip + ', ' + (alpha * 0.96).toFixed(3) + ')';
         ctx.fill();
       }
 
@@ -335,7 +382,7 @@
       ctx.beginPath();
       ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
       ctx.lineWidth = 1.25;
-      ctx.strokeStyle = 'rgba(230, 179, 92, ' + (alpha * 0.88).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.88).toFixed(3) + ')';
       ctx.stroke();
 
       ctx.restore();
@@ -365,7 +412,7 @@
         ctx.stroke();
 
         ctx.lineWidth = 1.05;
-        ctx.strokeStyle = 'rgba(255, 232, 255, ' + (alpha * 0.94).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(' + palette.core + ', ' + (alpha * 0.94).toFixed(3) + ')';
         ctx.stroke();
         ctx.restore();
       }
@@ -502,6 +549,15 @@
       win.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
     }
 
+    function sync(next) {
+      if (disposed || isDestroyed()) return;
+      if (next && typeof next === 'object' && next.clickPalette !== undefined) {
+        rawClickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? next.clickPalette : null;
+        palette = resolveClickPalette(rawClickPalette);
+      }
+      syncCanvasBacking();
+    }
+
     function getState() {
       return {
         mounted: !disposed && Boolean(canvas && canvas.isConnected),
@@ -510,6 +566,8 @@
         activeBurstCount: bursts.length,
         totalClicks: totalClicks,
         lastBurstParticles: lastBurstParticles,
+        clickPalette: rawClickPalette ? { ...rawClickPalette } : null,
+        paletteResolved: { ...palette },
       };
     }
 
@@ -543,7 +601,7 @@
       getState: getState,
       getDebugState: getState,
       trigger: spawnAt,
-      sync: syncCanvasBacking,
+      sync: sync,
       dispose: dispose,
     };
 
