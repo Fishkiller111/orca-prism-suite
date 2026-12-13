@@ -4968,6 +4968,7 @@ async function main() {
       // Measure max painted bottom center overhang (within middle 50% of composer width) below composer bottom
       const midX0 = Math.floor((padX + cr.width * 0.25) * dpr);
       const midX1 = Math.ceil((padX + cr.width * 0.75) * dpr);
+      const compTopY = Math.round(padTop * dpr);
       const compBotY = Math.round((padTop + cr.height) * dpr);
       let maxBottomCenterOverhangPx = 0;
       for (let y = compBotY; y < h; y += 1) {
@@ -4982,6 +4983,56 @@ async function main() {
           maxBottomCenterOverhangPx = Math.max(maxBottomCenterOverhangPx, (y - compBotY) / dpr);
         }
       }
+      // Ergonomic clearance + 360° visual density metrics (top center pill, bottom status zones, top/bottom mid-span coverage)
+      const topPillX0 = Math.floor((padX + cr.width * 0.42) * dpr);
+      const topPillX1 = Math.ceil((padX + cr.width * 0.58) * dpr);
+      let maxTopCenterRisePx = 0;
+      for (let y = 0; y < compTopY; y += 1) {
+        for (let x = topPillX0; x <= topPillX1; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 10) {
+            maxTopCenterRisePx = Math.max(maxTopCenterRisePx, (compTopY - y) / dpr);
+            break;
+          }
+        }
+      }
+      function measureMaxBottomOverhangInSpan(u0, u1) {
+        const sx0 = Math.floor((padX + cr.width * u0) * dpr);
+        const sx1 = Math.ceil((padX + cr.width * u1) * dpr);
+        let maxOver = 0;
+        for (let y = compBotY; y < h; y += 1) {
+          for (let x = sx0; x <= sx1; x += 2) {
+            if (data[(y * w + x) * 4 + 3] > 10) {
+              maxOver = Math.max(maxOver, (y - compBotY) / dpr);
+              break;
+            }
+          }
+        }
+        return maxOver;
+      }
+      const maxBottomLeftStatusOverhangPx = measureMaxBottomOverhangInSpan(0.02, 0.31);
+      const maxBottomRightStatusOverhangPx = measureMaxBottomOverhangInSpan(0.75, 0.98);
+      function measureRailMidDensity(yStartPx, yEndPx) {
+        const y0 = Math.max(0, Math.floor((yStartPx) * dpr));
+        const y1 = Math.min(h - 1, Math.ceil((yEndPx) * dpr));
+        let colsTotal = 0;
+        let colsPainted = 0;
+        let sumThicknessPx = 0;
+        for (let x = midX0; x <= midX1; x += Math.max(1, Math.round(dpr * 2))) {
+          colsTotal += 1;
+          let paintedRows = 0;
+          for (let y = y0; y <= y1; y += 1) {
+            if (data[(y * w + x) * 4 + 3] > 12) paintedRows += 1;
+          }
+          if (paintedRows > 0) colsPainted += 1;
+          sumThicknessPx += paintedRows / dpr;
+        }
+        return {
+          colCoverage: colsTotal > 0 ? colsPainted / colsTotal : 0,
+          avgThicknessPx: colsTotal > 0 ? sumThicknessPx / colsTotal : 0,
+        };
+      }
+      const topMidDensity = measureRailMidDensity(padTop - 20, padTop + 3);
+      const bottomMidDensity = measureRailMidDensity(padTop + cr.height - 3, padTop + cr.height + 22);
       const stride = 4;
       const fp = [];
       for (let y = 0; y < h; y += stride) {
@@ -5002,6 +5053,11 @@ async function main() {
       return {
         altarInnerOcclusionNonZero,
         maxBottomCenterOverhangPx,
+        maxTopCenterRisePx,
+        maxBottomLeftStatusOverhangPx,
+        maxBottomRightStatusOverhangPx,
+        topMidDensity,
+        bottomMidDensity,
         compW: Math.round(cr.width),
         compH: Math.round(cr.height),
         relLeft: Math.round(cr.left) - clipX,
@@ -5370,7 +5426,7 @@ async function main() {
         `${sp.id} altar canvas must render at >= 2x supersampled resolution (w=${fpInfo.w}, logical=${fpInfo.compW + fpInfo.padX * 2})`
       );
       assert.equal(fpInfo.altarInnerOcclusionNonZero, 0, `${sp.id} must have 0 composer interior occlusion pixels`);
-      const maxBottomLimit = sp.id === 'yharnam-paleblood' ? 16 : 10;
+      const maxBottomLimit = sp.id === 'beasts-scourge' ? 22.5 : sp.id === 'yharnam-paleblood' ? 16 : 10;
       assert.ok(
         fpInfo.maxBottomCenterOverhangPx <= maxBottomLimit,
         `${sp.id} bottom center overhang (${fpInfo.maxBottomCenterOverhangPx}px) must stay <= ${maxBottomLimit}px`
@@ -5393,12 +5449,32 @@ async function main() {
       await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, bbTypoReports, bbTypoCloseups);
 
       if (sp.id === 'beasts-scourge') {
-        assert.ok(rep.altarFurStrandCount >= 200, `beasts-scourge must expose >= 200 fur strands, got ${rep.altarFurStrandCount}`);
-        assert.ok(rep.altarBeastClawCount >= 16, `beasts-scourge must expose >= 16 beast claws, got ${rep.altarBeastClawCount}`);
-        assert.ok(rep.altarBloodDropCount >= 12, `beasts-scourge must expose >= 12 blood drip emitters, got ${rep.altarBloodDropCount}`);
+        assert.ok(rep.altarFurStrandCount >= 380, `beasts-scourge must expose >= 380 fur strands, got ${rep.altarFurStrandCount}`);
+        assert.ok(rep.altarBeastClawCount >= 28, `beasts-scourge must expose >= 28 beast claws, got ${rep.altarBeastClawCount}`);
+        assert.ok(rep.altarBloodDropCount >= 18, `beasts-scourge must expose >= 18 blood drip emitters, got ${rep.altarBloodDropCount}`);
         assert.ok(rep.chatBloodDropCount >= 2, `beasts-scourge chat cards must expose >= 2 blood drip emitters, got ${rep.chatBloodDropCount}`);
+        assert.ok(
+          fpInfo.maxTopCenterRisePx <= 14.5,
+          `beasts-scourge top-center rise (${fpInfo.maxTopCenterRisePx}px) must stay <= 14.5px to clear floating pill`
+        );
+        assert.ok(
+          fpInfo.maxBottomLeftStatusOverhangPx <= 10.0,
+          `beasts-scourge bottom-left status zone overhang (${fpInfo.maxBottomLeftStatusOverhangPx}px) must stay <= 10px`
+        );
+        assert.ok(
+          fpInfo.maxBottomRightStatusOverhangPx <= 10.0,
+          `beasts-scourge bottom-right status zone overhang (${fpInfo.maxBottomRightStatusOverhangPx}px) must stay <= 10px`
+        );
+        assert.ok(
+          fpInfo.topMidDensity.colCoverage >= 0.90 && fpInfo.topMidDensity.avgThicknessPx >= 7.5,
+          `beasts-scourge top rail mid-span must have rich lush coverage (${JSON.stringify(fpInfo.topMidDensity)})`
+        );
+        assert.ok(
+          fpInfo.bottomMidDensity.colCoverage >= 0.90 && fpInfo.bottomMidDensity.avgThicknessPx >= 7.5,
+          `beasts-scourge bottom rail mid-span must have rich lush coverage (${JSON.stringify(fpInfo.bottomMidDensity)})`
+        );
 
-        // Feral C1 click/focus/updateConfig continuity verification at t >= 50s + 3-frame motion proof + 2.5x crops
+        // Feral C1 click/focus/updateConfig continuity verification at t >= 50s + 3-frame motion proof + 2.5x balanced rails comparison
         const feralGeo = await monitorSession.evaluate(`(() => {
           const comp = document.querySelector('.native-chat-composer-card');
           const chatCard = document.querySelector('.group\\\\/chat-card') || document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
@@ -5421,11 +5497,20 @@ async function main() {
               height: Math.min(window.innerHeight - fullTop, Math.round(cr.bottom + 44) - fullTop),
               scale: 2,
             },
+            balancedFullClip: {
+              x: Math.max(0, Math.round(cr.left) - 68),
+              y: Math.max(0, Math.round(cr.top) - 96),
+              width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 68), Math.round(cr.width) + 136),
+              height: Math.min(window.innerHeight - Math.max(0, Math.round(cr.top) - 96), Math.round(cr.height) + 138),
+              scale: 2,
+            },
           };
         })()`);
         const fullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: feralGeo.fullClip }, 8000);
         fs.writeFileSync('/tmp/bb-beasts-feral-full.png', Buffer.from(fullShot.data, 'base64'));
-        console.log('[smoke] Saved /tmp/bb-beasts-feral-full.png');
+        const balancedFullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: feralGeo.balancedFullClip }, 8000);
+        fs.writeFileSync('/tmp/bb-beasts-balanced-full.png', Buffer.from(balancedFullShot.data, 'base64'));
+        console.log('[smoke] Saved /tmp/bb-beasts-feral-full.png & /tmp/bb-beasts-balanced-full.png');
 
         // 3 time-separated frames (t = 0.0s, +1.8s, +3.6s) + C1 continuity check across real click at t >= 50s
         await monitorSession.evaluate(`window.__orcaComposerAltar?.advanceTime?.(50000); window.__orcaBloodChatTentacles?.advanceTime?.(50000);`);
@@ -5462,11 +5547,11 @@ async function main() {
           motionFrames.push({ label, b64: shot.data });
         }
 
-        // Compose 2.5x feral detail crops (/tmp/bb-beasts-feral-crops.png) + 3-frame motion sheet (/tmp/bb-beasts-feral-motion-3frames.png)
+        // Compose 2.5x feral detail crops + 2.5x 4-rail balance sheet + 3-frame motion sheets
         const feralSheets = await monitorSession.send(
           'Runtime.evaluate',
           {
-            expression: `(async (fullB64, motionFrames, geo, clipBox) => {
+            expression: `(async (fullB64, balancedB64, motionFrames, geo, clipBox) => {
               const loadImg = (b64) => new Promise((resolve, reject) => {
                 const img = new Image();
                 img.onload = () => resolve(img);
@@ -5474,6 +5559,7 @@ async function main() {
                 img.src = 'data:image/png;base64,' + b64;
               });
               const fullIm = await loadImg(fullB64);
+              const balIm = await loadImg(balancedB64);
               const fScaleX = fullIm.width / Math.max(1, geo.fullClip.width);
               const fScaleY = fullIm.height / Math.max(1, geo.fullClip.height);
               const cLeft = (geo.compLeft - geo.fullClip.x) * fScaleX;
@@ -5515,6 +5601,43 @@ async function main() {
                 x1.drawImage(fullIm, sx, sy, sw, sh, dx + (cw - dw) * 0.5, dy + labelH + (ch - dh) * 0.5, dw, dh);
               });
 
+              // 2.5x 4-panel rail balance close-up: Top Rail Mid-Section, Bottom Rail Mid-Section, Left Flank, Right Flank
+              const bScaleX = balIm.width / Math.max(1, geo.balancedFullClip.width);
+              const bScaleY = balIm.height / Math.max(1, geo.balancedFullClip.height);
+              const bLeft = (geo.compLeft - geo.balancedFullClip.x) * bScaleX;
+              const bTop = (geo.compTop - geo.balancedFullClip.y) * bScaleY;
+              const bW = geo.compW * bScaleX;
+              const bH = geo.compH * bScaleY;
+              const railDefs = [
+                { title: 'Top Rail Mid-Section (2.5x): Fur + Claws + Clear Center', sx: bLeft + bW * 0.24, sy: bTop - 36 * bScaleY, sw: bW * 0.52, sh: 58 * bScaleY },
+                { title: 'Bottom Rail Mid-Section (2.5x): Fur + Claws + Blood Drips', sx: bLeft + bW * 0.24, sy: bTop + bH - 20 * bScaleY, sw: bW * 0.52, sh: 58 * bScaleY },
+                { title: 'Left Flank & Corners (2.5x)', sx: bLeft - 44 * bScaleX, sy: bTop - 20 * bScaleY, sw: 88 * bScaleX, sh: bH + 46 * bScaleY },
+                { title: 'Right Flank & Corners (2.5x)', sx: bLeft + bW - 44 * bScaleX, sy: bTop - 20 * bScaleY, sw: 88 * bScaleX, sh: bH + 46 * bScaleY },
+              ];
+              const rw = 520, rh = 240;
+              const cvBal = document.createElement('canvas');
+              cvBal.width = 2 * rw + 3 * pad;
+              cvBal.height = 2 * (rh + labelH) + 3 * pad;
+              const xBal = cvBal.getContext('2d');
+              xBal.fillStyle = '#07070B';
+              xBal.fillRect(0, 0, cvBal.width, cvBal.height);
+              xBal.font = 'bold 17px -apple-system, BlinkMacSystemFont, sans-serif';
+              railDefs.forEach((c, idx) => {
+                const col = idx % 2, row = Math.floor(idx / 2);
+                const dx = pad + col * (rw + pad), dy = pad + row * (rh + labelH + pad);
+                xBal.fillStyle = '#F3EFE6';
+                xBal.fillText(c.title, dx + 4, dy + 22);
+                xBal.fillStyle = '#0B0B11';
+                xBal.fillRect(dx, dy + labelH, rw, rh);
+                const sx = Math.max(0, Math.min(balIm.width - 10, c.sx));
+                const sy = Math.max(0, Math.min(balIm.height - 10, c.sy));
+                const sw = Math.min(balIm.width - sx, c.sw);
+                const sh = Math.min(balIm.height - sy, c.sh);
+                const fit = Math.min(rw / sw, rh / sh);
+                const dw = sw * fit, dh = sh * fit;
+                xBal.drawImage(balIm, sx, sy, sw, sh, dx + (rw - dw) * 0.5, dy + labelH + (rh - dh) * 0.5, dw, dh);
+              });
+
               const mImgs = await Promise.all(motionFrames.map((m) => loadImg(m.b64)));
               const mScaleX = mImgs[0].width / Math.max(1, clipBox.width);
               const mScaleY = mImgs[0].height / Math.max(1, clipBox.height);
@@ -5542,8 +5665,37 @@ async function main() {
                 const dw = sw * fit, dh = sh * fit;
                 x2.drawImage(im, sx, sy, sw, sh, dx + (mw - dw) * 0.5, dy + labelH + (mh - dh) * 0.5, dw, dh);
               });
-              return { cropsUrl: cv1.toDataURL('image/png'), motionUrl: cv2.toDataURL('image/png') };
-            })(${JSON.stringify(fullShot.data)}, ${JSON.stringify(motionFrames)}, ${JSON.stringify(feralGeo)}, ${JSON.stringify(fpInfo.clipBox)})`,
+
+              // Bottom-center fur + claws + dripping blood 3-frame motion zoom sheet
+              const bmw = 440, bmh = 210;
+              const cv3 = document.createElement('canvas');
+              cv3.width = 3 * bmw + 4 * pad;
+              cv3.height = bmh + labelH + 2 * pad;
+              const x3 = cv3.getContext('2d');
+              x3.fillStyle = '#07070B';
+              x3.fillRect(0, 0, cv3.width, cv3.height);
+              x3.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+              mImgs.forEach((im, idx) => {
+                const dx = pad + idx * (bmw + pad), dy = pad;
+                x3.fillStyle = '#F3EFE6';
+                x3.fillText('Bottom-Center Fur/Claws/Drips ' + motionFrames[idx].label, dx + 4, dy + 22);
+                x3.fillStyle = '#0B0B11';
+                x3.fillRect(dx, dy + labelH, bmw, bmh);
+                const sx = Math.max(0, mcLeft + geo.compW * 0.30 * mScaleX);
+                const sy = Math.max(0, mcTop + (geo.compH - 18) * mScaleY);
+                const sw = Math.min(im.width - sx, geo.compW * 0.40 * mScaleX);
+                const sh = Math.min(im.height - sy, 58 * mScaleY);
+                const fit = Math.min(bmw / sw, bmh / sh);
+                const dw = sw * fit, dh = sh * fit;
+                x3.drawImage(im, sx, sy, sw, sh, dx + (bmw - dw) * 0.5, dy + labelH + (bmh - dh) * 0.5, dw, dh);
+              });
+              return {
+                cropsUrl: cv1.toDataURL('image/png'),
+                railsUrl: cvBal.toDataURL('image/png'),
+                motionUrl: cv2.toDataURL('image/png'),
+                botMotionUrl: cv3.toDataURL('image/png'),
+              };
+            })(${JSON.stringify(fullShot.data)}, ${JSON.stringify(balancedFullShot.data)}, ${JSON.stringify(motionFrames)}, ${JSON.stringify(feralGeo)}, ${JSON.stringify(fpInfo.clipBox)})`,
             returnByValue: true,
             awaitPromise: true,
           },
@@ -5551,8 +5703,10 @@ async function main() {
         );
         const fRes = feralSheets?.result?.value || {};
         fs.writeFileSync('/tmp/bb-beasts-feral-crops.png', Buffer.from(String(fRes.cropsUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
+        fs.writeFileSync('/tmp/bb-beasts-balanced-rails-2.5x.png', Buffer.from(String(fRes.railsUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
         fs.writeFileSync('/tmp/bb-beasts-feral-motion-3frames.png', Buffer.from(String(fRes.motionUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
-        console.log('[smoke] Saved /tmp/bb-beasts-feral-crops.png & /tmp/bb-beasts-feral-motion-3frames.png');
+        fs.writeFileSync('/tmp/bb-beasts-balanced-motion-3frames.png', Buffer.from(String(fRes.botMotionUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
+        console.log('[smoke] Saved /tmp/bb-beasts-feral-crops.png, /tmp/bb-beasts-balanced-rails-2.5x.png, /tmp/bb-beasts-feral-motion-3frames.png & /tmp/bb-beasts-balanced-motion-3frames.png');
       }
     }
 

@@ -2745,65 +2745,78 @@
       for (var k = 0; k < 30; k += 1) {
         var layer = k < 9 ? 0 : k < 21 ? 1 : 2;
         var frac = k / 29;
-        // Fan outward along outer flank & corner; bottom corners stay compact vertically to clear status bar
+        // Fan outward along outer flank & corner; harmonically tapered to match top/bottom pelage
         var sx = isLeft ? -1 : 1;
         var sy = isTop ? -1 : 1;
         var spreadAng = lerp(-0.22, 1.52, frac) + (rand() - 0.5) * 0.24;
         var dx = sx * Math.cos(spreadAng);
         var dy = sy * Math.sin(spreadAng);
         if (!isTop) {
-          // Pull bottom-corner fur more outward along the flank and slightly downward-outward rather than straight down over status text
-          dy = dy * 0.42 + 0.32;
-          dx = dx * 1.24;
+          // Keep bottom-corner fur compact vertically to clear status bar while blending into bottom rail
+          dy = dy * 0.40 + 0.28;
+          dx = dx * 1.06;
         }
         var ang = Math.atan2(dy, dx);
-        var maxL = !isTop ? (layer === 0 ? 28 : layer === 1 ? 34 : 27) : (layer === 0 ? 30 : layer === 1 ? 36 : 29);
-        var len = lerp(14, maxL, rand());
-        var baseW = layer === 0 ? lerp(2.6, 4.2, rand()) : layer === 1 ? lerp(1.4, 2.5, rand()) : lerp(0.7, 1.25, rand());
-        var curl = (rand() - 0.5) * 0.56 + (isLeft ? 0.16 : -0.16);
+        var maxL = !isTop ? (layer === 0 ? 22 : layer === 1 ? 26 : 21) : (layer === 0 ? 24 : layer === 1 ? 28 : 23);
+        var len = lerp(12, maxL, rand());
+        var baseW = layer === 0 ? lerp(2.5, 3.9, rand()) : layer === 1 ? lerp(1.35, 2.4, rand()) : lerp(0.68, 1.2, rand());
+        var curl = (rand() - 0.5) * 0.54 + (isLeft ? 0.16 : -0.16);
         var bloodClot = rand() < 0.48 ? 0.56 + rand() * 0.44 : rand() * 0.35;
-        pushStrand(cz, frac, layer, len, baseW, ang, curl, rand(), bloodClot, lerp(1.6, 3.4, rand()));
+        pushStrand(cz, frac, layer, len, baseW, ang, curl, rand(), bloodClot, lerp(1.5, 3.1, rand()));
       }
     }
 
-    // 2. Left & Right Cascading Flank Pelts (42 strands per side = 84)
+    // 2. Left & Right Cascading Flank Pelts (38 strands per side = 76, harmonically tapered to ~18-20px visual mass)
     for (var sideIdx = 0; sideIdx < 2; sideIdx += 1) {
       var fZone = sideIdx === 0 ? 'L_FLANK' : 'R_FLANK';
       var sSign = sideIdx === 0 ? -1 : 1;
-      for (var fi = 0; fi < 42; fi += 1) {
-        var flayer = fi < 12 ? 0 : fi < 29 ? 1 : 2;
-        var fu = lerp(0.06, 0.94, fi / 41) + (rand() - 0.5) * 0.04;
+      for (var fi = 0; fi < 38; fi += 1) {
+        var flayer = fi < 11 ? 0 : fi < 27 ? 1 : 2;
+        var fu = lerp(0.05, 0.95, fi / 37) + (rand() - 0.5) * 0.04;
         // Ragged wild angle sweeping outward & downward like Cleric Beast shoulder mane
-        var outBias = lerp(0.68, 1.38, rand());
-        var downBias = lerp(0.32, 1.12, rand());
+        var outBias = lerp(0.56, 1.12, rand());
+        var downBias = lerp(0.36, 1.08, rand());
         var fang = Math.atan2(downBias, sSign * outBias);
-        var flen = flayer === 0 ? lerp(20, 34, rand()) : flayer === 1 ? lerp(22, 40, rand()) : lerp(17, 31, rand());
-        var fwBase = flayer === 0 ? lerp(2.8, 4.4, rand()) : flayer === 1 ? lerp(1.45, 2.55, rand()) : lerp(0.7, 1.3, rand());
-        var fcurl = sSign * lerp(0.10, 0.44, rand()) + (rand() - 0.5) * 0.28;
+        var flen = flayer === 0 ? lerp(14, 22, rand()) : flayer === 1 ? lerp(15, 25, rand()) : lerp(12, 20, rand());
+        var fwBase = flayer === 0 ? lerp(2.6, 4.0, rand()) : flayer === 1 ? lerp(1.4, 2.4, rand()) : lerp(0.68, 1.25, rand());
+        var fcurl = sSign * lerp(0.10, 0.40, rand()) + (rand() - 0.5) * 0.26;
         var fblood = rand() < 0.52 ? 0.58 + rand() * 0.42 : rand() * 0.38;
-        pushStrand(fZone, clamp(fu, 0.04, 0.96), flayer, flen, fwBase, fang, fcurl, rand(), fblood, lerp(1.8, 3.8, rand()));
+        pushStrand(fZone, clamp(fu, 0.04, 0.96), flayer, flen, fwBase, fang, fcurl, rand(), fblood, lerp(1.6, 3.3, rand()));
       }
     }
 
-    // 3. Top & Bottom Outer Torn Pelt Tufts (36 top, 28 bottom = 64)
-    for (var ti = 0; ti < 36; ti += 1) {
-      var tlayer = ti < 10 ? 0 : ti < 25 ? 1 : 2;
-      var tu = lerp(0.05, 0.95, ti / 35);
-      var nearCenter = Math.abs(tu - 0.5) < 0.13;
-      var tlen = nearCenter ? lerp(6.5, 10.5, rand()) : lerp(11.0, 19.5, rand());
-      var tang = -Math.PI * 0.5 + (tu < 0.5 ? -0.58 : 0.58) + (rand() - 0.5) * 0.55;
-      var tw = tlayer === 0 ? lerp(2.2, 3.4, rand()) : tlayer === 1 ? lerp(1.15, 2.0, rand()) : lerp(0.65, 1.15, rand());
-      pushStrand('TOP', tu, tlayer, tlen, tw, tang, (rand() - 0.5) * 0.52, rand(), rand() < 0.32 ? 0.66 : 0.22, lerp(1.1, 2.4, rand()));
+    // 3. Top & Bottom Continuous Full-Width 3-Stratum Wolf-Mane Pelts (180 top, 180 bottom = 360)
+    for (var ti = 0; ti < 180; ti += 1) {
+      var tlayer = ti < 54 ? 0 : ti < 134 ? 1 : 2;
+      var tu = lerp(0.02, 0.98, ti / 179) + (rand() - 0.5) * 0.007;
+      tu = clamp(tu, 0.02, 0.98);
+      var nearTopCenter = Math.abs(tu - 0.5) < 0.085;
+      var topClump = 0.78 + 0.30 * (0.5 + 0.5 * Math.sin(tu * 29.0 + 0.7));
+      // Sweeping tangential wolf-mane locks overlap tightly along rail; sleek behind jaw clasp (x=41.5%-58.5%), lush 11-16px elsewhere
+      var tlen = nearTopCenter
+        ? lerp(10.0, 14.5, rand())
+        : (tlayer === 0 ? lerp(15.0, 22.0, rand()) : tlayer === 1 ? lerp(16.0, 24.0, rand()) : lerp(12.0, 18.5, rand())) * topClump;
+      var topSweep = nearTopCenter ? lerp(0.95, 1.28, rand()) : lerp(0.76, 1.18, rand());
+      var tang = -Math.PI * 0.5 + (tu < 0.5 ? -topSweep : topSweep) + (rand() - 0.5) * 0.32;
+      var tw = tlayer === 0 ? lerp(3.0, 4.6, rand()) : tlayer === 1 ? lerp(1.5, 2.5, rand()) : lerp(0.55, 0.98, rand());
+      var tblood = rand() < 0.34 ? 0.55 + rand() * 0.32 : 0.18;
+      pushStrand('TOP', tu, tlayer, tlen, tw, tang, (rand() - 0.5) * 0.48, rand() * 0.78, tblood, lerp(1.1, 2.2, rand()));
     }
-    for (var bi = 0; bi < 28; bi += 1) {
-      var blayer = bi < 8 ? 0 : bi < 20 ? 1 : 2;
-      var bu = lerp(0.05, 0.95, bi / 27);
-      // Keep middle 68% very sleek (<= 7.5px overhang) so bottom status text is never touched
-      var inCenter = Math.abs(bu - 0.5) < 0.34;
-      var blen = inCenter ? lerp(4.8, 7.2, rand()) : lerp(8.5, 14.0, rand());
-      var bang = Math.PI * 0.5 + (bu < 0.5 ? -0.68 : 0.68) + (rand() - 0.5) * 0.45;
-      var bw = blayer === 0 ? lerp(1.9, 2.9, rand()) : blayer === 1 ? lerp(1.0, 1.75, rand()) : lerp(0.55, 0.95, rand());
-      pushStrand('BOT', bu, blayer, blen, bw, bang, (rand() - 0.5) * 0.38, rand(), rand() < 0.45 ? 0.74 : 0.26, lerp(0.85, 1.8, rand()));
+    for (var bi = 0; bi < 180; bi += 1) {
+      var blayer = bi < 54 ? 0 : bi < 134 ? 1 : 2;
+      var bu = lerp(0.02, 0.98, bi / 179) + (rand() - 0.5) * 0.007;
+      bu = clamp(bu, 0.02, 0.98);
+      // Open bottom middle (x = 32.5%..73.5%) flows fuller (11-16px clumps); status-bar zones (2%-32%, 74%-98%) weave densely along rim (<= 8.6px down)
+      var inOpenBottomMid = bu >= 0.325 && bu <= 0.735;
+      var botClump = 0.78 + 0.30 * (0.5 + 0.5 * Math.sin(bu * 27.0 + 1.9));
+      var blen = inOpenBottomMid
+        ? (blayer === 0 ? lerp(15.0, 22.0, rand()) : blayer === 1 ? lerp(16.0, 24.0, rand()) : lerp(12.5, 18.5, rand())) * botClump
+        : (blayer === 0 ? lerp(13.5, 19.5, rand()) : blayer === 1 ? lerp(14.5, 21.0, rand()) : lerp(11.0, 16.0, rand()));
+      var botSweep = inOpenBottomMid ? lerp(0.72, 1.15, rand()) : lerp(1.02, 1.30, rand());
+      var bang = Math.PI * 0.5 + (bu < 0.5 ? -botSweep : botSweep) + (rand() - 0.5) * 0.28;
+      var bw = blayer === 0 ? lerp(3.0, 4.5, rand()) : blayer === 1 ? lerp(1.5, 2.45, rand()) : lerp(0.55, 0.95, rand());
+      var bblood = rand() < (inOpenBottomMid ? 0.40 : 0.30) ? 0.56 + rand() * 0.34 : 0.20;
+      pushStrand('BOT', bu, blayer, blen, bw, bang, (rand() - 0.5) * 0.40, rand() * 0.78, bblood, inOpenBottomMid ? lerp(1.1, 2.2, rand()) : lerp(0.85, 1.65, rand()));
     }
 
     // Sort by layer once so draw loop runs strictly back-to-front (0 -> 1 -> 2)
@@ -2815,25 +2828,34 @@
 
   function createBeastDripEmitters(seedNum) {
     var rand = createMulberry32(seedNum || 0x44524950);
-    // 14 staggered physical blood drip emitters anchored to blood-stained corner claws and outer flank blood-matted fur tips
+    // 21 staggered physical blood drip emitters anchored to corner claws, outer flank pelts, AND open bottom-center claws/fur (x=36%-64%)
     var defs = [
-      // Left outer flank & top-left splayed claws (open space x < fx - 8, long gravity fall!)
-      { id: 'BD_TL_claw1', kind: 'TL_CLAW', offX: -20.5, offY: 6.5, maxR: 3.75, fallDist: 78, speed: 0.142 },
-      { id: 'BD_TL_claw2', kind: 'TL_CLAW', offX: -12.0, offY: 13.5, maxR: 3.35, fallDist: 64, speed: 0.168 },
-      { id: 'BD_L_fur1', kind: 'L_FLANK', u: 0.28, offX: -28.0, offY: 16.0, maxR: 3.55, fallDist: 62, speed: 0.128 },
-      { id: 'BD_L_fur2', kind: 'L_FLANK', u: 0.50, offX: -32.0, offY: 17.5, maxR: 3.90, fallDist: 52, speed: 0.154 },
-      { id: 'BD_L_fur3', kind: 'L_FLANK', u: 0.72, offX: -25.5, offY: 14.0, maxR: 3.25, fallDist: 36, speed: 0.182 },
-      { id: 'BD_BL_claw1', kind: 'BL_CLAW', offX: -21.0, offY: 1.5, maxR: 3.45, fallDist: 19, speed: 0.136 },
-      { id: 'BD_BL_fur1', kind: 'BL_CLAW', offX: -12.5, offY: 5.5, maxR: 3.05, fallDist: 16, speed: 0.192 },
+      // Left outer flank & top-left splayed claws (open space x < fx - 6, long gravity fall!)
+      { id: 'BD_TL_claw1', kind: 'TL_CLAW', offX: -19.0, offY: 6.5, maxR: 3.60, fallDist: 76, speed: 0.142 },
+      { id: 'BD_TL_claw2', kind: 'TL_CLAW', offX: -11.5, offY: 13.5, maxR: 3.25, fallDist: 62, speed: 0.168 },
+      { id: 'BD_L_fur1', kind: 'L_FLANK', u: 0.28, offX: -21.0, offY: 14.0, maxR: 3.40, fallDist: 60, speed: 0.128 },
+      { id: 'BD_L_fur2', kind: 'L_FLANK', u: 0.50, offX: -23.5, offY: 15.5, maxR: 3.70, fallDist: 50, speed: 0.154 },
+      { id: 'BD_L_fur3', kind: 'L_FLANK', u: 0.72, offX: -20.0, offY: 12.5, maxR: 3.15, fallDist: 36, speed: 0.182 },
+      { id: 'BD_BL_claw1', kind: 'BL_CLAW', offX: -19.5, offY: 1.5, maxR: 3.35, fallDist: 19, speed: 0.136 },
+      { id: 'BD_BL_fur1', kind: 'BL_CLAW', offX: -12.0, offY: 5.0, maxR: 2.95, fallDist: 16, speed: 0.192 },
 
-      // Right outer flank & top-right splayed claws (open space x > fx + fw + 8, long gravity fall!)
-      { id: 'BD_TR_claw1', kind: 'TR_CLAW', offX: 21.5, offY: 7.0, maxR: 3.80, fallDist: 82, speed: 0.148 },
-      { id: 'BD_TR_claw2', kind: 'TR_CLAW', offX: 12.5, offY: 14.0, maxR: 3.30, fallDist: 66, speed: 0.174 },
-      { id: 'BD_R_fur1', kind: 'R_FLANK', u: 0.26, offX: 28.5, offY: 16.5, maxR: 3.60, fallDist: 64, speed: 0.132 },
-      { id: 'BD_R_fur2', kind: 'R_FLANK', u: 0.48, offX: 32.5, offY: 18.0, maxR: 3.95, fallDist: 54, speed: 0.158 },
-      { id: 'BD_R_fur3', kind: 'R_FLANK', u: 0.70, offX: 26.0, offY: 14.5, maxR: 3.30, fallDist: 38, speed: 0.186 },
-      { id: 'BD_BR_claw1', kind: 'BR_CLAW', offX: 21.5, offY: 2.0, maxR: 3.50, fallDist: 19, speed: 0.140 },
-      { id: 'BD_BR_fur1', kind: 'BR_CLAW', offX: 13.0, offY: 5.8, maxR: 3.10, fallDist: 16, speed: 0.196 },
+      // Right outer flank & top-right splayed claws (open space x > fx + fw + 6, long gravity fall!)
+      { id: 'BD_TR_claw1', kind: 'TR_CLAW', offX: 19.5, offY: 7.0, maxR: 3.65, fallDist: 80, speed: 0.148 },
+      { id: 'BD_TR_claw2', kind: 'TR_CLAW', offX: 12.0, offY: 14.0, maxR: 3.20, fallDist: 64, speed: 0.174 },
+      { id: 'BD_R_fur1', kind: 'R_FLANK', u: 0.26, offX: 21.5, offY: 14.5, maxR: 3.45, fallDist: 62, speed: 0.132 },
+      { id: 'BD_R_fur2', kind: 'R_FLANK', u: 0.48, offX: 24.0, offY: 16.0, maxR: 3.75, fallDist: 52, speed: 0.158 },
+      { id: 'BD_R_fur3', kind: 'R_FLANK', u: 0.70, offX: 20.5, offY: 13.0, maxR: 3.20, fallDist: 38, speed: 0.186 },
+      { id: 'BD_BR_claw1', kind: 'BR_CLAW', offX: 20.0, offY: 2.0, maxR: 3.40, fallDist: 19, speed: 0.140 },
+      { id: 'BD_BR_fur1', kind: 'BR_CLAW', offX: 12.5, offY: 5.5, maxR: 3.00, fallDist: 16, speed: 0.196 },
+
+      // Open Bottom-Center Claws & Blood-Matted Fur Tips (x = 36%..64%, completely clear of status bars, fading >= 22px inside canvas!)
+      { id: 'BD_BM_claw1', kind: 'BOT_MID', u: 0.372, offX: 0, offY: 4.5, maxR: 3.10, fallDist: 12.5, speed: 0.144 },
+      { id: 'BD_BM_claw2', kind: 'BOT_MID', u: 0.402, offX: 0, offY: 5.2, maxR: 2.85, fallDist: 12.0, speed: 0.172 },
+      { id: 'BD_BM_fur1', kind: 'BOT_MID', u: 0.448, offX: 0, offY: 5.5, maxR: 3.15, fallDist: 11.8, speed: 0.136 },
+      { id: 'BD_BM_fur2', kind: 'BOT_MID', u: 0.500, offX: 0, offY: 5.8, maxR: 3.30, fallDist: 11.5, speed: 0.162 },
+      { id: 'BD_BM_fur3', kind: 'BOT_MID', u: 0.552, offX: 0, offY: 5.5, maxR: 3.15, fallDist: 11.8, speed: 0.150 },
+      { id: 'BD_BM_claw3', kind: 'BOT_MID', u: 0.598, offX: 0, offY: 5.2, maxR: 2.90, fallDist: 12.0, speed: 0.180 },
+      { id: 'BD_BM_claw4', kind: 'BOT_MID', u: 0.628, offX: 0, offY: 4.5, maxR: 3.10, fallDist: 12.5, speed: 0.140 },
     ];
     for (var i = 0; i < defs.length; i += 1) {
       defs[i].phaseOffset = (i / defs.length + rand() * 0.08) % 1;
@@ -3130,12 +3152,13 @@
     // 2. Pinch-off & Gravity Fall (0.68 -> 0.96) strictly inside safe margin (fade out cleanly by maxY)
     if (p >= 0.68 && p < 0.96) {
       var fallFrac = (p - 0.68) / 0.28;
-      var availFall = Math.max(0, Math.min(targetFallDist, maxY - ay - 3));
-      if (availFall >= 5) {
+      var startY = ay + tipStretch * 0.85;
+      var availFall = Math.max(0, Math.min(targetFallDist, maxY - startY - maxR * 1.15));
+      if (availFall >= 4) {
         var alpha = fallFrac < 0.60 ? 0.98 : clamp(1 - smoothstep((fallFrac - 0.60) / 0.40), 0, 1);
         if (alpha > 0.025) {
           var gravT = fallFrac * fallFrac;
-          var dropY = clampInsideCanvas(ay + tipStretch * 0.85 + gravT * availFall, minY, maxY);
+          var dropY = clampInsideCanvas(startY + gravT * availFall, minY, maxY);
           var stretch = 1 + 0.52 * fallFrac;
           var rad = maxR * lerp(0.92, 0.54, fallFrac);
 
@@ -3629,10 +3652,10 @@
         ay = fy + st.u * fh;
       } else if (st.zone === 'TOP') {
         ax = fx + st.u * fw;
-        ay = fy - 1.2;
+        ay = fy - 1.0;
       } else {
         ax = fx + st.u * fw;
-        ay = fy + fh + 1.2;
+        ay = fy + fh + 0.8;
       }
       return { x: ax, y: ay };
     }
@@ -3661,23 +3684,101 @@
 
       var tx = ax + Math.cos(st.baseAng) * st.len + nx * sway + bristleX;
       var ty = ay + Math.sin(st.baseAng) * st.len + ny * sway + bristleY;
-      // Strict clearance: keep bottom center fur <= fy + fh + 8.5px, top center <= fy - 10px, and inside SAFE_MARGIN
-      if (st.zone === 'BOT' && Math.abs(ax - midX) < fw * 0.34) {
-        ty = Math.min(ty, fy + fh + 8.0);
+      // Ergonomic clearance on real Orca:
+      // - Top center (41.5%..58.5%): <= fy - 9.0px to stay below `1个运行中 ^` pill; elsewhere lush 12-16px upward
+      // - Bottom status zones (0%..32.5% and 73.5%..100%): <= fy + fh + 8.6px to stay well above `fish的Mac mini` & `Google 账户`
+      // - Bottom open middle (32.5%..73.5%): lush 11-16px shaggy pelt overhang (<= fy + fh + 16.0px)
+      if (st.zone === 'BOT') {
+        var inOpenMid = st.u >= 0.325 && st.u <= 0.735;
+        ty = Math.min(ty, fy + fh + (inOpenMid ? 15.8 : 8.6));
       }
       if (st.zone === 'BL' || st.zone === 'BR') {
         if (ax > fx - 8 && ax < fx + fw + 8) {
-          ty = Math.min(ty, fy + fh + 8.0);
+          ty = Math.min(ty, fy + fh + 8.6);
         }
       }
-      if (st.zone === 'TOP' && Math.abs(ax - midX) < 58) {
-        ty = Math.max(ty, fy - 9.0);
+      if (st.zone === 'TOP') {
+        if (Math.abs(st.u - 0.5) < 0.085) {
+          ty = Math.max(ty, fy - 9.0);
+        } else {
+          ty = Math.max(ty, fy - 16.5);
+        }
       }
       tx = clampInsideCanvas(tx, SAFE_MARGIN + 2, boxW - SAFE_MARGIN - 2);
       ty = clampInsideCanvas(ty, SAFE_MARGIN + 2, boxH - SAFE_MARGIN - 2);
       var cpx = lerp(ax, tx, 0.52) + nx * (st.curl * st.len * 0.68 + sway * 0.48);
       var cpy = lerp(ay, ty, 0.52) + ny * (st.curl * st.len * 0.68 + sway * 0.48);
       return { tx: tx, ty: ty, cpx: cpx, cpy: cpy };
+    }
+
+    function drawTornHideRailBand(isTopRail) {
+      var segs = Math.max(36, Math.floor(fw / 15));
+      var xStart = fx + 10;
+      var xEnd = fx + fw - 10;
+      var yInner = isTopRail ? fy + 2.4 : fy + fh - 2.4;
+      var dir = isTopRail ? -1 : 1;
+      var baseOut = isTopRail ? 7.2 : 5.4;
+      var grad = isFn(ctx.createLinearGradient)
+        ? ctx.createLinearGradient(xStart, yInner, xStart, yInner + dir * 11)
+        : null;
+      if (grad) {
+        grad.addColorStop(0, '#0f0908');
+        grad.addColorStop(0.55, '#1e1411');
+        grad.addColorStop(1, '#070404');
+      }
+      ctx.save?.();
+      // Deep ragged dark pelt-bed shadow behind top/bottom fur so locks read as a lush continuous mane
+      ctx.fillStyle = 'rgba(4, 2, 2, 0.84)';
+      ctx.beginPath?.();
+      ctx.moveTo?.(xStart, yInner);
+      for (var si = 0; si <= segs; si += 1) {
+        var sf = si / segs;
+        var spx = lerp(xStart, xEnd, sf);
+        var sCenterDip = (isTopRail && Math.abs(sf - 0.5) < 0.085) ? -2.8 : 0;
+        var sOpenBoost = (!isTopRail && sf >= 0.325 && sf <= 0.735) ? 3.2 : 0;
+        var sNotch = Math.sin(sf * 31.0 + (isTopRail ? 0.5 : 2.1)) * 1.9
+          + Math.sin(sf * 79.0 + (isTopRail ? 1.8 : 0.4)) * 1.1;
+        var spy = (isTopRail ? fy : fy + fh) + dir * Math.max(2.5, baseOut + 1.6 + sCenterDip + sOpenBoost + sNotch);
+        ctx.lineTo?.(spx, spy);
+      }
+      ctx.lineTo?.(xEnd, yInner);
+      ctx.closePath?.();
+      ctx.fill?.();
+
+      // Torn beast-hide main layer
+      ctx.fillStyle = grad || '#19100e';
+      ctx.beginPath?.();
+      ctx.moveTo?.(xStart, yInner);
+      for (var i = 0; i <= segs; i += 1) {
+        var frac = i / segs;
+        var px = lerp(xStart, xEnd, frac);
+        var centerDip = (isTopRail && Math.abs(frac - 0.5) < 0.085) ? -2.2 : 0;
+        var openBoost = (!isTopRail && frac >= 0.325 && frac <= 0.735) ? 2.4 : 0;
+        var notch = Math.sin(frac * 37.0 + (isTopRail ? 0.5 : 2.1)) * 1.4
+          + Math.sin(frac * 83.0 + (isTopRail ? 1.8 : 0.4)) * 0.85;
+        var py = (isTopRail ? fy : fy + fh) + dir * Math.max(2.0, baseOut + centerDip + openBoost + notch);
+        ctx.lineTo?.(px, py);
+      }
+      ctx.lineTo?.(xEnd, yInner);
+      ctx.closePath?.();
+      ctx.fill?.();
+      // Torn hide edge highlight & subtle oxblood seam stain
+      ctx.strokeStyle = 'rgba(112, 16, 20, 0.42)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath?.();
+      for (var j = 0; j <= segs; j += 1) {
+        var f2 = j / segs;
+        var px2 = lerp(xStart, xEnd, f2);
+        var cd2 = (isTopRail && Math.abs(f2 - 0.5) < 0.085) ? -2.2 : 0;
+        var ob2 = (!isTopRail && f2 >= 0.325 && f2 <= 0.735) ? 2.4 : 0;
+        var n2 = Math.sin(f2 * 37.0 + (isTopRail ? 0.5 : 2.1)) * 1.4
+          + Math.sin(f2 * 83.0 + (isTopRail ? 1.8 : 0.4)) * 0.85;
+        var py2 = (isTopRail ? fy : fy + fh) + dir * Math.max(1.8, baseOut + cd2 + ob2 + n2 - 0.5);
+        if (j === 0) ctx.moveTo?.(px2, py2);
+        else ctx.lineTo?.(px2, py2);
+      }
+      ctx.stroke?.();
+      ctx.restore?.();
     }
 
     ctx.save?.();
@@ -3694,10 +3795,10 @@
     if (isFn(ctx.clip)) ctx.clip('evenodd');
 
     // Deep dark contact shadow around torn pelt & chassis
-    ctx.strokeStyle = 'rgba(3, 1, 1, 0.86)';
-    ctx.lineWidth = 10.5;
+    ctx.strokeStyle = 'rgba(3, 1, 1, 0.90)';
+    ctx.lineWidth = 12.2;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 1.5, fy - 1.5, fw + 3.0, fh + 3.0, 14.5);
+    traceRoundedRect(ctx, fx - 1.6, fy - 1.6, fw + 3.2, fh + 3.2, 14.5);
     ctx.stroke?.();
 
     // Stratum 0: Deep charcoal-soot & shadow-umber undercoat fur clumps
@@ -3708,9 +3809,13 @@
       var a0 = resolveStrandAnchor(st0);
       var g0 = evalFurStrandTip(st0, a0.x, a0.y);
       // Soft dark cast fur shadow
-      drawTaperedFurLock(ctx, a0.x + 1.0, a0.y + 1.5, g0.cpx + 1.0, g0.cpy + 1.5, g0.tx + 1.0, g0.ty + 1.5, st0.baseW * 1.15, 'rgba(3, 1, 1, 0.56)', 0.56, 0);
-      drawTaperedFurLock(ctx, a0.x, a0.y, g0.cpx, g0.cpy, g0.tx, g0.ty, st0.baseW, pickFurColor(0, st0.tone, st0.bloodClot), 0.94, 0);
+      drawTaperedFurLock(ctx, a0.x + 1.0, a0.y + 1.5, g0.cpx + 1.0, g0.cpy + 1.5, g0.tx + 1.0, g0.ty + 1.5, st0.baseW * 1.15, 'rgba(3, 1, 1, 0.58)', 0.58, 0);
+      drawTaperedFurLock(ctx, a0.x, a0.y, g0.cpx, g0.cpy, g0.tx, g0.ty, st0.baseW, pickFurColor(0, st0.tone, st0.bloodClot), 0.95, 0);
     }
+
+    // Rugged organic torn beast-hide backing along top & bottom rails (eliminates sterile thin line)
+    drawTornHideRailBand(true);
+    drawTornHideRailBand(false);
 
     // Torn & scarred dark beast-iron inner chassis
     var ironG = isFn(ctx.createLinearGradient)
@@ -3722,37 +3827,45 @@
       ironG.addColorStop(1, fsObj.ironDark || '#080505');
     }
     ctx.strokeStyle = ironG || '#1a1211';
-    ctx.lineWidth = 5.2;
+    ctx.lineWidth = 6.2;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 0.8, fy - 0.8, fw + 1.6, fh + 1.6, 14.5);
+    traceRoundedRect(ctx, fx - 1.0, fy - 1.0, fw + 2.0, fh + 2.0, 14.5);
     ctx.stroke?.();
     if (ironPat) {
       ctx.save?.();
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.44;
       ctx.strokeStyle = ironPat;
-      ctx.lineWidth = 4.8;
+      ctx.lineWidth = 5.6;
       ctx.stroke?.();
       ctx.restore?.();
     }
 
     // Subtle dark arterial & Old Yharnam ember vein inside inner scratch seam (no neon)
-    ctx.strokeStyle = 'rgba(156, 22, 16, ' + (0.28 + 0.30 * emberGlow).toFixed(3) + ')';
-    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = 'rgba(156, 22, 16, ' + (0.30 + 0.30 * emberGlow).toFixed(3) + ')';
+    ctx.lineWidth = 1.1;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx + 1.3, fy + 1.3, fw - 2.6, fh - 2.6, 13);
     ctx.stroke?.();
 
-    // Asymmetric triple parallel beast claw-rake gouges scarred across rails
-    drawBeastRakeScars(ctx, fx + Math.min(92, fw * 0.19), fy - 0.5, 0.42, 0.92, 0.85 + 0.2 * emberGlow);
-    drawBeastRakeScars(ctx, fx + fw - Math.min(102, fw * 0.21), fy - 0.4, -0.38, 0.92, 0.85 + 0.2 * emberGlow);
-    drawBeastRakeScars(ctx, fx + Math.min(82, fw * 0.17), fy + fh + 0.4, -0.36, 0.82, 0.82);
-    drawBeastRakeScars(ctx, fx + fw - Math.min(88, fw * 0.18), fy + fh + 0.4, 0.40, 0.82, 0.82);
+    // Asymmetric triple parallel beast claw-rake gouges scarred across top & bottom rails
+    drawBeastRakeScars(ctx, fx + Math.min(92, fw * 0.19), fy - 0.8, 0.42, 0.94, 0.85 + 0.2 * emberGlow);
+    drawBeastRakeScars(ctx, fx + fw * 0.36, fy - 1.0, -0.34, 0.88, 0.88 + 0.18 * emberGlow);
+    drawBeastRakeScars(ctx, fx + fw * 0.65, fy - 1.0, 0.36, 0.88, 0.88 + 0.18 * emberGlow);
+    drawBeastRakeScars(ctx, fx + fw - Math.min(102, fw * 0.21), fy - 0.6, -0.38, 0.94, 0.85 + 0.2 * emberGlow);
+    drawBeastRakeScars(ctx, fx + Math.min(82, fw * 0.17), fy + fh + 0.8, -0.36, 0.84, 0.84);
+    drawBeastRakeScars(ctx, fx + fw * 0.39, fy + fh + 1.0, 0.32, 0.88, 0.86);
+    drawBeastRakeScars(ctx, fx + fw * 0.61, fy + fh + 1.0, -0.34, 0.88, 0.86);
+    drawBeastRakeScars(ctx, fx + fw - Math.min(88, fw * 0.18), fy + fh + 0.8, 0.40, 0.84, 0.84);
 
-    // Arterial seepage patches tucked directly beneath the 4 corner claw grip points
+    // Arterial seepage patches tucked directly beneath the 4 corners AND 4 mid-rail claw grip points
     paintOxbloodSeepagePatch(ctx, fx + 8.5, fy + 2.2, 16.0, 5.2, [1.1, 0.84, 1.12, 0.88, 1.16, 0.82], 0.98, boxW, boxH);
     paintOxbloodSeepagePatch(ctx, fx + fw - 8.5, fy + 2.2, 15.5, 5.0, [0.88, 1.14, 0.84, 1.10, 0.92, 1.16], 0.98, boxW, boxH);
     paintOxbloodSeepagePatch(ctx, fx + 8.0, fy + fh - 1.6, 14.5, 4.8, [0.86, 1.16, 0.92, 1.12, 0.84, 1.08], 0.96, boxW, boxH);
     paintOxbloodSeepagePatch(ctx, fx + fw - 8.0, fy + fh - 1.6, 14.5, 4.8, [1.10, 0.84, 1.14, 0.88, 1.08, 0.86], 0.96, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw * 0.35, fy - 0.5, 17.5, 4.4, [0.92, 1.15, 0.86, 1.12, 0.94, 1.08], 0.95, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw * 0.66, fy - 0.5, 17.5, 4.4, [1.12, 0.88, 1.10, 0.84, 1.16, 0.90], 0.95, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw * 0.38, fy + fh + 0.5, 18.0, 4.6, [1.08, 0.86, 1.14, 0.90, 1.12, 0.84], 0.96, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw * 0.62, fy + fh + 0.5, 18.0, 4.6, [0.88, 1.12, 0.84, 1.16, 0.90, 1.10], 0.96, boxW, boxH);
 
     // Stratum 1 & 2: Mid-pelage wolf-brown/ash locks + silver-ash guard hairs + glossy wet blood-matted tips
     var tipSampleCount = 0;
@@ -3763,7 +3876,7 @@
       var col = pickFurColor(st.layer, st.tone, st.bloodClot);
       var al = st.layer === 1 ? 0.95 : 0.86;
       drawTaperedFurLock(ctx, anc.x, anc.y, gm.cpx, gm.cpy, gm.tx, gm.ty, st.baseW, col, al, st.bloodClot);
-      if (outTips && st.layer === 1 && (sIdx % 11 === 0) && tipSampleCount < 8) {
+      if (outTips && st.layer === 1 && (sIdx % 19 === 0) && tipSampleCount < 10) {
         outTips.push({ id: st.id, x: Number(gm.tx.toFixed(2)), y: Number(gm.ty.toFixed(2)) });
         tipSampleCount += 1;
       }
@@ -3812,6 +3925,48 @@
       drawBeastTalon(ctx, { x: fx - 13, y: midY + 4 }, { x: fx - 4, y: midY + 7 }, { x: fx + 2.0, y: midY + 11.5 }, 2.3, 1.35, 0.65, bonePat, { x: 0.8, y: 1.3 });
       drawBeastTalon(ctx, { x: fx + fw + 14, y: midY - 8 }, { x: fx + fw + 4, y: midY - 6 }, { x: fx + fw - 2.4, y: midY - 0.5 }, 2.7, 1.55, 0.68, bonePat, { x: -0.8, y: 1.3 });
       drawBeastTalon(ctx, { x: fx + fw + 13, y: midY + 2 }, { x: fx + fw + 4, y: midY + 5 }, { x: fx + fw - 2.0, y: midY + 9.5 }, 2.3, 1.35, 0.65, bonePat, { x: -0.8, y: 1.3 });
+    }
+
+    // Top-Rail Mid-Span Gripping Beast Paw-Claw Clusters (x ~ 35% & x ~ 66%, sweeping crescent talons clear of x=42%-58% pill!)
+    var topPawSpecs = [
+      { cx: fx + fw * 0.35, dir: 1, seed: 611, ph: 0.5 },
+      { cx: fx + fw * 0.66, dir: -1, seed: 622, ph: 1.3 },
+    ];
+    for (var tpi = 0; tpi < topPawSpecs.length; tpi += 1) {
+      var tp = topPawSpecs[tpi];
+      var td = tp.dir;
+      drawBeastFurCluster(ctx, tp.cx - td * 8, fy - 4.0, 16, 12, -Math.PI * 0.5 - td * 0.58, 1.55, 10, 17.5, sim.furSwayPhase + tp.ph, tp.seed, 0.96);
+      drawBeastTalon(ctx, { x: tp.cx - td * 22, y: fy - 6.0 }, { x: tp.cx - td * 11, y: fy - 14.5 }, { x: tp.cx - td * 3.0, y: fy + 2.4 }, 3.0, 1.80, 0.72, bonePat, { x: td * 0.8, y: 1.3 });
+      drawBeastTalon(ctx, { x: tp.cx - td * 10, y: fy - 10.5 }, { x: tp.cx + td * 2, y: fy - 13.5 }, { x: tp.cx + td * 8.5, y: fy + 2.8 }, 3.3, 1.95, 0.76, bonePat, { x: td * 0.9, y: 1.4 });
+      drawBeastTalon(ctx, { x: tp.cx + td * 2, y: fy - 8.0 }, { x: tp.cx + td * 13, y: fy - 10.0 }, { x: tp.cx + td * 19.5, y: fy + 1.8 }, 2.6, 1.48, 0.68, bonePat, { x: td * 0.8, y: 1.2 });
+
+      // Tiny wet glistening arterial meniscus beads creeping along top-rail claw tips (strictly <= fy + 3.2px!)
+      var topTipXs = [tp.cx - td * 3.0, tp.cx + td * 8.5, tp.cx + td * 19.5];
+      for (var tbi = 0; tbi < topTipXs.length; tbi += 1) {
+        var tbOsc = 0.5 + 0.5 * Math.sin(sim.bloodDripClock * 1.15 + tpi * 1.9 + tbi * 2.1);
+        var tbR = lerp(0.85, 1.35, tbOsc);
+        var tbY = fy + 0.5;
+        var tbTipY = fy + lerp(2.2, 3.1, tbOsc);
+        drawMeniscusBloodDrop(ctx, topTipXs[tbi], tbY, tbTipY, tbR * 0.85, tbR * 0.45, lerp(tbY, tbTipY, 0.5), tbR, tbTipY - tbR * 0.5);
+        ctx.fillStyle = 'rgba(218, 28, 42, ' + (0.66 + 0.24 * tbOsc).toFixed(2) + ')';
+        ctx.beginPath?.();
+        ctx.arc?.(topTipXs[tbi], tbTipY - tbR * 0.45, tbR * 0.55, 0, Math.PI * 2);
+        ctx.fill?.();
+      }
+    }
+
+    // Bottom-Rail Mid-Span Gripping Beast Paw-Claw Clusters (x ~ 38% & x ~ 62%, sweeping crescent talons in open bottom-center span!)
+    var botPawSpecs = [
+      { cx: fx + fw * 0.38, dir: 1, seed: 711, ph: 1.7 },
+      { cx: fx + fw * 0.62, dir: -1, seed: 722, ph: 2.5 },
+    ];
+    for (var bpi = 0; bpi < botPawSpecs.length; bpi += 1) {
+      var bp = botPawSpecs[bpi];
+      var bd = bp.dir;
+      drawBeastFurCluster(ctx, bp.cx - bd * 8, fy + fh + 4.0, 16, 12, Math.PI * 0.5 - bd * 0.58, 1.55, 10, 17.0, sim.furSwayPhase + bp.ph, bp.seed, 0.96);
+      drawBeastTalon(ctx, { x: bp.cx - bd * 22, y: fy + fh + 6.0 }, { x: bp.cx - bd * 11, y: fy + fh + 14.5 }, { x: bp.cx - bd * 3.0, y: fy + fh - 2.4 }, 3.0, 1.80, 0.74, bonePat, { x: bd * 0.8, y: 1.2 });
+      drawBeastTalon(ctx, { x: bp.cx - bd * 10, y: fy + fh + 10.5 }, { x: bp.cx + bd * 2, y: fy + fh + 13.5 }, { x: bp.cx + bd * 8.5, y: fy + fh - 2.8 }, 3.3, 1.95, 0.78, bonePat, { x: bd * 0.9, y: 1.3 });
+      drawBeastTalon(ctx, { x: bp.cx + bd * 2, y: fy + fh + 8.0 }, { x: bp.cx + bd * 13, y: fy + fh + 10.0 }, { x: bp.cx + bd * 19.5, y: fy + fh - 1.8 }, 2.6, 1.48, 0.70, bonePat, { x: bd * 0.8, y: 1.1 });
     }
     ctx.restore?.();
 
@@ -3921,7 +4076,7 @@
     ctx.fill?.();
     ctx.restore?.();
 
-    // 4. Gradual Physical Fresh Blood Seepage & Gravity Dripping (14 Staggered Emitters, fading cleanly >= 22px inside canvas!)
+    // 4. Gradual Physical Fresh Blood Seepage & Gravity Dripping (21 Staggered Emitters across flanks, corners & open bottom-center, fading cleanly >= 22px inside canvas!)
     var emitters = dripEmitters || [];
     for (var di = 0; di < emitters.length; di += 1) {
       var em = emitters[di];
@@ -3945,9 +4100,12 @@
       } else if (em.kind === 'R_FLANK') {
         dx = fx + fw + em.offX + Math.sin(sim.furSwayPhase + em.swayPhase) * 0.85;
         dy = fy + fh * em.u + em.offY;
+      } else if (em.kind === 'BOT_MID') {
+        dx = fx + fw * em.u + em.offX + Math.sin(sim.furSwayPhase + em.swayPhase) * 0.55;
+        dy = fy + fh + em.offY;
       }
       var cyc = (em.phaseOffset + sim.bloodDripClock * em.speed) % 1;
-      var dSnap = outDrops && di < 8 ? { id: em.id, x: 0, y: 0, p: 0 } : null;
+      var dSnap = outDrops && (di % 2 === 0) ? { id: em.id, x: 0, y: 0, p: 0 } : null;
       drawBeastDripCycle(ctx, dx, dy, em.maxR, em.fallDist, cyc, boxW, boxH, 22, dSnap);
       if (dSnap && outDrops) outDrops.push(dSnap);
     }
@@ -5985,7 +6143,7 @@
         tentacleBloodDropCount: curVisible && frameArch === 'yharnam-blood-altar' ? tentacleBloodDrops.length : 0,
         rivuletCount: curVisible && frameArch === 'yharnam-blood-altar' ? tentacleRivulets.length : 0,
         furStrandCount: curVisible && frameArch === 'beasts-scourge-frame' ? beastFurStrands.length : 0,
-        beastClawCount: curVisible && frameArch === 'beasts-scourge-frame' ? 20 : 0,
+        beastClawCount: curVisible && frameArch === 'beasts-scourge-frame' ? 32 : 0,
         pointerActive: pointerState.active,
         chatOrnamentsReady: chatOrnamentsReady,
         frameArch: frameArch,
