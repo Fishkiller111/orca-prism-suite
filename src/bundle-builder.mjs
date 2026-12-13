@@ -35,6 +35,8 @@ export const RUNTIME_MODULES = Object.freeze([
   'src/orca-blood-click-fx.js',
   'src/orca-cyberpunk-hud.js',
   'src/orca-cyberpunk-click-fx.js',
+  'src/orca-chaos-warp-altar.js',
+  'src/orca-chaos-click-fx.js',
   'src/orca-settings-themes.js',
   'src/orca-icon-picker.js',
   'src/orca-button-fx.js',
@@ -334,6 +336,8 @@ export function buildRemoveScript() {
   if (bloodClickCanvas) bloodClickCanvas.remove();
   const cyberpunkClickCanvas = document.getElementById("orca-prism-cyberpunk-click-canvas");
   if (cyberpunkClickCanvas) cyberpunkClickCanvas.remove();
+  const chaosClickCanvas = document.getElementById("orca-prism-chaos-click-canvas");
+  if (chaosClickCanvas) chaosClickCanvas.remove();
   const composerAltar = document.getElementById("orca-prism-composer-altar");
   if (composerAltar) composerAltar.remove();
   document.querySelectorAll('[data-orca-prism-composer-altar]').forEach((n) => n.remove());
@@ -343,11 +347,19 @@ export function buildRemoveScript() {
   const cyberpunkHud = document.getElementById("orca-prism-cyberpunk-hud");
   if (cyberpunkHud) cyberpunkHud.remove();
   document.querySelectorAll('[data-orca-prism-cyberpunk-hud]').forEach((n) => n.remove());
+  const chaosAltar = document.getElementById("orca-prism-chaos-altar");
+  if (chaosAltar) chaosAltar.remove();
+  document.querySelectorAll('[data-orca-prism-chaos-altar]').forEach((n) => n.remove());
+  const chaosChatCanvas = document.getElementById("orca-prism-chaos-chat-canvas");
+  if (chaosChatCanvas) chaosChatCanvas.remove();
+  document.querySelectorAll('[data-orca-prism-chaos-chat]').forEach((n) => n.remove());
   try { delete window.__orcaBloodClickFx; } catch {}
   try { delete window.__orcaBloodChatTentacles; } catch {}
   try { delete window.__orcaCyberpunkClickFx; } catch {}
+  try { delete window.__orcaChaosClickFx; } catch {}
   try { delete window.__orcaComposerAltar; } catch {}
   try { delete window.__orcaCyberpunkHud; } catch {}
+  try { delete window.__orcaChaosWarpAltar; } catch {}
   try { delete window.__orcaPrismRuntime; } catch {}
   if (document.documentElement?.style) {
     document.documentElement.style.removeProperty("--orca-bb-bubble-orn-tl");

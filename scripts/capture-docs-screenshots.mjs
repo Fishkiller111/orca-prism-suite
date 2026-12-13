@@ -991,11 +991,11 @@ async function main() {
     // Populate real streaming telemetry so pulse bar shows measured tok/s across all theme screenshots
     await simulateRealisticStreamingTurns(session);
 
-    // 1. Capture all 8 built-in themes + 2x close-ups for bloodborne & cyberpunk-2077 chat history
-    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne'];
+    // 1. Capture all 9 built-in themes + 2x close-ups for flagship themes
+    const themeOrder = ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'warhammer-chaos'];
     for (const themeId of themeOrder) {
       await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(themeId)})`);
-      await sleep(themeId === 'bloodborne' || themeId === 'cyberpunk-2077' ? 420 : 320);
+      await sleep(themeId === 'bloodborne' || themeId === 'cyberpunk-2077' || themeId === 'warhammer-chaos' ? 420 : 320);
       await exciteBackdropWave(session);
       await captureClippedPng(session, path.join(THEMES_OUT_DIR, `${themeId}.png`));
       if (themeId === 'bloodborne' || themeId === 'cyberpunk-2077') {
@@ -1477,7 +1477,118 @@ async function main() {
     }
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
-    console.log('[docs-shot] All 15 screenshots + close-ups captured cleanly.');
+    // 9. Detail 8: Flagship Warhammer 40K · Chaos Daemons Warp Altar + 4 Chaos Daemon Mascots + 8-Pointed Chaos Star Click VFX
+    await session.evaluate(`window.__orcaPrism.applyTheme('warhammer-chaos')`);
+    await sleep(380);
+    await exciteBackdropWave(session);
+    const whTargets = await session.evaluate(`(() => {
+      const tabHover = document.querySelector('[data-testid="sortable-tab"][data-active="false"]')?.getBoundingClientRect();
+      const reply = document.getElementById('reply-box')?.getBoundingClientRect();
+      const dock = document.querySelector('[data-native-chat-dock]')?.getBoundingClientRect();
+      const pageCol = document.querySelector('[data-app-page-column]')?.getBoundingClientRect();
+      const comp = document.querySelector('.native-chat-composer-card')?.getBoundingClientRect();
+      return {
+        tabHover: tabHover ? { x: tabHover.left + tabHover.width * 0.62, y: tabHover.top + tabHover.height * 0.48 } : null,
+        strikeTarget: reply && dock ? { x: (reply.left + reply.right) * 0.5, y: (reply.bottom + dock.top) * 0.44 } : null,
+        clip: pageCol ? {
+          x: Math.max(0, Math.round(pageCol.left) - 16),
+          y: 0,
+          width: Math.min(window.innerWidth - Math.max(0, Math.round(pageCol.left) - 16), Math.round(pageCol.width) + 32),
+          height: window.innerHeight - 24,
+        } : null,
+        altarCloseup: comp ? {
+          x: Math.max(0, Math.round(comp.left) - 48),
+          y: Math.max(0, Math.round(comp.top) - 96),
+          width: Math.min(window.innerWidth - Math.max(0, Math.round(comp.left) - 48), Math.round(comp.width) + 96),
+          height: Math.min(window.innerHeight - Math.max(0, Math.round(comp.top) - 96), Math.round(comp.height) + 140),
+          scale: 2,
+        } : null,
+      };
+    })()`);
+    assert.ok(whTargets.tabHover && whTargets.strikeTarget);
+    await sleep(680);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(whTargets.strikeTarget.x),
+      y: Math.round(whTargets.strikeTarget.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: Math.round(whTargets.strikeTarget.x),
+      y: Math.round(whTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: Math.round(whTargets.strikeTarget.x),
+      y: Math.round(whTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    }, 3000);
+    await session.evaluate(`document.getElementById('composer-editor')?.focus()`);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(whTargets.tabHover.x),
+      y: Math.round(whTargets.tabHover.y),
+      button: 'none',
+      buttons: 0,
+    }, 3000);
+    await sleep(85);
+    const whStrikeActive = await session.evaluate(`(() => {
+      const fx = window.__orcaChaosClickFx?.getState?.();
+      const altar = window.__orcaChaosWarpAltar?.getState?.();
+      return Boolean(
+        document.getElementById('orca-prism-chaos-click-canvas') &&
+        fx?.mounted === true &&
+        fx?.active === true &&
+        fx?.renderMode === 'canvas-physics' &&
+        (fx?.activeBurstCount || 0) >= 1 &&
+        (fx?.lastBurstParticles || 0) >= 24 &&
+        altar?.mounted === true &&
+        altar?.state === 'focus' &&
+        altar?.cornerCount === 4
+      );
+    })()`);
+    assert.equal(whStrikeActive, true, 'Warhammer Chaos Warp-Rift Canvas 2D click VFX + focused Chaos Warp Altar must be active for screenshot');
+    await captureClippedPng(session, path.join(DETAILS_OUT_DIR, 'warhammer-chaos-fx.png'), whTargets.clip);
+
+    if (whTargets.altarCloseup) {
+      await captureClippedPng(session, '/tmp/warhammer-chaos-altar-closeup.png', whTargets.altarCloseup);
+    }
+
+    await sleep(660);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: Math.round(whTargets.strikeTarget.x),
+      y: Math.round(whTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    }, 3000);
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: Math.round(whTargets.strikeTarget.x),
+      y: Math.round(whTargets.strikeTarget.y),
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    }, 3000);
+    await sleep(85);
+    await captureClippedPng(session, '/tmp/warhammer-chaos-click-closeup.png', {
+      x: Math.max(0, Math.round(whTargets.strikeTarget.x) - 115),
+      y: Math.max(0, Math.round(whTargets.strikeTarget.y) - 90),
+      width: 230,
+      height: 180,
+      scale: 2,
+    });
+    await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
+
+    console.log('[docs-shot] All 17 screenshots + close-ups captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;

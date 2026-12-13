@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "id": "warhammer-chaos",
+  "name": "战锤 40K · 混沌恶魔",
+  "nameEn": "Warhammer 40K · Chaos Daemons",
+  "tier": "flagship",
+  "description": "Flagship Warhammer 40K Chaos Daemons grimdark Eye-of-Terror optics: forged blackened daemon-iron & warp-obsidian surfaces (#0B070C / #130B15 / #1A0F1D), tarnished Chaos Brass (#C9964A), Imperial Warpfire Magenta-Violet (#C026D3) & Khorne Arterial Crimson (#C81E2B), bespoke Chaos Warp Altar composer chassis with barbed corner brackets & breathing 8-pointed Chaos Star medallion, living Warp-Brass chat bubble/card corner ornaments with creeping warpfire & molten embers, 8-pointed Chaos Star Warp-Rift Canvas 2D click VFX, and 4 L3 Chaos Daemon companions (Khorne Bloodletter, Nurgle Nurgling, Tzeentch Pink Horror & Slaanesh Daemonette).",
+  "mode": "dark",
+  "interactionFx": "chaos-warp-forge",
+  "clickEffect": "chaos-warp-rift",
+  "composerFrame": "chaos-warp-altar",
+  "appIcon": "assets/icons/warhammer-chaos.png",
+  "appIconThumb": "assets/icons/warhammer-chaos-thumb.png",
+  "previewSwatches": ["#C9964A", "#C026D3", "#C81E2B", "#130B15"],
+  "colors": {
+    "bg0": "#070408",
+    "bg1": "#0B070C",
+    "bg2": "#130B15",
+    "bg3": "#1A0F1D",
+    "bg4": "#25152A",
+    "glass": "rgba(17, 10, 20, 0.87)",
+    "glassHover": "rgba(31, 17, 36, 0.90)",
+    "sidebar": "rgba(9, 5, 11, 0.88)",
+    "panel": "rgba(19, 11, 21, 0.84)",
+    "popover": "rgba(15, 9, 18, 0.96)",
+    "popoverDeep": "rgba(8, 5, 10, 0.98)",
+    "well": "rgba(7, 4, 9, 0.95)",
+    "statusBg0": "rgba(13, 8, 16, 0.95)",
+    "statusBg1": "rgba(7, 4, 8, 0.98)",
+    "hairline": "rgba(201, 150, 74, 0.20)",
+    "hairlineStrong": "rgba(201, 150, 74, 0.42)",
+    "text": "#F2E9DF",
+    "textStrong": "#FFF8EF",
+    "textMuted": "#B09EA8",
+    "accent": "#C9964A",
+    "accent2": "#C026D3",
+    "accentGlow": "rgba(192, 38, 211, 0.46)",
+    "accentBorder": "rgba(201, 150, 74, 0.50)",
+    "accentSoft": "rgba(192, 38, 211, 0.16)",
+    "backdropRadial": "rgba(140, 22, 132, 0.24)",
+    "rippleInk": "#E879F9",
+    "rippleWave": "#C81E2B",
+    "clickPrimary": "#E6B35C",
+    "clickSecondary": "#D946EF",
+    "tok0": "#E6B35C",
+    "tok1": "#E879F9",
+    "tok2": "#DC2626",
+    "vial0": "#1A071E",
+    "vial1": "#9B1624",
+    "vial2": "#C026D3",
+    "vial3": "#E6B35C",
+    "effort0": "#C81E2B",
+    "effort1": "#C026D3",
+    "effort2": "#C9964A",
+    "effort3": "#F3D08A",
+    "hudBg0": "rgba(15, 9, 18, 0.96)",
+    "hudBg1": "rgba(22, 11, 26, 0.95)",
+    "hudBg2": "rgba(7, 4, 8, 0.98)",
+    "hudCloud0": "rgba(192, 38, 211, 0.24)",
+    "hudCloud1": "rgba(200, 30, 43, 0.20)",
+    "hudCloud2": "rgba(201, 150, 74, 0.18)",
+    "hudStar": "#F2E9DF",
+    "hudStarHalo": "rgba(232, 121, 249, 0.56)"
+  },
+  "spectrum": {
+    "stops": ["#C9964A", "#C026D3", "#C81E2B", "#38BDF8"],
+    "horizon": ["#1B091E", "#8F1824", "#C026D3", "#C9964A"],
+    "rimStops": [
+      [0, "rgba(230,179,92,.95)"],
+      [0.24, "#C9964A"],
+      [0.52, "#C026D3"],
+      [0.78, "#C81E2B"],
+      [0.92, "#7C111C"],
+      [1, "rgba(124,17,28,0)"]
+    ]
+  },
+  "vial": {
+    "stops": ["#1A071E", "#9B1624", "#C026D3", "#E6B35C"]
+  },
+  "effort": {
+    "useThemeColors": true,
+    "barStops": ["#1A071E", "#C81E2B", "#C026D3", "#E6B35C"],
+    "starColor": "#F3D08A"
+  },
+  "chat": {
+    "foreground": "#F2E9DF",
+    "foregroundStrong": "#FFF8EF",
+    "foregroundFaint": "#B09EA8",
+    "boldForeground": "#F0C674",
+    "link": "#E879F9",
+    "linkHover": "#F5A8FF",
+    "heading": "#E6B35C",
+    "headingAccent": "rgba(192, 38, 211, 0.60)",
+    "userBg": "rgba(19, 11, 21, 0.92)",
+    "userBorder": "rgba(201, 150, 74, 0.40)",
+    "userBorderHover": "rgba(217, 70, 239, 0.60)",
+    "userTopRim": "rgba(230, 179, 92, 0.34)",
+    "userGlow": "rgba(192, 38, 211, 0.32)",
+    "userSpine": "#C9964A",
+    "cardBg": "rgba(15, 9, 18, 0.90)",
+    "cardBgHover": "rgba(28, 14, 32, 0.92)",
+    "cardBorder": "rgba(201, 150, 74, 0.30)",
+    "cardBorderHover": "rgba(200, 30, 43, 0.54)",
+    "cardTopRim": "rgba(201, 150, 74, 0.24)",
+    "codeBg": "rgba(10, 6, 13, 0.95)",
+    "codeBorder": "rgba(201, 150, 74, 0.28)",
+    "codeHeaderBg": "rgba(26, 13, 30, 0.94)",
+    "codeForeground": "#F2E9DF",
+    "inlineCodeBg": "rgba(112, 22, 128, 0.32)",
+    "inlineCodeBorder": "rgba(217, 70, 239, 0.42)",
+    "inlineCodeForeground": "#F5D0FE",
+    "blockquoteBg": "rgba(156, 109, 44, 0.14)",
+    "blockquoteBorder": "#C9964A",
+    "marker": "#C9964A",
+    "rail": "rgba(201, 150, 74, 0.36)",
+    "railActive": "#C026D3",
+    "tableHeaderBg": "rgba(42, 16, 46, 0.62)",
+    "tableBorder": "rgba(201, 150, 74, 0.26)",
+    "selectionBg": "rgba(192, 38, 211, 0.34)",
+    "selectionFg": "#FFF8EF",
+    "sheet": "rgba(15, 9, 18, 0.95)",
+    "focusRing": "rgba(201, 150, 74, 0.54)",
+    "textShadow": "0 1px 2px rgba(0, 0, 0, 0.80)"
+  },
+  "mascot": {
+    "mode": "sprite-pack",
+    "pixelated": false,
+    "actors": [
+      {
+        "id": "khorne-bloodletter",
+        "name": "放血鬼",
+        "nameEn": "Bloodletter",
+        "pixelated": false,
+        "width": 61,
+        "height": 76,
+        "anchorFrac": 0.14,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/warhammer-chaos/bloodletter-idle.png"],
+            "fps": 2,
+            "width": 61,
+            "height": 76,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/warhammer-chaos/bloodletter-idle.png"],
+            "fps": 3,
+            "width": 61,
+            "height": 76,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/warhammer-chaos/bloodletter-working.png"],
+            "fps": 3,
+            "width": 61,
+            "height": 76,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/warhammer-chaos/bloodletter-working.png"],
+            "fps": 3,
+            "width": 61,
+            "height": 76,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/warhammer-chaos/bloodletter-working.png"],
+            "fps": 3,
+            "width": 61,
+            "height": 76,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "nurgle-nurgling",
+        "name": "纳垢灵",
+        "nameEn": "Nurgling",
+        "pixelated": false,
+        "width": 53,
+        "height": 56,
+        "anchorFrac": 0.30,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/warhammer-chaos/nurgling-idle.png"],
+            "fps": 2,
+            "width": 53,
+            "height": 56,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/warhammer-chaos/nurgling-idle.png"],
+            "fps": 3,
+            "width": 53,
+            "height": 56,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/warhammer-chaos/nurgling-working.png"],
+            "fps": 3,
+            "width": 53,
+            "height": 56,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/warhammer-chaos/nurgling-working.png"],
+            "fps": 3,
+            "width": 53,
+            "height": 56,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/warhammer-chaos/nurgling-working.png"],
+            "fps": 3,
+            "width": 53,
+            "height": 56,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "tzeentch-horror",
+        "name": "粉红惧妖",
+        "nameEn": "Pink Horror",
+        "pixelated": false,
+        "width": 62,
+        "height": 70,
+        "anchorFrac": 0.68,
+        "bobMode": "levitate",
+        "states": {
+          "idle": {
+            "frames": ["assets/warhammer-chaos/pink-horror-idle.png"],
+            "fps": 2,
+            "width": 62,
+            "height": 70,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/warhammer-chaos/pink-horror-idle.png"],
+            "fps": 3,
+            "width": 62,
+            "height": 70,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/warhammer-chaos/pink-horror-working.png"],
+            "fps": 3,
+            "width": 62,
+            "height": 70,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/warhammer-chaos/pink-horror-working.png"],
+            "fps": 3,
+            "width": 62,
+            "height": 70,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/warhammer-chaos/pink-horror-working.png"],
+            "fps": 3,
+            "width": 62,
+            "height": 70,
+            "pixelated": false
+          }
+        }
+      },
+      {
+        "id": "slaanesh-daemonette",
+        "name": "色孽欲魔",
+        "nameEn": "Daemonette",
+        "pixelated": false,
+        "width": 47,
+        "height": 76,
+        "anchorFrac": 0.85,
+        "bobMode": "gentle",
+        "states": {
+          "idle": {
+            "frames": ["assets/warhammer-chaos/daemonette-idle.png"],
+            "fps": 2,
+            "width": 47,
+            "height": 76,
+            "pixelated": false
+          },
+          "walk": {
+            "frames": ["assets/warhammer-chaos/daemonette-idle.png"],
+            "fps": 3,
+            "width": 47,
+            "height": 76,
+            "pixelated": false
+          },
+          "typing": {
+            "frames": ["assets/warhammer-chaos/daemonette-working.png"],
+            "fps": 3,
+            "width": 47,
+            "height": 76,
+            "pixelated": false
+          },
+          "working": {
+            "frames": ["assets/warhammer-chaos/daemonette-working.png"],
+            "fps": 3,
+            "width": 47,
+            "height": 76,
+            "pixelated": false
+          },
+          "poke": {
+            "frames": ["assets/warhammer-chaos/daemonette-working.png"],
+            "fps": 3,
+            "width": 47,
+            "height": 76,
+            "pixelated": false
+          }
+        }
+      }
+    ]
+  }
+}

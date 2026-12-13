@@ -45,6 +45,7 @@ const BUILTIN_ORDER = [
   'aurum-sovereign',
   'cyberpunk-2077',
   'bloodborne',
+  'warhammer-chaos',
 ];
 const VALID_MASCOT_MODES = new Set(['pixel-rig', 'pixel-custom', 'sprite-pack', 'off']);
 export const VALID_INTERACTION_FX = Object.freeze([
@@ -56,6 +57,7 @@ export const VALID_INTERACTION_FX = Object.freeze([
   'aurum-gild',
   'cyber-glitch',
   'paleblood-hunt',
+  'chaos-warp-forge',
 ]);
 export const DEFAULT_INTERACTION_FX = 'prism-refraction';
 const VALID_INTERACTION_FX_SET = new Set(VALID_INTERACTION_FX);
@@ -64,11 +66,21 @@ export const VALID_TIERS = Object.freeze(['standard', 'flagship']);
 export const DEFAULT_TIER = 'standard';
 const VALID_TIER_SET = new Set(VALID_TIERS);
 
-export const VALID_CLICK_EFFECTS = Object.freeze(['default', 'blood-rune-slash', 'sandevistan-glitch']);
+export const VALID_CLICK_EFFECTS = Object.freeze([
+  'default',
+  'blood-rune-slash',
+  'sandevistan-glitch',
+  'chaos-warp-rift',
+]);
 export const DEFAULT_CLICK_EFFECT = 'default';
 const VALID_CLICK_EFFECT_SET = new Set(VALID_CLICK_EFFECTS);
 
-export const VALID_COMPOSER_FRAMES = Object.freeze(['default', 'yharnam-altar', 'nightcity-hud']);
+export const VALID_COMPOSER_FRAMES = Object.freeze([
+  'default',
+  'yharnam-altar',
+  'nightcity-hud',
+  'chaos-warp-altar',
+]);
 export const DEFAULT_COMPOSER_FRAME = 'default';
 const VALID_COMPOSER_FRAME_SET = new Set(VALID_COMPOSER_FRAMES);
 

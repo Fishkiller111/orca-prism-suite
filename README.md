@@ -42,12 +42,13 @@
 
 ---
 
-## 8 Built-in Dark Themes (Including Flagship APEX Tier)
+## 9 Built-in Dark Themes (Including 3 Flagship APEX Tiers)
 
-All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
+All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "dark"`), ship with matched 512×512 squircle App Logos (`src/themes/assets/icons/<id>.png`), and hot-swap in place via `#orca-prism-theme-vars` with zero reload or stream interruption.
 
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| `warhammer-chaos` | **Warhammer 40K · Chaos Daemons** | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` Bloodletter × Nurgling × Pink Horror × Daemonette (`sprite-pack` PNG) | **Chaos Warp Altar** forged blackened daemon-iron &amp; Chaos-brass chassis with barbed-arrow corner brackets &amp; breathing **8-Pointed Chaos Star** medallion + **Living Warp-Brass Chat Ornaments** with creeping warpfire &amp; embers + **8-Pointed Chaos Star Warp-Rift** Canvas 2D click VFX + `chaos-warp-forge` brass sheen |
 | `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Great One × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
 | `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
@@ -58,6 +59,18 @@ All 8 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 | `aurum-sovereign` | **Aurum Sovereign** | Standard | `#E8C468` `#F8E4A8` `#B89038` `#D4AF37` | `L2` Aurum Sovereign Mech-Cat × Bullion Holo-Drone (`pixel-custom`) | `aurum-gild` — 24K champagne-gold spotlight, bullion sheen &amp; Sovereign Vault bevel |
 
 <table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/warhammer-chaos.png" alt="Warhammer 40K Chaos Daemons Flagship Theme" width="100%" />
+      <br />
+      <strong>Flagship APEX — Warhammer 40K · Chaos Daemons</strong> — Eye-of-Terror warp-obsidian &amp; forged blackened daemon-iron chiaroscuro with tarnished <strong>Chaos Brass</strong> (<code>#C9964A</code>), Imperial <strong>Warpfire Magenta-Violet</strong> (<code>#C026D3</code>) &amp; <strong>Khorne Crimson</strong> (<code>#C81E2B</code>), barbed-arrow <strong>Chaos Warp Altar</strong> with breathing <strong>8-Pointed Chaos Star</strong> medallion, living warp-brass chat ornaments, and 4 painted L3 Chaos Daemon companions (Bloodletter, Nurgling, Pink Horror &amp; Daemonette)
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/warhammer-chaos-fx.png" alt="Warhammer 40K Chaos Daemons Warp Altar & 8-Pointed Star Click VFX" width="100%" />
+      <br />
+      <strong>Flagship APEX: Chaos Warp Altar &amp; Warp-Rift Click VFX</strong> — Shaded daemon-iron &amp; riveted Chaos-brass corner brackets with barbed-arrow spikes, breathing 8-pointed Chaos Star medallion, creeping Warp-Rift plasma wisps, rising molten embers, living chat dialog warp ornaments, <code>chaos-warp-forge</code> metallic sheen, and 8-pointed Chaos Star Warp-Rift click VFX
+    </td>
+  </tr>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="Bloodborne Yharnam Paleblood Flagship Theme" width="100%" />

@@ -60,6 +60,9 @@ const SCREENSHOT_FX_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_FX_CYBERPUNK || '/t
 const SCREENSHOT_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_BLOODBORNE || '/tmp/orca-prism-smoke-bloodborne.png';
 const SCREENSHOT_BLOODBORNE_STACKED = process.env.ORCA_PRISM_SMOKE_BLOODBORNE_STACKED || '/tmp/orca-prism-smoke-bloodborne-stacked.png';
 const SCREENSHOT_FX_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_FX_BLOODBORNE || '/tmp/orca-prism-smoke-fx-bloodborne.png';
+const SCREENSHOT_WARHAMMER_CHAOS = process.env.ORCA_PRISM_SMOKE_WARHAMMER_CHAOS || '/tmp/orca-prism-smoke-warhammer-chaos.png';
+const SCREENSHOT_WARHAMMER_CHAOS_STACKED = process.env.ORCA_PRISM_SMOKE_WARHAMMER_CHAOS_STACKED || '/tmp/orca-prism-smoke-warhammer-chaos-stacked.png';
+const SCREENSHOT_FX_WARHAMMER_CHAOS = process.env.ORCA_PRISM_SMOKE_FX_WARHAMMER_CHAOS || '/tmp/orca-prism-smoke-fx-warhammer-chaos.png';
 const SCREENSHOT_AGENT_PICKER_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_AGENT_CYBERPUNK || '/tmp/agent-picker-cyberpunk-closeup.png';
 const SCREENSHOT_AGENT_PICKER_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_AGENT_BLOODBORNE || '/tmp/agent-picker-bloodborne-closeup.png';
 
@@ -2835,13 +2838,15 @@ async function main() {
     assert.equal(settingsMountReport.iconPickerInsideCard, true, '#orca-prism-icon-picker must be appended directly inside #native-app-icon-card');
     assert.deepEqual(
       settingsMountReport.iconPickerTiles.map((t) => t.id),
-      ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']
+      ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'warhammer-chaos']
     );
-    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne']);
+    assert.deepEqual(settingsMountReport.itemIds, ['obsidian', 'vampire', 'ember', 'sakura-noir', 'cyber-jade', 'aurum-sovereign', 'cyberpunk-2077', 'bloodborne', 'warhammer-chaos']);
     assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.tier, 'flagship');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'bloodborne')?.flagshipBadge, '典藏');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'cyberpunk-2077')?.tier, 'flagship');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'cyberpunk-2077')?.flagshipBadge, '典藏');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'warhammer-chaos')?.tier, 'flagship');
+    assert.equal(settingsMountReport.items.find((i) => i.id === 'warhammer-chaos')?.flagshipBadge, '典藏');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.tier, 'standard');
     assert.equal(settingsMountReport.items.find((i) => i.id === 'obsidian')?.flagshipBadge, null);
     for (const item of settingsMountReport.items) {
@@ -2862,7 +2867,7 @@ async function main() {
     assert.equal(settingsMountReport.activeId, 'obsidian');
     assert.deepEqual(settingsMountReport.stateSettingsThemes, {
       mounted: true,
-      cardCount: 8,
+      cardCount: 9,
       activeThemeId: 'obsidian',
     });
 
@@ -3477,8 +3482,8 @@ async function main() {
         }),
       };
     })()`);
-    assert.equal(iconPickerLayout.tilesCount, 8);
-    assert.equal(iconPickerLayout.clipped, false, '8 logo picker tiles must fit cleanly without clipping');
+    assert.equal(iconPickerLayout.tilesCount, 9);
+    assert.equal(iconPickerLayout.clipped, false, '9 logo picker tiles must fit cleanly without clipping');
     const iconPickerShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_ICON_PICKER, Buffer.from(iconPickerShot.data, 'base64'));
     console.log(`[smoke] Saved Settings App Icon Picker screenshot to ${SCREENSHOT_ICON_PICKER}`);
@@ -4833,6 +4838,230 @@ async function main() {
     // Wait for click burst spawned during continuity test to settle cleanly before drag tests
     await sleep(820);
 
+    // 7a-ter. Flagship warhammer-chaos (Chaos Warp Altar + Chat Dialog Warp + Click VFX + Zero Border/Occlusion + Continuity)
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await sleep(220);
+    await performHumanHoldClickOnThemeCard('warhammer-chaos');
+    const afterWhClickInSettings = await monitorSession.evaluate(`(() => ({
+      activeThemeId: window.__orcaPrism?.state?.activeThemeId || null,
+      mascotMode: window.__orcaPrism?.state?.mascotMode || null,
+      interactionFx: window.__orcaPrism?.state?.interactionFx || null,
+      clickEffect: window.__orcaPrism?.state?.clickEffect || null,
+      composerFrame: window.__orcaPrism?.state?.composerFrame || null,
+      whCardActive: document.querySelector('#orca-prism-settings-themes button.orca-st-card[data-theme-id="warhammer-chaos"]')?.getAttribute('data-active') || null,
+    }))()`);
+    assert.equal(afterWhClickInSettings.activeThemeId, 'warhammer-chaos');
+    assert.equal(afterWhClickInSettings.mascotMode, 'sprite-pack');
+    assert.equal(afterWhClickInSettings.interactionFx, 'chaos-warp-forge');
+    assert.equal(afterWhClickInSettings.clickEffect, 'chaos-warp-rift');
+    assert.equal(afterWhClickInSettings.composerFrame, 'chaos-warp-altar');
+    assert.equal(afterWhClickInSettings.whCardActive, '1');
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await sleep(320);
+
+    const whReport = await monitorSession.evaluate(`(() => {
+      const html = document.documentElement;
+      const altar = document.getElementById('orca-prism-chaos-altar');
+      const altarCanvas = altar?.querySelector('canvas.orca-wh-altar-canvas');
+      const chatCanvas = document.getElementById('orca-prism-chaos-chat-canvas');
+      const comp = document.querySelector('.native-chat-composer-card');
+      const editor = document.getElementById('composer-editor');
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+      let altarOuterBorderNonZero = 0;
+      if (altarCanvas) {
+        const ctx = altarCanvas.getContext('2d');
+        const w = altarCanvas.width;
+        const h = altarCanvas.height;
+        const margin = Math.floor(17 * dpr);
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
+              if (data[(y * w + x) * 4 + 3] > 6) altarOuterBorderNonZero += 1;
+            }
+          }
+        }
+      }
+
+      const altarState = window.__orcaChaosWarpAltar?.getState?.() || null;
+      const chatState = altarState?.chatWarp || null;
+      let chatOutOfClipNonZero = 0;
+      let chatInteriorOcclusionNonZero = 0;
+      if (chatCanvas && chatState?.clipRect) {
+        const ctx = chatCanvas.getContext('2d');
+        const w = chatCanvas.width;
+        const h = chatCanvas.height;
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        const c = chatState.clipRect;
+        const cx0 = Math.floor(c.left * dpr);
+        const cy0 = Math.floor(c.top * dpr);
+        const cx1 = Math.ceil((c.left + c.width) * dpr);
+        const cy1 = Math.ceil((c.top + c.height) * dpr);
+        for (let y = 0; y < h; y += 2) {
+          for (let x = 0; x < w; x += 2) {
+            if (x < cx0 - 2 || x > cx1 + 2 || y < cy0 - 2 || y > cy1 + 2) {
+              if (data[(y * w + x) * 4 + 3] > 8) chatOutOfClipNonZero += 1;
+            }
+          }
+        }
+        const targets = [
+          ...document.querySelectorAll('[data-native-chat-message-author="user"] > div.bg-chat-user-surface'),
+          ...document.querySelectorAll('.group\\\\/chat-card'),
+          ...document.querySelectorAll('[data-native-chat-code-block]'),
+        ];
+        for (const t of targets) {
+          const r = t.getBoundingClientRect();
+          if (r.width < 60 || r.height < 40) continue;
+          const ix0 = Math.max(0, Math.floor((r.left + 14) * dpr));
+          const iy0 = Math.max(0, Math.floor((r.top + 14) * dpr));
+          const ix1 = Math.min(w, Math.floor((r.right - 14) * dpr));
+          const iy1 = Math.min(h, Math.floor((r.bottom - 14) * dpr));
+          for (let y = iy0; y < iy1; y += 2) {
+            for (let x = ix0; x < ix1; x += 2) {
+              if (data[(y * w + x) * 4 + 3] > 8) chatInteriorOcclusionNonZero += 1;
+            }
+          }
+        }
+      }
+
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const mascots = Array.from(stage?.querySelectorAll('.orca-custom-mascot-actor') || []).map((el) => ({
+        id: el.getAttribute('data-mascot-id'),
+        left: Math.round(el.getBoundingClientRect().left),
+        top: Math.round(el.getBoundingClientRect().top),
+      }));
+
+      return {
+        theme: html.getAttribute('data-orca-prism-theme'),
+        fx: html.getAttribute('data-orca-prism-fx'),
+        clickFx: html.getAttribute('data-orca-prism-click-fx'),
+        composerFrame: html.getAttribute('data-orca-prism-composer-frame'),
+        genericComposerPrismAttr: comp?.getAttribute('data-ag-cs-prism-box') || null,
+        altarMounted: Boolean(altar && altarCanvas),
+        chatMounted: Boolean(chatCanvas),
+        altarOuterBorderNonZero,
+        chatOutOfClipNonZero,
+        chatInteriorOcclusionNonZero,
+        altarState,
+        clickState: window.__orcaChaosClickFx?.getState?.() || null,
+        mascots,
+        editorCenter: editor ? { x: Math.round(editor.getBoundingClientRect().left + 80), y: Math.round(editor.getBoundingClientRect().top + 18) } : null,
+      };
+    })()`);
+
+    console.log('[smoke] Warhammer Chaos Daemons live report:', JSON.stringify({
+      theme: whReport.theme,
+      fx: whReport.fx,
+      clickFx: whReport.clickFx,
+      composerFrame: whReport.composerFrame,
+      genericComposerPrismAttr: whReport.genericComposerPrismAttr,
+      altarOuterBorderNonZero: whReport.altarOuterBorderNonZero,
+      chatOutOfClipNonZero: whReport.chatOutOfClipNonZero,
+      chatInteriorOcclusionNonZero: whReport.chatInteriorOcclusionNonZero,
+      mascots: whReport.mascots.map((m) => m.id),
+      cornerCount: whReport.altarState?.cornerCount,
+      wispCount: whReport.altarState?.wispCount,
+      emberCount: whReport.altarState?.emberCount,
+      trackedTargets: whReport.altarState?.chatWarp?.trackedTargets,
+    }));
+
+    assert.equal(whReport.theme, 'warhammer-chaos');
+    assert.equal(whReport.fx, 'chaos-warp-forge');
+    assert.equal(whReport.clickFx, 'chaos-warp-rift');
+    assert.equal(whReport.composerFrame, 'chaos-warp-altar');
+    assert.equal(whReport.genericComposerPrismAttr, null, 'Chaos Warp Altar must suppress generic composer prism rim');
+    assert.equal(whReport.altarMounted, true);
+    assert.equal(whReport.chatMounted, true);
+    assert.equal(whReport.altarOuterBorderNonZero, 0, '#orca-prism-chaos-altar outer 17px border must have 0 painted pixels');
+    assert.equal(whReport.chatOutOfClipNonZero, 0, '#orca-prism-chaos-chat-canvas must have 0 out-of-clip pixels');
+    assert.equal(whReport.chatInteriorOcclusionNonZero, 0, '#orca-prism-chaos-chat-canvas must have 0 interior text occlusion pixels');
+    assert.equal(whReport.altarState?.cornerCount, 4);
+    assert.equal(whReport.altarState?.wispCount, 8);
+    assert.equal(whReport.altarState?.emberCount, 14);
+    assert.ok((whReport.altarState?.chatWarp?.trackedTargets || 0) >= 2);
+    assert.deepEqual(
+      whReport.mascots.map((m) => m.id),
+      ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette']
+    );
+
+    const whFullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_WARHAMMER_CHAOS, Buffer.from(whFullShot.data, 'base64'));
+    console.log(`[smoke] Saved warhammer-chaos flagship screenshot to ${SCREENSHOT_WARHAMMER_CHAOS}`);
+
+    // Multi-frame motion + click continuity check for Warhammer Chaos
+    const whBeforeT0 = await monitorSession.evaluate(`(() => {
+      window.__whAltarRef = document.querySelector('#orca-prism-chaos-altar canvas.orca-wh-altar-canvas');
+      window.__whChatRef = document.getElementById('orca-prism-chaos-chat-canvas');
+      return window.__orcaChaosWarpAltar?.getState?.() || null;
+    })()`);
+    await sleep(650);
+    const whAfterT1 = await monitorSession.evaluate(`window.__orcaChaosWarpAltar?.getState?.() || null`);
+    assert.ok(whAfterT1.frameCount > whBeforeT0.frameCount + 10, 'Warhammer altar frameCount must advance continuously');
+    assert.ok(whAfterT1.chatWarp.frameCount > whBeforeT0.chatWarp.frameCount + 10, 'Warhammer chat warp frameCount must advance continuously');
+    const whWispDelta = Math.max(
+      ...whBeforeT0.motionSnapshot.wisps.map((w0) => {
+        const w1 = whAfterT1.motionSnapshot.wisps.find((x) => x.id === w0.id);
+        return Math.hypot(w1.x - w0.x, w1.y - w0.y);
+      })
+    );
+    assert.ok(whWispDelta > 0.3, `Warhammer Chaos wisps must visibly animate over time (delta=${whWispDelta.toFixed(3)})`);
+
+    // Click inside composer -> C1 continuity (same canvas DOM node identity + no phase jump)
+    if (whReport.editorCenter) {
+      const preClickWh = await monitorSession.evaluate(`window.__orcaChaosWarpAltar?.getState?.() || null`);
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: whReport.editorCenter.x, y: whReport.editorCenter.y, button: 'none' });
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: whReport.editorCenter.x, y: whReport.editorCenter.y, button: 'left', clickCount: 1 });
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: whReport.editorCenter.x, y: whReport.editorCenter.y, button: 'left', clickCount: 1 });
+      await sleep(45);
+      const postClickWh = await monitorSession.evaluate(`(() => ({
+        sameAltar: document.querySelector('#orca-prism-chaos-altar canvas.orca-wh-altar-canvas') === window.__whAltarRef,
+        sameChat: document.getElementById('orca-prism-chaos-chat-canvas') === window.__whChatRef,
+        state: window.__orcaChaosWarpAltar?.getState?.() || null,
+      }))()`);
+      assert.equal(postClickWh.sameAltar, true, 'warhammer-chaos composer altar canvas must NOT remount on click');
+      assert.equal(postClickWh.sameChat, true, 'warhammer-chaos chat warp canvas must NOT remount on click');
+      for (const w0 of preClickWh.motionSnapshot.wisps) {
+        const w1 = postClickWh.state.motionSnapshot.wisps.find((x) => x.id === w0.id);
+        const d = Math.hypot(w1.x - w0.x, w1.y - w0.y);
+        assert.ok(d < 4.5, `warhammer-chaos wisp ${w0.id} jumped ${d.toFixed(3)}px >= 4.5px on click`);
+      }
+      await sleep(850);
+    }
+    await monitorSession.evaluate(`delete window.__whAltarRef; delete window.__whChatRef;`);
+
+    // Verify Warhammer 8-pointed Chaos Star click VFX spawns and auto-clears to zero idle CPU
+    await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 });
+    await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 });
+    await sleep(65);
+    const whClickActive = await monitorSession.evaluate(`((cx, cy) => {
+      const c = document.getElementById('orca-prism-chaos-click-canvas');
+      const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+      let nonZero = 0;
+      if (c) {
+        const ctx = c.getContext('2d');
+        const half = Math.round(96 * dpr);
+        const sx = Math.max(0, Math.round(cx * dpr) - half);
+        const sy = Math.max(0, Math.round(cy * dpr) - half);
+        const sw = Math.min(c.width - sx, half * 2);
+        const sh = Math.min(c.height - sy, half * 2);
+        if (ctx && sw > 0 && sh > 0) {
+          const data = ctx.getImageData(sx, sy, sw, sh).data;
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 4) nonZero += 1;
+        }
+      }
+      return {
+        st: window.__orcaChaosClickFx?.getState?.() || null,
+        nonZero,
+      };
+    })(${chatVoidLayout.voidX}, ${chatVoidLayout.voidY})`);
+    assert.equal(whClickActive.st?.mounted, true);
+    assert.equal(whClickActive.st?.active, true);
+    assert.ok((whClickActive.st?.activeBurstCount || 0) >= 1);
+    assert.ok(whClickActive.nonZero >= 35, `chaos-warp-rift click VFX must render visible pixels (got ${whClickActive.nonZero})`);
+    await sleep(920);
+    assert.equal(await monitorSession.evaluate(`window.__orcaChaosClickFx?.getState?.()?.active`), false);
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {
@@ -5220,7 +5449,63 @@ async function main() {
       }
     }
 
-    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 8 themes
+    // (8) warhammer-chaos (4-actor L3 sprite-pack: khorne-bloodletter, nurgle-nurgling, tzeentch-horror, slaanesh-daemonette): real drag & 4-actor piggyback stack + screenshot + unstack
+    await monitorSession.evaluate(`window.__orcaPrism.applyTheme('warhammer-chaos')`);
+    await sleep(260);
+    {
+      const beforeWh = await readMascotDomActors();
+      const blood = beforeWh.actors.find((a) => a.id === 'khorne-bloodletter');
+      const nurgle = beforeWh.actors.find((a) => a.id === 'nurgle-nurgling');
+      const horror = beforeWh.actors.find((a) => a.id === 'tzeentch-horror');
+      const daemon = beforeWh.actors.find((a) => a.id === 'slaanesh-daemonette');
+      assert.ok(blood && nurgle && horror && daemon, 'warhammer-chaos must mount all 4 Chaos Daemons L3 mascots');
+      for (const a of [blood, nurgle, horror, daemon]) {
+        assert.equal(a.mode, 'sprite-pack');
+        assert.equal(a.imgDraggable, 'false');
+        assert.equal(a.cursor, 'grab');
+      }
+
+      // Stack nurgle on blood -> horror on nurgle -> daemon on horror
+      await performRealMouseDrag(nurgle.cx, nurgle.cy + 14, blood.cx, blood.cy - 12);
+      const afterPair1 = await readMascotDomActors();
+      const nurgleOnBlood = afterPair1.actors.find((a) => a.id === 'nurgle-nurgling');
+      const bloodBase = afterPair1.actors.find((a) => a.id === 'khorne-bloodletter');
+      assert.equal(nurgleOnBlood?.stacked, '1');
+      assert.equal(nurgleOnBlood?.stackedOn, 'khorne-bloodletter');
+      assert.ok(nurgleOnBlood.top < bloodBase.top - 12);
+
+      await performRealMouseDrag(horror.cx, horror.cy + 14, nurgleOnBlood.cx, nurgleOnBlood.cy - 10);
+      const after3 = await readMascotDomActors();
+      const horrorOnNurgle = after3.actors.find((a) => a.id === 'tzeentch-horror');
+      assert.equal(horrorOnNurgle?.stackedOn, 'nurgle-nurgling');
+
+      await performRealMouseDrag(daemon.cx, daemon.cy + 14, horrorOnNurgle.cx, horrorOnNurgle.cy - 10);
+      const stackedWh = await readMascotDomActors();
+      const bloodS = stackedWh.actors.find((a) => a.id === 'khorne-bloodletter');
+      const nurgleS = stackedWh.actors.find((a) => a.id === 'nurgle-nurgling');
+      const horrorS = stackedWh.actors.find((a) => a.id === 'tzeentch-horror');
+      const daemonS = stackedWh.actors.find((a) => a.id === 'slaanesh-daemonette');
+      console.log('[smoke] Warhammer Chaos 4-actor stack result:', JSON.stringify({ bloodS, nurgleS, horrorS, daemonS }));
+      assert.equal(nurgleS?.stackedOn, 'khorne-bloodletter');
+      assert.equal(horrorS?.stackedOn, 'nurgle-nurgling');
+      assert.equal(daemonS?.stackedOn, 'tzeentch-horror');
+      assert.ok(daemonS.top < horrorS.top && horrorS.top < nurgleS.top && nurgleS.top < bloodS.top);
+
+      const whStackedShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(SCREENSHOT_WARHAMMER_CHAOS_STACKED, Buffer.from(whStackedShot.data, 'base64'));
+      console.log(`[smoke] Saved warhammer-chaos stacked screenshot to ${SCREENSHOT_WARHAMMER_CHAOS_STACKED}`);
+
+      await performRealMouseDrag(daemonS.cx, daemonS.cy + 14, bloodS.cx + 260, bloodS.cy + 14);
+      await performRealMouseDrag(horrorS.cx, horrorS.cy + 14, bloodS.cx + 170, bloodS.cy + 14);
+      await performRealMouseDrag(nurgleS.cx, nurgleS.cy + 14, bloodS.cx + 95, bloodS.cy + 14);
+      const unstackedWh = await readMascotDomActors();
+      for (const id of ['nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette']) {
+        const a = unstackedWh.actors.find((x) => x.id === id);
+        assert.equal(a?.stacked, null, `${id} must clear data-stacked after dragging off`);
+      }
+    }
+
+    // 7b. Item 138: Theme-Signature Button Hover & Selected/Active Optical FX across all 9 themes
     const fxThemesSpec = [
       { id: 'obsidian', fx: 'prism-refraction', selectedAnim: 'orca-fx-prism-breathe' },
       { id: 'vampire', fx: 'blood-moon', selectedAnim: 'orca-fx-blood-heartbeat' },
@@ -5230,6 +5515,7 @@ async function main() {
       { id: 'aurum-sovereign', fx: 'aurum-gild', selectedAnim: 'orca-fx-aurum-vault' },
       { id: 'cyberpunk-2077', fx: 'cyber-glitch', selectedAnim: 'orca-fx-cyber-glitch-lock' },
       { id: 'bloodborne', fx: 'paleblood-hunt', selectedAnim: 'orca-fx-paleblood-oath' },
+      { id: 'warhammer-chaos', fx: 'chaos-warp-forge', selectedAnim: 'orca-fx-chaos-warp-oath' },
     ];
     const fxSnapshots = [];
 
@@ -5397,6 +5683,14 @@ async function main() {
         const fxBbShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
         fs.writeFileSync(SCREENSHOT_FX_BLOODBORNE, Buffer.from(fxBbShot.data, 'base64'));
         console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_BLOODBORNE}`);
+      } else if (spec.id === 'warhammer-chaos') {
+        assert.ok(
+          fxProbe.hoverShadow.includes('201, 150, 74') || fxProbe.hoverShadow.includes('192, 38, 211') || fxProbe.hoverBg.includes('201, 150, 74'),
+          `chaos-warp-forge hover FX must use tarnished Chaos brass & warp-magenta optics, got shadow=${fxProbe.hoverShadow}`
+        );
+        const fxWhShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_FX_WARHAMMER_CHAOS, Buffer.from(fxWhShot.data, 'base64'));
+        console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_WARHAMMER_CHAOS}`);
       }
     }
 
@@ -5439,10 +5733,10 @@ async function main() {
     assert.equal(afterSwitchAwayFromBb.bbCardTl, '', 'switching away from bloodborne must clear --orca-bb-card-orn-tl');
     assert.equal(afterSwitchAwayFromBb.bbCardBr, '', 'switching away from bloodborne must clear --orca-bb-card-orn-br');
 
-    // Verify all 8 themes produce genuinely distinct computed shadows, backgrounds, and animations
-    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 8, 'all 8 themes must have distinct hover boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 8, 'all 8 themes must have distinct selected boxShadow');
-    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 8, 'all 8 themes must have distinct selected animationName');
+    // Verify all 9 themes produce genuinely distinct computed shadows, backgrounds, and animations
+    assert.equal(new Set(fxSnapshots.map((s) => s.hoverShadow)).size, 9, 'all 9 themes must have distinct hover boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedShadow)).size, 9, 'all 9 themes must have distinct selected boxShadow');
+    assert.equal(new Set(fxSnapshots.map((s) => s.selectedAnim)).size, 9, 'all 9 themes must have distinct selected animationName');
 
     // Verify usage pace ::after badges remain 100% intact and aria-expanded="true" alone does not glow
     const paceAndExpandedCheck = await monitorSession.evaluate(`(() => {
@@ -5671,6 +5965,11 @@ async function main() {
       hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
       hasCyberpunkClickGlobal: typeof window.__orcaCyberpunkClickFx !== 'undefined',
       hasCyberpunkHudGlobal: typeof window.__orcaCyberpunkHud !== 'undefined',
+      hasChaosClickGlobal: typeof window.__orcaChaosClickFx !== 'undefined',
+      hasChaosAltarGlobal: typeof window.__orcaChaosWarpAltar !== 'undefined',
+      chaosClickCanvasEl: Boolean(document.getElementById('orca-prism-chaos-click-canvas')),
+      chaosChatCanvasEl: Boolean(document.getElementById('orca-prism-chaos-chat-canvas')),
+      chaosAltarEl: Boolean(document.getElementById('orca-prism-chaos-altar')),
       bbGlowCount: document.querySelectorAll('.orca-bb-mascot-glow').length,
       bbOrnTl: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-tl').trim(),
       bbOrnBr: getComputedStyle(document.documentElement).getPropertyValue('--orca-bb-bubble-orn-br').trim(),
@@ -5754,6 +6053,11 @@ async function main() {
     assert.equal(afterRemove.hasAltarGlobal, false, 'window.__orcaComposerAltar must be deleted on destroy');
     assert.equal(afterRemove.hasCyberpunkClickGlobal, false, 'window.__orcaCyberpunkClickFx must be deleted on destroy');
     assert.equal(afterRemove.hasCyberpunkHudGlobal, false, 'window.__orcaCyberpunkHud must be deleted on destroy');
+    assert.equal(afterRemove.hasChaosClickGlobal, false, 'window.__orcaChaosClickFx must be deleted on destroy');
+    assert.equal(afterRemove.hasChaosAltarGlobal, false, 'window.__orcaChaosWarpAltar must be deleted on destroy');
+    assert.equal(afterRemove.chaosClickCanvasEl, false, '#orca-prism-chaos-click-canvas must be removed on destroy');
+    assert.equal(afterRemove.chaosChatCanvasEl, false, '#orca-prism-chaos-chat-canvas must be removed on destroy');
+    assert.equal(afterRemove.chaosAltarEl, false, '#orca-prism-chaos-altar must be removed on destroy');
     assert.equal(afterRemove.bbGlowCount, 0, '.orca-bb-mascot-glow must be removed on destroy');
     assert.equal(afterRemove.bbOrnTl, '', '--orca-bb-bubble-orn-tl must be removed on destroy');
     assert.equal(afterRemove.bbOrnBr, '', '--orca-bb-bubble-orn-br must be removed on destroy');

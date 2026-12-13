@@ -42,12 +42,13 @@
 
 ---
 
-## 8 套内置深色主题
+## 9 套内置深色主题（含 3 款典藏 APEX 旗舰主题）
 
 所有内置主题均严格遵循熏黑深色规范（`mode: "dark"`），随附 512×512 液态玻璃圆角方形应用图标（`src/themes/assets/icons/<id>.png`），并通过 `#orca-prism-theme-vars` 实现零闪烁、不中断对话流的原地热切换。
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
+| `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 混沌恶魔** (`Warhammer 40K · Chaos Daemons`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 (`sprite-pack` PNG) | `chaos-warp-forge` — **旗舰定制**：锻铁混沌黄铜倒刺祭坛外框 + 呼吸 **混沌八芒星** 徽章 + 游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态混沌黄铜倒刺与余烬装饰、八芒星亚空间裂隙电弧点击特效（`chaos-warp-rift`）与战锤黄铜金属斜掠光效 |
 | `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
 | `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：S1（赛博黄/电光青）× S2（霓虹品红/警示猩红/暗夜紫）渐变式交错极光与双向交错战术 HUD 轨道、S1 // S2 双通道光桥、对角交错 2x 气泡/文件卡边角装饰、斯安威斯坦交错残影与切片点击特效（`sandevistan-glitch`） |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
@@ -92,6 +93,18 @@
       <img src="docs/assets/themes/aurum-sovereign.png" alt="黑金纪元主题" width="100%" />
       <br />
       <strong>黑金纪元 (Aurum Sovereign)</strong> — 碳黑奢华玻璃与 24K 香槟金辉光、曜金大亨猫 × 黑金星浮艇 (<code>L2</code>)
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/themes/warhammer-chaos.png" alt="战锤 40K 混沌恶魔典藏版主题" width="100%" />
+      <br />
+      <strong>战锤 40K · 混沌恶魔 · 典藏 APEX (Chaos Daemons)</strong> — 恐惧之眼黑曜暗影与锻造恶魔黑铁基底，搭配氧化<strong>混沌黄铜</strong>（<code>#C9964A</code>）、亚空间<strong>灵能品红</strong>（<code>#C026D3</code>）与<strong>恐虐猩红</strong>（<code>#C81E2B</code>），配备带倒刺角甲与呼吸<strong>混沌八芒星</strong>徽章的混沌亚空间祭坛、动态气泡/文件卡黄铜余烬装饰，以及 4 位 L3 恶魔立绘伴侣（放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔）
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/details/warhammer-chaos-fx.png" alt="战锤 40K 混沌恶魔典藏版专属特效：混沌亚空间祭坛、八芒星裂隙点击特效与四位恶魔伴侣" width="100%" />
+      <br />
+      <strong>战锤 40K · 混沌恶魔典藏版专属特效（Chaos Daemons Flagship FX）</strong> — 锻造黑铁与铆接混沌黄铜倒刺四角甲、顶部呼吸混沌八芒星徽章（流式输出时激活符文环与裂隙闪电）、游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态混沌黄铜倒刺装饰、<code>chaos-warp-forge</code> 交互光效与八芒星亚空间裂隙点击特效（<code>chaos-warp-rift</code>）
     </td>
   </tr>
   <tr>

@@ -87,10 +87,11 @@
     'aurum-gild',
     'cyber-glitch',
     'paleblood-hunt',
+    'chaos-warp-forge',
   ]);
   const DEFAULT_INTERACTION_FX = 'prism-refraction';
-  const VALID_CLICK_EFFECTS = new Set(['default', 'blood-rune-slash', 'sandevistan-glitch']);
-  const VALID_COMPOSER_FRAMES = new Set(['default', 'yharnam-altar', 'nightcity-hud']);
+  const VALID_CLICK_EFFECTS = new Set(['default', 'blood-rune-slash', 'sandevistan-glitch', 'chaos-warp-rift']);
+  const VALID_COMPOSER_FRAMES = new Set(['default', 'yharnam-altar', 'nightcity-hud', 'chaos-warp-altar']);
 
   const isFn = (v) => typeof v === 'function';
   const nowMs = () => (typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now());
@@ -346,6 +347,8 @@
     const bloodClickFxApi = G.__orcaPrismBloodClickFx || null;
     const cyberpunkHudApi = G.__orcaPrismCyberpunkHud || null;
     const cyberpunkClickFxApi = G.__orcaPrismCyberpunkClickFx || null;
+    const chaosWarpAltarApi = G.__orcaPrismChaosWarpAltar || null;
+    const chaosClickFxApi = G.__orcaPrismChaosClickFx || null;
     const vialCoreApi = G.__agVialCore || null;
     const effortVisualsApi = G.__agEffortVisuals || null;
     const streamTelemetryApi = G.__orcaPrismStreamTelemetry || null;
@@ -522,6 +525,8 @@
       bloodClickFx: null,
       cyberpunkHud: null,
       cyberpunkClickFx: null,
+      chaosWarpAltar: null,
+      chaosClickFx: null,
       buttonFxActive: false,
       mascotMode: 'off',
       webgl2Ripple: false,
@@ -1189,6 +1194,7 @@
     let composerAltarCtl = null;
     let bloodChatTentaclesCtl = null;
     let cyberpunkHudCtl = null;
+    let chaosWarpAltarCtl = null;
 
     function isComposerCardEl(el) {
       return Boolean(el && el.classList && el.classList.contains('native-chat-composer-card'));
@@ -1322,9 +1328,56 @@
       runtimeState.cyberpunkHud = safe(() => cyberpunkHudCtl?.getState?.() || cyberpunkHudCtl?.getDebugState?.()) || null;
     }
 
+    function syncChaosWarpAltar() {
+      if (destroyed) return;
+      const frameMode = resolveComposerFrame();
+      if (frameMode !== 'chaos-warp-altar' || !chaosWarpAltarApi || !isFn(chaosWarpAltarApi.createChaosWarpAltarController)) {
+        if (chaosWarpAltarCtl) {
+          safe(() => chaosWarpAltarCtl.dispose?.());
+          chaosWarpAltarCtl = null;
+        }
+        if (G.__orcaChaosWarpAltar) {
+          safe(() => delete G.__orcaChaosWarpAltar);
+        }
+        if (win && win !== G && win.__orcaChaosWarpAltar) {
+          safe(() => delete win.__orcaChaosWarpAltar);
+        }
+        runtimeState.chaosWarpAltar = null;
+        return;
+      }
+      const { running } = readOrcaStatus();
+      const rm = isMotionReduced();
+      if (!chaosWarpAltarCtl) {
+        chaosWarpAltarCtl = chaosWarpAltarApi.createChaosWarpAltarController({
+          doc,
+          win,
+          streaming: running,
+          reducedMotion: rm,
+          performanceMode: config.performanceMode,
+          motionLevel: config.motionLevel,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+        });
+        G.__orcaChaosWarpAltar = chaosWarpAltarCtl;
+        if (win && win !== G) win.__orcaChaosWarpAltar = chaosWarpAltarCtl;
+      } else {
+        safe(() =>
+          chaosWarpAltarCtl.sync?.({
+            streaming: running,
+            reducedMotion: rm,
+            performanceMode: config.performanceMode,
+            motionLevel: config.motionLevel,
+          })
+        );
+      }
+      runtimeState.chaosWarpAltar = safe(() => chaosWarpAltarCtl?.getState?.() || chaosWarpAltarCtl?.getDebugState?.()) || null;
+    }
+
     function syncComposerFrames() {
       syncComposerAltar();
       syncCyberpunkHud();
+      syncChaosWarpAltar();
     }
 
     function tagPrismBoxes() {
@@ -1531,6 +1584,7 @@
     let clickRippleCtl = null;
     let bloodClickFxCtl = null;
     let cyberpunkClickFxCtl = null;
+    let chaosClickFxCtl = null;
 
     function syncBloodClickFx() {
       if (destroyed) return;
@@ -1604,9 +1658,46 @@
       runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
     }
 
+    function syncChaosClickFx() {
+      if (destroyed) return;
+      const clickMode = resolveClickEffect();
+      if (
+        !config.clickRipple ||
+        clickMode !== 'chaos-warp-rift' ||
+        !chaosClickFxApi ||
+        !isFn(chaosClickFxApi.createChaosClickFxController)
+      ) {
+        if (chaosClickFxCtl) {
+          safe(() => chaosClickFxCtl.dispose?.());
+          chaosClickFxCtl = null;
+        }
+        runtimeState.chaosClickFx = null;
+        return;
+      }
+      if (!chaosClickFxCtl) {
+        chaosClickFxCtl = chaosClickFxApi.createChaosClickFxController({
+          doc,
+          win,
+          isMotionReduced,
+          isDestroyed: () => destroyed,
+          runGuardedMut,
+          onBurstSpawn: () => {
+            runtimeState.lastClickRippleAt = Date.now();
+          },
+          onStateChange: () => {
+            runtimeState.chaosClickFx = safe(() => chaosClickFxCtl?.getState?.()) || null;
+          },
+        });
+      } else {
+        safe(() => chaosClickFxCtl.sync?.());
+      }
+      runtimeState.chaosClickFx = safe(() => chaosClickFxCtl?.getState?.()) || null;
+    }
+
     function syncClickEffects() {
       syncBloodClickFx();
       syncCyberpunkClickFx();
+      syncChaosClickFx();
     }
 
     function createClickRippleController() {
@@ -1707,6 +1798,8 @@
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
       runtimeState.cyberpunkHud = safe(() => cyberpunkHudCtl?.getState?.() || cyberpunkHudCtl?.getDebugState?.()) || null;
       runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
+      runtimeState.chaosWarpAltar = safe(() => chaosWarpAltarCtl?.getState?.() || chaosWarpAltarCtl?.getDebugState?.()) || null;
+      runtimeState.chaosClickFx = safe(() => chaosClickFxCtl?.getState?.()) || null;
       runtimeState.buttonFxActive = Boolean(buttonFxCtl?.getDebugState?.()?.active);
       runtimeState.streamTelemetry = streamTelemetryCtl?.getSnapshot?.() || null;
       runtimeState.contextVial = contextVialCtl?.getDebugState?.() || null;
@@ -2628,6 +2721,14 @@
         safe(() => delete G.__orcaCyberpunkClickFx);
       }
 
+      safe(() => chaosClickFxCtl?.dispose?.());
+      chaosClickFxCtl = null;
+      runtimeState.chaosClickFx = null;
+      doc.getElementById('orca-prism-chaos-click-canvas')?.remove();
+      if (G.__orcaChaosClickFx) {
+        safe(() => delete G.__orcaChaosClickFx);
+      }
+
       clearStreamFade(true);
       safe(() => microBinding?.unbind?.());
       microBinding = null;
@@ -2674,6 +2775,18 @@
         safe(() => delete win.__orcaCyberpunkHud);
       }
       runtimeState.cyberpunkHud = null;
+
+      safe(() => chaosWarpAltarCtl?.dispose?.());
+      chaosWarpAltarCtl = null;
+      doc.getElementById('orca-prism-chaos-altar')?.remove();
+      doc.getElementById('orca-prism-chaos-chat-canvas')?.remove();
+      if (G.__orcaChaosWarpAltar) {
+        safe(() => delete G.__orcaChaosWarpAltar);
+      }
+      if (win && win !== G && win.__orcaChaosWarpAltar) {
+        safe(() => delete win.__orcaChaosWarpAltar);
+      }
+      runtimeState.chaosWarpAltar = null;
 
       for (const el of taggedPrismBoxes) {
         safe(() => el.removeAttribute?.('data-ag-cs-prism-box'));
@@ -2772,8 +2885,8 @@
         if (destroyed) return;
         applyRootAttributes();
         tagPrismBoxes();
-        syncComposerAltar();
-        syncBloodClickFx();
+        syncComposerFrames();
+        syncClickEffects();
         syncMascot();
         backdropCtl?.refreshTheme?.();
         streamTelemetryCtl?.sync?.();
