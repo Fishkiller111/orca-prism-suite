@@ -11066,9 +11066,9 @@ test('bloodborne built-in 4 sub-themes resolve 18 alpha-transparent PNGs (zero w
       altarCtl.advanceTime(50000);
       const before = altarCtl.getState();
       if (spec.id === 'beasts-scourge') {
-        assert.ok((before.furStrandCount || 0) >= 200, `beasts-scourge must expose >= 200 fur strands, got ${before.furStrandCount}`);
-        assert.ok((before.beastClawCount || 0) >= 16, `beasts-scourge must expose >= 16 beast claws, got ${before.beastClawCount}`);
-        assert.ok((before.bloodDropCount || 0) >= 12, `beasts-scourge must expose >= 12 blood drip emitters, got ${before.bloodDropCount}`);
+        assert.ok((before.furStrandCount || 0) >= 380, `beasts-scourge must expose >= 380 balanced 360° fur strands, got ${before.furStrandCount}`);
+        assert.ok((before.beastClawCount || 0) >= 28, `beasts-scourge must expose >= 28 beast claws, got ${before.beastClawCount}`);
+        assert.ok((before.bloodDropCount || 0) >= 18, `beasts-scourge must expose >= 18 blood drip emitters, got ${before.bloodDropCount}`);
         assert.ok((before.motionSnapshot?.tips || []).length >= 6, 'beasts-scourge must expose >= 6 fur tip motion snapshots');
         assert.ok((before.motionSnapshot?.drops || []).length >= 6, 'beasts-scourge must expose >= 6 blood drip motion snapshots');
       }
