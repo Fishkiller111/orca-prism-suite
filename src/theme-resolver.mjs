@@ -69,6 +69,27 @@ const ALLOWED_TEXT_PALETTE_KEYS = new Set([
   'activeNavText',
   'badgeText',
 ]);
+const ALLOWED_GRADIENT_PALETTE_KEYS = new Set([
+  'globalGradient',
+  'textGradient',
+  'borderGradient',
+  'subtleBorderGradient',
+  'quotaGradient',
+  'effortGradient',
+  'quadrantTL',
+  'quadrantBL',
+  'quadrantTR',
+  'quadrantBR',
+  'hoverWash',
+  'beamBg',
+]);
+const ALLOWED_BACKDROP_PALETTE_KEYS = new Set([
+  'spectrumStops',
+  'horizonStops',
+  'rippleInk',
+  'rippleWave',
+  'backdropRadial',
+]);
 const ALLOWED_CHAT_KEYS = new Set([
   'foreground',
   'foregroundStrong',
@@ -583,6 +604,48 @@ export function validateSubthemeObject(raw, opts = {}) {
         }
         if (!isSafeCssValue(v)) {
           errors.push(`Unsafe or non-string value for textPalette.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.gradientPalette !== undefined) {
+    if (!isPlainObject(raw.gradientPalette)) {
+      errors.push('Subtheme "gradientPalette" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.gradientPalette)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_GRADIENT_PALETTE_KEYS.has(k)) {
+          errors.push(
+            `Unsupported gradientPalette key "${k}"; allowed: ${Array.from(ALLOWED_GRADIENT_PALETTE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for gradientPalette.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.backdropPalette !== undefined) {
+    if (!isPlainObject(raw.backdropPalette)) {
+      errors.push('Subtheme "backdropPalette" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.backdropPalette)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_BACKDROP_PALETTE_KEYS.has(k)) {
+          errors.push(
+            `Unsupported backdropPalette key "${k}"; allowed: ${Array.from(ALLOWED_BACKDROP_PALETTE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (k === 'spectrumStops' || k === 'horizonStops') {
+          if (!Array.isArray(v) || v.length !== 4 || v.some((c) => !parseColorToRgb(c))) {
+            errors.push(`backdropPalette.${k} must be an array of 4 valid colors`);
+          }
+        } else if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for backdropPalette.${k}`);
         }
       }
     }
@@ -1529,6 +1592,34 @@ function applySubthemeToMother(motherResolved, subResolved, subSummaries = []) {
     }
   }
 
+  if (isPlainObject(subResolved.gradientPalette)) {
+    const nextGp = {};
+    for (const [k, v] of Object.entries(subResolved.gradientPalette)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_GRADIENT_PALETTE_KEYS.has(k) || !isSafeCssValue(v)) continue;
+      nextGp[k] = v.trim();
+    }
+    if (Object.keys(nextGp).length > 0) {
+      out.gradientPalette = nextGp;
+    }
+  }
+
+  if (isPlainObject(subResolved.backdropPalette)) {
+    const nextBp = {};
+    for (const [k, v] of Object.entries(subResolved.backdropPalette)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_BACKDROP_PALETTE_KEYS.has(k)) continue;
+      if (k === 'spectrumStops' || k === 'horizonStops') {
+        if (Array.isArray(v) && v.length === 4 && v.every((c) => Boolean(parseColorToRgb(c)))) {
+          nextBp[k] = v.map((c) => String(c).trim());
+        }
+      } else if (isSafeCssValue(v)) {
+        nextBp[k] = v.trim();
+      }
+    }
+    if (Object.keys(nextBp).length > 0) {
+      out.backdropPalette = nextBp;
+    }
+  }
+
   let appIconPath = motherResolved.appIconPath || null;
   let appIconPreview = motherResolved.appIconPreview || null;
   if (subResolved.appIconPath || subResolved.appIconPreview || subResolved.appIcon) {
@@ -1982,6 +2073,10 @@ export function buildThemeCssVars(theme) {
   const chat = deriveChatPalette(theme);
   const vialStops = Array.isArray(theme.vial?.stops) ? theme.vial.stops : [];
   const effortStops = Array.isArray(theme.effort?.barStops) ? theme.effort.barStops : [];
+  const bpSub = isPlainObject(theme.backdropPalette) ? theme.backdropPalette : null;
+  const effBackdropRadial = bpSub && isSafeCssValue(bpSub.backdropRadial) ? bpSub.backdropRadial.trim() : c.backdropRadial;
+  const effRippleInk = bpSub && isSafeCssValue(bpSub.rippleInk) ? bpSub.rippleInk.trim() : c.rippleInk;
+  const effRippleWave = bpSub && isSafeCssValue(bpSub.rippleWave) ? bpSub.rippleWave.trim() : c.rippleWave;
 
   const entries = [
     ['--op-bg-0', c.bg0],
@@ -2010,7 +2105,7 @@ export function buildThemeCssVars(theme) {
     ['--op-accent-soft', c.accentSoft],
     ['--op-rim', c.rim],
     ['--op-glow', c.glow || c.accentGlow],
-    ['--op-backdrop-radial', c.backdropRadial],
+    ['--op-backdrop-radial', effBackdropRadial],
     ['--op-tok-0', c.tok0],
     ['--op-tok-1', c.tok1],
     ['--op-tok-2', c.tok2],
@@ -2026,8 +2121,8 @@ export function buildThemeCssVars(theme) {
     ['--op-click-primary', c.clickPrimary || c.tok0 || c.accent],
     ['--op-click-secondary', c.clickSecondary || c.accent2],
     ['--ag-cs-accent', c.accent],
-    ['--ag-cs-ripple-ink', c.rippleInk],
-    ['--ag-cs-ripple-wave', c.rippleWave],
+    ['--ag-cs-ripple-ink', effRippleInk],
+    ['--ag-cs-ripple-wave', effRippleWave],
     ['--orca-chat-fg', chat.foreground],
     ['--orca-chat-fg-strong', chat.foregroundStrong],
     ['--orca-chat-fg-faint', chat.foregroundFaint],
@@ -2183,6 +2278,29 @@ export function buildThemeCssVars(theme) {
       ['--orca-sub-badge-text', tp.badgeText],
     ];
     for (const [prop, val] of subTextEntries) {
+      if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
+        entries.push([prop, String(val).trim()]);
+      }
+    }
+  }
+
+  if (isPlainObject(theme.gradientPalette)) {
+    const gp = theme.gradientPalette;
+    const subGradEntries = [
+      ['--orca-sub-gradient-global', gp.globalGradient],
+      ['--orca-sub-gradient-text', gp.textGradient],
+      ['--orca-sub-gradient-border', gp.borderGradient],
+      ['--orca-sub-gradient-subtle-border', gp.subtleBorderGradient],
+      ['--orca-sub-gradient-quota', gp.quotaGradient],
+      ['--orca-sub-gradient-effort', gp.effortGradient],
+      ['--orca-sub-quadrant-tl', gp.quadrantTL],
+      ['--orca-sub-quadrant-bl', gp.quadrantBL],
+      ['--orca-sub-quadrant-tr', gp.quadrantTR],
+      ['--orca-sub-quadrant-br', gp.quadrantBR],
+      ['--orca-sub-gradient-hover-wash', gp.hoverWash],
+      ['--orca-sub-gradient-beam', gp.beamBg],
+    ];
+    for (const [prop, val] of subGradEntries) {
       if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
         entries.push([prop, String(val).trim()]);
       }

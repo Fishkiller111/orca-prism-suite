@@ -1385,10 +1385,10 @@
     return stations;
   }
 
-  // Two-pass depth-weaving 80-station C2 organic gnarled blight-vine (Nurgle)
-  function drawBlightVineWeavePass(ctx, doc, ctrlPts, rStart, rEnd, knotsSeed, depthFreq, depthPhase, passNum, pal, patterns, addThorns) {
+  // Two-pass depth-weaving C2 organic gnarled blight-vine (Nurgle)
+  function drawBlightVineWeavePass(ctx, doc, ctrlPts, rStart, rEnd, knotsSeed, depthFreq, depthPhase, passNum, pal, patterns, addThorns, stationCount) {
     if (!ctrlPts || ctrlPts.length < 3) return;
-    var stations = sampleCentripetalVine80(ctrlPts, rStart, rEnd, knotsSeed || 0.7, 80);
+    var stations = sampleCentripetalVine80(ctrlPts, rStart, rEnd, knotsSeed || 0.7, stationCount || 80);
     var n = stations.length;
     var barkPat = patterns ? patterns.blightBark : null;
 
@@ -2216,13 +2216,13 @@
         }
       }
     } else {
-      // chaos-undivided-altar: Forged obsidian-iron grain + burnished tarnished gold inner bevel + segmented armor ribs
+      // chaos-undivided-altar: Forged obsidian-iron grain + Four-Gods chromatic gradient rails + segmented armor ribs
       ctx.lineWidth = slim ? 3.2 : 4.8;
       ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
-        [0, pal.ironPrimary],
-        [0.4, pal.ironSecondary],
-        [0.75, pal.ironPrimary],
-        [1, pal.ironDark],
+        [0, '#2B0D14'],
+        [0.34, '#182415'],
+        [0.68, '#10203C'],
+        [1, '#260E28'],
       ], pal.ironSecondary);
       ctx.stroke?.();
       if (!slim && patterns && patterns.obsidianIron) {
@@ -2234,30 +2234,82 @@
         ctx.restore?.();
       }
 
-      // Subtle magenta-crimson recessed warp seam glow
       var wPulse = 0.5 + 0.5 * Math.sin(sim.starPhase * 0.9);
-      ctx.beginPath?.();
-      traceFrameSilhouette(ctx, fx + 0.2, fy + 0.2, fw - 0.4, fh - 0.4, rInner, arch);
-      ctx.lineWidth = 2.1;
-      ctx.strokeStyle = 'rgba(' + pal.glowPrimaryRgb + ', ' + (0.14 + wPulse * 0.18 * intensity).toFixed(3) + ')';
-      ctx.stroke?.();
+      var edgeGlowAlpha = 0.24 + wPulse * 0.22 * intensity;
+      var bevelLw = slim ? 1.45 : 2.0;
 
+      // Top rail: Khorne Crimson (left) -> Antique Gold (center) -> Tzeentch Cyan (right)
       ctx.beginPath?.();
-      traceFrameSilhouette(ctx, fx + 0.6, fy + 0.6, fw - 1.2, fh - 1.2, rInner, arch);
-      ctx.lineWidth = slim ? 1.25 : 1.65;
+      ctx.moveTo?.(fx + rInner, fy + 0.5);
+      ctx.lineTo?.(fx + fw - rInner, fy + 0.5);
+      ctx.lineWidth = slim ? 2.2 : 3.0;
       ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
-        [0, pal.trimDark],
-        [0.25, pal.trimPrimary],
-        [0.5, pal.trimHighlight],
-        [0.75, pal.trimSecondary],
-        [1, pal.trimDark],
+        [0, 'rgba(220, 38, 38, ' + edgeGlowAlpha.toFixed(3) + ')'],
+        [0.5, 'rgba(230, 179, 92, ' + (edgeGlowAlpha * 0.85).toFixed(3) + ')'],
+        [1, 'rgba(25, 214, 255, ' + edgeGlowAlpha.toFixed(3) + ')'],
+      ], 'rgba(230, 179, 92, 0.32)');
+      ctx.stroke?.();
+      ctx.lineWidth = bevelLw;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, '#DC2626'],
+        [0.22, '#D9A441'],
+        [0.5, '#F3D08A'],
+        [0.78, '#38BDF8'],
+        [1, '#19D6FF'],
       ], pal.trimPrimary);
       ctx.stroke?.();
 
-      // Stepped chamfered obsidian-iron & gold armor rib plates along top rail
+      // Bottom rail: Nurgle Blight Emerald (left) -> Antique Gold (center) -> Slaanesh Orchid Magenta (right)
+      ctx.beginPath?.();
+      ctx.moveTo?.(fx + rInner, fy + fh - 0.5);
+      ctx.lineTo?.(fx + fw - rInner, fy + fh - 0.5);
+      ctx.lineWidth = slim ? 2.2 : 3.0;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy + fh, fx + fw, fy + fh, [
+        [0, 'rgba(124, 179, 66, ' + edgeGlowAlpha.toFixed(3) + ')'],
+        [0.5, 'rgba(230, 179, 92, ' + (edgeGlowAlpha * 0.85).toFixed(3) + ')'],
+        [1, 'rgba(236, 72, 153, ' + edgeGlowAlpha.toFixed(3) + ')'],
+      ], 'rgba(230, 179, 92, 0.32)');
+      ctx.stroke?.();
+      ctx.lineWidth = bevelLw;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy + fh, fx + fw, fy + fh, [
+        [0, '#7CB342'],
+        [0.24, '#8FA84E'],
+        [0.5, '#E6B35C'],
+        [0.76, '#D966B8'],
+        [1, '#EC4899'],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Left rail: Khorne Crimson (top) -> Forged Gold (mid) -> Nurgle Emerald (bottom)
+      ctx.beginPath?.();
+      ctx.moveTo?.(fx + 0.5, fy + rInner);
+      ctx.lineTo?.(fx + 0.5, fy + fh - rInner);
+      ctx.lineWidth = bevelLw;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx, fy + fh, [
+        [0, '#DC2626'],
+        [0.5, '#C9964A'],
+        [1, '#7CB342'],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Right rail: Tzeentch Cyan (top) -> Forged Gold (mid) -> Slaanesh Magenta (bottom)
+      ctx.beginPath?.();
+      ctx.moveTo?.(fx + fw - 0.5, fy + rInner);
+      ctx.lineTo?.(fx + fw - 0.5, fy + fh - rInner);
+      ctx.lineWidth = bevelLw;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx + fw, fy, fx + fw, fy + fh, [
+        [0, '#19D6FF'],
+        [0.5, '#C9964A'],
+        [1, '#EC4899'],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Stepped chamfered obsidian-iron & gold armor rib plates along top rail (tinted left=crimson, right=cyan)
       if (!slim) {
+        var midRailX = fx + fw * 0.5;
         for (var rx = fx + 52; rx < fx + fw - 52; rx += 46) {
-          if (Math.abs(rx - (fx + fw * 0.5)) < 48) continue;
+          if (Math.abs(rx - midRailX) < 48) continue;
+          var isLeftHalf = rx < midRailX;
           drawPolygonPlate(
             ctx,
             [
@@ -2266,22 +2318,121 @@
               { x: rx + 6.2, y: fy - 5.8 },
               { x: rx + 9.0, y: fy - 1.6 },
             ],
-            pal.ironPrimary,
-            pal.trimHighlight,
+            isLeftHalf ? '#2B1116' : '#131C3A',
+            isLeftHalf ? '#FCD34D' : '#7DD3FC',
             pal.trimDark,
             0.9,
             patterns ? patterns.obsidianIron : null,
             0.42
           );
-          drawRivet(ctx, rx, fy - 3.6, 0.95, intensity, pal, false);
+          drawRivet(
+            ctx,
+            rx,
+            fy - 3.6,
+            0.95,
+            intensity,
+            {
+              ...pal,
+              trimHighlight: isLeftHalf ? '#EF4444' : '#19D6FF',
+              trimPrimary: isLeftHalf ? '#D9A441' : '#F5C451',
+            },
+            false
+          );
         }
       }
     }
     ctx.restore?.();
   }
 
+  function getChaosFourGodPalette(godKey, basePal) {
+    var base = basePal || resolveChaosFramePalette(null, null);
+    if (godKey === 'khorne') {
+      return {
+        ...base,
+        frameArch: 'khorne-brass-chains',
+        trimPrimary: '#D9A441',
+        trimSecondary: '#9A6314',
+        trimHighlight: '#FCD34D',
+        trimDark: '#451A03',
+        ironPrimary: '#361115',
+        ironSecondary: '#1B0709',
+        ironDark: '#0A0203',
+        glowPrimary: '#DC2626',
+        glowSecondary: '#FF6B35',
+        glowPrimaryRgb: '220, 38, 38',
+        glowSecondaryRgb: '255, 107, 53',
+        oxbloodDark: '#240305',
+        oxbloodMid: '#6E0A10',
+      };
+    }
+    if (godKey === 'nurgle') {
+      return {
+        ...base,
+        frameArch: 'nurgle-blight-vines',
+        trimPrimary: '#8F8A44',
+        trimSecondary: '#5D6632',
+        trimHighlight: '#C5D86D',
+        trimDark: '#262B14',
+        ironPrimary: '#1D2918',
+        ironSecondary: '#131C11',
+        ironDark: '#080C07',
+        verdigrisPrimary: '#3F8F66',
+        verdigrisDark: '#225842',
+        vineBase: '#4B5B25',
+        vineHighlight: '#7CB342',
+        ichorColor: '#7A7B22',
+        glowPrimary: '#7CB342',
+        glowSecondary: '#A3E635',
+        glowPrimaryRgb: '124, 179, 66',
+        glowSecondaryRgb: '163, 230, 53',
+      };
+    }
+    if (godKey === 'tzeentch') {
+      return {
+        ...base,
+        frameArch: 'tzeentch-astrolabe',
+        trimPrimary: '#F5C451',
+        trimSecondary: '#C28518',
+        trimHighlight: '#FEF08A',
+        trimDark: '#472B04',
+        ironPrimary: '#1A245E',
+        ironSecondary: '#0E153A',
+        ironDark: '#06091F',
+        glowPrimary: '#19D6FF',
+        glowSecondary: '#2563EB',
+        coreHot: '#E6FAFF',
+        glowPrimaryRgb: '25, 214, 255',
+        glowSecondaryRgb: '37, 99, 235',
+        prismRgbs: ['25, 214, 255', '37, 99, 235', '125, 211, 252'],
+      };
+    }
+    return {
+      ...base,
+      frameArch: 'slaanesh-baroque-gems',
+      trimPrimary: '#F6B8D8',
+      trimSecondary: '#C0729B',
+      trimHighlight: '#FDF2F8',
+      trimDark: '#4E1734',
+      ironPrimary: '#2D1036',
+      ironSecondary: '#18071F',
+      ironDark: '#09030D',
+      gemPrimary: '#C026D3',
+      gemHighlight: '#F9A8D4',
+      gemDark: '#4A044E',
+      glowPrimary: '#EC4899',
+      glowSecondary: '#C026D3',
+      glowPrimaryRgb: '236, 72, 153',
+      glowSecondaryRgb: '192, 38, 211',
+    };
+  }
+
   function drawBespokeCorner(ctx, doc, cx, cy, sx, sy, opts) {
-    var p = opts.palette || resolveChaosFramePalette(null, null);
+    var basePal = opts.palette || resolveChaosFramePalette(null, null);
+    var isUndivided = basePal.frameArch === 'chaos-undivided-altar';
+    var undividedGod = isUndivided
+      ? (sx > 0 ? (sy > 0 ? 'khorne' : 'nurgle') : (sy > 0 ? 'tzeentch' : 'slaanesh'))
+      : null;
+    var p = isUndivided ? getChaosFourGodPalette(undividedGod, basePal) : basePal;
     var arch = p.frameArch;
     var slim = Boolean(opts.slim);
     var intensity = opts.intensity || 0.7;
@@ -2380,10 +2531,32 @@
         drawMiniBrassSkull(ctx, ox + sx * 4.4, oy + sy * 4.4, 0.98, p, patterns ? patterns.hammeredBrass : null);
         drawHexBolt3D(ctx, ox + sx * (armH - 6.5), oy + sy * 2.2, 1.35, intensity, p);
         drawHexBolt3D(ctx, ox + sx * 2.2, oy + sy * (armV - 6.5), 1.35, intensity, p);
-        // Restrained realistic Beer-Lambert dark arterial oxblood droplets seeping strictly from far-outer lower corners
+        // Restrained realistic Beer-Lambert dark arterial oxblood droplets seeping from outer blade / lower corners
         if (sy < 0) {
           var swellK = 0.5 + 0.5 * Math.sin((sim?.furnacePhase || 0) * 0.7 + (sx > 0 ? 0.4 : 2.1));
           drawViscousDrop(ctx, ox - sx * 3.5, oy + sy * 1.0, 2.45, swellK, false, p);
+        }
+        if (isUndivided) {
+          // Chaos Undivided TL Khorne: molten crimson-orange forge crack + 3D forged chain links + clinging oxblood bead under axe edge
+          var kForgePulse = 0.5 + 0.5 * Math.sin((sim?.furnacePhase || 0) * 0.9);
+          ctx.beginPath?.();
+          ctx.moveTo?.(ox + sx * 13.5, oy + sy * 0.6);
+          ctx.lineTo?.(ox + sx * 1.0, oy + sy * 0.6);
+          ctx.lineTo?.(ox + sx * 1.0, oy + sy * 13.5);
+          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = 'rgba(220, 38, 38, ' + (0.42 + 0.34 * kForgePulse).toFixed(3) + ')';
+          ctx.stroke?.();
+          ctx.lineWidth = 0.85;
+          ctx.strokeStyle = 'rgba(255, 107, 53, ' + (0.62 + 0.34 * kForgePulse).toFixed(3) + ')';
+          ctx.stroke?.();
+
+          var kSway = Math.sin((sim?.swayPhase || 0) * 0.85) * 0.9;
+          drawChainLink(ctx, ox - sx * 5.8 + kSway * 0.3, oy + sy * 14.5, 0, 2.4, 3.8, 1.5, true, p, kForgePulse);
+          drawChainLink(ctx, ox - sx * 5.8 + kSway * 0.6, oy + sy * 21.0, 0, 2.3, 3.6, 1.45, false, p, kForgePulse);
+          drawChainLink(ctx, ox - sx * 5.8 + kSway * 0.9, oy + sy * 27.2, 0.06 * kSway, 2.2, 3.4, 1.35, true, p, kForgePulse);
+
+          var swellTL = 0.5 + 0.5 * Math.sin((sim?.furnacePhase || 0) * 0.72 + 0.6);
+          drawViscousDrop(ctx, ox - sx * 11.2, oy - sy * 1.2, 2.25, swellTL, false, p);
         }
       } else {
         drawMiniBrassSkull(ctx, ox + sx * 3.8, oy + sy * 3.8, 0.56, p, patterns ? patterns.hammeredBrass : null);
@@ -2411,7 +2584,8 @@
         1,
         p,
         patterns,
-        false
+        false,
+        slim ? 24 : 80
       );
 
       // 2. Pitted rust-eaten verdigris-bronze armor corner plate
@@ -2468,7 +2642,8 @@
         2,
         p,
         patterns,
-        !slim
+        !slim,
+        slim ? 24 : 80
       );
 
       if (!slim) {
@@ -2497,6 +2672,40 @@
         if (sy < 0) {
           var swellN = 0.5 + 0.5 * Math.sin((sim?.vineSwayPhase || 0) * 0.65 + (sx > 0 ? 1.1 : 3.2));
           drawViscousDrop(ctx, ox - sx * 5.0, oy + sy * 0.4, 2.7, swellN, true, p);
+        }
+        if (isUndivided) {
+          // Chaos Undivided BL Nurgle: blight-vine tendril creeping upward along lower-left flank + drifting pale-ochre spores
+          drawBlightVineWeavePass(
+            ctx,
+            doc,
+            [
+              { x: ox - sx * 3.0, y: oy + sy * (armV * 0.78) },
+              { x: ox - sx * (7.5 + sway * 0.8), y: oy + sy * 29.0 },
+              { x: ox - sx * (4.2 - sway * 0.7), y: oy + sy * 38.5 },
+            ],
+            2.1,
+            0.55,
+            3.3,
+            0,
+            0,
+            2,
+            p,
+            patterns,
+            true
+          );
+          var spPh = sim?.vineSwayPhase || 0;
+          var sporeCoords = [
+            { x: ox - sx * (14.5 + Math.sin(spPh) * 1.4), y: oy - sy * (11.5 + Math.cos(spPh * 0.8) * 1.2), r: 1.45, col: '#C5D86D' },
+            { x: ox - sx * (19.0 + Math.cos(spPh * 1.1) * 1.3), y: oy + sy * (9.5 + Math.sin(spPh * 0.9) * 1.2), r: 1.2, col: '#7CB342' },
+            { x: ox + sx * 12.0, y: oy - sy * (10.5 + Math.sin(spPh + 1.2) * 1.1), r: 1.15, col: '#C5D86D' },
+          ];
+          for (var spi = 0; spi < sporeCoords.length; spi += 1) {
+            var spc = sporeCoords[spi];
+            ctx.fillStyle = spc.col;
+            ctx.beginPath?.();
+            ctx.arc?.(spc.x, spc.y, spc.r, 0, Math.PI * 2);
+            ctx.fill?.();
+          }
         }
       } else {
         drawPlaguePustuleCluster(ctx, ox + sx * 4.2, oy + sy * 4.2, 0.55, sim?.vineSwayPhase || 0, p);
@@ -2661,6 +2870,54 @@
       ctx.lineWidth = 0.65;
       ctx.strokeStyle = 'rgba(' + p.prismRgbs[0] + ', 0.9)';
       ctx.stroke?.();
+
+      if (isUndivided && !slim) {
+        // Chaos Undivided TR Tzeentch: faceted iridescent cyan-sapphire crystal prism on upper-right flank + forked cyan warp-spark
+        var pxC = ox - sx * 7.2;
+        var pyC = oy + sy * 22.5;
+        drawPolygonPlate(
+          ctx,
+          [
+            { x: pxC, y: pyC - 8.2 },
+            { x: pxC - sx * 6.0, y: pyC },
+            { x: pxC, y: pyC + 8.2 },
+            { x: pxC + sx * 4.0, y: pyC },
+          ],
+          p.trimDark,
+          p.trimHighlight,
+          p.trimDark,
+          0.85,
+          patterns ? patterns.chasedEgyptianGold : null,
+          0.35
+        );
+        var tfT = { x: pxC, y: pyC - 6.8 };
+        var tfO = { x: pxC - sx * 4.6, y: pyC };
+        var tfB = { x: pxC, y: pyC + 6.8 };
+        var tfI = { x: pxC + sx * 2.8, y: pyC };
+        var tfC = { x: pxC - sx * 0.8, y: pyC - 0.8 };
+        var tzFacets = [
+          { pts: [tfT, tfO, tfC], col: 'rgba(25, 214, 255, 0.92)' },
+          { pts: [tfO, tfB, tfC], col: 'rgba(37, 99, 235, 0.88)' },
+          { pts: [tfB, tfI, tfC], col: 'rgba(14, 18, 56, 0.94)' },
+          { pts: [tfI, tfT, tfC], col: 'rgba(125, 211, 252, 0.82)' },
+        ];
+        for (var tfi = 0; tfi < tzFacets.length; tfi += 1) {
+          tracePoly(ctx, tzFacets[tfi].pts);
+          ctx.fillStyle = tzFacets[tfi].col;
+          ctx.fill?.();
+        }
+        drawRailEnergyArc(
+          ctx,
+          dialX - sx * (outerR + 1.5),
+          dialY - sy * 4.0,
+          dialX - sx * 3.0,
+          dialY - sy * (outerR + 3.5),
+          Math.floor((sim?.lightningPhase || 0) * 1.9 + 5),
+          0.74,
+          '25, 214, 255',
+          '230, 250, 255'
+        );
+      }
     } else if (arch === 'slaanesh-baroque-gems') {
       // Deeply chased 3D tubular Baroque rose-gold scrollwork & twin-sickle thorny flourishes + cut amethyst gem
       var sc = slim ? 0.64 : 1.0;
@@ -2800,6 +3057,21 @@
       var glint = Math.pow(0.5 + 0.5 * Math.sin((sim?.sheenPhase || 0) * 1.6 + (sx > 0 ? 0.5 : 2.3) + (sy > 0 ? 0.2 : 1.7)), 6);
       var gemAng = Math.atan2(sy, sx) + Math.PI * 0.25;
       drawFacetedGem(ctx, ox + sx * (2.2 * sc), oy + sy * (2.2 * sc), slim ? 3.6 : 5.6, slim ? 2.5 : 3.8, gemAng, p, glint);
+      if (isUndivided && !slim) {
+        // Chaos Undivided BR Slaanesh: graceful orchid-rose thorn filigree curling upward along lower-right flank + star catchlight
+        strokeTubularScroll(function () {
+          ctx.moveTo?.(ox - sx * 1.4, oy + sy * (armV * 0.86));
+          ctx.bezierCurveTo?.(
+            ox - sx * 8.0,
+            oy + sy * 25.0,
+            ox - sx * 9.0,
+            oy + sy * 30.0,
+            ox - sx * 3.5,
+            oy + sy * 35.0
+          );
+        }, 1.45);
+        drawStarSparkle(ctx, ox + sx * 0.4, oy + sy * 0.4, 4.4, (sim?.sheenPhase || 0) * 0.4, '#FDF2F8', 0.55 + glint * 0.42);
+      }
       ctx.restore?.();
     } else if (arch === 'imperium-ceramite-seals') {
       // Heavy chiseled Artificer Ultramarine ceramite pauldron + 3D countersunk hex-bolts
@@ -3383,7 +3655,9 @@
         drawHexBolt3D(ctx, pilX + side * (pilW * 0.5), topY + 3.8, 1.35, intensity, pal);
         drawHexBolt3D(ctx, pilX + side * (pilW * 0.5), botY - 3.8, 1.35, intensity, pal);
       } else {
-        // chaos-undivided-altar: Sculpted beveled obsidian-iron obelisk pilasters inlaid with glowing carved Chaos runic glyphs
+        // chaos-undivided-altar: Sculpted transitional obsidian-iron flank pilasters bridging all 4 Chaos Gods!
+        // Left flank (-1): Upper Khorne crimson forge crack & forged iron chain -> Lower Nurgle corroded verdigris & creeping blight-tendril
+        // Right flank (+1): Upper Tzeentch faceted cyan crystal prism -> Lower Slaanesh rose-gold Baroque thorn rib & mini amethyst gem
         var rPilW = 13.5;
         var rPts = [
           { x: edgeX, y: topY - 2 },
@@ -3393,13 +3667,15 @@
           { x: edgeX + side * (rPilW * 0.65), y: botY - 2 },
           { x: edgeX, y: botY + 2 },
         ];
+        var upperGradCol = side < 0 ? '#361115' : '#162356';
+        var lowerGradCol = side < 0 ? '#182819' : '#2C1135';
         drawPolygonPlate(
           ctx,
           rPts,
-          makeLinearGrad(ctx, edgeX, topY, edgeX + side * rPilW, botY, [
-            [0, pal.ironPrimary],
+          makeLinearGrad(ctx, edgeX, topY, edgeX, botY, [
+            [0, upperGradCol],
             [0.5, pal.ironSecondary],
-            [1, pal.ironDark],
+            [1, lowerGradCol],
           ], pal.ironSecondary),
           pal.trimHighlight,
           pal.trimDark,
@@ -3408,48 +3684,122 @@
           0.48
         );
 
-        // Chiseled recessed gold-framed vertical channel
         var rxC = edgeX + side * (rPilW * 0.50);
-        var chH = clampH * 0.64;
-        ctx.fillStyle = '#060309';
-        ctx.fillRect?.(rxC - 4.2, midY - chH * 0.5, 8.4, chH);
-        ctx.strokeStyle = pal.trimPrimary;
-        ctx.lineWidth = 0.82;
-        ctx.strokeRect?.(rxC - 4.2, midY - chH * 0.5, 8.4, chH);
-
-        // Deeply carved glowing Warp-Chaos runic glyphs inside channel
-        for (var ri = -1; ri <= 1; ri += 1) {
-          var ryC = midY + ri * 12.5;
-          var rGlow = 0.55 + 0.45 * Math.sin(sim.starPhase + ri * 1.2 + (side < 0 ? 0 : 1.5));
-          var gRgb = ri === 0 ? pal.glowPrimaryRgb : pal.glowSecondaryRgb;
-          // Outer soft glow stroke
+        if (side < 0) {
+          // Left Flank Upper Half: Khorne crimson-ember forge fissure + 2 forged iron chain links
+          var kFlankPal = getChaosFourGodPalette('khorne', pal);
+          var nFlankPal = getChaosFourGodPalette('nurgle', pal);
+          var kfGlow = 0.5 + 0.5 * Math.sin(sim.furnacePhase + 0.4);
           ctx.beginPath?.();
-          if (ri === 0) {
-            // Central 4-barbed Chaos cross-rune
-            ctx.moveTo?.(rxC, ryC - 3.8);
-            ctx.lineTo?.(rxC, ryC + 3.8);
-            ctx.moveTo?.(rxC - 2.8, ryC);
-            ctx.lineTo?.(rxC + 2.8, ryC);
-            ctx.moveTo?.(rxC - 2.1, ryC - 2.1);
-            ctx.lineTo?.(rxC + 2.1, ryC + 2.1);
-          } else {
-            // Pointed Chaos arrow-chevron rune with crossbar
-            ctx.moveTo?.(rxC - 2.6, ryC + 2.6);
-            ctx.lineTo?.(rxC, ryC - 3.0);
-            ctx.lineTo?.(rxC + 2.6, ryC + 2.6);
-            ctx.moveTo?.(rxC, ryC - 3.0);
-            ctx.lineTo?.(rxC, ryC + 3.2);
-          }
+          ctx.moveTo?.(rxC + 2.0, topY + 5);
+          ctx.lineTo?.(rxC - 2.4, topY + clampH * 0.24);
+          ctx.lineTo?.(rxC + 1.4, midY - 5);
           ctx.lineCap = 'round';
-          ctx.lineWidth = 2.2;
-          ctx.strokeStyle = 'rgba(' + gRgb + ', ' + (rGlow * intensity * 0.48).toFixed(3) + ')';
+          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = 'rgba(220, 38, 38, ' + (0.42 + 0.34 * kfGlow).toFixed(2) + ')';
           ctx.stroke?.();
-          ctx.lineWidth = 0.95;
-          ctx.strokeStyle = 'rgba(' + pal.coreHotRgb + ', ' + (rGlow * intensity * 0.95).toFixed(3) + ')';
+          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = 'rgba(255, 107, 53, ' + (0.65 + 0.3 * kfGlow).toFixed(2) + ')';
           ctx.stroke?.();
+          drawChainLink(ctx, edgeX + side * 15.0, topY + 10, 0, 2.5, 4.0, 1.5, true, kFlankPal, kfGlow);
+          drawChainLink(ctx, edgeX + side * 15.0, topY + 17.5, 0, 2.4, 3.8, 1.45, false, kFlankPal, kfGlow);
+
+          // Left Flank Lower Half: Nurgle verdigris inlay + creeping thorny blight-tendril + mini plague pustule
+          ctx.fillStyle = 'rgba(63, 143, 102, 0.48)';
+          ctx.beginPath?.();
+          ctx.arc?.(rxC, midY + clampH * 0.22, 2.6, 0, Math.PI * 2);
+          ctx.fill?.();
+          var swN = Math.sin(sim.vineSwayPhase + 0.8);
+          drawBlightVineWeavePass(
+            ctx,
+            doc,
+            [
+              { x: edgeX + side * 2.0, y: midY + 4 },
+              { x: edgeX + side * (14.0 + swN * 1.3), y: midY + clampH * 0.24 },
+              { x: edgeX + side * 3.5, y: botY - 2 },
+            ],
+            2.3,
+            0.75,
+            1.6,
+            0,
+            0,
+            2,
+            nFlankPal,
+            patterns,
+            true
+          );
+          drawPlaguePustuleCluster(ctx, rxC - 1.5, botY - 10, 0.56, sim.vineSwayPhase, nFlankPal);
+        } else {
+          // Right Flank Upper Half: Tzeentch faceted cyan-sapphire crystal prism
+          var tFlankPal = getChaosFourGodPalette('tzeentch', pal);
+          var sFlankPal = getChaosFourGodPalette('slaanesh', pal);
+          var pyT = midY - clampH * 0.23;
+          drawPolygonPlate(
+            ctx,
+            [
+              { x: rxC, y: pyT - 9.5 },
+              { x: rxC + side * 5.8, y: pyT },
+              { x: rxC, y: pyT + 9.5 },
+              { x: rxC - side * 4.2, y: pyT },
+            ],
+            tFlankPal.trimDark,
+            tFlankPal.trimHighlight,
+            tFlankPal.trimDark,
+            0.8,
+            patterns ? patterns.chasedEgyptianGold : null,
+            0.34
+          );
+          var tf1 = { x: rxC, y: pyT - 8.0 };
+          var tf2 = { x: rxC + side * 4.4, y: pyT };
+          var tf3 = { x: rxC, y: pyT + 8.0 };
+          var tf4 = { x: rxC - side * 3.0, y: pyT };
+          var tfM = { x: rxC + side * 0.7, y: pyT - 0.8 };
+          tracePoly(ctx, [tf1, tf2, tfM]);
+          ctx.fillStyle = 'rgba(25, 214, 255, 0.90)';
+          ctx.fill?.();
+          tracePoly(ctx, [tf2, tf3, tfM]);
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.88)';
+          ctx.fill?.();
+          tracePoly(ctx, [tf3, tf4, tfM]);
+          ctx.fillStyle = 'rgba(14, 18, 56, 0.94)';
+          ctx.fill?.();
+          tracePoly(ctx, [tf4, tf1, tfM]);
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.78)';
+          ctx.fill?.();
+
+          // Right Flank Lower Half: Slaanesh Baroque rose-gold thorn rib + mini faceted amethyst gem
+          ctx.beginPath?.();
+          ctx.moveTo?.(edgeX + side * 2.0, midY + 4);
+          ctx.bezierCurveTo?.(edgeX + side * 14.5, midY + clampH * 0.16, edgeX + side * 4.5, botY - 8, edgeX + side * 10.5, botY - 2);
+          ctx.lineWidth = 1.9;
+          ctx.strokeStyle = sFlankPal.trimPrimary;
+          ctx.stroke?.();
+          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = sFlankPal.trimHighlight;
+          ctx.stroke?.();
+          var gGlintR = Math.pow(0.5 + 0.5 * Math.sin(sim.sheenPhase * 1.7 + 1.2), 6);
+          drawFacetedGem(ctx, rxC + side * 1.5, midY + clampH * 0.24, 3.8, 2.7, 0, sFlankPal, gGlintR);
         }
-        drawRivet(ctx, rxC, topY + 6.5, 1.2, intensity, pal, false);
-        drawRivet(ctx, rxC, botY - 6.5, 1.2, intensity, pal, false);
+
+        // Central transitional Chaos gold collar rivet
+        drawPolygonPlate(
+          ctx,
+          [
+            { x: rxC - 4.8, y: midY - 3.6 },
+            { x: rxC + 4.8, y: midY - 3.6 },
+            { x: rxC + 5.6, y: midY },
+            { x: rxC + 4.8, y: midY + 3.6 },
+            { x: rxC - 4.8, y: midY + 3.6 },
+            { x: rxC - 5.6, y: midY },
+          ],
+          pal.ironPrimary,
+          pal.trimHighlight,
+          pal.trimDark,
+          0.85
+        );
+        drawRivet(ctx, rxC, midY, 1.4, intensity, pal, false);
+        drawRivet(ctx, rxC, topY + 4.5, 1.1, intensity, pal, false);
+        drawRivet(ctx, rxC, botY - 4.5, 1.1, intensity, pal, false);
       }
     }
 
@@ -4060,16 +4410,16 @@
       var cGlint = Math.pow(0.5 + 0.5 * Math.sin(sim.sheenPhase * 1.9), 5);
       drawFacetedGem(ctx, mx, my + 1.0, 5.6, 4.1, 0, p, cGlint);
     } else {
-      // chaos-undivided-altar: ~76px Sculpted 3D 8-Pointed Star of Chaos on riveted octagonal obsidian-iron altar collar + Warp-Eye core
+      // chaos-undivided-altar: ~78px Sculpted 3D 4-Quadrant 8-Pointed Star of Chaos on riveted octagonal obsidian-iron collar + 4-Gods Warp-Eye core
       drawPolygonPlate(
         ctx,
         [
-          { x: mx - 28, y: my + 2 },
-          { x: mx - 20, y: my - 11 },
-          { x: mx + 20, y: my - 11 },
-          { x: mx + 28, y: my + 2 },
-          { x: mx + 15, y: my + 11 },
-          { x: mx - 15, y: my + 11 },
+          { x: mx - 29, y: my + 2 },
+          { x: mx - 21, y: my - 11.5 },
+          { x: mx + 21, y: my - 11.5 },
+          { x: mx + 29, y: my + 2 },
+          { x: mx + 15.5, y: my + 11.5 },
+          { x: mx - 15.5, y: my + 11.5 },
         ],
         p.ironDark,
         p.trimPrimary,
@@ -4078,32 +4428,55 @@
         patterns ? patterns.obsidianIron : null,
         0.52
       );
-      drawRivet(ctx, mx - 20, my + 1.5, 1.35, 0.75, p, false);
-      drawRivet(ctx, mx + 20, my + 1.5, 1.35, 0.75, p, false);
+      drawRivet(ctx, mx - 20.5, my + 1.5, 1.35, 0.75, p, false);
+      drawRivet(ctx, mx + 20.5, my + 1.5, 1.35, 0.75, p, false);
+
+      // Four-Gods diagonal quadrant accent veins & glowing rune arcs (TL Crimson, BL Emerald, TR Cyan, BR Magenta)
+      var quadHues = [
+        { ang0: -Math.PI, ang1: -Math.PI * 0.5, col: '#DC2626', rgb: '220, 38, 38' },      // TL Khorne
+        { ang0: Math.PI * 0.5, ang1: Math.PI, col: '#7CB342', rgb: '124, 179, 66' },      // BL Nurgle
+        { ang0: -Math.PI * 0.5, ang1: 0, col: '#19D6FF', rgb: '25, 214, 255' },           // TR Tzeentch
+        { ang0: 0, ang1: Math.PI * 0.5, col: '#EC4899', rgb: '236, 72, 153' },            // BR Slaanesh
+      ];
+      for (var qhi = 0; qhi < quadHues.length; qhi += 1) {
+        var qh = quadHues[qhi];
+        var qMid = (qh.ang0 + qh.ang1) * 0.5;
+        ctx.beginPath?.();
+        ctx.arc?.(mx, my, 12.2, qh.ang0 + 0.12, qh.ang1 - 0.12);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(' + qh.rgb + ', ' + clamp(0.46 + 0.34 * pulse + pointerBoost * 0.2, 0.25, 0.92).toFixed(3) + ')';
+        ctx.stroke?.();
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + Math.cos(qMid) * 6.5, my + Math.sin(qMid) * 6.5);
+        ctx.lineTo?.(mx + Math.cos(qMid) * 12.8, my + Math.sin(qMid) * 12.8);
+        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = qh.col;
+        ctx.stroke?.();
+      }
 
       // Slowly rotating finely graduated golden Chaos-rune halo ring
       ctx.save?.();
       ctx.translate?.(mx, my);
       ctx.rotate?.(sim.runeRotPhase);
       ctx.beginPath?.();
-      ctx.arc?.(0, 0, 18.8, 0, Math.PI * 2);
+      ctx.arc?.(0, 0, 19.2, 0, Math.PI * 2);
       ctx.lineWidth = 0.95;
       ctx.setLineDash?.([4.2, 2.8]);
-      ctx.strokeStyle = 'rgba(' + p.runeAccentRgb + ', ' + clamp(0.48 + 0.38 * streamMix + pointerBoost * 0.2, 0.25, 0.92).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(' + p.runeAccentRgb + ', ' + clamp(0.50 + 0.38 * streamMix + pointerBoost * 0.2, 0.25, 0.92).toFixed(3) + ')';
       ctx.stroke?.();
       ctx.setLineDash?.([]);
       for (var rg = 0; rg < 8; rg += 1) {
         var rga = (rg * Math.PI) / 4;
         ctx.beginPath?.();
-        ctx.moveTo?.(Math.cos(rga) * 16.8, Math.sin(rga) * 16.8);
-        ctx.lineTo?.(Math.cos(rga) * 20.0, Math.sin(rga) * 20.0);
+        ctx.moveTo?.(Math.cos(rga) * 17.0, Math.sin(rga) * 17.0);
+        ctx.lineTo?.(Math.cos(rga) * 20.2, Math.sin(rga) * 20.2);
         ctx.lineWidth = 0.75;
-        ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', 0.72)';
+        ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', 0.74)';
         ctx.stroke?.();
       }
       ctx.restore?.();
 
-      // 8-Pointed Star of Chaos (~76px across wide horizontal flare points, or hex/rune fallback)
+      // 8-Pointed Star of Chaos (~78px across wide horizontal flare points, or hex/rune fallback)
       if (p.sigil === 'hex' || p.sigil === 'rune') {
         var sides = p.sigil === 'hex' ? 6 : 4;
         ctx.beginPath?.();
@@ -4119,26 +4492,34 @@
         ctx.strokeStyle = p.trimHighlight;
         ctx.stroke?.();
       } else {
+        // Diagonal ray god hues: s=1 TR Tzeentch, s=3 BR Slaanesh, s=5 BL Nurgle, s=7 TL Khorne
+        var diagGodColors = {
+          1: { hi: '#5EE7FF', mid: '#19D6FF', dark: '#0E4E7A' },
+          3: { hi: '#F9A8D4', mid: '#EC4899', dark: '#701A55' },
+          5: { hi: '#BEF264', mid: '#7CB342', dark: '#2F5219' },
+          7: { hi: '#FCA5A5', mid: '#DC2626', dark: '#6B1014' },
+        };
         for (var s = 0; s < 8; s += 1) {
           var ang = (s * Math.PI) / 4 - Math.PI / 2;
           var ux = Math.cos(ang);
           var uy = Math.sin(ang);
           var isHoriz = s === 2 || s === 6;
           var isCardinal = s % 2 === 0;
-          // Horizontal rays flare wide (~76px total span), top reaches -19px (inside SAFE_MARGIN!)
-          var reach = isHoriz ? 38.0 : s === 4 ? 13.0 : s === 0 ? 19.0 : 14.5;
+          // Horizontal rays flare wide (~78px total span), top reaches -19px (inside SAFE_MARGIN!)
+          var reach = isHoriz ? 39.0 : s === 4 ? 13.0 : s === 0 ? 19.0 : 15.2;
           var tipX = mx + ux * reach;
           var tipY = my + uy * reach;
-          // 2-facet tapered spear shaft
           var pxS = -uy;
           var pyS = ux;
-          var shW = isCardinal ? 1.45 : 1.05;
+          var shW = isCardinal ? 1.5 : 1.15;
+          var dg = diagGodColors[s] || null;
+
           ctx.beginPath?.();
           ctx.moveTo?.(mx + ux * 5.2 + pxS * shW, my + uy * 5.2 + pyS * shW);
           ctx.lineTo?.(tipX - ux * 3.0, tipY - uy * 3.0);
           ctx.lineTo?.(mx + ux * 5.2, my + uy * 5.2);
           ctx.closePath?.();
-          ctx.fillStyle = p.trimHighlight;
+          ctx.fillStyle = dg ? dg.hi : p.trimHighlight;
           ctx.fill?.();
 
           ctx.beginPath?.();
@@ -4146,7 +4527,7 @@
           ctx.lineTo?.(tipX - ux * 3.0, tipY - uy * 3.0);
           ctx.lineTo?.(mx + ux * 5.2 - pxS * shW, my + uy * 5.2 - pyS * shW);
           ctx.closePath?.();
-          ctx.fillStyle = p.trimDark;
+          ctx.fillStyle = dg ? dg.dark : p.trimDark;
           ctx.fill?.();
 
           drawChaosArrowHead(
@@ -4155,36 +4536,51 @@
             tipY,
             ux,
             uy,
-            isCardinal ? 6.4 : 4.8,
-            isCardinal ? 3.3 : 2.6,
-            p.trimHighlight,
-            p.trimSecondary,
-            'rgba(' + p.trimHighlightRgb + ', 0.78)'
+            isCardinal ? 6.4 : 5.0,
+            isCardinal ? 3.3 : 2.75,
+            dg ? dg.hi : p.trimHighlight,
+            dg ? dg.mid : p.trimSecondary,
+            dg ? dg.hi : 'rgba(' + p.trimHighlightRgb + ', 0.78)'
           );
         }
       }
 
-      // Photorealistic swirling Warp-Eye vortex core in octagonal collar
+      // Photorealistic swirling 4-Gods Warp-Eye vortex core in octagonal collar
       ctx.beginPath?.();
-      ctx.arc?.(mx, my, 6.4, 0, Math.PI * 2);
-      ctx.fillStyle = p.ironSecondary;
+      ctx.arc?.(mx, my, 6.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#09050D';
       ctx.fill?.();
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.strokeStyle = p.trimPrimary;
       ctx.stroke?.();
+
+      // Rotating 4-Gods chromatic iris ring in C1 motion
+      ctx.save?.();
+      ctx.translate?.(mx, my);
+      ctx.rotate?.(sim.runeRotPhase * 1.4);
+      var irisArcs = ['#DC2626', '#7CB342', '#19D6FF', '#EC4899'];
+      for (var ia = 0; ia < 4; ia += 1) {
+        var ia0 = (ia * Math.PI) / 2;
+        ctx.beginPath?.();
+        ctx.arc?.(0, 0, 4.7, ia0 + 0.08, ia0 + Math.PI * 0.5 - 0.08);
+        ctx.lineWidth = 1.65;
+        ctx.strokeStyle = irisArcs[ia];
+        ctx.stroke?.();
+      }
+      ctx.restore?.();
 
       drawEyePhotorealistic(
         ctx,
         mx,
         my,
-        5.0,
-        4.6,
-        p.coreGlow,
-        p.coreHot,
-        p.coreOuter,
+        3.4,
+        3.2,
+        '#F3C86B',
+        '#FFF8DC',
+        '#9C6D2C',
         0.38 + 0.35 * pulse,
-        Math.sin(sim.starPhase * 0.5) * 0.5,
-        Math.cos(sim.starPhase * 0.4) * 0.35,
+        Math.sin(sim.starPhase * 0.5) * 0.45,
+        Math.cos(sim.starPhase * 0.4) * 0.32,
         p.trimHighlight
       );
     }
@@ -4626,7 +5022,7 @@
           // 1. Subtle slim procedural perimeter rail accent along card edge
           drawChassisRails(ctx, doc, x, y, w, h, palette, localSim, intensity * 0.85, true, patterns);
 
-          // 2. Bespoke HD Faction Chat Card Corners (TL + BR)
+          // 2. Bespoke HD Faction Chat Card Corners
           var cOpts = {
             intensity: intensity,
             slim: true,
@@ -4637,6 +5033,11 @@
           drawBespokeCorner(ctx, doc, x + 1.5, y + 1.5, 1, 1, cOpts);
           drawBespokeCorner(ctx, doc, x + w - 1.5, y + h - 1.5, -1, -1, cOpts);
           totalCorners += 2;
+          if (arch === 'chaos-undivided-altar') {
+            drawBespokeCorner(ctx, doc, x + 1.5, y + h - 1.5, 1, -1, cOpts);
+            drawBespokeCorner(ctx, doc, x + w - 1.5, y + 1.5, -1, 1, cOpts);
+            totalCorners += 2;
+          }
 
           // Faction-specific HD chat card corner/edge ornaments
           if (arch === 'khorne-brass-chains') {
@@ -5189,15 +5590,22 @@
         drawChassisRails(ctx, doc, fx, fy, fw, fh, palette, sim, intensity, false, patterns);
         drawFactionSideFlanks(ctx, doc, fx, fy, fw, fh, palette, sim, intensity, patterns);
 
-        // Tight rail-hugging energy crackles (Chaos Undivided & Tzeentch)
+        // Tight rail-hugging energy crackles (Chaos Undivided Four-Gods & Tzeentch)
         if (arch === 'chaos-undivided-altar' || arch === 'tzeentch-astrolabe') {
           var arcAlphaBase = blendStateVal(0.18, 0.34, 0.72, fMix, sMix) + ptr * 0.16;
-          var railArcs = [
-            { x0: fx + 34, y0: fy - 1.5, x1: fx + 108, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 0.0 },
-            { x0: fx + fw - 34, y0: fy - 1.5, x1: fx + fw - 108, y1: fy - 1.5, rgb: palette.lightningRgbs[1 % palette.lightningRgbs.length], off: 1.7 },
-            { x0: midX - 42, y0: fy - 1.5, x1: midX - 102, y1: fy - 1.5, rgb: palette.lightningRgbs[2 % palette.lightningRgbs.length], off: 3.1 },
-            { x0: midX + 42, y0: fy - 1.5, x1: midX + 102, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 4.5 },
-          ];
+          var railArcs = arch === 'chaos-undivided-altar'
+            ? [
+                { x0: fx + 34, y0: fy - 1.5, x1: fx + 108, y1: fy - 1.5, rgb: '220, 38, 38', off: 0.0 },
+                { x0: fx + fw - 34, y0: fy - 1.5, x1: fx + fw - 108, y1: fy - 1.5, rgb: '25, 214, 255', off: 1.7 },
+                { x0: midX - 42, y0: fy - 1.5, x1: midX - 102, y1: fy - 1.5, rgb: '124, 179, 66', off: 3.1 },
+                { x0: midX + 42, y0: fy - 1.5, x1: midX + 102, y1: fy - 1.5, rgb: '236, 72, 153', off: 4.5 },
+              ]
+            : [
+                { x0: fx + 34, y0: fy - 1.5, x1: fx + 108, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 0.0 },
+                { x0: fx + fw - 34, y0: fy - 1.5, x1: fx + fw - 108, y1: fy - 1.5, rgb: palette.lightningRgbs[1 % palette.lightningRgbs.length], off: 1.7 },
+                { x0: midX - 42, y0: fy - 1.5, x1: midX - 102, y1: fy - 1.5, rgb: palette.lightningRgbs[2 % palette.lightningRgbs.length], off: 3.1 },
+                { x0: midX + 42, y0: fy - 1.5, x1: midX + 102, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 4.5 },
+              ];
           for (var ai = 0; ai < railArcs.length; ai += 1) {
             var arc = railArcs[ai];
             var flicker = 0.5 + 0.5 * Math.sin(sim.lightningPhase + arc.off);

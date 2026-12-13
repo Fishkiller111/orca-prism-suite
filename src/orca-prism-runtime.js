@@ -127,6 +127,27 @@
     'activeNavText',
     'badgeText',
   ]);
+  const ALLOWED_GRADIENT_PALETTE_KEYS = new Set([
+    'globalGradient',
+    'textGradient',
+    'borderGradient',
+    'subtleBorderGradient',
+    'quotaGradient',
+    'effortGradient',
+    'quadrantTL',
+    'quadrantBL',
+    'quadrantTR',
+    'quadrantBR',
+    'hoverWash',
+    'beamBg',
+  ]);
+  const ALLOWED_BACKDROP_PALETTE_KEYS = new Set([
+    'spectrumStops',
+    'horizonStops',
+    'rippleInk',
+    'rippleWave',
+    'backdropRadial',
+  ]);
   const ALLOWED_CHAT_KEYS = new Set([
     'foreground',
     'foregroundStrong',
@@ -503,13 +524,13 @@
     function getCustomSpectrumRgb() {
       if (!isCustomThemeActive()) return null;
       if (config.accentTone && config.accentTone !== 'follow') return null;
-      return parseStops4Rgb(activeTheme?.spectrum?.stops);
+      return parseStops4Rgb(activeTheme?.backdropPalette?.spectrumStops || activeTheme?.spectrum?.stops);
     }
 
     function getCustomHorizonRgb() {
       if (!isCustomThemeActive()) return null;
       if (config.accentTone && config.accentTone !== 'follow') return null;
-      return parseStops4Rgb(activeTheme?.spectrum?.horizon);
+      return parseStops4Rgb(activeTheme?.backdropPalette?.horizonStops || activeTheme?.spectrum?.horizon);
     }
 
     function getCustomRimStops() {
@@ -548,6 +569,8 @@
         const hasBtnPal = Boolean(bp && Object.keys(bp).length > 0);
         const tp = activeTheme?.textPalette && typeof activeTheme.textPalette === 'object' ? activeTheme.textPalette : null;
         const hasTextPal = Boolean(tp && Object.keys(tp).length > 0);
+        const gp = activeTheme?.gradientPalette && typeof activeTheme.gradientPalette === 'object' ? activeTheme.gradientPalette : null;
+        const hasGradPal = Boolean(gp && Object.keys(gp).length > 0);
         setAttrIfChanged(html, 'data-orca-prism', 'on');
         setAttrIfChanged(html, 'data-orca-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-theme', themeId);
@@ -562,6 +585,7 @@
         setAttrIfChanged(html, 'data-orca-sub-btn-border', bp?.border ? '1' : null);
         setAttrIfChanged(html, 'data-orca-sub-btn-text', bp?.text ? '1' : null);
         setAttrIfChanged(html, 'data-orca-sub-text', hasTextPal ? '1' : null);
+        setAttrIfChanged(html, 'data-orca-sub-gradient', hasGradPal ? '1' : null);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -2051,6 +2075,10 @@
       const chat = deriveChatPaletteFallback(theme);
       const vs = Array.isArray(theme.vial?.stops) ? theme.vial.stops : [];
       const es = Array.isArray(theme.effort?.barStops) ? theme.effort.barStops : [];
+      const bpSub = theme.backdropPalette && typeof theme.backdropPalette === 'object' ? theme.backdropPalette : null;
+      const effBackdropRadial = bpSub && isSafeThemeCssVal(bpSub.backdropRadial) ? bpSub.backdropRadial.trim() : c.backdropRadial;
+      const effRippleInk = bpSub && isSafeThemeCssVal(bpSub.rippleInk) ? bpSub.rippleInk.trim() : c.rippleInk;
+      const effRippleWave = bpSub && isSafeThemeCssVal(bpSub.rippleWave) ? bpSub.rippleWave.trim() : c.rippleWave;
       const pairs = [
         ['--op-bg-0', c.bg0], ['--op-bg-1', c.bg1], ['--op-bg-2', c.bg2], ['--op-bg-3', c.bg3], ['--op-bg-4', c.bg4],
         ['--op-glass', c.glass], ['--op-glass-hover', c.glassHover], ['--op-sidebar', c.sidebar],
@@ -2061,13 +2089,13 @@
         ['--op-accent', c.accent], ['--op-accent-2', c.accent2], ['--op-accent-glow', c.accentGlow],
         ['--op-accent-border', c.accentBorder], ['--op-accent-soft', c.accentSoft],
         ['--op-rim', c.rim], ['--op-glow', c.glow || c.accentGlow],
-        ['--op-backdrop-radial', c.backdropRadial],
+        ['--op-backdrop-radial', effBackdropRadial],
         ['--op-tok-0', c.tok0], ['--op-tok-1', c.tok1], ['--op-tok-2', c.tok2],
         ['--op-vial-0', c.vial0 || vs[0]], ['--op-vial-1', c.vial1 || vs[1]], ['--op-vial-2', c.vial2 || vs[2]], ['--op-vial-3', c.vial3 || vs[3]],
         ['--op-effort-0', c.effort0 || es[0]], ['--op-effort-1', c.effort1 || es[1]], ['--op-effort-2', c.effort2 || es[2]], ['--op-effort-3', c.effort3 || es[3]],
         ['--op-effort-star', theme.effort?.starColor],
         ['--op-click-primary', c.clickPrimary || c.tok0 || c.accent], ['--op-click-secondary', c.clickSecondary || c.accent2],
-        ['--ag-cs-accent', c.accent], ['--ag-cs-ripple-ink', c.rippleInk], ['--ag-cs-ripple-wave', c.rippleWave],
+        ['--ag-cs-accent', c.accent], ['--ag-cs-ripple-ink', effRippleInk], ['--ag-cs-ripple-wave', effRippleWave],
         ['--orca-chat-fg', chat.foreground], ['--orca-chat-fg-strong', chat.foregroundStrong], ['--orca-chat-fg-faint', chat.foregroundFaint],
         ['--orca-chat-bold-color', chat.boldForeground], ['--orca-chat-italic', chat.italicForeground], ['--orca-chat-link-color', chat.link], ['--orca-chat-link-hover', chat.linkHover],
         ['--orca-chat-heading-color', chat.heading], ['--orca-chat-heading-accent', chat.headingAccent],
@@ -2086,6 +2114,10 @@
       if (theme.buttonPalette && typeof theme.buttonPalette === 'object') {
         const bp = theme.buttonPalette;
         const asGrad = (val) => (/gradient\s*\(/i.test(String(val || '').trim()) ? String(val).trim() : `linear-gradient(180deg, ${String(val).trim()}, ${String(val).trim()})`);
+        const asShadow = (glowVal, fallbackSpread) => {
+          const s = String(glowVal || '').trim();
+          return /^-?\d/.test(s) ? s : `${fallbackSpread} ${s}`;
+        };
         pairs.push(
           ['--orca-sub-btn-bg', bp.bg],
           ['--orca-sub-btn-hover-bg', bp.hoverBg],
@@ -2096,8 +2128,8 @@
           ['--orca-sub-btn-hover-border', bp.hoverBorder],
           ['--orca-sub-btn-active-border', bp.activeBorder],
           ['--orca-sub-btn-glow', bp.glow],
-          ['--orca-sub-btn-hover-shadow', bp.glow ? `inset 0 0 0 1px ${bp.hoverBorder || bp.border || bp.glow}, 0 0 18px -4px ${bp.glow}` : undefined],
-          ['--orca-sub-btn-active-shadow', bp.glow ? `inset 0 0 0 1px ${bp.activeBorder || bp.hoverBorder || bp.glow}, 0 0 20px -3px ${bp.glow}` : undefined],
+          ['--orca-sub-btn-hover-shadow', bp.glow ? `inset 0 0 0 1px ${bp.hoverBorder || bp.border || bp.glow}, ${asShadow(bp.glow, '0 0 18px -4px')}` : undefined],
+          ['--orca-sub-btn-active-shadow', bp.glow ? `inset 0 0 0 1px ${bp.activeBorder || bp.hoverBorder || bp.glow}, ${asShadow(bp.glow, '0 0 20px -3px')}` : undefined],
           ['--orca-sub-btn-sheen', bp.sheen],
           ['--orca-sub-btn-text', bp.text],
           ['--orca-sub-btn-accent', bp.accent],
@@ -2119,6 +2151,23 @@
           ['--orca-sub-active-tab-text', tp.activeTabText],
           ['--orca-sub-active-nav-text', tp.activeNavText],
           ['--orca-sub-badge-text', tp.badgeText]
+        );
+      }
+      if (theme.gradientPalette && typeof theme.gradientPalette === 'object') {
+        const gp = theme.gradientPalette;
+        pairs.push(
+          ['--orca-sub-gradient-global', gp.globalGradient],
+          ['--orca-sub-gradient-text', gp.textGradient],
+          ['--orca-sub-gradient-border', gp.borderGradient],
+          ['--orca-sub-gradient-subtle-border', gp.subtleBorderGradient],
+          ['--orca-sub-gradient-quota', gp.quotaGradient],
+          ['--orca-sub-gradient-effort', gp.effortGradient],
+          ['--orca-sub-quadrant-tl', gp.quadrantTL],
+          ['--orca-sub-quadrant-bl', gp.quadrantBL],
+          ['--orca-sub-quadrant-tr', gp.quadrantTR],
+          ['--orca-sub-quadrant-br', gp.quadrantBR],
+          ['--orca-sub-gradient-hover-wash', gp.hoverWash],
+          ['--orca-sub-gradient-beam', gp.beamBg]
         );
       }
       const orcaOverridePairs = [
@@ -2227,6 +2276,32 @@
           if (nextTp.selectionText && (!subDelta.chat || subDelta.chat.selectionFg === undefined)) {
             out.chat.selectionFg = nextTp.selectionText;
           }
+        }
+      }
+      if (subDelta.gradientPalette && typeof subDelta.gradientPalette === 'object') {
+        const nextGp = {};
+        for (const [k, v] of Object.entries(subDelta.gradientPalette)) {
+          if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_GRADIENT_PALETTE_KEYS.has(k) || !isSafeThemeCssVal(v)) continue;
+          nextGp[k] = v.trim();
+        }
+        if (Object.keys(nextGp).length > 0) {
+          out.gradientPalette = nextGp;
+        }
+      }
+      if (subDelta.backdropPalette && typeof subDelta.backdropPalette === 'object') {
+        const nextBp = {};
+        for (const [k, v] of Object.entries(subDelta.backdropPalette)) {
+          if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_BACKDROP_PALETTE_KEYS.has(k)) continue;
+          if (k === 'spectrumStops' || k === 'horizonStops') {
+            if (Array.isArray(v) && v.length === 4 && v.every((c) => isSafeThemeCssVal(c))) {
+              nextBp[k] = v.map((c) => String(c).trim());
+            }
+          } else if (isSafeThemeCssVal(v)) {
+            nextBp[k] = v.trim();
+          }
+        }
+        if (Object.keys(nextBp).length > 0) {
+          out.backdropPalette = nextBp;
         }
       }
       out.chat = deriveChatPaletteFallback(out);
@@ -3232,6 +3307,7 @@
           'data-orca-sub-btn-border',
           'data-orca-sub-btn-text',
           'data-orca-sub-text',
+          'data-orca-sub-gradient',
           'data-orca-bb-live-chat-tentacles',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',

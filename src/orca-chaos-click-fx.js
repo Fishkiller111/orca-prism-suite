@@ -95,6 +95,9 @@
     var ash = parseColorToRgbTriplet(cp.ash, '74, 21, 75');
     var core = parseColorToRgbTriplet(cp.core, '255, 232, 255');
     var tip = parseColorToRgbTriplet(cp.rayTip || cp.primary || arr[0], '246, 215, 148');
+    var colors = arr
+      .map(function (c) { return parseColorToRgbTriplet(c, null); })
+      .filter(Boolean);
     return {
       sigil: sigil,
       primary: primary,
@@ -103,6 +106,7 @@
       ash: ash,
       core: core,
       tip: tip,
+      colors: colors,
     };
   }
 
@@ -252,10 +256,12 @@
       var starRot = (clickSeq % 2 === 0 ? 0.08 : -0.08) + (Math.random() - 0.5) * 0.14;
 
       // 2-3 jagged crackling Warp-Lightning arcs snapping radially outward
-      var arcCount = 2 + (clickSeq % 2); // 2 or 3
+      var arcCount = palette.colors && palette.colors.length >= 4 ? 4 : 2 + (clickSeq % 2);
       var arcs = [];
       var baseArcAng = Math.random() * Math.PI * 2;
-      var arcPal = [palette.secondary, palette.tertiary, palette.primary];
+      var arcPal = palette.colors && palette.colors.length >= 4
+        ? palette.colors
+        : [palette.secondary, palette.tertiary, palette.primary];
       for (var a = 0; a < arcCount; a += 1) {
         var ang = baseArcAng + (a / arcCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.48;
         var reach = 28 + Math.random() * 18;
@@ -285,13 +291,19 @@
       // 20-24 ballistic molten Chaos-brass sparks & dark warp-ash embers
       var sparks = [];
       var sparkCount = 20 + (clickSeq % 5);
+      var hasFourGods = Boolean(palette.colors && palette.colors.length >= 4);
       for (var i = 0; i < sparkCount; i += 1) {
         var sAng = (i / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.36;
-        var isAsh = i % 4 === 3;
+        var isAsh = i % 5 === 4;
         var isMagenta = i % 4 === 1;
         var isCrimson = i % 4 === 2;
         var spd = isAsh ? 1.2 + Math.random() * 2.1 : 2.3 + Math.random() * 4.4;
         var startR = 3 + Math.random() * 5;
+        var sparkRgb = isAsh
+          ? palette.ash
+          : hasFourGods
+            ? (i % 5 === 0 ? palette.primary : palette.colors[i % palette.colors.length])
+            : (isMagenta ? palette.secondary : isCrimson ? palette.tertiary : palette.primary);
         sparks.push({
           x: x + Math.cos(sAng) * startR,
           y: y + Math.sin(sAng) * startR,
@@ -301,7 +313,7 @@
           gravity: isAsh ? -0.025 : 0.045,
           r: isAsh ? 1.5 + Math.random() * 1.2 : 1.0 + Math.random() * 1.15,
           streak: !isAsh,
-          rgb: isAsh ? palette.ash : isMagenta ? palette.secondary : isCrimson ? palette.tertiary : palette.primary,
+          rgb: sparkRgb,
           life: isAsh ? 440 + Math.random() * 180 : 350 + Math.random() * 210,
         });
       }
@@ -497,7 +509,8 @@
         ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
         ctx.stroke();
       } else {
-        // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads
+        // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads (alternating Four-Gods rays when 4+ palette.colors provided!)
+        var rayPal = palette.colors && palette.colors.length >= 4 ? palette.colors : null;
         for (var k = 0; k < 8; k += 1) {
           var ang = (k * Math.PI) / 4;
           var ux = Math.cos(ang);
@@ -508,6 +521,8 @@
           var rayR = isCard ? outerR : outerR * 0.78;
           var arrowLen = isCard ? 5.2 : 4.0;
           var barbW = isCard ? 2.8 : 2.1;
+          var rayRgb = rayPal ? rayPal[k % 4] : palette.primary;
+          var tipRgb = rayPal ? rayPal[k % 4] : palette.tip;
 
           var sx = ux * (innerRingR * 0.85);
           var sy = uy * (innerRingR * 0.85);
@@ -517,8 +532,8 @@
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.lineTo(tx - ux * 2.5, ty - uy * 2.5);
-          ctx.lineWidth = isCard ? 1.55 : 1.15;
-          ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
+          ctx.lineWidth = isCard ? 1.65 : 1.25;
+          ctx.strokeStyle = 'rgba(' + rayRgb + ', ' + (alpha * 0.96).toFixed(3) + ')';
           ctx.stroke();
 
           // Barbed tip
@@ -528,15 +543,15 @@
           ctx.lineTo(tx - ux * (arrowLen * 0.65), ty - uy * (arrowLen * 0.65));
           ctx.lineTo(tx - ux * arrowLen - px * barbW, ty - uy * arrowLen - py * barbW);
           ctx.closePath();
-          ctx.fillStyle = 'rgba(' + palette.tip + ', ' + (alpha * 0.96).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(' + tipRgb + ', ' + (alpha * 0.98).toFixed(3) + ')';
           ctx.fill();
         }
 
-        // Inner Chaos ring
+        // Inner burnished gold Chaos ring
         ctx.beginPath();
         ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
-        ctx.lineWidth = 1.25;
-        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.88).toFixed(3) + ')';
+        ctx.lineWidth = 1.35;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
         ctx.stroke();
       }
 

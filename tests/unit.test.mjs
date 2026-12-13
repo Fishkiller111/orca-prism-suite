@@ -7904,8 +7904,8 @@ test('all 9 built-in themes + custom themes resolve chat transcript & typography
   assert.equal(resolved.resolvedThemesMap.bloodborne.chat.boldForeground, '#F4D6A4');
   assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.heading, '#FCEE0A');
   assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.boldForeground, '#38F6FF');
-  assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.heading, '#E6B35C');
-  assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.boldForeground, '#F0C674');
+  assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.heading, '#F3C86B');
+  assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.boldForeground, '#F8D88A');
 
   // Custom theme fallback derivation + validation security checks
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-chat-theme-'));
@@ -10333,12 +10333,17 @@ test('runtime live sub-theme hot-swap switches mascots, frameStyle, clickPalette
     // Switch back to chaos-daemons
     api.applySubtheme('chaos-daemons');
     assert.equal(api.activeSubthemeId, 'chaos-daemons');
-    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), null);
-    assert.equal((doc.getElementById('orca-prism-theme-vars')?.textContent || '').includes('--orca-sub-btn-border:'), false);
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), '1');
+    assert.ok((doc.getElementById('orca-prism-theme-vars')?.textContent || '').includes('--orca-sub-btn-border: rgba(201, 150, 74, 0.56);'));
     assert.deepEqual(
       Array.from(api.state.mascotDebug.actors, (a) => a.id),
       ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette']
     );
+
+    // Switch to obsidian -> clears sub-theme buttonPalette attrs & vars
+    api.applyTheme('obsidian');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), null);
+    assert.equal((doc.getElementById('orca-prism-theme-vars')?.textContent || '').includes('--orca-sub-btn-border:'), false);
 
     // Zero-residue teardown
     vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-subtheme.js' });
@@ -10651,7 +10656,7 @@ test('warhammer-chaos built-in 6 faction sub-themes resolve 12 new alpha-transpa
 
   // 2. Verify all 6 built-in sub-themes resolve cleanly with mother surface/layout invariance
   const expectedSpecs = [
-    { id: 'chaos-daemons', frameArch: 'chaos-undivided-altar', actors: ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette'], sigil: 'chaos-star', cornerMotif: 'barbed-chaos', clickSigil: 'chaos-star', hasButtonPalette: false },
+    { id: 'chaos-daemons', frameArch: 'chaos-undivided-altar', actors: ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette'], sigil: 'chaos-star', cornerMotif: 'barbed-chaos', clickSigil: 'chaos-star', hasButtonPalette: true },
     { id: 'khorne', frameArch: 'khorne-brass-chains', actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'], sigil: 'khorne', cornerMotif: 'khorne-serrated', clickSigil: 'khorne', hasButtonPalette: true },
     { id: 'nurgle', frameArch: 'nurgle-blight-vines', actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'], sigil: 'nurgle', cornerMotif: 'nurgle-patina', clickSigil: 'nurgle', hasButtonPalette: true },
     { id: 'tzeentch', frameArch: 'tzeentch-astrolabe', actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'], sigil: 'tzeentch', cornerMotif: 'tzeentch-filigree', clickSigil: 'tzeentch', hasButtonPalette: true },
@@ -11491,6 +11496,128 @@ test('all 4 Bloodborne sub-themes resolve distinct typography & textPalette CSS 
   } finally {
     if (ctx.__orcaPrism) {
       try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-bb-typo-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});
+
+test('chaos-daemons Four-Gods gradientPalette, backdropPalette, swatches & clickPalette.colors resolve cleanly and stay isolated from mono-factions', () => {
+  const chaos = resolveTheme('warhammer-chaos', { themesDir: null, subtheme: 'chaos-daemons' });
+  assert.deepEqual(chaos.subthemes.find((s) => s.id === 'chaos-daemons')?.swatches, ['#DC2626', '#6EA842', '#19D6FF', '#EC4899']);
+  assert.ok(chaos.gradientPalette?.globalGradient?.includes('#DC2626'));
+  assert.ok(chaos.gradientPalette?.textGradient?.includes('#5EE7FF'));
+  assert.deepEqual(chaos.backdropPalette?.spectrumStops, ['#DC2626', '#6EA842', '#19D6FF', '#EC4899']);
+  assert.deepEqual(chaos.clickPalette?.colors, ['#EF4444', '#7CB342', '#22D3EE', '#EC4899']);
+
+  const chaosVars = buildThemeCssVars(chaos);
+  assert.ok(chaosVars.includes('--orca-sub-gradient-global:'));
+  assert.ok(chaosVars.includes('--orca-sub-gradient-text:'));
+  assert.ok(chaosVars.includes('--orca-sub-quadrant-tl:'));
+  assert.ok(chaosVars.includes('--ag-cs-ripple-ink: #19D6FF;'));
+  assert.ok(chaosVars.includes('--ag-cs-ripple-wave: #EC4899;'));
+
+  for (const monoId of ['khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes']) {
+    const mono = resolveTheme('warhammer-chaos', { themesDir: null, subtheme: monoId });
+    assert.equal(mono.gradientPalette, undefined, `${monoId} must NOT inherit chaos-daemons gradientPalette`);
+    const monoVars = buildThemeCssVars(mono);
+    assert.equal(monoVars.includes('--orca-sub-gradient-'), false, `${monoId} must NOT emit --orca-sub-gradient-* CSS vars`);
+    assert.equal(monoVars.includes('--orca-sub-quadrant-'), false, `${monoId} must NOT emit --orca-sub-quadrant-* CSS vars`);
+  }
+
+  // Validation security checks for gradientPalette & backdropPalette
+  const unsafeGrad = validateSubthemeObject({
+    id: 'bad-grad',
+    parentTheme: 'warhammer-chaos',
+    name: 'Bad Grad',
+    gradientPalette: { globalGradient: 'red; url(https://evil.test/x)' },
+  });
+  assert.equal(unsafeGrad.ok, false);
+
+  const badBackdropStops = validateSubthemeObject({
+    id: 'bad-bd',
+    parentTheme: 'warhammer-chaos',
+    name: 'Bad BD',
+    backdropPalette: { spectrumStops: ['#DC2626', '#6EA842'] },
+  });
+  assert.equal(badBackdropStops.ok, false);
+
+  // Runtime isolation & zero-residue check
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+  doc.body.appendChild(composerCard);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const ctx = {
+    document: doc,
+    console,
+    Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': 'chaos-daemons' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-4gods-check.js' });
+    const api = ctx.__orcaPrism;
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-gradient'), '1');
+    assert.deepEqual(
+      [...(ctx.__orcaChaosClickFx?.getState?.()?.paletteResolved?.colors || [])],
+      ['239, 68, 68', '124, 179, 66', '34, 211, 238', '236, 72, 153']
+    );
+
+    api.applySubtheme('khorne');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-gradient'), null);
+    let varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.equal(varsText.includes('--orca-sub-gradient-'), false);
+
+    api.applySubtheme('chaos-daemons');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-gradient'), '1');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--orca-sub-gradient-global:'));
+
+    api.applyTheme('obsidian');
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-gradient'), null);
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-4gods-check.js' });
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-gradient'), null);
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-4gods-cleanup.js' }); } catch {}
     }
     for (const id of trackedIntervals) globalThis.clearInterval(id);
     for (const id of trackedTimers) globalThis.clearTimeout(id);

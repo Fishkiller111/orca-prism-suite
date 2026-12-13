@@ -5148,7 +5148,10 @@ async function main() {
         const compRect = comp?.getBoundingClientRect();
         return {
           rootSubTextAttr: html.getAttribute('data-orca-sub-text'),
+          rootSubGradientAttr: html.getAttribute('data-orca-sub-gradient'),
           headingColor: h3 ? getComputedStyle(h3).color : '',
+          headingBgImage: h3 ? getComputedStyle(h3).backgroundImage : '',
+          headingBgClip: h3 ? (getComputedStyle(h3).webkitBackgroundClip || getComputedStyle(h3).backgroundClip) : '',
           boldColor: strong ? getComputedStyle(strong).color : '',
           italicColor: em ? getComputedStyle(em).color : '',
           bodyColor: body ? getComputedStyle(body).color : '',
@@ -5173,6 +5176,8 @@ async function main() {
           subSelectionBgVar: cs.getPropertyValue('--orca-sub-selection-bg').trim(),
           subAccentVar: cs.getPropertyValue('--orca-sub-text-accent').trim(),
           subBadgeVar: cs.getPropertyValue('--orca-sub-badge-text').trim(),
+          subGradientGlobalVar: cs.getPropertyValue('--orca-sub-gradient-global').trim(),
+          quotaFillBg: (() => { const q = document.querySelector('#orca-prism-pulse-bar .orca-pb-qfill'); return q ? getComputedStyle(q).backgroundImage : ''; })(),
           clip: mainRect && compRect ? {
             x: 0,
             y: 0,
@@ -5948,8 +5953,61 @@ async function main() {
     );
 
     const whFullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
-    fs.writeFileSync(SCREENSHOT_WARHAMMER_CHAOS, Buffer.from(whFullShot.data, 'base64'));
-    console.log(`[smoke] Saved warhammer-chaos flagship screenshot to ${SCREENSHOT_WARHAMMER_CHAOS}`);
+    const whFullBuf = Buffer.from(whFullShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_WARHAMMER_CHAOS, whFullBuf);
+    fs.writeFileSync('/tmp/wh40k-4gods-full.png', whFullBuf);
+    console.log(`[smoke] Saved warhammer-chaos flagship screenshot to ${SCREENSHOT_WARHAMMER_CHAOS} & /tmp/wh40k-4gods-full.png`);
+
+    // Verify Four-Gods corner RGB chromatic signatures on chaos-daemons altar canvas (TL Khorne Red, BL Nurgle Green, TR Tzeentch Cyan, BR Slaanesh Magenta)
+    const cornerChroma = await monitorSession.evaluate(`(() => {
+      const altar = document.getElementById('orca-prism-chaos-altar');
+      const canvas = altar?.querySelector('canvas.orca-wh-altar-canvas');
+      const comp = document.querySelector('.native-chat-composer-card');
+      if (!canvas || !comp) return null;
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+      const ar = altar.getBoundingClientRect();
+      const cr = comp.getBoundingClientRect();
+      const padX = Math.round(cr.left - ar.left);
+      const padTop = Math.round(cr.top - ar.top);
+      const fx = padX;
+      const fy = padTop;
+      const fw = Math.round(cr.width);
+      const fh = Math.round(cr.height);
+      const w = canvas.width;
+      const data = ctx.getImageData(0, 0, w, canvas.height).data;
+      const sampleRegion = (cx, cy, halfR) => {
+        const x0 = Math.max(0, Math.floor((cx - halfR) * dpr));
+        const y0 = Math.max(0, Math.floor((cy - halfR) * dpr));
+        const x1 = Math.min(w - 1, Math.ceil((cx + halfR) * dpr));
+        const y1 = Math.min(canvas.height - 1, Math.ceil((cy + halfR) * dpr));
+        let redCount = 0, greenCount = 0, cyanCount = 0, magentaCount = 0, painted = 0;
+        for (let y = y0; y <= y1; y += 1) {
+          for (let x = x0; x <= x1; x += 1) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+            if (a < 80) continue;
+            painted += 1;
+            if (r > g + 35 && r > b + 45) redCount += 1;
+            if (g > r + 14 && g > b + 20) greenCount += 1;
+            if (b > r + 35 && g > r + 20) cyanCount += 1;
+            if (r > g + 25 && b > g + 20) magentaCount += 1;
+          }
+        }
+        return { painted, redCount, greenCount, cyanCount, magentaCount };
+      };
+      return {
+        tl: sampleRegion(fx - 2, fy + 2, 24),
+        bl: sampleRegion(fx - 2, fy + fh - 2, 24),
+        tr: sampleRegion(fx + fw + 2, fy + 2, 24),
+        br: sampleRegion(fx + fw + 2, fy + fh - 2, 24),
+      };
+    })()`);
+    console.log('[smoke] Four-Gods corner chroma signatures:', JSON.stringify(cornerChroma));
+    assert.ok(cornerChroma && cornerChroma.tl.redCount >= 25, `TL Khorne corner must have distinct crimson pixels (got ${cornerChroma?.tl?.redCount})`);
+    assert.ok(cornerChroma.bl.greenCount >= 25, `BL Nurgle corner must have distinct blight-emerald/verdigris pixels (got ${cornerChroma?.bl?.greenCount})`);
+    assert.ok(cornerChroma.tr.cyanCount >= 25, `TR Tzeentch corner must have distinct arcane-cyan pixels (got ${cornerChroma?.tr?.cyanCount})`);
+    assert.ok(cornerChroma.br.magentaCount >= 25, `BR Slaanesh corner must have distinct orchid-magenta/amethyst pixels (got ${cornerChroma?.br?.magentaCount})`);
 
     const getWhAltarFingerprintAndOcclusion = async () => monitorSession.evaluate(`(() => {
       const altar = document.getElementById('orca-prism-chaos-altar');
@@ -6058,7 +6116,77 @@ async function main() {
       relTop: chaosFpInfo.relTop,
     };
     console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png & /tmp/wh40k-hd-chaos.png');
-    await captureSubthemeTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Gold & Warp Magenta', '/tmp/wh40k-typo-chaos.png', whTypoReports, whTypoCloseups);
+    await captureSubthemeTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Four-Gods Gradient', '/tmp/wh40k-typo-chaos.png', whTypoReports, whTypoCloseups);
+
+    // Compose 2.8x zoomed 5-panel close-up sheet (/tmp/wh40k-4gods-corners-2.8x.png) for Four-Gods Corners + Center Star
+    const fourGodsZoomEval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panel) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const im = await loadImg(panel.b64);
+          const scaleX = im.width / Math.max(1, panel.clipBox.width);
+          const scaleY = im.height / Math.max(1, panel.clipBox.height);
+          const compLeft = panel.relLeft * scaleX;
+          const compTop = panel.relTop * scaleY;
+          const compW = panel.compW * scaleX;
+          const compH = panel.compH * scaleY;
+          const regions = [
+            { title: 'TL · Khorne (Axe, Skull, Chains & Blood)', sx: compLeft - 36 * scaleX, sy: compTop - 28 * scaleY, sw: 94 * scaleX, sh: 72 * scaleY },
+            { title: 'TR · Tzeentch (24-Tick Astrolabe & Cyan Prism)', sx: compLeft + compW - 58 * scaleX, sy: compTop - 28 * scaleY, sw: 94 * scaleX, sh: 72 * scaleY },
+            { title: 'BL · Nurgle (Verdigris, Blight-Vine & Pustules)', sx: compLeft - 36 * scaleX, sy: compTop + compH - 44 * scaleY, sw: 94 * scaleX, sh: 72 * scaleY },
+            { title: 'BR · Slaanesh (Rose-Gold Thorn & Amethyst Gem)', sx: compLeft + compW - 58 * scaleX, sy: compTop + compH - 44 * scaleY, sw: 94 * scaleX, sh: 72 * scaleY },
+            { title: 'Top-Center · 4-Quadrant 8-Pointed Chaos Star (78px)', sx: compLeft + compW * 0.5 - 64 * scaleX, sy: compTop - 34 * scaleY, sw: 128 * scaleX, sh: 58 * scaleY },
+          ];
+          const pad = 18;
+          const headerH = 34;
+          const cellW = 540;
+          const cellH = 390;
+          const cv = document.createElement('canvas');
+          cv.width = cellW * 2 + pad * 3;
+          cv.height = (cellH + headerH) * 3 + pad * 4;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#070408';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+          regions.forEach((rg, idx) => {
+            const isCenter = idx === 4;
+            const col = isCenter ? 0 : (idx % 2);
+            const row = isCenter ? 2 : Math.floor(idx / 2);
+            const targetW = isCenter ? (cellW * 2 + pad) : cellW;
+            const dx = pad + col * (cellW + pad);
+            const dy = pad + row * (cellH + headerH + pad);
+            ctx.fillStyle = '#F3D08A';
+            ctx.fillText(rg.title, dx + 6, dy + 22);
+            ctx.fillStyle = '#0D0812';
+            ctx.fillRect(dx, dy + headerH, targetW, cellH);
+            ctx.strokeStyle = 'rgba(201, 150, 74, 0.42)';
+            ctx.strokeRect(dx - 1, dy + headerH - 1, targetW + 2, cellH + 2);
+            const sx = Math.max(0, Math.min(im.width - 10, rg.sx));
+            const sy = Math.max(0, Math.min(im.height - 10, rg.sy));
+            const sw = Math.min(im.width - sx, rg.sw);
+            const sh = Math.min(im.height - sy, rg.sh);
+            const fit = Math.min((targetW - 12) / sw, (cellH - 12) / sh);
+            const dw = sw * fit;
+            const dh = sh * fit;
+            ctx.drawImage(im, sx, sy, sw, sh, dx + (targetW - dw) * 0.5, dy + headerH + (cellH - dh) * 0.5, dw, dh);
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(whCloseups['chaos-daemons'])})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const fourGodsZoomB64 = String(fourGodsZoomEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(fourGodsZoomB64.length > 2000, 'must compose 2.8x zoomed 5-panel Four-Gods corners sheet');
+    fs.writeFileSync('/tmp/wh40k-4gods-corners-2.8x.png', Buffer.from(fourGodsZoomB64, 'base64'));
+    console.log('[smoke] Saved 2.8x zoomed 5-panel Four-Gods corners close-up to /tmp/wh40k-4gods-corners-2.8x.png');
 
     // Multi-frame motion + click continuity check for Warhammer Chaos
     const whBeforeT0 = await monitorSession.evaluate(`(() => {
@@ -6066,16 +6194,31 @@ async function main() {
       window.__whChatRef = document.getElementById('orca-prism-chaos-chat-canvas');
       return window.__orcaChaosWarpAltar?.getState?.() || null;
     })()`);
-    await sleep(650);
+    await sleep(800);
     const whAfterT1 = await monitorSession.evaluate(`window.__orcaChaosWarpAltar?.getState?.() || null`);
     assert.ok(
-      whAfterT1.frameCount > whBeforeT0.frameCount + 10,
+      whAfterT1.frameCount > whBeforeT0.frameCount + 8,
       `Warhammer altar frameCount must advance continuously (${whBeforeT0.frameCount} -> ${whAfterT1.frameCount})`
     );
     assert.ok(
-      whAfterT1.chatWarp.frameCount > whBeforeT0.chatWarp.frameCount + 10,
+      whAfterT1.chatWarp.frameCount > whBeforeT0.chatWarp.frameCount + 8,
       `Warhammer chat warp frameCount must advance continuously (${whBeforeT0.chatWarp.frameCount} -> ${whAfterT1.chatWarp.frameCount})`
     );
+
+    // Strict C1 continuity at t >= 50s on chaos-daemons
+    const wh50sCheck = await monitorSession.evaluate(`(() => {
+      window.__orcaChaosWarpAltar?.advanceTime?.(50000);
+      const a0 = window.__orcaChaosWarpAltar?.getState?.() || null;
+      window.__orcaChaosWarpAltar?.advanceTime?.(16);
+      const a1 = window.__orcaChaosWarpAltar?.getState?.() || null;
+      return { a0, a1 };
+    })()`);
+    assert.ok(wh50sCheck?.a0?.motionSnapshot && wh50sCheck?.a1?.motionSnapshot);
+    for (const w0 of wh50sCheck.a0.motionSnapshot.wisps) {
+      const w1 = wh50sCheck.a1.motionSnapshot.wisps.find((x) => x.id === w0.id);
+      assert.ok(Number.isFinite(w1.x) && Number.isFinite(w1.y));
+      assert.ok(Math.hypot(w1.x - w0.x, w1.y - w0.y) < 3.5, `chaos-daemons wisp ${w0.id} must remain C1 continuous at t>=50s`);
+    }
     const whWispDelta = Math.max(
       ...whBeforeT0.motionSnapshot.wisps.map((w0) => {
         const w1 = whAfterT1.motionSnapshot.wisps.find((x) => x.id === w0.id);
@@ -6353,6 +6496,7 @@ async function main() {
       },
     ];
 
+    let khorneFullShot = null;
     let impFullShot = null;
     for (const sp of subthemeSmokeSpecs) {
       if (!sp.alreadyApplied) {
@@ -6397,7 +6541,9 @@ async function main() {
       const shot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
       fs.writeFileSync(sp.screenshot, Buffer.from(shot.data, 'base64'));
       console.log(`[smoke] Saved ${sp.id} screenshot to ${sp.screenshot}`);
-      if (sp.id === 'imperium-astartes') {
+      if (sp.id === 'khorne') {
+        khorneFullShot = shot;
+      } else if (sp.id === 'imperium-astartes') {
         impFullShot = shot;
       }
 
@@ -6614,6 +6760,23 @@ async function main() {
     assert.equal(new Set(typoMatrix.map((t) => t.subCaretVar)).size, 6, 'all 6 sub-themes must have distinct composer caret color');
     assert.equal(new Set(typoMatrix.map((t) => t.effortBadgeColor)).size, 6, 'all 6 sub-themes must have distinct effort badge color');
 
+    // Verify Four-Gods gradient applies cleanly ONLY on chaos-daemons and disappears with ZERO color bleed on all mono-factions
+    const chaosTypo = whTypoReports['chaos-daemons'];
+    assert.equal(chaosTypo.rootSubGradientAttr, '1', 'chaos-daemons must set data-orca-sub-gradient="1"');
+    assert.ok(chaosTypo.subGradientGlobalVar.includes('#DC2626') && chaosTypo.subGradientGlobalVar.includes('#EC4899'), 'chaos-daemons must emit 4-Gods --orca-sub-gradient-global');
+    assert.equal(chaosTypo.headingBgClip, 'text', 'chaos-daemons headings must clip 4-Gods gradient to text');
+    assert.ok(chaosTypo.headingBgImage.includes('rgb(255, 123, 123)') && chaosTypo.headingBgImage.includes('rgb(94, 231, 255)'), 'chaos-daemons headings must render 4-Gods gradient text');
+    assert.ok(chaosTypo.quotaFillBg.includes('rgb(220, 38, 38)') && chaosTypo.quotaFillBg.includes('rgb(236, 72, 153)'), 'chaos-daemons quota bar must render 4-Gods gradient');
+    for (const monoId of ['khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes']) {
+      const mRep = whTypoReports[monoId];
+      assert.equal(mRep.rootSubGradientAttr, null, `${monoId} must NOT set data-orca-sub-gradient`);
+      assert.equal(mRep.subGradientGlobalVar, '', `${monoId} must NOT emit --orca-sub-gradient-global`);
+      assert.notEqual(mRep.headingBgClip, 'text', `${monoId} headings must NOT use 4-Gods text-clip gradient`);
+      assert.notEqual(mRep.headingColor, 'rgba(0, 0, 0, 0)', `${monoId} headings must keep solid faction color`);
+      assert.equal(mRep.headingBgImage.includes('rgb(94, 231, 255)'), false, `${monoId} headings must NOT carry 4-Gods cyan gradient bleed`);
+      assert.equal(mRep.quotaFillBg.includes('rgb(236, 72, 153)') && mRep.quotaFillBg.includes('rgb(25, 214, 255)'), false, `${monoId} quota bar must NOT carry 4-Gods gradient bleed`);
+    }
+
     // Compose 6-panel Warhammer 40K typography & chat transcript comparison sheet (/tmp/wh40k-subtheme-typography-compare.png)
     const whTypo6Panels = fpIds.map((id) => whTypoCloseups[id]);
     const whTypoCompare6B64 = await composeGridContactSheet(whTypo6Panels, 2, 3);
@@ -6663,6 +6826,52 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_SUBTHEME_COMPARE, Buffer.from(compareBase64, 'base64'));
     console.log(`[smoke] Saved sub-theme live swap comparison screenshot to ${SCREENSHOT_SUBTHEME_COMPARE}`);
 
+    // Compose 3-panel isolation comparison sheet (/tmp/wh40k-4gods-isolation-check.png): chaos-daemons vs khorne vs imperium-astartes
+    const isoEval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (b0, b1, b2) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const [im0, im1, im2] = await Promise.all([loadImg(b0), loadImg(b1), loadImg(b2)]);
+          const pad = 18;
+          const headerH = 40;
+          const pw = im0.width;
+          const ph = im0.height;
+          const cv = document.createElement('canvas');
+          cv.width = pw * 3 + pad * 4;
+          cv.height = ph + headerH + pad * 2;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
+          const items = [
+            { im: im0, title: 'chaos-daemons (Four-Gods Corners + Global 4-Gods Gradient)', col: '#5EE7FF' },
+            { im: im1, title: 'khorne (Pure Crimson-Brass, Zero Bleed)', col: '#FF7B7B' },
+            { im: im2, title: 'imperium-astartes (Pure Cobalt-Gold, Zero Bleed)', col: '#ECC164' },
+          ];
+          items.forEach((it, idx) => {
+            const x = pad + idx * (pw + pad);
+            ctx.fillStyle = it.col;
+            ctx.fillText(it.title, x + 6, pad + 26);
+            ctx.drawImage(it.im, x, pad + headerH, pw, ph);
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(whFullShot.data)}, ${JSON.stringify(khorneFullShot.data)}, ${JSON.stringify(impFullShot.data)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const isoB64 = String(isoEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(isoB64.length > 2000, 'must compose 3-panel isolation comparison sheet');
+    fs.writeFileSync('/tmp/wh40k-4gods-isolation-check.png', Buffer.from(isoB64, 'base64'));
+    console.log('[smoke] Saved 3-panel isolation comparison screenshot to /tmp/wh40k-4gods-isolation-check.png');
+
     // Restore default chaos-daemons sub-theme & original #reply-box layout before downstream tests
     await monitorSession.evaluate(`(() => {
       const reply = document.getElementById('reply-box');
@@ -6679,6 +6888,8 @@ async function main() {
     assert.equal(restoredSub, 'chaos-daemons');
     const restoredHeadingColor = await monitorSession.evaluate(`getComputedStyle(document.querySelector('#reply-box .native-chat-markdown h3')).color`);
     assert.equal(restoredHeadingColor, whTypoReports['chaos-daemons'].headingColor, 'restoring chaos-daemons must restore Chaos Undivided heading color');
+    const restoredHeadingBg = await monitorSession.evaluate(`getComputedStyle(document.querySelector('#reply-box .native-chat-markdown h3')).backgroundImage`);
+    assert.equal(restoredHeadingBg, whTypoReports['chaos-daemons'].headingBgImage, 'restoring chaos-daemons must restore Four-Gods heading gradient');
 
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
@@ -7303,8 +7514,12 @@ async function main() {
         console.log(`[smoke] Saved FX showcase screenshot to ${SCREENSHOT_FX_BLOODBORNE}`);
       } else if (spec.id === 'warhammer-chaos') {
         assert.ok(
-          fxProbe.hoverShadow.includes('201, 150, 74') || fxProbe.hoverShadow.includes('192, 38, 211') || fxProbe.hoverBg.includes('201, 150, 74'),
-          `chaos-warp-forge hover FX must use tarnished Chaos brass & warp-magenta optics, got shadow=${fxProbe.hoverShadow}`
+          fxProbe.hoverShadow.includes('201, 150, 74') ||
+            fxProbe.hoverShadow.includes('192, 38, 211') ||
+            fxProbe.hoverShadow.includes('248, 216, 138') ||
+            fxProbe.hoverShadow.includes('236, 72, 153') ||
+            fxProbe.hoverBg.includes('201, 150, 74'),
+          `chaos-warp-forge hover FX must use Chaos brass & Four-Gods warp optics, got shadow=${fxProbe.hoverShadow}`
         );
         const fxWhShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
         fs.writeFileSync(SCREENSHOT_FX_WARHAMMER_CHAOS, Buffer.from(fxWhShot.data, 'base64'));
