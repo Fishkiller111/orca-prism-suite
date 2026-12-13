@@ -32,6 +32,24 @@
 
 ---
 
+## 官方宣传片（中文版 · 1080p）
+
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/zh/orca-prism-promo-zh-1080p.mp4">
+    <img src="docs/assets/promo/zh/poster-zh.jpg" alt="Orca Prism Suite 官方宣传片（中文版 · 1080p）" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/zh/orca-prism-promo-zh-1080p.mp4"><strong>在 GitHub 查看（中文版 · 1080p）</strong></a>
+  ·
+  <a href="https://raw.githubusercontent.com/Fishkiller111/orca-prism-suite/main/docs/assets/promo/zh/orca-prism-promo-zh-1080p.mp4"><strong>直接下载 MP4（中文版）</strong></a>
+  ·
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/en/orca-prism-promo-en-1080p.mp4"><strong>纯英文版（English · 1080p）</strong></a>
+</p>
+
+---
+
 ## 核心亮点
 
 - **100% 无损 CDP 运行时注入**：通过 Chromium DevTools Protocol（`--remote-debugging-port=0`）无损注入 `index.html`、`space.html` 与 `popout.html`。**绝不修改、拆包或污染原版 `Orca.app` 或 `Orca.exe`。**

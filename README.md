@@ -32,6 +32,24 @@
 
 ---
 
+## Official Launch Trailer (English · 1080p)
+
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/en/orca-prism-promo-en-1080p.mp4">
+    <img src="docs/assets/promo/en/poster-en.jpg" alt="Orca Prism Suite — Official Launch Trailer (English · 1080p)" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/en/orca-prism-promo-en-1080p.mp4"><strong>Watch on GitHub (English · 1080p)</strong></a>
+  ·
+  <a href="https://raw.githubusercontent.com/Fishkiller111/orca-prism-suite/main/docs/assets/promo/en/orca-prism-promo-en-1080p.mp4"><strong>Direct MP4 Download (English)</strong></a>
+  ·
+  <a href="https://github.com/Fishkiller111/orca-prism-suite/blob/main/docs/assets/promo/zh/orca-prism-promo-zh-1080p.mp4"><strong>Chinese Edition (1080p)</strong></a>
+</p>
+
+---
+
 ## Why Orca Prism?
 
 - **100% Lossless CDP Runtime Injection**: Attaches via Chromium DevTools Protocol (`--remote-debugging-port=0`) and injects cleanly into `index.html`, `space.html`, and `popout.html`. **Never patches, unpacks, or modifies `Orca.app` or `Orca.exe`.**
