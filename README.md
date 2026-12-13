@@ -48,7 +48,7 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `warhammer-chaos` | **Warhammer 40K · Chaos Daemons** | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` Bloodletter × Nurgling × Pink Horror × Daemonette (`sprite-pack` PNG) | **Chaos Warp Altar** forged blackened daemon-iron &amp; Chaos-brass chassis with barbed-arrow corner brackets &amp; breathing **8-Pointed Chaos Star** medallion + **Living Warp-Brass Chat Ornaments** with creeping warpfire &amp; embers + **8-Pointed Chaos Star Warp-Rift** Canvas 2D click VFX + `chaos-warp-forge` brass sheen |
+| `warhammer-chaos` | **Warhammer 40K** (6 Faction Sub-Themes) | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 6 Faction Rosters (`chaos-daemons`, `khorne`, `nurgle`, `tzeentch`, `slaanesh`, `imperium-astartes`) (`sprite-pack` PNG) | **6 Bespoke Sculpted Faction Frames** (Chaos Undivided Altar, Khorne Brass Axes &amp; Chains, Nurgle Verdigris Blight-Vines, Tzeentch Rotating Astrolabes, Slaanesh Baroque Rose-Gold &amp; Gems, Imperium Cobalt Ceramite &amp; Purity Seals) + **8-Pointed Chaos Star / Faction Warp-Rift** Canvas 2D click VFX + `chaos-warp-forge` |
 | `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Great One × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
 | `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
@@ -63,12 +63,12 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/themes/warhammer-chaos.png" alt="Warhammer 40K Chaos Daemons Flagship Theme" width="100%" />
       <br />
-      <strong>Flagship APEX — Warhammer 40K · Chaos Daemons</strong> — Eye-of-Terror warp-obsidian &amp; forged blackened daemon-iron chiaroscuro with tarnished <strong>Chaos Brass</strong> (<code>#C9964A</code>), Imperial <strong>Warpfire Magenta-Violet</strong> (<code>#C026D3</code>) &amp; <strong>Khorne Crimson</strong> (<code>#C81E2B</code>), barbed-arrow <strong>Chaos Warp Altar</strong> with breathing <strong>8-Pointed Chaos Star</strong> medallion, living warp-brass chat ornaments, and 4 painted L3 Chaos Daemon companions (Bloodletter, Nurgling, Pink Horror &amp; Daemonette)
+      <strong>Flagship APEX — Warhammer 40K · Chaos Undivided</strong> — Eye-of-Terror warp-obsidian &amp; forged blackened daemon-iron chiaroscuro with tarnished <strong>Chaos Brass</strong> (<code>#C9964A</code>), <strong>Warpfire Magenta</strong> (<code>#C026D3</code>) &amp; <strong>Khorne Crimson</strong> (<code>#C81E2B</code>), sculpted <strong>Chaos Warp Altar</strong> with breathing <strong>8-Pointed Chaos Star</strong> medallion, living chat ornaments, and 4 L3 Daemon companions (plus 5 additional hot-swappable Warhammer 40K faction sub-themes)
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/warhammer-chaos-fx.png" alt="Warhammer 40K Chaos Daemons Warp Altar & 8-Pointed Star Click VFX" width="100%" />
+      <img src="docs/assets/details/warhammer-fx.png" alt="Warhammer 40K Sculpted Warp Altar & 8-Pointed Star Click VFX" width="100%" />
       <br />
-      <strong>Flagship APEX: Chaos Warp Altar &amp; Warp-Rift Click VFX</strong> — Shaded daemon-iron &amp; riveted Chaos-brass corner brackets with barbed-arrow spikes, breathing 8-pointed Chaos Star medallion, creeping Warp-Rift plasma wisps, rising molten embers, living chat dialog warp ornaments, <code>chaos-warp-forge</code> metallic sheen, and 8-pointed Chaos Star Warp-Rift click VFX
+      <strong>Flagship APEX: Sculpted Chaos Warp Altar &amp; Warp-Rift Click VFX</strong> — Sculpted obsidian-iron claws &amp; Chaos-brass brackets, breathing 8-pointed Chaos Star medallion, creeping Warp-Rift plasma wisps, rising molten embers, living chat ornaments, <code>chaos-warp-forge</code> metallic sheen, and 8-pointed Chaos Star Warp-Rift click VFX
     </td>
   </tr>
   <tr>
@@ -120,6 +120,25 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     </td>
   </tr>
 </table>
+
+---
+
+## APEX Flagship Sub-Themes &amp; Warhammer 40K 6-Faction Showcase
+
+Flagship APEX themes now support **built-in and drop-in sub-themes** (`themes/subthemes/<motherId>/*.json`) addressed via `mother:subId`. Switch with one click under **Settings → Appearance → Flagship Sub-Themes** or via CLI (`node bin/orca-prism.mjs theme set warhammer-chaos:<subId>`). Sub-themes preserve the mother theme's smoked-glass layout while hot-swapping **mascots, frame architecture, button palette, click VFX, and app icon** with zero residue.
+
+<p align="center">
+  <img src="docs/assets/details/warhammer-subthemes.png" alt="Warhammer 40K — 6 Faction Sub-Themes & Bespoke Sculpted Frames" width="100%" />
+</p>
+
+| Sub-Theme ID | Faction | Bespoke Sculpted Frame &amp; VFX Signature | Faction Mascot Roster (`L3`) |
+| :--- | :--- | :--- | :--- |
+| `chaos-daemons` | **Chaos Undivided** | Obsidian-iron claws, Chaos-brass trim, breathing 8-Pointed Chaos Star &amp; Warp-Rift click VFX | Bloodletter × Nurgling × Pink Horror × Daemonette |
+| `khorne` | **Khorne** | 45° serrated brass battle-axe corners, 3D iron chains, skull studs &amp; forge embers | Bloodletter × Flesh Hound × Bloodthirster |
+| `nurgle` | **Nurgle** | Corroded verdigris bronze, C² living blight-vines, Tri-Circle sigil &amp; toxic spores | Nurgling × Plaguebearer × Great Unclean One |
+| `tzeentch` | **Tzeentch** | Counter-rotating gold filigree astrolabes, iridescent crystal pillars &amp; All-Seeing Eye | Pink Horror × Flamer × Lord of Change |
+| `slaanesh` | **Slaanesh** | Baroque rose-gold thorny scrollwork, inlaid amethyst gemstones &amp; satin sheen | Daemonette × Fiend × Keeper of Secrets |
+| `imperium-astartes` | **Imperium · Space Marines** | Chamfered Ultramarine-cobalt &amp; gold ceramite armor plates, Gothic buttresses, wide Double-Headed Aquila, fluttering red-wax Purity Seals &amp; Imperial Aquila app icon | Intercessor × Terminator Captain × Servo-Skull × Redemptor Dreadnought |
 
 ---
 
@@ -178,9 +197,9 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/details/settings-appearance.png" alt="Settings Appearance Hub" width="100%" />
       <br />
-      <strong>Settings → Appearance Hub (Theme Switcher &amp; Auto-Updater)</strong>
+      <strong>Settings → Appearance Hub (Theme Switcher, Sub-Themes &amp; Auto-Updater)</strong>
       <br />
-      <sub>Zero-flash in-place theme switching, 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
+      <sub>Zero-flash 3×3 theme switching, 6-pill Flagship Sub-Theme switcher strip, 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="Direct In-Card App Icon Picker" width="100%" />
@@ -244,8 +263,8 @@ npm run build:release  # Builds .dmg, .app.zip, runtime.tar.gz, SHA256SUMS.txt, 
 ## Custom Themes (`L1` / `L2` / `L3` + PNG/SVG Mascots)
 
 Drop custom `.json` themes into:
-- **macOS**: `~/Library/Application Support/orca-prism/themes/`
-- **Windows**: `%APPDATA%\orca-prism\themes\`
+- **macOS**: `~/Library/Application Support/orca-prism/themes/` (or `themes/subthemes/<motherId>/*.json` for APEX flagship sub-themes)
+- **Windows**: `%APPDATA%\orca-prism\themes\` (or `themes\subthemes\<motherId>\*.json` for APEX flagship sub-themes)
 
 Orca Prism enforces `mode: "dark"`, validates path containment &amp; sanitizes SVGs, and supports 3 mascot tiers:
 - **`L1` (`pixel-rig`)**: Built-in dual pixel companions (`crab`, `r:c1,d1`, `campfire`, palette overrides).
@@ -274,7 +293,7 @@ node bin/orca-prism.mjs update [--yes] [--force] [--feed <url>] [--no-restart] [
 
 # Theme & App Icon commands
 node bin/orca-prism.mjs theme list [--json]
-node bin/orca-prism.mjs theme set <id> [--json]
+node bin/orca-prism.mjs theme set <id> [--json]                  # Supports mother:subId (e.g. warhammer-chaos:khorne)
 node bin/orca-prism.mjs theme validate <file> [--json]
 node bin/orca-prism.mjs theme icon [--json]
 ```
@@ -345,7 +364,7 @@ Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https:
 
 Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
 - A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
-- **8 built-in dark themes** (led by dual Flagship APEX editions: **Yharnam Paleblood** and **Cyberpunk 2077 · Edgerunners**) plus an extensible `L1` / `L2` / `L3` **custom theme engine** with SVG sanitization
+- **9 built-in dark themes** (led by 3 Flagship APEX editions: **Warhammer 40K** with 6 faction sub-themes, **Yharnam Paleblood**, and **Cyberpunk 2077 · Edgerunners**) plus an extensible `L1` / `L2` / `L3` **custom theme &amp; sub-theme engine** with SVG sanitization
 - **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
 - **Universal drag-and-stack mascots** across all themes and custom species
 - **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)

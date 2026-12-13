@@ -48,7 +48,7 @@
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
-| `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 混沌恶魔** (`Warhammer 40K · Chaos Daemons`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 (`sprite-pack` PNG) | `chaos-warp-forge` — **旗舰定制**：锻铁混沌黄铜倒刺祭坛外框 + 呼吸 **混沌八芒星** 徽章 + 游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态混沌黄铜倒刺与余烬装饰、八芒星亚空间裂隙电弧点击特效（`chaos-warp-rift`）与战锤黄铜金属斜掠光效 |
+| `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 6 大阵营子主题** (`Warhammer 40K`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 六阵营独立立绘矩阵（`chaos-daemons`、`khorne`、`nurgle`、`tzeentch`、`slaanesh`、`imperium-astartes`）（`sprite-pack` PNG） | `chaos-warp-forge` — **旗舰定制**：6 套独立雕刻祭坛/装甲外框（混沌未分黑铁八芒星、恐虐锯齿铜斧铁链、纳垢铜绿枯萎藤蔓、奸奇双旋星盘晶柱、色孽巴洛克玫瑰金宝石、帝皇钴蓝陶钢双头鹰与蜡封纯净印记）+ 八芒星/阵营亚空间裂隙点击特效（`chaos-warp-rift`）与动态气泡装饰 |
 | `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
 | `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：S1（赛博黄/电光青）× S2（霓虹品红/警示猩红/暗夜紫）渐变式交错极光与双向交错战术 HUD 轨道、S1 // S2 双通道光桥、对角交错 2x 气泡/文件卡边角装饰、斯安威斯坦交错残影与切片点击特效（`sandevistan-glitch`） |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
@@ -97,14 +97,14 @@
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/warhammer-chaos.png" alt="战锤 40K 混沌恶魔典藏版主题" width="100%" />
+      <img src="docs/assets/themes/warhammer-chaos.png" alt="战锤 40K 混沌未分典藏版主题" width="100%" />
       <br />
-      <strong>战锤 40K · 混沌恶魔 · 典藏 APEX (Chaos Daemons)</strong> — 恐惧之眼黑曜暗影与锻造恶魔黑铁基底，搭配氧化<strong>混沌黄铜</strong>（<code>#C9964A</code>）、亚空间<strong>灵能品红</strong>（<code>#C026D3</code>）与<strong>恐虐猩红</strong>（<code>#C81E2B</code>），配备带倒刺角甲与呼吸<strong>混沌八芒星</strong>徽章的混沌亚空间祭坛、动态气泡/文件卡黄铜余烬装饰，以及 4 位 L3 恶魔立绘伴侣（放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔）
+      <strong>战锤 40K · 混沌未分 · 典藏 APEX (Chaos Undivided)</strong> — 恐惧之眼黑曜暗影与锻造恶魔黑铁基底，搭配氧化<strong>混沌黄铜</strong>（<code>#C9964A</code>）、亚空间<strong>灵能品红</strong>（<code>#C026D3</code>）与<strong>恐虐猩红</strong>（<code>#C81E2B</code>），配备黑铁利爪与呼吸<strong>混沌八芒星</strong>徽章的混沌祭坛、动态气泡装饰及 4 位 L3 恶魔立绘伴侣（另内置 5 套可热切换战锤阵营子主题）
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/warhammer-chaos-fx.png" alt="战锤 40K 混沌恶魔典藏版专属特效：混沌亚空间祭坛、八芒星裂隙点击特效与四位恶魔伴侣" width="100%" />
+      <img src="docs/assets/details/warhammer-fx.png" alt="战锤 40K 精雕混沌祭坛、八芒星裂隙点击特效与四位恶魔伴侣" width="100%" />
       <br />
-      <strong>战锤 40K · 混沌恶魔典藏版专属特效（Chaos Daemons Flagship FX）</strong> — 锻造黑铁与铆接混沌黄铜倒刺四角甲、顶部呼吸混沌八芒星徽章（流式输出时激活符文环与裂隙闪电）、游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态混沌黄铜倒刺装饰、<code>chaos-warp-forge</code> 交互光效与八芒星亚空间裂隙点击特效（<code>chaos-warp-rift</code>）
+      <strong>战锤 40K · 典藏版专属特效（Chaos Warp Altar &amp; Warp-Rift FX）</strong> — 锻造黑铁利爪与铆接混沌黄铜角甲、顶部呼吸混沌八芒星徽章、游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态黄铜倒刺装饰、<code>chaos-warp-forge</code> 交互光效与八芒星亚空间裂隙点击特效（<code>chaos-warp-rift</code>）
     </td>
   </tr>
   <tr>
@@ -120,6 +120,25 @@
     </td>
   </tr>
 </table>
+
+---
+
+## 典藏子主题体系 &amp; 战锤 40K 六大阵营精雕外框展示
+
+典藏 APEX 旗舰主题现已全面支持 **内置及外置即放即用（`themes/subthemes/<motherId>/*.json`）子主题机制**（通过 `mother:subId` 标识）。可在 **设置 → 外观 → 典藏子主题** 栏一键切换，或使用 CLI（`node bin/orca-prism.mjs theme set warhammer-chaos:<subId>`）。在完整保留母版熏黑布局的前提下，实现 **萌宠矩阵、外框建筑结构、按钮调色板、点击特效及应用图标** 的零残留原地热切换。
+
+<p align="center">
+  <img src="docs/assets/details/warhammer-subthemes.png" alt="战锤 40K — 六大阵营子主题与专属精雕外框展示" width="100%" />
+</p>
+
+| 子主题 ID | 阵营名称 | 专属精雕外框与特效特征 | 阵营专属萌宠矩阵（`L3`） |
+| :--- | :--- | :--- | :--- |
+| `chaos-daemons` | **混沌未分** (`Chaos Undivided`) | 黑铁利爪、混沌黄铜镶边、呼吸八芒星徽章与亚空间裂隙点击特效 | 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 |
+| `khorne` | **恐虐** (`Khorne`) | 45° 锯齿黄铜战斧角甲、3D 锻铁锁链、颅骨铆钉与熔炉余烬 | 放血鬼 × 恐虐猎犬 × 嗜血狂魔 |
+| `nurgle` | **纳垢** (`Nurgle`) | 锈蚀铜绿青铜、C² 动态枯萎蔓藤、三环疫印与漂浮孢子 | 纳垢灵 × 瘟疫使者 × 大不净者 |
+| `tzeentch` | **奸奇** (`Tzeentch`) | 反向双旋黄金花丝星盘、虹彩水晶立柱与全视之眼 | 粉红惧妖 × 奸奇烈焰魔 × 万变魔君 |
+| `slaanesh` | **色孽** (`Slaanesh`) | 巴洛克玫瑰金棘刺卷草、镶嵌紫水晶宝石与丝缎流光 | 色孽欲魔 × 色孽魔兽 × 守密者 |
+| `imperium-astartes` | **帝皇星际战士** (`Imperium Space Marines`) | 倒角极限战士钴蓝与黄金陶钢装甲、哥特扶壁、阔翼双头鹰徽、飘动红蜡纯净印记与帝国双头鹰图标 | 原铸星际战士 × 终结者连长 × 伺服颅骨 × 救赎者无畏 |
 
 ---
 
@@ -174,9 +193,9 @@
     <td align="center" width="50%">
       <img src="docs/assets/details/settings-appearance.png" alt="设置外观面板" width="100%" />
       <br />
-      <strong>设置 → 外观面板（主题切换与自动更新）</strong>
+      <strong>设置 → 外观面板（主题切换、典藏子主题与自动更新）</strong>
       <br />
-      <sub>零闪烁原地切换主题卡片、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+      <sub>零闪烁 3×3 主题切换卡片、6 枚典藏子主题切换条、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="卡片内直选 Orca 应用图标" width="100%" />
@@ -240,8 +259,8 @@ npm run build:release  # 生成 .dmg、.app.zip、runtime.tar.gz、SHA256SUMS.tx
 ## 自定义主题（`L1` / `L2` / `L3` 与 PNG/SVG 萌宠）
 
 将自定义 `.json` 主题放入对应目录即可热加载：
-- **macOS**：`~/Library/Application Support/orca-prism/themes/`
-- **Windows**：`%APPDATA%\orca-prism\themes\`
+- **macOS**：`~/Library/Application Support/orca-prism/themes/`（APEX 典藏子主题可放入 `themes/subthemes/<motherId>/*.json`）
+- **Windows**：`%APPDATA%\orca-prism\themes\`（APEX 典藏子主题可放入 `themes\subthemes\<motherId>\*.json`）
 
 系统强制校验深色模式（`mode: "dark"`）、路径越界安全限制及 SVG 清洗，并支持三级萌宠能力：
 - **`L1` (`pixel-rig`)**：内置双像素伙伴矩阵（`crab`、`r:c1,d1`、`campfire` 及调色盘覆盖）。
@@ -270,7 +289,7 @@ node bin/orca-prism.mjs update [--yes] [--force] [--feed <url>] [--no-restart] [
 
 # 主题与应用图标命令
 node bin/orca-prism.mjs theme list [--json]
-node bin/orca-prism.mjs theme set <id> [--json]
+node bin/orca-prism.mjs theme set <id> [--json]                  # 支持 mother:subId（如 warhammer-chaos:khorne）
 node bin/orca-prism.mjs theme validate <file> [--json]
 node bin/orca-prism.mjs theme icon [--json]
 ```
@@ -341,7 +360,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **8 套内置深色主题**（双典藏 APEX 旗舰领衔：**血源诅咒** × **赛博朋克 2077 · 边缘行者**）与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题引擎**
+- **9 套内置深色主题**（三款典藏 APEX 旗舰领衔：**战锤 40K 六阵营子主题版** × **血源诅咒** × **赛博朋克 2077 · 边缘行者**）与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题及子主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）
