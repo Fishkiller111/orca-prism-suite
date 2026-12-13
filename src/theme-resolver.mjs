@@ -58,7 +58,59 @@ const ALLOWED_CLICK_PALETTE_KEYS = new Set([
   'spark',
   'colors',
 ]);
-const DISALLOWED_SUBTHEME_MUTATION_KEYS = ['surfaces', 'colors', 'chat', 'layout', 'spectrum', 'vial', 'effort'];
+const ALLOWED_TEXT_PALETTE_KEYS = new Set([
+  'accent',
+  'accentBright',
+  'caret',
+  'selectionBg',
+  'selectionText',
+  'placeholder',
+  'activeTabText',
+  'activeNavText',
+  'badgeText',
+]);
+const ALLOWED_CHAT_KEYS = new Set([
+  'foreground',
+  'foregroundStrong',
+  'foregroundFaint',
+  'boldForeground',
+  'italicForeground',
+  'link',
+  'linkHover',
+  'heading',
+  'headingAccent',
+  'userBg',
+  'userBorder',
+  'userBorderHover',
+  'userTopRim',
+  'userGlow',
+  'userSpine',
+  'cardBg',
+  'cardBgHover',
+  'cardBorder',
+  'cardBorderHover',
+  'cardTopRim',
+  'codeBg',
+  'codeBorder',
+  'codeHeaderBg',
+  'codeForeground',
+  'inlineCodeBg',
+  'inlineCodeBorder',
+  'inlineCodeForeground',
+  'blockquoteBg',
+  'blockquoteBorder',
+  'marker',
+  'rail',
+  'railActive',
+  'tableHeaderBg',
+  'tableBorder',
+  'selectionBg',
+  'selectionFg',
+  'sheet',
+  'focusRing',
+  'textShadow',
+]);
+const DISALLOWED_SUBTHEME_MUTATION_KEYS = ['surfaces', 'colors', 'layout', 'spectrum', 'vial', 'effort'];
 export const MAX_ASSET_BYTES = 512 * 1024;
 export const MAX_APP_ICON_BYTES = 1024 * 1024;
 export const MAX_APP_ICON_THUMB_BYTES = 256 * 1024;
@@ -364,7 +416,7 @@ export function validateSubthemeObject(raw, opts = {}) {
   for (const forbidden of DISALLOWED_SUBTHEME_MUTATION_KEYS) {
     if (raw[forbidden] !== undefined) {
       errors.push(
-        `Sub-theme cannot mutate mother layout/surface field "${forbidden}"; use bounded "accentOverrides", "frameStyle", "buttonPalette", "clickPalette", or "mascot"`
+        `Sub-theme cannot mutate mother layout/surface field "${forbidden}"; use bounded "accentOverrides", "chat", "textPalette", "frameStyle", "buttonPalette", "clickPalette", or "mascot"`
       );
     }
   }
@@ -493,6 +545,44 @@ export function validateSubthemeObject(raw, opts = {}) {
         }
         if (!isSafeCssValue(v)) {
           errors.push(`Unsafe or non-string value for accentOverrides.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.chat !== undefined) {
+    if (!isPlainObject(raw.chat)) {
+      errors.push('Subtheme "chat" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.chat)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_CHAT_KEYS.has(k)) {
+          errors.push(
+            `Unsupported subtheme chat key "${k}"; allowed: ${Array.from(ALLOWED_CHAT_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for chat.${k}`);
+        }
+      }
+    }
+  }
+
+  if (raw.textPalette !== undefined) {
+    if (!isPlainObject(raw.textPalette)) {
+      errors.push('Subtheme "textPalette" must be an object');
+    } else {
+      for (const [k, v] of Object.entries(raw.textPalette)) {
+        if (FORBIDDEN_PROTO_KEYS.has(k)) continue;
+        if (!ALLOWED_TEXT_PALETTE_KEYS.has(k)) {
+          errors.push(
+            `Unsupported textPalette key "${k}"; allowed: ${Array.from(ALLOWED_TEXT_PALETTE_KEYS).join(', ')}`
+          );
+          continue;
+        }
+        if (!isSafeCssValue(v)) {
+          errors.push(`Unsafe or non-string value for textPalette.${k}`);
         }
       }
     }
@@ -1235,6 +1325,9 @@ function inferSubthemeOverrides(sub, mother = null) {
   if (sub.clickEffect || sub.clickPalette) {
     out.push('click');
   }
+  if (sub.chat || sub.textPalette) {
+    out.push('typography');
+  }
   return out.length > 0 ? out : ['mascot', 'frame', 'buttons'];
 }
 
@@ -1405,6 +1498,33 @@ function applySubthemeToMother(motherResolved, subResolved, subSummaries = []) {
         out.colors.glow = v.trim();
       } else {
         out.colors[k] = v.trim();
+      }
+    }
+  }
+
+  if (isPlainObject(subResolved.chat)) {
+    const baseChat = isPlainObject(out.chat) ? deepClone(out.chat) : {};
+    for (const [k, v] of Object.entries(subResolved.chat)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_CHAT_KEYS.has(k) || !isSafeCssValue(v)) continue;
+      baseChat[k] = v.trim();
+    }
+    out.chat = baseChat;
+  }
+
+  if (isPlainObject(subResolved.textPalette)) {
+    const nextTp = {};
+    for (const [k, v] of Object.entries(subResolved.textPalette)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_TEXT_PALETTE_KEYS.has(k) || !isSafeCssValue(v)) continue;
+      nextTp[k] = v.trim();
+    }
+    if (Object.keys(nextTp).length > 0) {
+      out.textPalette = nextTp;
+      if (!isPlainObject(out.chat)) out.chat = {};
+      if (nextTp.selectionBg && (!isPlainObject(subResolved.chat) || subResolved.chat.selectionBg === undefined)) {
+        out.chat.selectionBg = nextTp.selectionBg;
+      }
+      if (nextTp.selectionText && (!isPlainObject(subResolved.chat) || subResolved.chat.selectionFg === undefined)) {
+        out.chat.selectionFg = nextTp.selectionText;
       }
     }
   }
@@ -1811,6 +1931,7 @@ export function deriveChatPalette(theme) {
     foregroundStrong: textStrong,
     foregroundFaint: textMuted,
     boldForeground: `color-mix(in srgb, ${tok0} 58%, ${textStrong} 42%)`,
+    italicForeground: `color-mix(in srgb, ${text} 84%, ${accent} 16%)`,
     link: `color-mix(in srgb, ${accent} 78%, ${textStrong} 22%)`,
     linkHover: `color-mix(in srgb, ${accent} 52%, ${textStrong} 48%)`,
     heading: `color-mix(in srgb, ${accent} 34%, ${textStrong} 66%)`,
@@ -1911,6 +2032,7 @@ export function buildThemeCssVars(theme) {
     ['--orca-chat-fg-strong', chat.foregroundStrong],
     ['--orca-chat-fg-faint', chat.foregroundFaint],
     ['--orca-chat-bold-color', chat.boldForeground],
+    ['--orca-chat-italic', chat.italicForeground],
     ['--orca-chat-link-color', chat.link],
     ['--orca-chat-link-hover', chat.linkHover],
     ['--orca-chat-heading-color', chat.heading],
@@ -1978,14 +2100,22 @@ export function buildThemeCssVars(theme) {
     ['--chat-foreground', chat.foreground],
     ['--chat-foreground-strong', chat.foregroundStrong],
     ['--chat-foreground-faint', chat.foregroundFaint],
+    ['--chat-muted', chat.foregroundFaint],
     ['--chat-bold-foreground', chat.boldForeground],
+    ['--chat-strong', chat.boldForeground],
+    ['--chat-italic', chat.italicForeground],
+    ['--chat-heading', chat.heading],
     ['--chat-link', chat.link],
     ['--chat-code-surface', chat.codeBg],
+    ['--chat-code-bg', chat.inlineCodeBg],
     ['--chat-code-border', chat.codeBorder],
     ['--chat-code-foreground', chat.codeForeground],
+    ['--chat-code-text', chat.inlineCodeForeground],
     ['--chat-inline-code-surface', chat.inlineCodeBg],
     ['--chat-inline-code-border-color', chat.inlineCodeBorder],
     ['--chat-inline-code-foreground', chat.inlineCodeForeground],
+    ['--chat-quote-bg', chat.blockquoteBg],
+    ['--chat-quote-border', chat.blockquoteBorder],
     ['--chat-selection-surface', chat.selectionBg],
     ['--chat-selection-foreground', chat.selectionFg],
     ['--chat-sheet', chat.sheet],
@@ -2033,6 +2163,26 @@ export function buildThemeCssVars(theme) {
       ['--orca-sub-btn-primary-shadow', bp.primaryShadow],
     ];
     for (const [prop, val] of subBtnEntries) {
+      if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
+        entries.push([prop, String(val).trim()]);
+      }
+    }
+  }
+
+  if (isPlainObject(theme.textPalette)) {
+    const tp = theme.textPalette;
+    const subTextEntries = [
+      ['--orca-sub-text-accent', tp.accent],
+      ['--orca-sub-text-accent-bright', tp.accentBright],
+      ['--orca-sub-caret', tp.caret],
+      ['--orca-sub-selection-bg', tp.selectionBg],
+      ['--orca-sub-selection-text', tp.selectionText],
+      ['--orca-sub-placeholder', tp.placeholder],
+      ['--orca-sub-active-tab-text', tp.activeTabText],
+      ['--orca-sub-active-nav-text', tp.activeNavText],
+      ['--orca-sub-badge-text', tp.badgeText],
+    ];
+    for (const [prop, val] of subTextEntries) {
       if (val !== undefined && val !== null && isSafeCssValue(String(val))) {
         entries.push([prop, String(val).trim()]);
       }

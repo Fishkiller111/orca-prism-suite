@@ -211,6 +211,18 @@
           valueStops = cStops;
         }
       }
+      var tp = th.textPalette && typeof th.textPalette === 'object' ? th.textPalette : null;
+      if (tp) {
+        var isHex6 = function (v) {
+          return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim());
+        };
+        var lo = isHex6(tp.accent) ? tp.accent.trim() : isHex6(tp.badgeText) ? tp.badgeText.trim() : '';
+        var mid = isHex6(tp.badgeText) ? tp.badgeText.trim() : lo;
+        var hi = isHex6(tp.accentBright) ? tp.accentBright.trim() : mid;
+        if (lo && hi) {
+          valueStops = [lo, mid || lo, hi, hi];
+        }
+      }
       return {
         barStops: barStops,
         valueStops: valueStops || barStops,

@@ -104,14 +104,22 @@ html[data-orca-prism="on"] {
   --chat-foreground: var(--orca-chat-fg, var(--op-text)) !important;
   --chat-foreground-strong: var(--orca-chat-fg-strong, var(--op-text-strong)) !important;
   --chat-foreground-faint: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
+  --chat-muted: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
   --chat-bold-foreground: var(--orca-chat-bold-color, var(--op-text-strong)) !important;
+  --chat-strong: var(--orca-chat-bold-color, var(--op-text-strong)) !important;
+  --chat-italic: var(--orca-chat-italic, var(--op-text)) !important;
+  --chat-heading: var(--orca-chat-heading-color, var(--op-text-strong)) !important;
   --chat-link: var(--orca-chat-link-color, var(--op-accent)) !important;
   --chat-code-surface: var(--orca-chat-code-bg, var(--op-well)) !important;
+  --chat-code-bg: var(--orca-chat-inline-code-bg, var(--op-accent-soft)) !important;
   --chat-code-border: var(--orca-chat-code-border, var(--op-hairline)) !important;
   --chat-code-foreground: var(--orca-chat-code-fg, var(--op-text)) !important;
+  --chat-code-text: var(--orca-chat-inline-code-fg, var(--op-text-strong)) !important;
   --chat-inline-code-surface: var(--orca-chat-inline-code-bg, var(--op-accent-soft)) !important;
   --chat-inline-code-border-color: var(--orca-chat-inline-code-border, var(--op-hairline-strong)) !important;
   --chat-inline-code-foreground: var(--orca-chat-inline-code-fg, var(--op-text-strong)) !important;
+  --chat-quote-bg: var(--orca-chat-blockquote-bg, var(--op-accent-soft)) !important;
+  --chat-quote-border: var(--orca-chat-blockquote-border, var(--op-accent)) !important;
   --chat-selection-surface: var(--orca-chat-selection-bg, var(--op-accent-soft)) !important;
   --chat-selection-foreground: var(--orca-chat-selection-fg, var(--op-text-strong)) !important;
   --chat-sheet: var(--orca-chat-sheet, var(--op-popover)) !important;
@@ -566,27 +574,28 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(19, 11, 21, 0.92) 86%, #31122E 14%) !important;
+  background-color: var(--orca-chat-user-bg, color-mix(in srgb, rgba(19, 11, 21, 0.92) 86%, #31122E 14%)) !important;
   background-image:
-    radial-gradient(88% 85% at 100% 0%, rgba(201, 150, 74, 0.10), transparent 56%),
-    radial-gradient(88% 105% at 0% 100%, rgba(192, 38, 211, 0.14), transparent 60%),
-    linear-gradient(176deg, rgba(230, 179, 92, 0.08) 0%, rgba(112, 22, 128, 0.08) 46%, rgba(7, 4, 8, 0.36) 100%) !important;
-  border-color: rgba(201, 150, 74, 0.42) !important;
+    radial-gradient(88% 85% at 100% 0%, color-mix(in srgb, var(--orca-chat-user-rim, rgba(230, 179, 92, 0.34)) 32%, transparent), transparent 56%),
+    radial-gradient(88% 105% at 0% 100%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(192, 38, 211, 0.32)) 44%, transparent), transparent 60%),
+    linear-gradient(176deg, color-mix(in srgb, var(--orca-chat-user-rim, rgba(230, 179, 92, 0.34)) 24%, transparent) 0%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(112, 22, 128, 0.25)) 25%, transparent) 46%, rgba(7, 4, 8, 0.36) 100%) !important;
+  border-color: var(--orca-chat-user-border, rgba(201, 150, 74, 0.42)) !important;
+  color: var(--orca-chat-fg-strong, #FFF8EF) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 179, 92, 0.34),
-    inset 3px 0 0 0 #C9964A,
-    inset 0 0 22px -10px rgba(192, 38, 211, 0.36),
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(230, 179, 92, 0.34)),
+    inset 3px 0 0 0 var(--orca-chat-user-spine, #C9964A),
+    inset 0 0 22px -10px var(--orca-chat-user-glow, rgba(192, 38, 211, 0.36)),
     0 12px 30px -10px rgba(0, 0, 0, 0.92) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] .bg-chat-user-surface:hover {
-  border-color: rgba(217, 70, 239, 0.62) !important;
+  border-color: var(--orca-chat-user-border-hover, rgba(217, 70, 239, 0.62)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(243, 208, 138, 0.42),
-    inset 3px 0 0 0 #D946EF,
-    inset 0 0 26px -8px rgba(192, 38, 211, 0.46),
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(243, 208, 138, 0.42)),
+    inset 3px 0 0 0 var(--orca-chat-user-border-hover, #D946EF),
+    inset 0 0 26px -8px var(--orca-chat-user-glow, rgba(192, 38, 211, 0.46)),
     0 14px 34px -10px rgba(0, 0, 0, 0.94),
-    0 0 18px -6px rgba(201, 150, 74, 0.34) !important;
+    0 0 18px -6px var(--orca-chat-user-glow, rgba(201, 150, 74, 0.34)) !important;
 }
 
 /* ============================================================================
@@ -594,9 +603,11 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native
  * ============================================================================ */
 
 html[data-orca-prism="on"] [data-native-chat-root] ::selection,
-html[data-orca-prism="on"] [data-native-chat-root] *::selection {
-  background-color: var(--orca-chat-selection-bg, var(--op-accent-soft)) !important;
-  color: var(--orca-chat-selection-fg, var(--op-text-strong)) !important;
+html[data-orca-prism="on"] [data-native-chat-root] *::selection,
+html[data-orca-prism="on"] .native-chat-composer-card ::selection,
+html[data-orca-prism="on"] .native-chat-composer-card *::selection {
+  background-color: var(--orca-sub-selection-bg, var(--orca-chat-selection-bg, var(--op-accent-soft))) !important;
+  color: var(--orca-sub-selection-text, var(--orca-chat-selection-fg, var(--op-text-strong))) !important;
 }
 
 /* Vertical thread rail & ticks */
@@ -684,6 +695,12 @@ html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-ask-row]:ho
 html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card :is(a, button, [role="button"], [data-file-row]):hover {
   background-color: color-mix(in srgb, var(--op-accent) 12%, transparent) !important;
   border-radius: 6px;
+}
+
+html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card .chat-card-head,
+html[data-orca-prism="on"] [data-native-chat-root] .group\/chat-card > :first-child,
+html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-tool-run-state] > :first-child {
+  color: var(--orca-sub-text-accent-bright, var(--orca-chat-heading-color, var(--op-text-strong))) !important;
 }
 
 /* Flagship Bloodborne wrought-iron, oxidized bronze & coiling Eldritch tentacle + dark oxblood ornaments */
@@ -1044,20 +1061,20 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   ) !important;
 }
 
-/* Flagship Warhammer 40K · Chaos Daemons smoked daemon-iron, Chaos-brass & warpfire typography */
+/* Flagship Warhammer 40K · Faction-parameterized daemon-iron, Chaos-brass & warpfire typography */
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-rail="true"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(201, 150, 74, 0.44) 16%,
-    rgba(192, 38, 211, 0.46) 52%,
-    rgba(200, 30, 43, 0.44) 84%,
+    var(--orca-chat-rail, rgba(201, 150, 74, 0.44)) 16%,
+    var(--orca-chat-rail-active, rgba(192, 38, 211, 0.46)) 52%,
+    var(--orca-chat-card-border-hover, rgba(200, 30, 43, 0.44)) 84%,
     transparent 100%
   ) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-rail-tick] {
-  border-color: rgba(201, 150, 74, 0.48) !important;
+  border-color: var(--orca-chat-rail, rgba(201, 150, 74, 0.48)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-tool-run-state]::before {
@@ -1067,53 +1084,57 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native
   border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(135deg, rgba(201, 150, 74, 0.14) 0%, transparent 18%),
-    linear-gradient(315deg, rgba(192, 38, 211, 0.14) 0%, rgba(200, 30, 43, 0.08) 12%, transparent 22%);
-  box-shadow: inset 0 0 0 1px rgba(201, 150, 74, 0.10);
+    linear-gradient(135deg, color-mix(in srgb, var(--orca-chat-card-rim, rgba(201, 150, 74, 0.24)) 55%, transparent) 0%, transparent 18%),
+    linear-gradient(315deg, color-mix(in srgb, var(--orca-chat-user-glow, rgba(192, 38, 211, 0.32)) 44%, transparent) 0%, color-mix(in srgb, var(--orca-chat-card-border-hover, rgba(200, 30, 43, 0.3)) 26%, transparent) 12%, transparent 22%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orca-chat-card-border, rgba(201, 150, 74, 0.3)) 34%, transparent);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] .group\/chat-card,
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-tool-run-state],
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-ask-row],
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-receipt] {
+  background-color: var(--orca-chat-card-bg, rgba(15, 9, 18, 0.90)) !important;
   background-image:
-    radial-gradient(72% 84% at 100% 0%, rgba(201, 150, 74, 0.08), transparent 56%),
-    radial-gradient(66% 86% at 0% 100%, rgba(192, 38, 211, 0.11), transparent 62%),
-    linear-gradient(176deg, rgba(42, 16, 46, 0.22) 0%, rgba(15, 9, 18, 0.14) 48%, rgba(7, 4, 8, 0.36) 100%) !important;
-  border-color: rgba(201, 150, 74, 0.36) !important;
+    radial-gradient(72% 84% at 100% 0%, color-mix(in srgb, var(--orca-chat-card-rim, rgba(201, 150, 74, 0.24)) 34%, transparent), transparent 56%),
+    radial-gradient(66% 86% at 0% 100%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(192, 38, 211, 0.32)) 34%, transparent), transparent 62%),
+    linear-gradient(176deg, color-mix(in srgb, var(--orca-chat-card-bg-hover, rgba(42, 16, 46, 0.22)) 34%, transparent) 0%, rgba(15, 9, 18, 0.14) 48%, rgba(7, 4, 8, 0.36) 100%) !important;
+  border-color: var(--orca-chat-card-border, rgba(201, 150, 74, 0.36)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 179, 92, 0.26),
-    inset 2.5px 0 0 0 #C9964A,
-    inset -1.5px 0 0 0 rgba(192, 38, 211, 0.42),
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(230, 179, 92, 0.26)),
+    inset 2.5px 0 0 0 var(--orca-chat-user-spine, #C9964A),
+    inset -1.5px 0 0 0 color-mix(in srgb, var(--orca-chat-rail-active, #C026D3) 44%, transparent),
     0 10px 26px -12px rgba(0, 0, 0, 0.90) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-code-block] {
   position: relative;
-  border-color: rgba(201, 150, 74, 0.34) !important;
+  background-color: var(--orca-chat-code-bg, rgba(10, 6, 13, 0.95)) !important;
+  border-color: var(--orca-chat-code-border, rgba(201, 150, 74, 0.34)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 179, 92, 0.20),
-    inset 0 0 0 1px rgba(192, 38, 211, 0.12),
-    inset 3px 0 0 -1px rgba(201, 150, 74, 0.62),
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(230, 179, 92, 0.20)),
+    inset 0 0 0 1px color-mix(in srgb, var(--orca-chat-code-border, #C026D3) 26%, transparent),
+    inset 3px 0 0 -1px color-mix(in srgb, var(--orca-chat-user-spine, #C9964A) 72%, transparent),
     0 12px 28px -12px rgba(0, 0, 0, 0.92) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] [data-native-chat-code-block] > div:first-child:not(:last-child) {
-  background-image: linear-gradient(90deg, rgba(156, 109, 44, 0.22) 0%, rgba(42, 16, 46, 0.28) 46%, rgba(200, 30, 43, 0.14) 100%) !important;
-  border-bottom-color: rgba(201, 150, 74, 0.26) !important;
+  background-color: var(--orca-chat-code-header-bg, rgba(26, 13, 30, 0.94)) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-code-border, #C9964A) 28%, transparent) 0%, var(--orca-chat-code-header-bg, rgba(26, 13, 30, 0.94)) 46%, color-mix(in srgb, var(--orca-chat-card-border-hover, #C81E2B) 18%, transparent) 100%) !important;
+  border-bottom-color: var(--orca-chat-code-border, rgba(201, 150, 74, 0.26)) !important;
+  color: var(--orca-sub-text-accent, var(--orca-chat-fg-faint, #B09EA8)) !important;
 }
 
-html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4) {
-  color: #E6B35C !important;
+html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--orca-chat-heading-color, #E6B35C) !important;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.86),
-    0 0 12px rgba(192, 38, 211, 0.30) !important;
+    0 0 12px color-mix(in srgb, var(--orca-chat-heading-accent, rgba(192, 38, 211, 0.60)) 52%, transparent) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h2, h3) {
-  border-left: 3px solid #C9964A !important;
+  border-left: 3px solid var(--orca-chat-blockquote-border, #C9964A) !important;
   padding-left: 0.50em;
-  background-image: linear-gradient(90deg, rgba(201, 150, 74, 0.54) 0%, rgba(192, 38, 211, 0.44) 54%, rgba(200, 30, 43, 0.28) 84%, transparent 100%);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-blockquote-border, #C9964A) 58%, transparent) 0%, color-mix(in srgb, var(--orca-chat-heading-accent, #C026D3) 48%, transparent) 54%, color-mix(in srgb, var(--op-accent-2, #C81E2B) 28%, transparent) 84%, transparent 100%);
   background-size: 100% 1px;
   background-position: bottom left;
   background-repeat: no-repeat;
@@ -1122,26 +1143,26 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :not(pre) > code,
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] .native-chat-markdown code.bg-accent {
-  background-color: rgba(112, 22, 128, 0.32) !important;
-  border: 1px solid rgba(217, 70, 239, 0.42) !important;
-  color: #F5D0FE !important;
+  background-color: var(--orca-chat-inline-code-bg, rgba(112, 22, 128, 0.32)) !important;
+  border: 1px solid var(--orca-chat-inline-code-border, rgba(217, 70, 239, 0.42)) !important;
+  color: var(--orca-chat-inline-code-fg, #F5D0FE) !important;
   box-shadow:
-    inset 0 1px 0 rgba(232, 121, 249, 0.26),
-    0 0 10px -4px rgba(192, 38, 211, 0.40) !important;
+    inset 0 1px 0 color-mix(in srgb, var(--orca-chat-inline-code-border, #E879F9) 34%, transparent),
+    0 0 10px -4px color-mix(in srgb, var(--orca-chat-inline-code-border, #C026D3) 48%, transparent) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) blockquote {
-  background-color: rgba(156, 109, 44, 0.14) !important;
-  border-left: 3px solid #C9964A !important;
+  background-color: var(--orca-chat-blockquote-bg, rgba(156, 109, 44, 0.14)) !important;
+  border-left: 3px solid var(--orca-chat-blockquote-border, #C9964A) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) hr {
   background: linear-gradient(
     90deg,
     transparent,
-    #C9964A 22%,
-    #C026D3 52%,
-    #C81E2B 78%,
+    var(--orca-chat-blockquote-border, #C9964A) 22%,
+    var(--orca-chat-link-color, #C026D3) 52%,
+    var(--orca-chat-card-border-hover, #C81E2B) 78%,
     transparent
   ) !important;
 }
@@ -1162,7 +1183,7 @@ html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown pre:not
 html[data-orca-prism="on"] [data-native-chat-root] [data-native-chat-code-block] > div:first-child:not(:last-child) {
   background-color: var(--orca-chat-code-header-bg, var(--op-bg-3)) !important;
   border-bottom: 1px solid var(--orca-chat-code-border, var(--op-hairline)) !important;
-  color: var(--orca-chat-fg-faint, var(--op-text-muted)) !important;
+  color: var(--orca-sub-text-accent, var(--orca-chat-fg-faint, var(--op-text-muted))) !important;
 }
 
 html[data-orca-prism="on"] [data-native-chat-root] pre[data-native-chat-code-content="true"],
@@ -1178,7 +1199,7 @@ html[data-orca-prism="on"] [data-native-chat-root] .assistant-reply {
   text-shadow: var(--orca-chat-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.72));
 }
 
-html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4) {
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4, h5, h6) {
   color: var(--orca-chat-heading-color, var(--op-text-strong)) !important;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.82),
@@ -1195,6 +1216,10 @@ html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .a
   font-weight: 650;
 }
 
+html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(em, i) {
+  color: var(--orca-chat-italic, color-mix(in srgb, var(--orca-chat-fg, var(--op-text)) 84%, var(--orca-chat-bold-color, var(--op-text-strong)) 16%)) !important;
+}
+
 html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :not(pre) > code,
 html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown code.bg-accent {
   background-color: var(--orca-chat-inline-code-bg, var(--op-accent-soft)) !important;
@@ -1208,14 +1233,15 @@ html[data-orca-prism="on"] [data-native-chat-root] .native-chat-markdown code.bg
 
 html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) a {
   color: var(--orca-chat-link-color, var(--op-accent)) !important;
-  text-decoration-color: color-mix(in srgb, var(--orca-chat-link-color, var(--op-accent)) 48%, transparent) !important;
+  text-decoration-color: color-mix(in srgb, var(--orca-chat-link-color, var(--op-accent)) 52%, transparent) !important;
   text-underline-offset: 3px;
-  transition: color 140ms ease, text-decoration-color 140ms ease;
+  transition: color 140ms ease, text-decoration-color 140ms ease, text-shadow 140ms ease;
 }
 
 html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) a:hover {
   color: var(--orca-chat-link-hover, var(--op-text-strong)) !important;
   text-decoration-color: var(--orca-chat-link-hover, var(--op-text-strong)) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--orca-chat-link-hover, var(--op-accent)) 42%, transparent);
 }
 
 html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(ul, ol) > li::marker {
@@ -1228,7 +1254,8 @@ html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .a
   border-left: 3px solid var(--orca-chat-blockquote-border, var(--op-accent)) !important;
   border-radius: 0 8px 8px 0;
   padding: 0.48em 0.85em;
-  color: color-mix(in srgb, var(--orca-chat-fg, var(--op-text)) 90%, var(--orca-chat-fg-faint, var(--op-text-muted)) 10%) !important;
+  font-style: italic;
+  color: var(--orca-chat-italic, color-mix(in srgb, var(--orca-chat-fg, var(--op-text)) 90%, var(--orca-chat-fg-faint, var(--op-text-muted)) 10%)) !important;
 }
 
 html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) hr {
@@ -1408,6 +1435,23 @@ html[data-orca-prism="on"] .native-chat-composer-card {
 html[data-orca-prism="on"] .native-chat-composer-card:focus-within {
   border-color: var(--op-accent-border, rgba(130, 178, 255, 0.28)) !important;
   box-shadow: var(--op-specular-strong), 0 0 0 1px color-mix(in srgb, var(--op-accent, #669DF6) 18%, transparent), 0 18px 44px -10px rgba(0, 0, 0, 0.84) !important;
+}
+
+html[data-orca-prism="on"] .native-chat-composer-card :is([data-native-chat-prompt-editor="true"], [contenteditable="true"], textarea, input),
+html[data-orca-prism="on"] [data-composer-field] :is([data-native-chat-prompt-editor="true"], [contenteditable="true"], textarea, input) {
+  color: var(--orca-chat-fg-strong, var(--op-text-strong)) !important;
+}
+
+html[data-orca-prism="on"] .native-chat-composer-card :is(input, textarea, [contenteditable="true"]):not([data-ag-cs-smooth-caret="1"]),
+html[data-orca-prism="on"] [data-composer-field] :is(input, textarea, [contenteditable="true"]):not([data-ag-cs-smooth-caret="1"]) {
+  caret-color: var(--orca-sub-caret, var(--op-accent, #669DF6)) !important;
+}
+
+html[data-orca-prism="on"] .native-chat-composer-card :is(input, textarea)::placeholder,
+html[data-orca-prism="on"] [data-composer-field] :is(input, textarea)::placeholder,
+html[data-orca-prism="on"] .native-chat-composer-card [contenteditable="true"][data-placeholder]:empty::before,
+html[data-orca-prism="on"] .native-chat-composer-card [contenteditable="true"][aria-placeholder]:empty::before {
+  color: var(--orca-sub-placeholder, var(--orca-chat-fg-faint, var(--op-text-muted))) !important;
 }
 
 /* Floating dialogs, popovers, dropdown menus, submenus, pickers, toasts */
@@ -1873,8 +1917,8 @@ html[data-orca-prism="on"] .ag-cs-smooth-caret {
   width: 2px;
   height: 20px;
   border-radius: 1px;
-  background: var(--ag-cs-accent, #669DF6);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent);
+  background: var(--orca-sub-caret, var(--ag-cs-accent, #669DF6));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--orca-sub-caret, var(--ag-cs-accent, #669DF6)) 60%, transparent);
   pointer-events: none;
   z-index: 12;
   opacity: 0;
@@ -2011,7 +2055,7 @@ html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-quota[data-orca-pb-ope
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 0 14px -2px color-mix(in srgb, var(--op-tok-0, #5cc6fc) 46%, transparent),
     0 2px 10px -2px var(--op-accent-glow, rgba(99, 102, 241, 0.38));
-  color: var(--op-text-strong, #f8fafc);
+  color: var(--orca-sub-badge-text, var(--op-text-strong, #f8fafc));
 }
 
 html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-quota[data-warn="1"][data-orca-pb-open="1"] {
@@ -2052,7 +2096,7 @@ html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-qlbl {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: #94a3b8;
+  color: var(--orca-sub-text-accent, var(--orca-chat-fg-faint, #94a3b8));
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -2158,16 +2202,20 @@ html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-tps[data-orca-pb-open=
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 0 14px -2px color-mix(in srgb, var(--op-tok-0, #5cc6fc) 46%, transparent),
     0 2px 10px -2px var(--op-accent-glow, rgba(99, 102, 241, 0.38));
-  color: var(--op-text-strong, #f8fafc);
+  color: var(--orca-sub-badge-text, var(--op-text-strong, #f8fafc));
 }
 
 html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-tps-num {
   font-weight: 600;
-  color: #eef1f7;
+  color: var(--orca-chat-fg-strong, #eef1f7);
+}
+
+html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-tok[data-live="1"] .orca-pb-tps-num {
+  color: var(--orca-sub-text-accent-bright, var(--op-tok-0, #38bdf8));
 }
 
 html[data-orca-prism="on"] #orca-prism-pulse-bar .orca-pb-tps-unit {
-  color: rgba(148, 160, 182, 0.72);
+  color: var(--orca-chat-fg-faint, rgba(148, 160, 182, 0.72));
   font-weight: 400;
 }
 
@@ -3777,7 +3825,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status {
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-status[data-active="1"] {
   display: inline-flex;
   opacity: 1;
-  color: var(--op-accent, #669DF6);
+  color: var(--orca-sub-badge-text, var(--op-accent, #669DF6));
   background: var(--op-accent-soft, rgba(102, 157, 246, 0.18));
   border-color: var(--op-accent-border, rgba(102, 157, 246, 0.42));
   text-shadow: 0 0 8px var(--op-accent-glow, rgba(102, 157, 246, 0.65));
@@ -4021,7 +4069,7 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-pill {
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-pill[data-active="1"] {
   border-color: var(--op-accent-border, rgba(201, 150, 74, 0.65));
   background: var(--op-accent-soft, rgba(201, 150, 74, 0.18));
-  color: var(--op-text-strong, #FFFFFF);
+  color: var(--orca-sub-active-tab-text, var(--op-text-strong, #FFFFFF));
   box-shadow: 0 0 14px -4px var(--op-accent-glow, rgba(201, 150, 74, 0.45));
 }
 
@@ -4054,14 +4102,14 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-badge {
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-pill[data-active="1"] .orca-st-subtheme-badge {
-  color: var(--op-accent, #E6B35C);
+  color: var(--orca-sub-badge-text, var(--op-accent, #E6B35C));
   border-color: var(--op-accent-border, rgba(201, 150, 74, 0.48));
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-check {
   font-size: 11px;
   font-weight: 700;
-  color: var(--op-accent, #E6B35C);
+  color: var(--orca-sub-text-accent-bright, var(--op-accent, #E6B35C));
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme-check[hidden] {
@@ -4588,7 +4636,7 @@ html[data-orca-prism="on"] :is(
   [data-orca-prism-model-popover="1"]
 ):not([data-orca-prism-context-popover="1"]) :is(input, textarea, [contenteditable="true"]) {
   color: var(--op-text, #eef1f7) !important;
-  caret-color: var(--op-accent, #669DF6) !important;
+  caret-color: var(--orca-sub-caret, var(--op-accent, #669DF6)) !important;
 }
 
 html[data-orca-prism="on"] :is(
@@ -4601,7 +4649,7 @@ html[data-orca-prism="on"] :is(
   [data-variant="picker"],
   [data-orca-prism-model-popover="1"]
 ):not([data-orca-prism-context-popover="1"]) :is(input, textarea)::placeholder {
-  color: var(--op-text-muted, rgba(148, 160, 182, 0.72)) !important;
+  color: var(--orca-sub-placeholder, var(--op-text-muted, rgba(148, 160, 182, 0.72))) !important;
 }
 
 html[data-orca-prism="on"] :is(
@@ -4902,14 +4950,14 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] :is(
   .bg-accent
 ) {
   background-color: rgba(28, 15, 32, 0.88) !important;
-  background-image: linear-gradient(90deg, rgba(201, 150, 74, 0.20) 0%, rgba(192, 38, 211, 0.16) 58%, rgba(200, 30, 43, 0.12) 100%) !important;
-  border-color: rgba(201, 150, 74, 0.50) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-user-spine, #C9964A) 22%, transparent) 0%, color-mix(in srgb, var(--orca-chat-link-color, #C026D3) 16%, transparent) 58%, color-mix(in srgb, var(--orca-chat-card-border-hover, #C81E2B) 12%, transparent) 100%) !important;
+  border-color: var(--orca-chat-card-border, rgba(201, 150, 74, 0.50)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 179, 92, 0.28),
-    inset 3px 0 0 #C9964A,
-    inset -1px 0 0 rgba(192, 38, 211, 0.38),
-    0 2px 12px -4px rgba(192, 38, 211, 0.34) !important;
-  color: #FFF8EF !important;
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(230, 179, 92, 0.28)),
+    inset 3px 0 0 var(--orca-chat-user-spine, #C9964A),
+    inset -1px 0 0 color-mix(in srgb, var(--orca-chat-link-color, #C026D3) 38%, transparent),
+    0 2px 12px -4px var(--orca-chat-user-glow, rgba(192, 38, 211, 0.34)) !important;
+  color: var(--orca-sub-active-nav-text, var(--orca-chat-fg-strong, #FFF8EF)) !important;
 }
 
 /* Theme-colored checkmark SVG & check indicator (replaces generic blue checkmark across all 8 themes) */
@@ -4997,8 +5045,8 @@ html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] :is(
   > svg:last-of-type,
   > span:last-child > svg:only-child
 ) {
-  color: #E6B35C !important;
-  filter: drop-shadow(0 0 6px rgba(230, 179, 92, 0.56));
+  color: var(--orca-sub-text-accent-bright, var(--orca-chat-heading-color, #E6B35C)) !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--orca-sub-text-accent-bright, #E6B35C) 56%, transparent));
 }
 
 /* Toolbar icon buttons & outline buttons inside floating menus / pickers */
@@ -7227,13 +7275,47 @@ html[data-orca-prism="on"][data-orca-sub-btn-border="1"] :is(
 html[data-orca-prism="on"][data-orca-sub-btn-text="1"] :is(
   button[data-slot="button"],
   button[data-variant]:not([data-variant="default"]),
-  [data-testid="sortable-tab"],
-  .right-sidebar-header-tab,
-  button.orca-st-subtheme-pill,
+  [data-testid="sortable-tab"]:not([data-active="true"]):not([aria-selected="true"]),
+  .right-sidebar-header-tab:not([aria-selected="true"]),
+  button.orca-st-subtheme-pill:not([data-active="1"]),
   button.orca-st-icon-btn,
   button.orca-st-update-btn
 ):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]) {
   color: var(--orca-sub-btn-text) !important;
+}
+
+/* Sub-theme textPalette active UI accent text (top tabs, active sidebar workspace/threads, settings badges) */
+html[data-orca-prism="on"][data-orca-sub-text="1"] :is(
+  [data-testid="sortable-tab"][data-active="true"],
+  [data-testid="sortable-tab"][aria-selected="true"],
+  [data-tab-group-strip-id] [data-state="active"],
+  [role="tab"][aria-selected="true"],
+  .right-sidebar-header-tab[aria-selected="true"]
+):not([data-app-rail-hide-handle]):not([data-sidebar-section-fold]):not([data-native-chat-rail-tick]):not(:disabled):not([aria-disabled="true"]):not([data-orca-prism-native-hidden="1"]) {
+  color: var(--orca-sub-active-tab-text, var(--orca-sub-text-accent-bright, var(--op-text-strong))) !important;
+}
+
+html[data-orca-prism="on"][data-orca-sub-text="1"] :is(
+  [data-worktree-card-surface][data-worktree-card-active="true"],
+  [data-worktree-card-surface][data-worktree-card-selected="true"],
+  [data-worktree-card-active="primary"],
+  [data-worktree-card-active="true"],
+  [data-worktree-card-selected="true"]
+) :is(.wt-name, > :first-child),
+html[data-orca-prism="on"][data-orca-sub-text="1"] :is(
+  [data-bot-sidebar-chat][aria-current="true"],
+  [data-bot-sidebar-chat][data-active="true"],
+  [data-bot-sidebar-chat][data-selected="true"],
+  button[data-app-rail-item][aria-current="page"],
+  button[data-app-rail-item][aria-current="true"],
+  [data-settings-sidebar] button[aria-current="true"],
+  [data-settings-sidebar] button[data-active="true"]
+) {
+  color: var(--orca-sub-active-nav-text, var(--orca-sub-text-accent-bright, var(--op-text-strong))) !important;
+}
+
+html[data-orca-prism="on"][data-orca-sub-text="1"] #orca-prism-settings-themes .orca-st-card[data-active="1"] .orca-st-badge.is-flagship {
+  color: var(--orca-sub-badge-text, #F2DFB8) !important;
 }
 
 /* Selected + Hovered: layer cursor spotlight atop selected optical aura */

@@ -146,7 +146,7 @@
         quotaHidePrefix: '点击隐藏 ',
         quotaHiddenBadge: '已隐藏',
         subthemeTitle: '典藏子主题',
-        subthemeScope: '替换：萌宠 · 装饰框 · 按钮（继承母版排版）',
+        subthemeScope: '替换：萌宠 · 装饰框 · 按钮 · 文字配色（继承母版布局）',
         subthemeActiveBadge: '当前',
         subthemeDirPrefix: '扩展目录：',
       };
@@ -194,7 +194,7 @@
       quotaHidePrefix: 'Click to hide ',
       quotaHiddenBadge: 'Hidden',
       subthemeTitle: 'Flagship Sub-Themes',
-      subthemeScope: 'Replaces: Mascots · Frames · Buttons (Mother layout intact)',
+      subthemeScope: 'Replaces: Mascots · Frames · Buttons · Typography (Mother layout intact)',
       subthemeActiveBadge: 'Active',
       subthemeDirPrefix: 'Drop-in: ',
     };

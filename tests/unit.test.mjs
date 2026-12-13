@@ -96,6 +96,7 @@ import {
   SUBTHEME_ID_RE,
   THEME_ID_RE,
   validateSubthemeFile,
+  validateSubthemeObject,
   validateThemeObject,
 } from '../src/theme-resolver.mjs';
 import {
@@ -11092,5 +11093,219 @@ test('bloodborne built-in 4 sub-themes resolve 18 alpha-transparent PNGs (zero w
     }
     for (const id of trackedIntervals) globalThis.clearInterval(id);
     for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});
+
+test('all 6 Warhammer 40K sub-themes resolve distinct typography & textPalette CSS vars, drop-in sub-themes stay bounded, and hot-swap cleans up with zero residue', () => {
+  const whSubIds = ['chaos-daemons', 'khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes'];
+  const parseCssVars = (cssStr) => {
+    const map = {};
+    for (const m of cssStr.matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gm)) {
+      map[m[1]] = m[2].replace(/\s*!important\s*$/, '').trim();
+    }
+    return map;
+  };
+
+  const headings = new Set();
+  const strongs = new Set();
+  const links = new Set();
+  const codeTexts = new Set();
+  const codeBgs = new Set();
+  const quoteBorders = new Set();
+  const subAccents = new Set();
+  const subCarets = new Set();
+
+  for (const subId of whSubIds) {
+    const theme = resolveTheme('warhammer-chaos', { themesDir: null, subtheme: subId });
+    const vars = parseCssVars(buildThemeCssVars(theme));
+    assert.ok(vars['--chat-heading'], `${subId} must emit --chat-heading`);
+    assert.ok(vars['--chat-strong'], `${subId} must emit --chat-strong`);
+    assert.ok(vars['--chat-link'], `${subId} must emit --chat-link`);
+    assert.ok(vars['--chat-code-text'], `${subId} must emit --chat-code-text`);
+    assert.ok(vars['--chat-code-bg'], `${subId} must emit --chat-code-bg`);
+    assert.ok(vars['--chat-quote-border'], `${subId} must emit --chat-quote-border`);
+    assert.ok(vars['--orca-sub-text-accent'], `${subId} must emit --orca-sub-text-accent`);
+    assert.ok(vars['--orca-sub-caret'], `${subId} must emit --orca-sub-caret`);
+    assert.ok(vars['--orca-sub-active-tab-text'], `${subId} must emit --orca-sub-active-tab-text`);
+    assert.ok(vars['--orca-sub-active-nav-text'], `${subId} must emit --orca-sub-active-nav-text`);
+    assert.ok(vars['--orca-sub-badge-text'], `${subId} must emit --orca-sub-badge-text`);
+
+    headings.add(vars['--chat-heading']);
+    strongs.add(vars['--chat-strong']);
+    links.add(vars['--chat-link']);
+    codeTexts.add(vars['--chat-code-text']);
+    codeBgs.add(vars['--chat-code-bg']);
+    quoteBorders.add(vars['--chat-quote-border']);
+    subAccents.add(vars['--orca-sub-text-accent']);
+    subCarets.add(vars['--orca-sub-caret']);
+  }
+
+  assert.equal(headings.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-heading');
+  assert.equal(strongs.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-strong');
+  assert.equal(links.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-link');
+  assert.equal(codeTexts.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-code-text');
+  assert.equal(codeBgs.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-code-bg');
+  assert.equal(quoteBorders.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --chat-quote-border');
+  assert.equal(subAccents.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --orca-sub-text-accent');
+  assert.equal(subCarets.size, 6, 'all 6 Warhammer 40K sub-themes must have distinct --orca-sub-caret');
+
+  // Drop-in validation: bounded chat/textPalette allowed; forbidden layout/surface & unknown/unsafe keys rejected
+  const validDrop = validateSubthemeObject({
+    id: 'tau-typo',
+    parentTheme: 'warhammer-chaos',
+    name: 'Tau Typo',
+    chat: { heading: '#F6C945', link: '#38BDF8', inlineCodeForeground: '#E0F2FE' },
+    textPalette: { accent: '#38BDF8', caret: '#F6C945', activeTabText: '#FFF4C2' },
+  });
+  assert.equal(validDrop.ok, true, `bounded chat+textPalette must validate: ${validDrop.errors.join('; ')}`);
+
+  for (const badField of ['surfaces', 'colors', 'layout', 'spectrum', 'vial', 'effort']) {
+    const badRes = validateSubthemeObject({
+      id: 'bad-sub',
+      parentTheme: 'warhammer-chaos',
+      name: 'Bad',
+      [badField]: { bg0: '#000000' },
+    });
+    assert.equal(badRes.ok, false, `forbidden sub-theme field "${badField}" must still be rejected`);
+  }
+
+  const badTpKey = validateSubthemeObject({
+    id: 'bad-tp',
+    parentTheme: 'warhammer-chaos',
+    name: 'Bad TP',
+    textPalette: { fontFamily: 'Comic Sans MS' },
+  });
+  assert.equal(badTpKey.ok, false, 'unknown textPalette key must be rejected');
+
+  const badChatKey = validateSubthemeObject({
+    id: 'bad-chat-key',
+    parentTheme: 'warhammer-chaos',
+    name: 'Bad Chat',
+    chat: { marginLeft: '20px' },
+  });
+  assert.equal(badChatKey.ok, false, 'unknown layout key in subtheme.chat must be rejected');
+
+  const unsafeChatVal = validateSubthemeObject({
+    id: 'bad-chat-val',
+    parentTheme: 'warhammer-chaos',
+    name: 'Bad Chat Val',
+    chat: { link: 'red; background: url(https://evil.test/x)' },
+  });
+  assert.equal(unsafeChatVal.ok, false, 'unsafe CSS injection in subtheme.chat must be rejected');
+
+  // Drop-in subtheme inheritance preserves mother layout/surfaces while overriding typography
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-subtheme-typo-'));
+  try {
+    const subDir = path.join(tmpDir, 'subthemes', 'warhammer-chaos');
+    fs.mkdirSync(subDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(subDir, 'tau-typo.json'),
+      JSON.stringify({
+        id: 'tau-typo',
+        parentTheme: 'warhammer-chaos',
+        name: 'Tau Typo',
+        chat: { heading: '#F6C945', link: '#38BDF8', inlineCodeBg: '#0C2438', inlineCodeForeground: '#BAE6FD' },
+        textPalette: { accent: '#38BDF8', caret: '#F6C945', activeTabText: '#FFF4C2' },
+      }),
+      'utf8'
+    );
+    const motherDef = resolveTheme('warhammer-chaos', { themesDir: tmpDir, subtheme: 'chaos-daemons' });
+    const dropTau = resolveTheme('warhammer-chaos', { themesDir: tmpDir, subtheme: 'tau-typo' });
+    assert.deepEqual(dropTau.surfaces, motherDef.surfaces);
+    assert.deepEqual(dropTau.typography, motherDef.typography);
+    assert.equal(dropTau.chat.heading, '#F6C945');
+    assert.equal(dropTau.chat.link, '#38BDF8');
+    assert.equal(dropTau.chat.foreground, motherDef.chat.foreground, 'un-overridden chat keys must inherit from mother');
+    assert.equal(dropTau.textPalette.caret, '#F6C945');
+
+    // Runtime live hot-swap updates #orca-prism-theme-vars & clears on switch to obsidian + removeScript
+    const doc = createFakeDom();
+    doc.head = doc.createElement('head');
+    doc.documentElement.insertBefore(doc.head, doc.body);
+    const composerCard = doc.createElement('div');
+    composerCard.className = 'native-chat-composer-card';
+    composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+    doc.body.appendChild(composerCard);
+
+    const trackedTimers = new Set();
+    const trackedIntervals = new Set();
+    const ctx = {
+      document: doc,
+      console,
+      Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+      location: { href: 'file:///app/index.html' },
+      navigator: { language: 'zh-CN' },
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+      performance: globalThis.performance,
+      MutationObserver: class { observe() {} disconnect() {} },
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      setTimeout(fn, ms, ...args) {
+        const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+        trackedTimers.add(id);
+        return id;
+      },
+      clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+      setInterval(fn, ms, ...args) {
+        const id = globalThis.setInterval(() => fn(...args), ms);
+        trackedIntervals.add(id);
+        return id;
+      },
+      clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+    };
+    ctx.globalThis = ctx;
+    ctx.window = ctx;
+    doc.defaultView = ctx;
+
+    try {
+      const bundle = buildInjectBundle(
+        { theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': 'chaos-daemons' }, homeRipple: false, convAura: false },
+        { themesDir: tmpDir }
+      );
+      vm.runInNewContext(bundle.script, ctx, { filename: 'inject-wh-typo.js' });
+      const api = ctx.__orcaPrism;
+      assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), '1');
+
+      api.applySubtheme('khorne');
+      let varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+      assert.ok(varsText.includes('--chat-heading: #F2B950 !important;'));
+      assert.ok(varsText.includes('--orca-sub-caret: #FF4757;'));
+
+      api.applySubtheme('tzeentch');
+      varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+      assert.ok(varsText.includes('--chat-heading: #5CE1FF !important;'));
+      assert.ok(varsText.includes('--orca-sub-caret: #19D6FF;'));
+
+      api.applySubtheme('tau-typo');
+      varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+      assert.ok(varsText.includes('--chat-heading: #F6C945 !important;'));
+      assert.ok(varsText.includes('--orca-sub-active-tab-text: #FFF4C2;'));
+
+      // Switch to obsidian -> zero --orca-sub-* text vars or data-orca-sub-text left behind
+      api.applyTheme('obsidian');
+      varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+      assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), null);
+      assert.equal(varsText.includes('--orca-sub-text-'), false);
+      assert.equal(varsText.includes('--orca-sub-caret:'), false);
+
+      vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-wh-typo.js' });
+      assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), null);
+      assert.equal(doc.getElementById('orca-prism-theme-vars'), null);
+    } finally {
+      if (ctx.__orcaPrism) {
+        try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-wh-typo-cleanup.js' }); } catch {}
+      }
+      for (const id of trackedIntervals) globalThis.clearInterval(id);
+      for (const id of trackedTimers) globalThis.clearTimeout(id);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

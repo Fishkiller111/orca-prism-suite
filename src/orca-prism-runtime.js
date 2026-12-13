@@ -116,6 +116,58 @@
     'rim',
     'glow',
   ]);
+  const ALLOWED_TEXT_PALETTE_KEYS = new Set([
+    'accent',
+    'accentBright',
+    'caret',
+    'selectionBg',
+    'selectionText',
+    'placeholder',
+    'activeTabText',
+    'activeNavText',
+    'badgeText',
+  ]);
+  const ALLOWED_CHAT_KEYS = new Set([
+    'foreground',
+    'foregroundStrong',
+    'foregroundFaint',
+    'boldForeground',
+    'italicForeground',
+    'link',
+    'linkHover',
+    'heading',
+    'headingAccent',
+    'userBg',
+    'userBorder',
+    'userBorderHover',
+    'userTopRim',
+    'userGlow',
+    'userSpine',
+    'cardBg',
+    'cardBgHover',
+    'cardBorder',
+    'cardBorderHover',
+    'cardTopRim',
+    'codeBg',
+    'codeBorder',
+    'codeHeaderBg',
+    'codeForeground',
+    'inlineCodeBg',
+    'inlineCodeBorder',
+    'inlineCodeForeground',
+    'blockquoteBg',
+    'blockquoteBorder',
+    'marker',
+    'rail',
+    'railActive',
+    'tableHeaderBg',
+    'tableBorder',
+    'selectionBg',
+    'selectionFg',
+    'sheet',
+    'focusRing',
+    'textShadow',
+  ]);
 
   function normalizeThemeSubthemes(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -494,6 +546,8 @@
         const frameVariant = composerFrame !== 'default' ? (activeTheme?.composerFrameVariant || subthemeId || null) : null;
         const bp = activeTheme?.buttonPalette && typeof activeTheme.buttonPalette === 'object' ? activeTheme.buttonPalette : null;
         const hasBtnPal = Boolean(bp && Object.keys(bp).length > 0);
+        const tp = activeTheme?.textPalette && typeof activeTheme.textPalette === 'object' ? activeTheme.textPalette : null;
+        const hasTextPal = Boolean(tp && Object.keys(tp).length > 0);
         setAttrIfChanged(html, 'data-orca-prism', 'on');
         setAttrIfChanged(html, 'data-orca-theme', themeId);
         setAttrIfChanged(html, 'data-orca-prism-theme', themeId);
@@ -507,6 +561,7 @@
         setAttrIfChanged(html, 'data-orca-sub-btn-bg', bp?.bg ? '1' : null);
         setAttrIfChanged(html, 'data-orca-sub-btn-border', bp?.border ? '1' : null);
         setAttrIfChanged(html, 'data-orca-sub-btn-text', bp?.text ? '1' : null);
+        setAttrIfChanged(html, 'data-orca-sub-text', hasTextPal ? '1' : null);
         setAttrIfChanged(html, 'data-orca-prism-glass', config.glassmorphism ? 'on' : 'off');
         setAttrIfChanged(
           html,
@@ -1947,6 +2002,7 @@
         foregroundStrong: textStrong,
         foregroundFaint: textMuted,
         boldForeground: `color-mix(in srgb, ${tok0} 58%, ${textStrong} 42%)`,
+        italicForeground: `color-mix(in srgb, ${text} 84%, ${accent} 16%)`,
         link: `color-mix(in srgb, ${accent} 78%, ${textStrong} 22%)`,
         linkHover: `color-mix(in srgb, ${accent} 52%, ${textStrong} 48%)`,
         heading: `color-mix(in srgb, ${accent} 34%, ${textStrong} 66%)`,
@@ -2013,7 +2069,7 @@
         ['--op-click-primary', c.clickPrimary || c.tok0 || c.accent], ['--op-click-secondary', c.clickSecondary || c.accent2],
         ['--ag-cs-accent', c.accent], ['--ag-cs-ripple-ink', c.rippleInk], ['--ag-cs-ripple-wave', c.rippleWave],
         ['--orca-chat-fg', chat.foreground], ['--orca-chat-fg-strong', chat.foregroundStrong], ['--orca-chat-fg-faint', chat.foregroundFaint],
-        ['--orca-chat-bold-color', chat.boldForeground], ['--orca-chat-link-color', chat.link], ['--orca-chat-link-hover', chat.linkHover],
+        ['--orca-chat-bold-color', chat.boldForeground], ['--orca-chat-italic', chat.italicForeground], ['--orca-chat-link-color', chat.link], ['--orca-chat-link-hover', chat.linkHover],
         ['--orca-chat-heading-color', chat.heading], ['--orca-chat-heading-accent', chat.headingAccent],
         ['--orca-chat-user-bg', chat.userBg], ['--orca-chat-user-border', chat.userBorder], ['--orca-chat-user-border-hover', chat.userBorderHover],
         ['--orca-chat-user-rim', chat.userTopRim], ['--orca-chat-user-glow', chat.userGlow], ['--orca-chat-user-spine', chat.userSpine],
@@ -2051,6 +2107,20 @@
           ['--orca-sub-btn-primary-shadow', bp.primaryShadow]
         );
       }
+      if (theme.textPalette && typeof theme.textPalette === 'object') {
+        const tp = theme.textPalette;
+        pairs.push(
+          ['--orca-sub-text-accent', tp.accent],
+          ['--orca-sub-text-accent-bright', tp.accentBright],
+          ['--orca-sub-caret', tp.caret],
+          ['--orca-sub-selection-bg', tp.selectionBg],
+          ['--orca-sub-selection-text', tp.selectionText],
+          ['--orca-sub-placeholder', tp.placeholder],
+          ['--orca-sub-active-tab-text', tp.activeTabText],
+          ['--orca-sub-active-nav-text', tp.activeNavText],
+          ['--orca-sub-badge-text', tp.badgeText]
+        );
+      }
       const orcaOverridePairs = [
         ['--background', c.bg1], ['--app-canvas', c.bg1], ['--shell-frame', c.bg0],
         ['--sidebar', c.sidebar], ['--worktree-sidebar', c.sidebar], ['--color-worktree-sidebar', c.sidebar],
@@ -2065,10 +2135,13 @@
         ['--chat-composer-surface', c.glass], ['--chat-composer-border', c.hairlineStrong],
         ['--chat-user-surface', chat.userBg], ['--chat-user-border', chat.userBorder],
         ['--chat-foreground', chat.foreground], ['--chat-foreground-strong', chat.foregroundStrong],
-        ['--chat-foreground-faint', chat.foregroundFaint], ['--chat-bold-foreground', chat.boldForeground],
-        ['--chat-link', chat.link], ['--chat-code-surface', chat.codeBg], ['--chat-code-border', chat.codeBorder],
-        ['--chat-code-foreground', chat.codeForeground], ['--chat-inline-code-surface', chat.inlineCodeBg],
+        ['--chat-foreground-faint', chat.foregroundFaint], ['--chat-muted', chat.foregroundFaint],
+        ['--chat-bold-foreground', chat.boldForeground], ['--chat-strong', chat.boldForeground],
+        ['--chat-italic', chat.italicForeground], ['--chat-heading', chat.heading],
+        ['--chat-link', chat.link], ['--chat-code-surface', chat.codeBg], ['--chat-code-bg', chat.inlineCodeBg], ['--chat-code-border', chat.codeBorder],
+        ['--chat-code-foreground', chat.codeForeground], ['--chat-code-text', chat.inlineCodeForeground], ['--chat-inline-code-surface', chat.inlineCodeBg],
         ['--chat-inline-code-border-color', chat.inlineCodeBorder], ['--chat-inline-code-foreground', chat.inlineCodeForeground],
+        ['--chat-quote-bg', chat.blockquoteBg], ['--chat-quote-border', chat.blockquoteBorder],
         ['--chat-selection-surface', chat.selectionBg], ['--chat-selection-foreground', chat.selectionFg],
         ['--chat-sheet', chat.sheet], ['--chat-focus-ring', chat.focusRing],
       ];
@@ -2131,6 +2204,32 @@
           }
         }
       }
+      if (subDelta.chat && typeof subDelta.chat === 'object') {
+        const baseChat = out.chat && typeof out.chat === 'object' ? cloneJsonSafe(out.chat) : {};
+        for (const [k, v] of Object.entries(subDelta.chat)) {
+          if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_CHAT_KEYS.has(k) || !isSafeThemeCssVal(v)) continue;
+          baseChat[k] = v.trim();
+        }
+        out.chat = baseChat;
+      }
+      if (subDelta.textPalette && typeof subDelta.textPalette === 'object') {
+        const nextTp = {};
+        for (const [k, v] of Object.entries(subDelta.textPalette)) {
+          if (FORBIDDEN_PROTO_KEYS.has(k) || !ALLOWED_TEXT_PALETTE_KEYS.has(k) || !isSafeThemeCssVal(v)) continue;
+          nextTp[k] = v.trim();
+        }
+        if (Object.keys(nextTp).length > 0) {
+          out.textPalette = nextTp;
+          if (!out.chat || typeof out.chat !== 'object') out.chat = {};
+          if (nextTp.selectionBg && (!subDelta.chat || subDelta.chat.selectionBg === undefined)) {
+            out.chat.selectionBg = nextTp.selectionBg;
+          }
+          if (nextTp.selectionText && (!subDelta.chat || subDelta.chat.selectionFg === undefined)) {
+            out.chat.selectionFg = nextTp.selectionText;
+          }
+        }
+      }
+      out.chat = deriveChatPaletteFallback(out);
       if (subDelta.appIcon) out.appIcon = subDelta.appIcon;
       if (subDelta.appIconPath) out.appIconPath = subDelta.appIconPath;
       if (subDelta.appIconPreview) out.appIconPreview = subDelta.appIconPreview;
@@ -3132,6 +3231,7 @@
           'data-orca-sub-btn-bg',
           'data-orca-sub-btn-border',
           'data-orca-sub-btn-text',
+          'data-orca-sub-text',
           'data-orca-bb-live-chat-tentacles',
           'data-orca-prism-glass',
           'data-orca-prism-hide-video',

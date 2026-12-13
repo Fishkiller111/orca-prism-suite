@@ -80,6 +80,7 @@ const SCREENSHOT_BB_BEASTS = process.env.ORCA_PRISM_SMOKE_BB_BEASTS || '/tmp/bb-
 const SCREENSHOT_BB_OUTER_GODS = process.env.ORCA_PRISM_SMOKE_BB_OUTER_GODS || '/tmp/bb-subtheme-outer-gods.png';
 const SCREENSHOT_BB_GREAT_ONES = process.env.ORCA_PRISM_SMOKE_BB_GREAT_ONES || '/tmp/bb-subtheme-great-ones.png';
 const SCREENSHOT_BB_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_COMPARE || '/tmp/bb-subthemes-compare.png';
+const SCREENSHOT_WH_TYPO_COMPARE = process.env.ORCA_PRISM_SMOKE_WH_TYPO_COMPARE || '/tmp/wh40k-subtheme-typography-compare.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -889,7 +890,7 @@ function buildOrcaFixtureHtml() {
                     <div data-native-chat-rail="true"><span data-native-chat-rail-tick="1"></span></div>
                     <div class="native-chat-markdown">
                       <h3>Smoked Glass Transcript &amp; Optical Typography</h3>
-                      <p>Injected <strong>theme-native contrast</strong>, <code class="bg-accent">--chat-bold-foreground</code>, and <a href="#theme-docs">themed links</a> cleanly over CDP.</p>
+                      <p>Injected <strong>theme-native contrast</strong>, <em>faction-tuned</em> <code class="bg-accent">--chat-bold-foreground</code>, and <a href="#theme-docs">themed links</a> cleanly over CDP.</p>
                       <blockquote>Typography floats over the WebGL2 ASCII matrix without opaque curtains.</blockquote>
                       <ul><li><strong>Chat Cards</strong> — frosted glass depth with theme hairline bevels.</li></ul>
                     </div>
@@ -5541,6 +5542,79 @@ async function main() {
 
     const whCloseups = {};
     const whFingerprints = {};
+    const whTypoCloseups = {};
+    const whTypoReports = {};
+
+    const captureWhTypoReportAndShot = async (subId, label, outPath) => {
+      const probe = await monitorSession.evaluate(`(() => {
+        const html = document.documentElement;
+        const cs = getComputedStyle(html);
+        const h3 = document.querySelector('#reply-box .native-chat-markdown h3');
+        const strong = document.querySelector('#reply-box .native-chat-markdown strong');
+        const em = document.querySelector('#reply-box .native-chat-markdown em');
+        const body = document.querySelector('#reply-box .native-chat-markdown');
+        const muted = document.querySelector('#reply-box [data-native-chat-message-tone="faint"]');
+        const link = document.querySelector('#reply-box .native-chat-markdown a');
+        const inlineCode = document.querySelector('#reply-box .native-chat-markdown code.bg-accent');
+        const quote = document.querySelector('#reply-box .native-chat-markdown blockquote');
+        const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+        const cardHead = document.querySelector('#reply-box .group\\\\/chat-card .chat-card-head');
+        const codeHdr = document.querySelector('[data-native-chat-code-block="1"] .code-hdr');
+        const activeTab = document.querySelector('[data-testid="sortable-tab"][data-active="true"]');
+        const activeWt = document.querySelector('[data-worktree-card-surface][data-worktree-card-active="true"] .wt-name');
+        const activeThread = document.querySelector('[data-bot-sidebar-chat="1"][aria-current="true"]');
+        const effortSpan = document.getElementById('model-effort-span');
+        const editor = document.getElementById('composer-editor');
+        const smoothCaret = document.querySelector('.ag-cs-smooth-caret');
+        const mainCol = document.querySelector('[data-app-page-column]');
+        const comp = document.querySelector('.native-chat-composer-card');
+        const mainRect = mainCol?.getBoundingClientRect();
+        const compRect = comp?.getBoundingClientRect();
+        return {
+          rootSubTextAttr: html.getAttribute('data-orca-sub-text'),
+          headingColor: h3 ? getComputedStyle(h3).color : '',
+          boldColor: strong ? getComputedStyle(strong).color : '',
+          italicColor: em ? getComputedStyle(em).color : '',
+          bodyColor: body ? getComputedStyle(body).color : '',
+          mutedColor: muted ? getComputedStyle(muted).color : '',
+          linkColor: link ? getComputedStyle(link).color : '',
+          inlineCodeColor: inlineCode ? getComputedStyle(inlineCode).color : '',
+          inlineCodeBg: inlineCode ? getComputedStyle(inlineCode).backgroundColor : '',
+          inlineCodeBorder: inlineCode ? getComputedStyle(inlineCode).borderLeftColor : '',
+          blockquoteBorder: quote ? getComputedStyle(quote).borderLeftColor : '',
+          userBubbleBg: bubble ? getComputedStyle(bubble).backgroundColor : '',
+          userBubbleBorder: bubble ? getComputedStyle(bubble).borderLeftColor : '',
+          cardHeadColor: cardHead ? getComputedStyle(cardHead).color : '',
+          codeHeaderColor: codeHdr ? getComputedStyle(codeHdr).color : '',
+          activeTabColor: activeTab ? getComputedStyle(activeTab).color : '',
+          activeWorktreeColor: activeWt ? getComputedStyle(activeWt).color : '',
+          activeThreadColor: activeThread ? getComputedStyle(activeThread).color : '',
+          effortBadgeColor: effortSpan ? getComputedStyle(effortSpan).color : '',
+          editorTextColor: editor ? getComputedStyle(editor).color : '',
+          smoothCaretBg: smoothCaret ? getComputedStyle(smoothCaret).backgroundColor : '',
+          subCaretVar: cs.getPropertyValue('--orca-sub-caret').trim(),
+          subPlaceholderVar: cs.getPropertyValue('--orca-sub-placeholder').trim(),
+          subSelectionBgVar: cs.getPropertyValue('--orca-sub-selection-bg').trim(),
+          subAccentVar: cs.getPropertyValue('--orca-sub-text-accent').trim(),
+          subBadgeVar: cs.getPropertyValue('--orca-sub-badge-text').trim(),
+          clip: mainRect && compRect ? {
+            x: 0,
+            y: 0,
+            width: Math.min(window.innerWidth, Math.round(mainRect.right)),
+            height: Math.min(window.innerHeight, Math.round(compRect.bottom + 28)),
+            scale: 1,
+          } : null,
+        };
+      })()`);
+      assert.ok(probe.clip, `${subId} typography clip rect must exist`);
+      const typoShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: probe.clip }, 8000);
+      fs.writeFileSync(outPath, Buffer.from(typoShot.data, 'base64'));
+      whTypoReports[subId] = probe;
+      whTypoCloseups[subId] = { label, b64: typoShot.data };
+      console.log(`[smoke] Saved typography close-up (${subId}) to ${outPath}`);
+      return probe;
+    };
+
     const chaosFpInfo = await getWhAltarFingerprintAndOcclusion();
     assert.ok(chaosFpInfo);
     assert.equal(chaosFpInfo.altarInnerOcclusionNonZero, 0, 'chaos-daemons must have 0 composer interior occlusion pixels');
@@ -5549,6 +5623,7 @@ async function main() {
     fs.writeFileSync('/tmp/wh40k-v2-frame-chaos.png', Buffer.from(chaosCloseupShot.data, 'base64'));
     whCloseups['chaos-daemons'] = { label: 'Chaos Undivided  |  chaos-undivided-altar', b64: chaosCloseupShot.data };
     console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png');
+    await captureWhTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Gold & Warp Magenta', '/tmp/wh40k-typo-chaos.png');
 
     // Multi-frame motion + click continuity check for Warhammer Chaos
     const whBeforeT0 = await monitorSession.evaluate(`(() => {
@@ -5774,6 +5849,8 @@ async function main() {
         actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'],
         screenshot: SCREENSHOT_WH_KHORNE,
         closeupPath: '/tmp/wh40k-v2-frame-khorne.png',
+        typoPath: '/tmp/wh40k-typo-khorne.png',
+        typoLabel: 'Khorne  |  Arterial Crimson & Brass',
         label: 'Khorne  |  khorne-brass-chains',
       },
       {
@@ -5785,6 +5862,8 @@ async function main() {
         actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'],
         screenshot: SCREENSHOT_WH_NURGLE,
         closeupPath: '/tmp/wh40k-v2-frame-nurgle.png',
+        typoPath: '/tmp/wh40k-typo-nurgle.png',
+        typoLabel: 'Nurgle  |  Patina Lime & Verdigris',
         label: 'Nurgle  |  nurgle-blight-vines',
       },
       {
@@ -5796,6 +5875,8 @@ async function main() {
         actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'],
         screenshot: SCREENSHOT_WH_TZEENTCH,
         closeupPath: '/tmp/wh40k-v2-frame-tzeentch.png',
+        typoPath: '/tmp/wh40k-typo-tzeentch.png',
+        typoLabel: 'Tzeentch  |  Arcane Cyan & Egyptian Gold',
         label: 'Tzeentch  |  tzeentch-astrolabe',
       },
       {
@@ -5807,6 +5888,8 @@ async function main() {
         actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'],
         screenshot: SCREENSHOT_WH_SLAANESH,
         closeupPath: '/tmp/wh40k-v2-frame-slaanesh.png',
+        typoPath: '/tmp/wh40k-typo-slaanesh.png',
+        typoLabel: 'Slaanesh  |  Rose-Gold & Amethyst',
         label: 'Slaanesh  |  slaanesh-baroque-gems',
       },
       {
@@ -5818,6 +5901,8 @@ async function main() {
         actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'],
         screenshot: SCREENSHOT_WH_IMPERIUM,
         closeupPath: '/tmp/wh40k-v2-frame-imperium.png',
+        typoPath: '/tmp/wh40k-typo-imperium.png',
+        typoLabel: 'Space Marines  |  Cathedral Gold & Cobalt',
         label: 'Space Marines  |  imperium-ceramite-seals',
       },
     ];
@@ -5878,6 +5963,7 @@ async function main() {
       fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
       whCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
       console.log(`[smoke] Saved 2x close-up to ${sp.closeupPath}`);
+      await captureWhTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath);
     }
 
     // Verify unmistakable architectural/geometric pixel & alpha-silhouette differentiation across ALL 6 sub-themes (15 pairs)
@@ -5949,6 +6035,83 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_WH_V2_COMPARE, Buffer.from(whCompare6B64, 'base64'));
     console.log(`[smoke] Saved 6-panel v2 comparison contact sheet to ${SCREENSHOT_WH_V2_COMPARE}`);
 
+    // Verify all 6 Warhammer 40K sub-themes apply genuinely distinct computed typography & UI accent colors
+    const typoMatrix = fpIds.map((id) => ({ id, ...whTypoReports[id] }));
+    console.log('[smoke] Warhammer 40K 6-subtheme computed typography matrix:', JSON.stringify(typoMatrix.map((t) => ({
+      id: t.id,
+      heading: t.headingColor,
+      bold: t.boldColor,
+      link: t.linkColor,
+      inlineCode: t.inlineCodeColor,
+      inlineCodeBg: t.inlineCodeBg,
+      quoteBorder: t.blockquoteBorder,
+      userBubbleBorder: t.userBubbleBorder,
+      activeTab: t.activeTabColor,
+      activeNav: t.activeWorktreeColor,
+      effortBadge: t.effortBadgeColor,
+      caretVar: t.subCaretVar,
+    })), null, 2));
+    for (const t of typoMatrix) {
+      assert.equal(t.rootSubTextAttr, '1', `${t.id} must set data-orca-sub-text="1"`);
+      assert.ok(t.subCaretVar && t.subPlaceholderVar && t.subAccentVar && t.subBadgeVar, `${t.id} must emit --orca-sub-* vars`);
+    }
+    assert.equal(new Set(typoMatrix.map((t) => t.headingColor)).size, 6, 'all 6 sub-themes must have distinct computed heading color');
+    assert.equal(new Set(typoMatrix.map((t) => t.boldColor)).size, 6, 'all 6 sub-themes must have distinct computed bold color');
+    assert.equal(new Set(typoMatrix.map((t) => t.linkColor)).size, 6, 'all 6 sub-themes must have distinct computed link color');
+    assert.equal(new Set(typoMatrix.map((t) => t.inlineCodeColor)).size, 6, 'all 6 sub-themes must have distinct computed inline code text color');
+    assert.equal(new Set(typoMatrix.map((t) => t.inlineCodeBg)).size, 6, 'all 6 sub-themes must have distinct computed inline code bg');
+    assert.equal(new Set(typoMatrix.map((t) => t.blockquoteBorder)).size, 6, 'all 6 sub-themes must have distinct computed blockquote border color');
+    assert.equal(new Set(typoMatrix.map((t) => t.activeTabColor)).size, 6, 'all 6 sub-themes must have distinct active tab color');
+    assert.equal(new Set(typoMatrix.map((t) => t.subCaretVar)).size, 6, 'all 6 sub-themes must have distinct composer caret color');
+    assert.equal(new Set(typoMatrix.map((t) => t.effortBadgeColor)).size, 6, 'all 6 sub-themes must have distinct effort badge color');
+
+    // Compose 6-panel Warhammer 40K typography & chat transcript comparison sheet (/tmp/wh40k-subtheme-typography-compare.png)
+    const whTypo6Panels = fpIds.map((id) => whTypoCloseups[id]);
+    const whTypoCompare6Eval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panels) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+          const pad = 20;
+          const labelH = 34;
+          const cols = 2;
+          const rows = 3;
+          const pw = Math.max(...imgs.map((im) => im.width));
+          const ph = Math.max(...imgs.map((im) => im.height));
+          const cv = document.createElement('canvas');
+          cv.width = cols * pw + (cols + 1) * pad;
+          cv.height = rows * (ph + labelH) + (rows + 1) * pad;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+          imgs.forEach((im, idx) => {
+            const c = idx % cols;
+            const r = Math.floor(idx / cols);
+            const x = pad + c * (pw + pad);
+            const y = pad + r * (ph + labelH + pad);
+            ctx.fillStyle = '#F3EFE6';
+            ctx.fillText(panels[idx].label, x + 6, y + 24);
+            ctx.drawImage(im, x, y + labelH, pw, ph);
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(whTypo6Panels)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const whTypoCompare6B64 = String(whTypoCompare6Eval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(whTypoCompare6B64.length > 2000, 'must compose 6-panel typography comparison contact sheet');
+    fs.writeFileSync(SCREENSHOT_WH_TYPO_COMPARE, Buffer.from(whTypoCompare6B64, 'base64'));
+    console.log(`[smoke] Saved 6-panel typography comparison contact sheet to ${SCREENSHOT_WH_TYPO_COMPARE}`);
+
     // Compose crisp side-by-side comparison PNG (chaos-daemons vs imperium-astartes)
     const compareEval = await monitorSession.send(
       'Runtime.evaluate',
@@ -6005,6 +6168,8 @@ async function main() {
     await sleep(220);
     const restoredSub = await monitorSession.evaluate(`window.__orcaPrism?.activeSubthemeId || null`);
     assert.equal(restoredSub, 'chaos-daemons');
+    const restoredHeadingColor = await monitorSession.evaluate(`getComputedStyle(document.querySelector('#reply-box .native-chat-markdown h3')).color`);
+    assert.equal(restoredHeadingColor, whTypoReports['chaos-daemons'].headingColor, 'restoring chaos-daemons must restore Chaos Undivided heading color');
 
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
@@ -6648,6 +6813,9 @@ async function main() {
         bloodChatCanvasEl: Boolean(document.getElementById('orca-prism-blood-chat-canvas')),
         bloodCanvasEl: Boolean(document.getElementById('orca-prism-blood-click-canvas')),
         liveChatAttr: document.documentElement.getAttribute('data-orca-bb-live-chat-tentacles'),
+        subTextAttr: document.documentElement.getAttribute('data-orca-sub-text'),
+        subTextAccent: htmlCs.getPropertyValue('--orca-sub-text-accent').trim(),
+        subCaret: htmlCs.getPropertyValue('--orca-sub-caret').trim(),
         hasBloodGlobal: typeof window.__orcaBloodClickFx !== 'undefined',
         hasBloodChatGlobal: typeof window.__orcaBloodChatTentacles !== 'undefined',
         hasAltarGlobal: typeof window.__orcaComposerAltar !== 'undefined',
@@ -6665,6 +6833,9 @@ async function main() {
     assert.equal(afterSwitchAwayFromBb.bloodChatCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-chat-canvas');
     assert.equal(afterSwitchAwayFromBb.bloodCanvasEl, false, 'switching away from bloodborne must tear down #orca-prism-blood-click-canvas');
     assert.equal(afterSwitchAwayFromBb.liveChatAttr, null, 'switching away from bloodborne must clear data-orca-bb-live-chat-tentacles');
+    assert.equal(afterSwitchAwayFromBb.subTextAttr, null, 'switching to obsidian must clear data-orca-sub-text');
+    assert.equal(afterSwitchAwayFromBb.subTextAccent, '', 'switching to obsidian must clear --orca-sub-text-accent');
+    assert.equal(afterSwitchAwayFromBb.subCaret, '', 'switching to obsidian must clear --orca-sub-caret');
     assert.equal(afterSwitchAwayFromBb.hasBloodGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodClickFx');
     assert.equal(afterSwitchAwayFromBb.hasBloodChatGlobal, false, 'switching away from bloodborne must delete window.__orcaBloodChatTentacles');
     assert.equal(afterSwitchAwayFromBb.hasAltarGlobal, false, 'switching away from bloodborne must delete window.__orcaComposerAltar');
@@ -6894,6 +7065,9 @@ async function main() {
       dataOrcaPrism: document.documentElement.getAttribute('data-orca-prism'),
       dataOrcaTheme: document.documentElement.getAttribute('data-orca-theme'),
       dataOrcaPrismTheme: document.documentElement.getAttribute('data-orca-prism-theme'),
+      dataOrcaSubText: document.documentElement.getAttribute('data-orca-sub-text'),
+      subTextAccentVar: getComputedStyle(document.documentElement).getPropertyValue('--orca-sub-text-accent').trim(),
+      subCaretVar: getComputedStyle(document.documentElement).getPropertyValue('--orca-sub-caret').trim(),
       dataOrcaFx: document.documentElement.getAttribute('data-orca-prism-fx'),
       dataClickFx: document.documentElement.getAttribute('data-orca-prism-click-fx'),
       dataFrame: document.documentElement.getAttribute('data-orca-prism-frame'),
@@ -6982,6 +7156,9 @@ async function main() {
     assert.equal(afterRemove.dataOrcaPrism, null);
     assert.equal(afterRemove.dataOrcaTheme, null);
     assert.equal(afterRemove.dataOrcaPrismTheme, null);
+    assert.equal(afterRemove.dataOrcaSubText, null, 'data-orca-sub-text must be removed on destroy');
+    assert.equal(afterRemove.subTextAccentVar, '', '--orca-sub-text-accent must be cleared on destroy');
+    assert.equal(afterRemove.subCaretVar, '', '--orca-sub-caret must be cleared on destroy');
     assert.equal(afterRemove.dataOrcaFx, null, 'data-orca-prism-fx must be removed on destroy');
     assert.equal(afterRemove.dataClickFx, null, 'data-orca-prism-click-fx must be removed on destroy');
     assert.equal(afterRemove.dataFrame, null, 'data-orca-prism-frame must be removed on destroy');
