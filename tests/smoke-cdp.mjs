@@ -73,6 +73,7 @@ const SCREENSHOT_WH_NURGLE = process.env.ORCA_PRISM_SMOKE_WH_NURGLE || '/tmp/wh4
 const SCREENSHOT_WH_TZEENTCH = process.env.ORCA_PRISM_SMOKE_WH_TZEENTCH || '/tmp/wh40k-subtheme-tzeentch.png';
 const SCREENSHOT_WH_SLAANESH = process.env.ORCA_PRISM_SMOKE_WH_SLAANESH || '/tmp/wh40k-subtheme-slaanesh.png';
 const SCREENSHOT_WH_IMPERIUM = process.env.ORCA_PRISM_SMOKE_WH_IMPERIUM || '/tmp/wh40k-subtheme-imperium.png';
+const SCREENSHOT_WH_V2_COMPARE = process.env.ORCA_PRISM_SMOKE_WH_V2_COMPARE || '/tmp/wh40k-v2-frames-compare.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -4849,6 +4850,23 @@ async function main() {
     await sleep(820);
 
     // 7a-ter. Flagship warhammer-chaos (Chaos Warp Altar + Chat Dialog Warp + Click VFX + Zero Border/Occlusion + Continuity)
+    // Trim extra raw text nodes appended to #reply-box by the earlier streaming probe so the composer sits cleanly inside viewport with bottom breathing room; restore right after 7a-quater
+    await monitorSession.evaluate(`(() => {
+      const reply = document.getElementById('reply-box');
+      if (reply) {
+        window.__whSavedReplyNodes = [];
+        for (const n of [...reply.childNodes]) {
+          if (n.nodeType === 3) {
+            window.__whSavedReplyNodes.push(n);
+            n.remove();
+          }
+        }
+      }
+      const scope = document.querySelector('[data-native-chat-composer-scope]');
+      if (scope) {
+        scope.style.paddingBottom = '26px';
+      }
+    })()`);
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
     await sleep(220);
     await performHumanHoldClickOnThemeCard('warhammer-chaos');
@@ -4986,6 +5004,7 @@ async function main() {
     assert.equal(whReport.altarOuterBorderNonZero, 0, '#orca-prism-chaos-altar outer 17px border must have 0 painted pixels');
     assert.equal(whReport.chatOutOfClipNonZero, 0, '#orca-prism-chaos-chat-canvas must have 0 out-of-clip pixels');
     assert.equal(whReport.chatInteriorOcclusionNonZero, 0, '#orca-prism-chaos-chat-canvas must have 0 interior text occlusion pixels');
+    assert.equal(whReport.altarState?.frameArch, 'chaos-undivided-altar');
     assert.equal(whReport.altarState?.cornerCount, 4);
     assert.equal(whReport.altarState?.wispCount, 8);
     assert.equal(whReport.altarState?.emberCount, 14);
@@ -4998,6 +5017,65 @@ async function main() {
     const whFullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
     fs.writeFileSync(SCREENSHOT_WARHAMMER_CHAOS, Buffer.from(whFullShot.data, 'base64'));
     console.log(`[smoke] Saved warhammer-chaos flagship screenshot to ${SCREENSHOT_WARHAMMER_CHAOS}`);
+
+    const getWhAltarFingerprintAndOcclusion = async () => monitorSession.evaluate(`(() => {
+      const altarCanvas = document.querySelector('#orca-prism-chaos-altar canvas.orca-wh-altar-canvas');
+      const comp = document.querySelector('.native-chat-composer-card');
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      if (!altarCanvas || !comp) return null;
+      const ctx = altarCanvas.getContext('2d');
+      const w = altarCanvas.width;
+      const h = altarCanvas.height;
+      const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+      const cr = comp.getBoundingClientRect();
+      const padX = 74;
+      const padTop = 46;
+      const padBot = 46;
+      const innerX0 = Math.floor((padX + 6) * dpr);
+      const innerY0 = Math.floor((padTop + 6) * dpr);
+      const innerX1 = Math.ceil((padX + cr.width - 6) * dpr);
+      const innerY1 = Math.ceil((padTop + cr.height - 6) * dpr);
+      let altarInnerOcclusionNonZero = 0;
+      for (let y = innerY0; y < innerY1; y += 2) {
+        for (let x = innerX0; x < innerX1; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 8) altarInnerOcclusionNonZero += 1;
+        }
+      }
+      // 4px-strided structural fingerprint for architectural differentiation across sub-themes
+      const stride = 4;
+      const fp = [];
+      for (let y = 0; y < h; y += stride) {
+        for (let x = 0; x < w; x += stride) {
+          const i = (y * w + x) * 4;
+          fp.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
+        }
+      }
+      const clipBox = {
+        x: Math.max(0, Math.round(cr.left) - 82),
+        y: Math.max(0, Math.round(cr.top) - 185),
+        width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 82), Math.round(cr.width) + 164),
+        height: Math.min(window.innerHeight - Math.max(0, Math.round(cr.top) - 185), Math.round(cr.height) + 232),
+        scale: 2,
+      };
+      return {
+        altarInnerOcclusionNonZero,
+        w,
+        h,
+        fp,
+        clipBox,
+      };
+    })()`);
+
+    const whCloseups = {};
+    const whFingerprints = {};
+    const chaosFpInfo = await getWhAltarFingerprintAndOcclusion();
+    assert.ok(chaosFpInfo);
+    assert.equal(chaosFpInfo.altarInnerOcclusionNonZero, 0, 'chaos-daemons must have 0 composer interior occlusion pixels');
+    whFingerprints['chaos-daemons'] = chaosFpInfo.fp;
+    const chaosCloseupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: chaosFpInfo.clipBox }, 8000);
+    fs.writeFileSync('/tmp/wh40k-v2-frame-chaos.png', Buffer.from(chaosCloseupShot.data, 'base64'));
+    whCloseups['chaos-daemons'] = { label: 'Chaos Undivided  |  chaos-undivided-altar', b64: chaosCloseupShot.data };
+    console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png');
 
     // Multi-frame motion + click continuity check for Warhammer Chaos
     const whBeforeT0 = await monitorSession.evaluate(`(() => {
@@ -5204,6 +5282,7 @@ async function main() {
         bg2: cs.getPropertyValue('--op-bg-2').trim(),
         text: cs.getPropertyValue('--op-text').trim(),
         frameStyle: altarState?.frameStyle || null,
+        frameArch: altarState?.frameArch || null,
         paletteSummary: altarState?.paletteSummary || null,
         clickSigil: clickState?.paletteResolved?.sigil || null,
         altarOuterBorderNonZero,
@@ -5215,43 +5294,58 @@ async function main() {
       {
         id: 'khorne',
         alreadyApplied: true,
+        frameArch: 'khorne-brass-chains',
         sigil: 'khorne',
         cornerMotif: 'khorne-serrated',
         btnBorder: 'rgba(217, 152, 60, 0.56)',
         actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'],
         screenshot: SCREENSHOT_WH_KHORNE,
+        closeupPath: '/tmp/wh40k-v2-frame-khorne.png',
+        label: 'Khorne  |  khorne-brass-chains',
       },
       {
         id: 'nurgle',
+        frameArch: 'nurgle-blight-vines',
         sigil: 'nurgle',
         cornerMotif: 'nurgle-patina',
         btnBorder: 'rgba(156, 133, 70, 0.56)',
         actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'],
         screenshot: SCREENSHOT_WH_NURGLE,
+        closeupPath: '/tmp/wh40k-v2-frame-nurgle.png',
+        label: 'Nurgle  |  nurgle-blight-vines',
       },
       {
         id: 'tzeentch',
+        frameArch: 'tzeentch-astrolabe',
         sigil: 'tzeentch',
         cornerMotif: 'tzeentch-filigree',
         btnBorder: 'rgba(234, 179, 8, 0.52)',
         actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'],
         screenshot: SCREENSHOT_WH_TZEENTCH,
+        closeupPath: '/tmp/wh40k-v2-frame-tzeentch.png',
+        label: 'Tzeentch  |  tzeentch-astrolabe',
       },
       {
         id: 'slaanesh',
+        frameArch: 'slaanesh-baroque-gems',
         sigil: 'slaanesh',
         cornerMotif: 'slaanesh-blade',
         btnBorder: 'rgba(226, 168, 188, 0.56)',
         actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'],
         screenshot: SCREENSHOT_WH_SLAANESH,
+        closeupPath: '/tmp/wh40k-v2-frame-slaanesh.png',
+        label: 'Slaanesh  |  slaanesh-baroque-gems',
       },
       {
         id: 'imperium-astartes',
+        frameArch: 'imperium-ceramite-seals',
         sigil: 'aquila',
         cornerMotif: 'astartes-bastion',
         btnBorder: 'rgba(236, 193, 100, 0.58)',
         actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'],
         screenshot: SCREENSHOT_WH_IMPERIUM,
+        closeupPath: '/tmp/wh40k-v2-frame-imperium.png',
+        label: 'Space Marines  |  imperium-ceramite-seals',
       },
     ];
 
@@ -5270,6 +5364,9 @@ async function main() {
       assert.equal(rep.rootSubAttr, sp.id);
       assert.equal(rep.rootSubBtnAttr, '1');
       assert.equal(rep.subBtnBorderVar, sp.btnBorder);
+      assert.equal(rep.frameArch, sp.frameArch);
+      assert.equal(rep.frameStyle?.frameArch, sp.frameArch);
+      assert.equal(rep.paletteSummary?.frameArch, sp.frameArch);
       assert.equal(rep.paletteSummary?.sigil, sp.sigil);
       assert.equal(rep.paletteSummary?.cornerMotif, sp.cornerMotif);
       assert.equal(rep.clickSigil, sp.sigil);
@@ -5299,7 +5396,85 @@ async function main() {
       if (sp.id === 'imperium-astartes') {
         impFullShot = shot;
       }
+
+      const fpInfo = await getWhAltarFingerprintAndOcclusion();
+      assert.ok(fpInfo);
+      assert.equal(fpInfo.altarInnerOcclusionNonZero, 0, `${sp.id} must have 0 composer interior occlusion pixels`);
+      whFingerprints[sp.id] = fpInfo.fp;
+      const closeupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: fpInfo.clipBox }, 8000);
+      fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
+      whCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
+      console.log(`[smoke] Saved 2x close-up to ${sp.closeupPath}`);
     }
+
+    // Verify unmistakable architectural/geometric pixel & alpha-silhouette differentiation across ALL 6 sub-themes (15 pairs)
+    const fpIds = ['chaos-daemons', 'khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes'];
+    for (let i = 0; i < fpIds.length; i += 1) {
+      for (let j = i + 1; j < fpIds.length; j += 1) {
+        const a = whFingerprints[fpIds[i]];
+        const b = whFingerprints[fpIds[j]];
+        assert.equal(a.length, b.length, `altar fingerprint size mismatch ${fpIds[i]} vs ${fpIds[j]}`);
+        let alphaDiff = 0;
+        let colorDiff = 0;
+        for (let k = 0; k < a.length; k += 4) {
+          if (Math.abs(a[k + 3] - b[k + 3]) > 24) alphaDiff += 1;
+          if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 48) {
+            colorDiff += 1;
+          }
+        }
+        assert.ok(
+          alphaDiff >= 120 && colorDiff >= 250,
+          `Sub-themes ${fpIds[i]} vs ${fpIds[j]} must have genuinely distinct frame silhouettes (alphaDiff=${alphaDiff}, colorDiff=${colorDiff})`
+        );
+      }
+    }
+
+    // Compose 6-panel stacked contact sheet (/tmp/wh40k-v2-frames-compare.png)
+    const wh6Panels = fpIds.map((id) => whCloseups[id]);
+    const whCompare6Eval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panels) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+          const pad = 20;
+          const labelH = 34;
+          const cols = 2;
+          const rows = 3;
+          const pw = Math.max(...imgs.map((im) => im.width));
+          const ph = Math.max(...imgs.map((im) => im.height));
+          const cv = document.createElement('canvas');
+          cv.width = cols * pw + (cols + 1) * pad;
+          cv.height = rows * (ph + labelH) + (rows + 1) * pad;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+          imgs.forEach((im, idx) => {
+            const c = idx % cols;
+            const r = Math.floor(idx / cols);
+            const x = pad + c * (pw + pad);
+            const y = pad + r * (ph + labelH + pad);
+            ctx.fillStyle = '#F3EFE6';
+            ctx.fillText(panels[idx].label, x + 6, y + 24);
+            ctx.drawImage(im, x, y + labelH, pw, ph);
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(wh6Panels)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const whCompare6B64 = String(whCompare6Eval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(whCompare6B64.length > 2000, 'must compose 6-panel v2 comparison contact sheet');
+    fs.writeFileSync(SCREENSHOT_WH_V2_COMPARE, Buffer.from(whCompare6B64, 'base64'));
+    console.log(`[smoke] Saved 6-panel v2 comparison contact sheet to ${SCREENSHOT_WH_V2_COMPARE}`);
 
     // Compose crisp side-by-side comparison PNG (chaos-daemons vs imperium-astartes)
     const compareEval = await monitorSession.send(
@@ -5343,8 +5518,17 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_SUBTHEME_COMPARE, Buffer.from(compareBase64, 'base64'));
     console.log(`[smoke] Saved sub-theme live swap comparison screenshot to ${SCREENSHOT_SUBTHEME_COMPARE}`);
 
-    // Restore default chaos-daemons sub-theme before downstream Chaos Daemons stacking tests
-    await monitorSession.evaluate(`window.__orcaPrism?.applySubtheme?.('chaos-daemons')`);
+    // Restore default chaos-daemons sub-theme & original #reply-box layout before downstream tests
+    await monitorSession.evaluate(`(() => {
+      const reply = document.getElementById('reply-box');
+      if (reply && Array.isArray(window.__whSavedReplyNodes)) {
+        for (const n of window.__whSavedReplyNodes) reply.appendChild(n);
+        delete window.__whSavedReplyNodes;
+      }
+      const scope = document.querySelector('[data-native-chat-composer-scope]');
+      if (scope) scope.style.paddingBottom = '';
+      window.__orcaPrism?.applySubtheme?.('chaos-daemons');
+    })()`);
     await sleep(220);
     const restoredSub = await monitorSession.evaluate(`window.__orcaPrism?.activeSubthemeId || null`);
     assert.equal(restoredSub, 'chaos-daemons');

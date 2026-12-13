@@ -1,17 +1,20 @@
 /*
- * Orca Prism Suite — Flagship Warhammer 40K · Chaos Daemons Warp Altar & Chat Ornaments
+ * Orca Prism Suite — Flagship Warhammer 40K · 6 Bespoke Faction Composer & Chat Frames
  * Bespoke High-DPI Canvas 2D renderer mounting ONLY when activeTheme.composerFrame === "chaos-warp-altar".
- * Features:
- *   1. #orca-prism-chaos-altar: Forged blackened daemon-iron & tarnished Chaos-brass composer chassis
- *      with 4 barbed-arrow metallic corner brackets, bolted rivets, top-center 8-pointed Star of Chaos
- *      medallion with breathing warp-magenta/crimson core, living Warp-Rift plasma wisps, rising molten
- *      embers, and streaming Warp-Storm crackling lightning filaments + rotating warp-rune ring.
- *      Enforces 0 painted pixels in the outer 17px border (SAFE_MARGIN = 18) and 0 text occlusion.
- *   2. #orca-prism-chaos-chat-canvas: Single React-safe viewport-clipped overlay canvas rendering
- *      WeakMap-seeded Chaos-brass barbed corner trims, creeping warpfire wisps, and rising molten
- *      embers around visible user bubbles, changed-files cards, and code blocks (<= 8).
- *   3. Strict C1 continuity: monotonic phase integration + exponentially damped state envelopes
- *      across rest <-> focus <-> streaming and pointer proximity (zero click jump/restart).
+ * Supports 6 unmistakably distinct faction architectures (selected via frameStyle.frameArch / variant):
+ *   1. chaos-undivided-altar (chaos-daemons)   — Forged obsidian-iron, Chaos talon clasps, rune pilasters & 8-Pointed Star
+ *   2. khorne-brass-chains   (khorne)          — 45-deg chamfered warplate, serrated axe cleavers, 3D iron chains & skull bosses
+ *   3. nurgle-blight-vines   (nurgle)          — Corroded verdigris bronze, C2 volumetric blight-vines, spores & ichor beads
+ *   4. tzeentch-astrolabe    (tzeentch)        — Midnight-lapis filigree gold, counter-rotating astrolabe dials & prism pilasters
+ *   5. slaanesh-baroque-gems (slaanesh)        — Baroque rose-gold thorny scrollwork, corset filigree & 6 faceted amethyst gems
+ *   6. imperium-ceramite-seals (imperium-astartes) — Ultramarine ceramite pauldrons, Gothic lancet pilasters, Aquila & Purity Seals
+ *
+ * Hard Invariants:
+ *   - 0 painted pixels in outer 17px border (SAFE_MARGIN = 18) across ALL 6 sub-themes
+ *   - 0 text occlusion inside composer or chat cards (evenodd clip + <=3px inner trim)
+ *   - Bottom status bar clearance: bottom rail overhang <= 8px under [left+12, right-12];
+ *     hanging ornaments (Purity Seals, chain drops, ichor beads, thorn tassels) placed on outer flanks
+ *   - Strict C1 animation continuity across rest <-> focus <-> streaming <-> pointer <-> sub-theme hot-swap
  * Licensed under GPL-3.0-only (see LICENSE and NOTICE).
  */
 (function (root, factory) {
@@ -30,9 +33,9 @@
   var CHAT_CANVAS_ID = 'orca-prism-chaos-chat-canvas';
   var FRAME_MODE = 'chaos-warp-altar';
 
-  var PAD_X = 64;
-  var PAD_TOP = 36;
-  var PAD_BOTTOM = 36;
+  var PAD_X = 74;
+  var PAD_TOP = 46;
+  var PAD_BOTTOM = 46;
   var SAFE_MARGIN = 18;
   var SAFE_INSET = SAFE_MARGIN + 2;
   var CORNER_COUNT = 4;
@@ -106,6 +109,11 @@
     return typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now();
   }
 
+  function hash01(n) {
+    var x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
+
   function parseCssColorToRgbTriplet(val, fallback) {
     if (typeof val !== 'string' || !val.trim()) return fallback;
     var s = val.trim();
@@ -146,6 +154,32 @@
     return fallback;
   }
 
+  function resolveFrameArch(explicitArch, variant, sigil, cornerMotif) {
+    var raw = typeof explicitArch === 'string' && explicitArch.trim() ? explicitArch.trim() : '';
+    if (raw) return raw;
+    if (variant === 'khorne' || sigil === 'khorne' || cornerMotif === 'khorne-serrated') {
+      return 'khorne-brass-chains';
+    }
+    if (variant === 'nurgle' || sigil === 'nurgle' || cornerMotif === 'nurgle-patina') {
+      return 'nurgle-blight-vines';
+    }
+    if (variant === 'tzeentch' || sigil === 'tzeentch' || cornerMotif === 'tzeentch-filigree') {
+      return 'tzeentch-astrolabe';
+    }
+    if (variant === 'slaanesh' || sigil === 'slaanesh' || cornerMotif === 'slaanesh-blade') {
+      return 'slaanesh-baroque-gems';
+    }
+    if (
+      variant === 'imperium-astartes' ||
+      sigil === 'aquila' ||
+      cornerMotif === 'astartes-bastion' ||
+      cornerMotif === 'imperial-laurel'
+    ) {
+      return 'imperium-ceramite-seals';
+    }
+    return 'chaos-undivided-altar';
+  }
+
   function resolveChaosFramePalette(frameStyle, variant) {
     var fs = frameStyle && typeof frameStyle === 'object' ? frameStyle : {};
     var pickStr = function (keys, fb) {
@@ -174,6 +208,22 @@
     var emblem = sigilRaw;
     var cornerMotif = pickStr(['cornerMotif', 'cornerStyle'], 'barbed-chaos');
     var cornerStyle = cornerMotif;
+    var frameArch = resolveFrameArch(fs.frameArch, variant, sigil, cornerMotif);
+
+    var oxbloodDark = pickStr(['oxbloodDark'], '#240305');
+    var oxbloodMid = pickStr(['oxbloodMid'], '#63080D');
+    var verdigrisPrimary = pickStr(['verdigrisPrimary'], '#4B7F67');
+    var verdigrisDark = pickStr(['verdigrisDark'], '#2F5A4A');
+    var vineBase = pickStr(['vineBase'], '#48542A');
+    var vineHighlight = pickStr(['vineHighlight'], '#8A9652');
+    var ichorColor = pickStr(['ichorColor'], '#5E5B1E');
+    var gemPrimary = pickStr(['gemPrimary'], '#C026D3');
+    var gemHighlight = pickStr(['gemHighlight'], '#F5D0FE');
+    var gemDark = pickStr(['gemDark'], '#3B0764');
+    var waxSealColor = pickStr(['waxSealColor'], '#8B151E');
+    var waxSealDark = pickStr(['waxSealDark'], '#4C0A10');
+    var parchmentLight = pickStr(['parchmentLight'], '#E5D5B3');
+    var parchmentDark = pickStr(['parchmentDark'], '#B89F74');
 
     var glowPrimaryRgb = parseCssColorToRgbTriplet(glowPrimary, '192, 38, 211');
     var glowSecondaryRgb = parseCssColorToRgbTriplet(glowSecondary, '200, 30, 43');
@@ -182,6 +232,13 @@
     var coreHotRgb = parseCssColorToRgbTriplet(coreHot, '255, 224, 250');
     var runeRgb = parseCssColorToRgbTriplet(runeColor, '232, 121, 249');
     var runeAccentRgb = parseCssColorToRgbTriplet(runeAccent, '230, 179, 92');
+
+    var defaultPrisms = ['25, 214, 255', '37, 99, 235', '217, 70, 239'];
+    var prismRgbs = Array.isArray(fs.prismColors) && fs.prismColors.length > 0
+      ? fs.prismColors.map(function (c, idx) {
+          return parseCssColorToRgbTriplet(c, defaultPrisms[idx % defaultPrisms.length]);
+        })
+      : defaultPrisms;
 
     var defaultWisps = ['217, 70, 239', '220, 38, 38', '56, 189, 248', '201, 150, 74'];
     var rawWisps = Array.isArray(fs.wispColors) && fs.wispColors.length > 0
@@ -219,6 +276,7 @@
 
     return {
       variant: typeof variant === 'string' && variant.trim() ? variant.trim() : null,
+      frameArch: frameArch,
       sigil: sigil,
       emblem: emblem,
       cornerMotif: cornerMotif,
@@ -242,6 +300,21 @@
       coreOuter: coreOuter,
       runeRgb: runeRgb,
       runeAccentRgb: runeAccentRgb,
+      oxbloodDark: oxbloodDark,
+      oxbloodMid: oxbloodMid,
+      verdigrisPrimary: verdigrisPrimary,
+      verdigrisDark: verdigrisDark,
+      vineBase: vineBase,
+      vineHighlight: vineHighlight,
+      ichorColor: ichorColor,
+      prismRgbs: prismRgbs,
+      gemPrimary: gemPrimary,
+      gemHighlight: gemHighlight,
+      gemDark: gemDark,
+      waxSealColor: waxSealColor,
+      waxSealDark: waxSealDark,
+      parchmentLight: parchmentLight,
+      parchmentDark: parchmentDark,
       wispRgbs: wispRgbs,
       emberRgbs: emberRgbs,
       lightningRgbs: lightningRgbs,
@@ -306,12 +379,7 @@
   }
 
   function isComposerOccluded(doc) {
-    if (!doc) return false;
-    var html = doc.documentElement;
-    if (html?.getAttribute?.('data-modal-overlay-open') === 'true') return true;
-    var settingsOverlay = doc.getElementById?.('orca-settings-overlay');
-    if (settingsOverlay && settingsOverlay.getAttribute?.('data-open') === 'true') return true;
-    return false;
+    return isOccluded(doc);
   }
 
   function isComposerFocused(doc, composerEl) {
@@ -350,6 +418,27 @@
     ctx.closePath?.();
   }
 
+  function traceChamferedRect(ctx, x, y, w, h, ch) {
+    var c = Math.min(ch, w * 0.35, h * 0.35);
+    ctx.moveTo?.(x + c, y);
+    ctx.lineTo?.(x + w - c, y);
+    ctx.lineTo?.(x + w, y + c);
+    ctx.lineTo?.(x + w, y + h - c);
+    ctx.lineTo?.(x + w - c, y + h);
+    ctx.lineTo?.(x + c, y + h);
+    ctx.lineTo?.(x, y + h - c);
+    ctx.lineTo?.(x, y + c);
+    ctx.closePath?.();
+  }
+
+  function traceFrameSilhouette(ctx, x, y, w, h, rad, arch) {
+    if (arch === 'khorne-brass-chains' || arch === 'imperium-ceramite-seals') {
+      traceChamferedRect(ctx, x, y, w, h, Math.max(8, rad));
+    } else {
+      traceRoundedRect(ctx, x, y, w, h, rad);
+    }
+  }
+
   function createChaosSimState(initialFocus, initialStream) {
     var f0 = initialFocus ? 1 : 0;
     var s0 = initialStream ? 1 : 0;
@@ -366,6 +455,11 @@
       emberClock: 0,
       dialogWispPhase: 0,
       dialogEmberClock: 0,
+      sheenPhase: 0,
+      astrolabePhase: 0,
+      vineSwayPhase: 0,
+      clothPhase: 0,
+      furnacePhase: 0,
     };
   }
 
@@ -399,37 +493,137 @@
       sim.emberClock += step * blendStateVal(0.42, 0.58, 0.96, f, s);
       sim.dialogWispPhase += step * blendStateVal(1.25, 1.62, 2.45, f, s);
       sim.dialogEmberClock += step * blendStateVal(0.38, 0.50, 0.85, f, s);
+      sim.sheenPhase += step * blendStateVal(0.46, 0.74, 1.38, f, s);
+      sim.astrolabePhase += step * blendStateVal(0.28, 0.48, 1.12, f, s);
+      sim.vineSwayPhase += step * blendStateVal(0.86, 1.18, 1.68, f, s);
+      sim.clothPhase += step * blendStateVal(1.62, 2.25, 3.40, f, s);
+      sim.furnacePhase += step * blendStateVal(1.12, 1.68, 2.65, f, s);
     }
   }
 
-  // Draw tiny photorealistic bolted brass/metal rivet
-  function drawRivet(ctx, rx, ry, r, intensity, pal) {
+  /* ==========================================================================
+   * Shared 3D Sculpting & Material Primitives
+   * ========================================================================== */
+
+  var _nurgleGrimePatternCache = new WeakMap();
+
+  function getNurgleGrimePattern(ctx, doc) {
+    if (!ctx || !isFn(ctx.createPattern) || !doc || !isFn(doc.createElement)) return null;
+    if (_nurgleGrimePatternCache.has(ctx)) return _nurgleGrimePatternCache.get(ctx);
+    var pat = safe(function () {
+      var off = doc.createElement('canvas');
+      off.width = 48;
+      off.height = 48;
+      var octx = off.getContext?.('2d');
+      if (!octx) return null;
+      octx.fillStyle = '#384321';
+      octx.fillRect(0, 0, 48, 48);
+      for (var i = 0; i < 64; i += 1) {
+        var x = hash01(i * 1.73 + 0.4) * 48;
+        var y = hash01(i * 2.91 + 1.2) * 48;
+        var r = 1.2 + hash01(i * 4.11) * 3.4;
+        octx.beginPath?.();
+        octx.arc?.(x, y, r, 0, Math.PI * 2);
+        octx.fillStyle = i % 3 === 0 ? 'rgba(94, 102, 48, 0.45)' : i % 3 === 1 ? 'rgba(22, 27, 13, 0.55)' : 'rgba(75, 127, 103, 0.25)';
+        octx.fill?.();
+      }
+      return ctx.createPattern(off, 'repeat');
+    });
+    _nurgleGrimePatternCache.set(ctx, pat || null);
+    return pat || null;
+  }
+
+  function tracePoly(ctx, pts) {
+    if (!pts || pts.length < 2) return;
+    ctx.beginPath?.();
+    ctx.moveTo?.(pts[0].x, pts[0].y);
+    for (var i = 1; i < pts.length; i += 1) {
+      ctx.lineTo?.(pts[i].x, pts[i].y);
+    }
+    ctx.closePath?.();
+  }
+
+  function makeLinearGrad(ctx, x0, y0, x1, y1, stops, fallback) {
+    if (!isFn(ctx.createLinearGradient)) return fallback;
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (var i = 0; i < stops.length; i += 1) {
+      g.addColorStop(stops[i][0], stops[i][1]);
+    }
+    return g;
+  }
+
+  function drawPolygonPlate(ctx, pts, fillStyle, hiCol, shCol, rimW) {
+    if (!pts || pts.length < 3) return;
+    ctx.save?.();
+    // Tight contact AO shadow
+    ctx.save?.();
+    ctx.translate?.(1.4, 2.1);
+    tracePoly(ctx, pts);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+    ctx.fill?.();
+    ctx.restore?.();
+
+    // Sculpted body fill
+    tracePoly(ctx, pts);
+    ctx.fillStyle = fillStyle;
+    ctx.fill?.();
+
+    // Crisp bevel edge
+    ctx.lineWidth = rimW || 1.1;
+    ctx.lineJoin = 'miter';
+    ctx.strokeStyle = shCol;
+    ctx.stroke?.();
+
+    // Directional top-left catchlight along upper edges
+    ctx.beginPath?.();
+    ctx.moveTo?.(pts[0].x, pts[0].y);
+    var half = Math.max(2, Math.ceil(pts.length * 0.5));
+    for (var i = 1; i < half; i += 1) {
+      ctx.lineTo?.(pts[i].x, pts[i].y);
+    }
+    ctx.lineWidth = Math.max(0.7, (rimW || 1.1) * 0.8);
+    ctx.strokeStyle = hiCol;
+    ctx.stroke?.();
+    ctx.restore?.();
+  }
+
+  function drawRivet(ctx, rx, ry, r, intensity, pal, hexMode) {
     var p = pal || resolveChaosFramePalette(null, null);
     ctx.save?.();
     ctx.beginPath?.();
-    ctx.arc?.(rx, ry, r + 0.55, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(4, 2, 6, 0.88)';
+    ctx.arc?.(rx + 0.4, ry + 0.6, r + 0.65, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(3, 2, 5, 0.85)';
     ctx.fill?.();
 
     ctx.beginPath?.();
-    ctx.arc?.(rx, ry, r, 0, Math.PI * 2);
+    if (hexMode) {
+      for (var k = 0; k < 6; k += 1) {
+        var a = (k * Math.PI) / 3;
+        var hx = rx + Math.cos(a) * r;
+        var hy = ry + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo?.(hx, hy);
+        else ctx.lineTo?.(hx, hy);
+      }
+      ctx.closePath?.();
+    } else {
+      ctx.arc?.(rx, ry, r, 0, Math.PI * 2);
+    }
     if (isFn(ctx.createRadialGradient)) {
-      var rg = ctx.createRadialGradient(rx - r * 0.35, ry - r * 0.35, 0.1, rx, ry, r);
+      var rg = ctx.createRadialGradient(rx - r * 0.36, ry - r * 0.36, 0.1, rx, ry, r);
       rg.addColorStop(0, p.trimHighlight);
-      rg.addColorStop(0.45, p.trimPrimary);
+      rg.addColorStop(0.5, p.trimPrimary);
       rg.addColorStop(1, p.trimDark);
       ctx.fillStyle = rg;
     } else {
       ctx.fillStyle = p.trimPrimary;
     }
     ctx.fill?.();
-    ctx.lineWidth = 0.45;
-    ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', ' + (0.35 + intensity * 0.30).toFixed(3) + ')';
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', ' + (0.35 + intensity * 0.32).toFixed(3) + ')';
     ctx.stroke?.();
     ctx.restore?.();
   }
 
-  // Draw a Warhammer 40K Chaos barbed-arrow tip along a direction vector
   function drawChaosArrowHead(ctx, tipX, tipY, ux, uy, length, halfW, fillStyle, strokeStyle) {
     var px = -uy;
     var py = ux;
@@ -457,705 +651,1949 @@
     }
   }
 
-  // Draw forged blackened daemon-iron & tarnished metal corner bracket with style-aware spurs + rivets
-  function drawChaosCornerBracket(ctx, cx, cy, sx, sy, opts) {
-    var p = opts.palette || resolveChaosFramePalette(null, null);
-    var armH = opts.armH;
-    var armV = opts.armV;
-    var out = opts.out;
-    var thick = opts.thick;
-    var spikeReach = opts.spikeReach;
-    var intensity = opts.intensity;
-    var slim = Boolean(opts.slim);
+  // Sculpted tiny brass skull boss (Khorne corner plates)
+  function drawMiniBrassSkull(ctx, sx, sy, scale, pal) {
+    ctx.save?.();
+    ctx.translate?.(sx, sy);
+    ctx.scale?.(scale, scale);
+    // Shadow
+    ctx.beginPath?.();
+    ctx.arc?.(0.5, 0.8, 4.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fill?.();
+    // Cranium + jaw
+    ctx.beginPath?.();
+    ctx.arc?.(0, -0.6, 3.8, Math.PI * 0.85, Math.PI * 0.15, false);
+    ctx.lineTo?.(2.6, 2.2);
+    ctx.lineTo?.(1.9, 3.8);
+    ctx.lineTo?.(-1.9, 3.8);
+    ctx.lineTo?.(-2.6, 2.2);
+    ctx.closePath?.();
+    ctx.fillStyle = makeLinearGrad(ctx, -3, -4, 3, 4, [
+      [0, pal.trimHighlight],
+      [0.45, pal.trimPrimary],
+      [1, pal.trimDark],
+    ], pal.trimPrimary);
+    ctx.fill?.();
+    ctx.lineWidth = 0.6;
+    ctx.strokeStyle = pal.trimDark;
+    ctx.stroke?.();
+    // Eye sockets & nasal slit
+    ctx.fillStyle = '#140406';
+    ctx.beginPath?.();
+    ctx.arc?.(-1.35, 0.1, 0.95, 0, Math.PI * 2);
+    ctx.arc?.(1.35, 0.1, 0.95, 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, 0.9);
+    ctx.lineTo?.(0.55, 2.0);
+    ctx.lineTo?.(-0.55, 2.0);
+    ctx.closePath?.();
+    ctx.fill?.();
+    ctx.restore?.();
+  }
 
+  // 3D shaded interlocking heavy dark-iron chain link (Khorne flanks)
+  function drawChainLink(ctx, cx, cy, angle, rx, ry, thick, isFlat, pal) {
+    ctx.save?.();
+    ctx.translate?.(cx, cy);
+    ctx.rotate?.(angle);
+    if (isFlat) {
+      // Front-facing oval link
+      ctx.beginPath?.();
+      ctx.ellipse?.(0.8, 1.0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.lineWidth = thick + 1.4;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.64)';
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.lineWidth = thick;
+      ctx.strokeStyle = makeLinearGrad(ctx, -rx, -ry, rx, ry, [
+        [0, '#6B5A58'],
+        [0.35, '#3E2D2E'],
+        [0.75, '#1D1214'],
+        [1, '#090506'],
+      ], '#2A1B1D');
+      ctx.stroke?.();
+
+      // Top-left steel specular catchlight
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, rx, ry, 0, Math.PI * 0.92, Math.PI * 1.62);
+      ctx.lineWidth = Math.max(0.7, thick * 0.35);
+      ctx.strokeStyle = pal.trimPrimary;
+      ctx.stroke?.();
+    } else {
+      // Edge-on interlocking link bar
+      ctx.beginPath?.();
+      ctx.roundRect?.(-thick * 0.65, -ry, thick * 1.3, ry * 2, thick * 0.55);
+      if (!isFn(ctx.roundRect)) {
+        traceRoundedRect(ctx, -thick * 0.65, -ry, thick * 1.3, ry * 2, thick * 0.55);
+      }
+      ctx.fillStyle = makeLinearGrad(ctx, -thick, 0, thick, 0, [
+        [0, '#786663'],
+        [0.45, '#3A2829'],
+        [1, '#0F080A'],
+      ], '#3A2829');
+      ctx.fill?.();
+      ctx.lineWidth = 0.65;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.stroke?.();
+    }
+    ctx.restore?.();
+  }
+
+  // Beer-Lambert realistic dark arterial oxblood clinging droplet (Khorne) or viscous ichor bead (Nurgle)
+  function drawViscousDrop(ctx, dx, dy, r, swell, isIchor, pal) {
+    var rad = r * (0.88 + 0.18 * swell);
+    var len = rad * (1.85 + 0.45 * swell);
+    ctx.save?.();
+    // Cast drop shadow
+    ctx.beginPath?.();
+    ctx.ellipse?.(dx + 0.6, dy + len * 0.48, rad * 0.95, len * 0.54, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fill?.();
+
+    // Teardrop silhouette
+    ctx.beginPath?.();
+    ctx.moveTo?.(dx, dy);
+    ctx.bezierCurveTo?.(dx + rad * 0.55, dy + len * 0.35, dx + rad, dy + len * 0.72, dx, dy + len);
+    ctx.bezierCurveTo?.(dx - rad, dy + len * 0.72, dx - rad * 0.55, dy + len * 0.35, dx, dy);
+    ctx.closePath?.();
+
+    if (isFn(ctx.createRadialGradient)) {
+      var rg = ctx.createRadialGradient(dx - rad * 0.25, dy + len * 0.62, 0.1, dx, dy + len * 0.66, rad * 1.15);
+      if (isIchor) {
+        rg.addColorStop(0, '#8A8932');
+        rg.addColorStop(0.55, pal.ichorColor);
+        rg.addColorStop(1, '#1C1E0B');
+      } else {
+        rg.addColorStop(0, pal.oxbloodMid);
+        rg.addColorStop(0.55, pal.oxbloodDark);
+        rg.addColorStop(1, '#0F0102');
+      }
+      ctx.fillStyle = rg;
+    } else {
+      ctx.fillStyle = isIchor ? pal.ichorColor : pal.oxbloodDark;
+    }
+    ctx.fill?.();
+
+    // Pinpoint wet meniscus highlight
+    ctx.beginPath?.();
+    ctx.arc?.(dx - rad * 0.28, dy + len * 0.66, Math.max(0.55, rad * 0.24), 0, Math.PI * 2);
+    ctx.fillStyle = isIchor ? 'rgba(218, 224, 152, 0.72)' : 'rgba(255, 196, 196, 0.62)';
+    ctx.fill?.();
+    ctx.restore?.();
+  }
+
+  // C2 Centripetal Catmull-Rom volumetric tapered vine (Nurgle blight-vines)
+  function evalCatmullRom(p0, p1, p2, p3, t) {
+    var t2 = t * t;
+    var t3 = t2 * t;
+    return {
+      x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+      y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+    };
+  }
+
+  function drawBlightVine(ctx, doc, ctrlPts, rStart, rEnd, pal) {
+    if (!ctrlPts || ctrlPts.length < 3) return;
+    var samples = [];
+    var segSteps = 6;
+    for (var i = 0; i < ctrlPts.length - 1; i += 1) {
+      var p0 = ctrlPts[Math.max(0, i - 1)];
+      var p1 = ctrlPts[i];
+      var p2 = ctrlPts[i + 1];
+      var p3 = ctrlPts[Math.min(ctrlPts.length - 1, i + 2)];
+      for (var s = 0; s < segSteps; s += 1) {
+        samples.push(evalCatmullRom(p0, p1, p2, p3, s / segSteps));
+      }
+    }
+    samples.push(ctrlPts[ctrlPts.length - 1]);
+
+    var leftPts = [];
+    var rightPts = [];
+    var n = samples.length;
+    for (var j = 0; j < n; j += 1) {
+      var prev = samples[Math.max(0, j - 1)];
+      var next = samples[Math.min(n - 1, j + 1)];
+      var dx = next.x - prev.x;
+      var dy = next.y - prev.y;
+      var len = Math.max(0.001, Math.hypot(dx, dy));
+      var nx = -dy / len;
+      var ny = dx / len;
+      var u = j / Math.max(1, n - 1);
+      var rad = lerp(rStart, rEnd, u) * (1 + 0.14 * Math.sin(u * Math.PI * 5));
+      leftPts.push({ x: samples[j].x + nx * rad, y: samples[j].y + ny * rad });
+      rightPts.push({ x: samples[j].x - nx * rad, y: samples[j].y - ny * rad });
+    }
+
+    var poly = leftPts.concat(rightPts.reverse());
+    ctx.save?.();
+    // Grounding cast shadow
+    ctx.save?.();
+    ctx.translate?.(1.4, 2.0);
+    tracePoly(ctx, poly);
+    ctx.fillStyle = 'rgba(4, 6, 3, 0.58)';
+    ctx.fill?.();
+    ctx.restore?.();
+
+    // Organic mottled texture fill + cylindrical shadow
+    tracePoly(ctx, poly);
+    var grimePat = getNurgleGrimePattern(ctx, doc);
+    ctx.fillStyle = grimePat || pal.vineBase;
+    ctx.fill?.();
+    ctx.fillStyle = makeLinearGrad(
+      ctx,
+      samples[0].x,
+      samples[0].y - rStart,
+      samples[n - 1].x,
+      samples[n - 1].y + rStart,
+      [
+        [0, 'rgba(138, 150, 82, 0.42)'],
+        [0.45, 'rgba(56, 67, 33, 0.18)'],
+        [1, 'rgba(12, 16, 7, 0.74)'],
+      ],
+      'rgba(12, 16, 7, 0.25)'
+    );
+    ctx.fill?.();
+
+    ctx.lineWidth = 0.75;
+    ctx.strokeStyle = 'rgba(18, 22, 10, 0.85)';
+    ctx.stroke?.();
+
+    // Wet specular spine ridge
+    ctx.beginPath?.();
+    for (var k = 0; k < n; k += 1) {
+      var u2 = k / Math.max(1, n - 1);
+      var sp = samples[k];
+      var lpt = leftPts[k];
+      var hx = lerp(sp.x, lpt.x, 0.45);
+      var hy = lerp(sp.y, lpt.y, 0.45);
+      if (k === 0) ctx.moveTo?.(hx, hy);
+      else ctx.lineTo?.(hx, hy);
+      if (u2 > 0.88) break;
+    }
+    ctx.lineWidth = Math.max(0.55, rStart * 0.24);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(164, 178, 104, 0.48)';
+    ctx.stroke?.();
+    ctx.restore?.();
+  }
+
+  // Faceted Marquise / Diamond-cut Gemstone (Slaanesh)
+  function drawFacetedGem(ctx, gx, gy, rx, ry, angle, pal, glintAlpha) {
+    ctx.save?.();
+    ctx.translate?.(gx, gy);
+    ctx.rotate?.(angle);
+
+    // Rose-gold claw bezel + shadow
+    ctx.beginPath?.();
+    ctx.moveTo?.(0.5, -ry - 2.0);
+    ctx.lineTo?.(rx + 2.2, 0.6);
+    ctx.lineTo?.(0.5, ry + 2.2);
+    ctx.lineTo?.(-rx - 1.8, 0.6);
+    ctx.closePath?.();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    ctx.fill?.();
+
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, -ry - 1.5);
+    ctx.lineTo?.(rx + 1.5, 0);
+    ctx.lineTo?.(0, ry + 1.5);
+    ctx.lineTo?.(-rx - 1.5, 0);
+    ctx.closePath?.();
+    ctx.fillStyle = makeLinearGrad(ctx, -rx, -ry, rx, ry, [
+      [0, pal.trimHighlight],
+      [0.5, pal.trimPrimary],
+      [1, pal.trimDark],
+    ], pal.trimPrimary);
+    ctx.fill?.();
+
+    // Gemstone body
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, -ry);
+    ctx.lineTo?.(rx, 0);
+    ctx.lineTo?.(0, ry);
+    ctx.lineTo?.(-rx, 0);
+    ctx.closePath?.();
+    ctx.fillStyle = makeLinearGrad(ctx, -rx * 0.8, -ry * 0.8, rx * 0.8, ry * 0.8, [
+      [0, pal.gemDark],
+      [0.42, pal.gemPrimary],
+      [0.78, pal.glowSecondary],
+      [1, pal.gemHighlight],
+    ], pal.gemPrimary);
+    ctx.fill?.();
+
+    // Inner table facet
+    var irx = rx * 0.48;
+    var iry = ry * 0.48;
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, -iry);
+    ctx.lineTo?.(irx, 0);
+    ctx.lineTo?.(0, iry);
+    ctx.lineTo?.(-irx, 0);
+    ctx.closePath?.();
+    ctx.fillStyle = 'rgba(245, 208, 254, 0.24)';
+    ctx.fill?.();
+    ctx.lineWidth = 0.55;
+    ctx.strokeStyle = 'rgba(255, 240, 255, 0.55)';
+    ctx.stroke?.();
+
+    // Crisp crown facet lines
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, -ry);
+    ctx.lineTo?.(0, -iry);
+    ctx.moveTo?.(rx, 0);
+    ctx.lineTo?.(irx, 0);
+    ctx.moveTo?.(0, ry);
+    ctx.lineTo?.(0, iry);
+    ctx.moveTo?.(-rx, 0);
+    ctx.lineTo?.(-irx, 0);
+    ctx.strokeStyle = 'rgba(255, 224, 252, 0.45)';
+    ctx.stroke?.();
+
+    // Pinpoint specular flash + 4-point star glint
+    ctx.beginPath?.();
+    ctx.arc?.(-rx * 0.24, -ry * 0.24, Math.max(0.7, rx * 0.16), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 250, 255, 0.92)';
+    ctx.fill?.();
+
+    if (glintAlpha > 0.08) {
+      var gLen = (rx + 3.5) * glintAlpha;
+      ctx.beginPath?.();
+      ctx.moveTo?.(-rx * 0.24 - gLen, -ry * 0.24);
+      ctx.lineTo?.(-rx * 0.24 + gLen, -ry * 0.24);
+      ctx.moveTo?.(-rx * 0.24, -ry * 0.24 - gLen);
+      ctx.lineTo?.(-rx * 0.24, -ry * 0.24 + gLen);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = 'rgba(255, 245, 255, ' + clamp(glintAlpha * 0.9, 0, 0.95).toFixed(3) + ')';
+      ctx.stroke?.();
+    }
+    ctx.restore?.();
+  }
+
+  // Iconic Warhammer 40K Crimson Wax Purity Seal + Fluttering Twin Parchment Litany Ribbons
+  function drawPuritySeal(ctx, sx, sy, sideDir, ribbonPhase, scale, pal) {
+    ctx.save?.();
+    ctx.translate?.(sx, sy);
+    ctx.scale?.(scale, scale);
+
+    // Twin parchment ribbons trailing outward & downward along the outer flank (clear of bottom bar!)
+    for (var rIdx = 0; rIdx < 2; rIdx += 1) {
+      var angleBase = rIdx === 0 ? Math.PI * 0.56 : Math.PI * 0.68;
+      var len = rIdx === 0 ? 27 : 22;
+      var ribW = rIdx === 0 ? 5.0 : 4.2;
+      var ptsL = [];
+      var ptsR = [];
+      var spine = [];
+      var segs = 7;
+      for (var i = 0; i <= segs; i += 1) {
+        var u = i / segs;
+        var wave = Math.sin(ribbonPhase + u * 3.8 + rIdx * 1.3) * (1.2 + u * 2.5) * u;
+        var baseAng = angleBase + (sideDir < 0 ? 0.14 : -0.14);
+        var px = sideDir * Math.cos(baseAng) * (len * u) + wave * 0.85;
+        var py = Math.sin(baseAng) * (len * u) + wave * 0.28;
+        spine.push({ x: px, y: py });
+      }
+      for (var j = 0; j < spine.length; j += 1) {
+        var prev = spine[Math.max(0, j - 1)];
+        var next = spine[Math.min(spine.length - 1, j + 1)];
+        var dx = next.x - prev.x;
+        var dy = next.y - prev.y;
+        var l = Math.max(0.001, Math.hypot(dx, dy));
+        var nx = -dy / l;
+        var ny = dx / l;
+        var half = ribW * 0.5 * (1 - 0.12 * (j / segs));
+        ptsL.push({ x: spine[j].x + nx * half, y: spine[j].y + ny * half });
+        ptsR.push({ x: spine[j].x - nx * half, y: spine[j].y - ny * half });
+      }
+      var tip = spine[spine.length - 1];
+      var prevTip = spine[spine.length - 2];
+      var tdx = tip.x - prevTip.x;
+      var tdy = tip.y - prevTip.y;
+      var tlen = Math.max(0.001, Math.hypot(tdx, tdy));
+      var notchPt = { x: tip.x - (tdx / tlen) * 3.0, y: tip.y - (tdy / tlen) * 3.0 };
+
+      var poly = ptsL.concat([notchPt], ptsR.reverse());
+      // Ribbon shadow
+      ctx.save?.();
+      ctx.translate?.(1.1, 1.5);
+      tracePoly(ctx, poly);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.fill?.();
+      ctx.restore?.();
+
+      // Aged parchment gradient
+      tracePoly(ctx, poly);
+      ctx.fillStyle = makeLinearGrad(ctx, 0, 0, tip.x, tip.y, [
+        [0, pal.parchmentLight],
+        [0.65, '#D4C19B'],
+        [1, pal.parchmentDark],
+      ], pal.parchmentLight);
+      ctx.fill?.();
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = 'rgba(72, 54, 30, 0.72)';
+      ctx.stroke?.();
+
+      // Micro litany ink lines on parchment
+      ctx.beginPath?.();
+      for (var li = 1; li < spine.length - 1; li += 1) {
+        var lp = spine[li];
+        ctx.moveTo?.(lp.x - 1.2, lp.y - 0.3);
+        ctx.lineTo?.(lp.x + 1.2, lp.y + 0.3);
+      }
+      ctx.lineWidth = 0.55;
+      ctx.strokeStyle = 'rgba(66, 44, 24, 0.55)';
+      ctx.stroke?.();
+    }
+
+    // Crimped Crimson Wax Seal Disc
+    ctx.beginPath?.();
+    ctx.arc?.(0.8, 1.1, 6.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    ctx.fill?.();
+
+    ctx.beginPath?.();
+    var lobes = 14;
+    for (var k = 0; k < lobes * 2; k += 1) {
+      var a = (k * Math.PI) / lobes;
+      var rad = k % 2 === 0 ? 6.1 : 5.3;
+      var wx = Math.cos(a) * rad;
+      var wy = Math.sin(a) * rad;
+      if (k === 0) ctx.moveTo?.(wx, wy);
+      else ctx.lineTo?.(wx, wy);
+    }
+    ctx.closePath?.();
+    if (isFn(ctx.createRadialGradient)) {
+      var wg = ctx.createRadialGradient(-1.8, -1.8, 0.4, 0, 0, 6.2);
+      wg.addColorStop(0, '#B91C28');
+      wg.addColorStop(0.55, pal.waxSealColor);
+      wg.addColorStop(1, pal.waxSealDark);
+      ctx.fillStyle = wg;
+    } else {
+      ctx.fillStyle = pal.waxSealColor;
+    }
+    ctx.fill?.();
+    ctx.lineWidth = 0.65;
+    ctx.strokeStyle = '#38050A';
+    ctx.stroke?.();
+
+    // Inner stamped ring + tiny embossed gold skull/aquila dot
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = 'rgba(248, 180, 180, 0.42)';
+    ctx.stroke?.();
+
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, 1.35, 0, Math.PI * 2);
+    ctx.fillStyle = pal.trimHighlight;
+    ctx.fill?.();
+
+    ctx.restore?.();
+  }
+
+  /* ==========================================================================
+   * 6 Bespoke Faction Chassis, Corners, Pilasters & Center Crests
+   * ========================================================================== */
+
+  function drawChassisRails(ctx, doc, fx, fy, fw, fh, pal, sim, intensity, slim) {
+    var arch = pal.frameArch;
+    var rOuter = slim ? 8 : 13;
+    var rInner = slim ? 7 : 12;
+
+    ctx.save?.();
+    // 1. Tight contact Ambient Occlusion hugging the rail (2.5px-4px, zero muddy wide haze!)
+    ctx.beginPath?.();
+    traceFrameSilhouette(ctx, fx - 2.0, fy - 2.0, fw + 4.0, fh + 4.0, rOuter + 1.5, arch);
+    ctx.lineWidth = slim ? 4.5 : 6.2;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.56)';
+    ctx.stroke?.();
+
+    // 2. Primary sculpted outer chassis rail
+    ctx.beginPath?.();
+    traceFrameSilhouette(ctx, fx - 1.2, fy - 1.2, fw + 2.4, fh + 2.4, rOuter, arch);
+    if (arch === 'khorne-brass-chains') {
+      ctx.lineWidth = slim ? 3.2 : 4.8;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, '#4A181D'],
+        [0.35, '#20090C'],
+        [0.7, '#3D1318'],
+        [1, '#0F0406'],
+      ], pal.ironPrimary);
+      ctx.stroke?.();
+
+      // Glowing molten furnace seam crackle inside armor joint (tight <= 7px optical bleed)
+      var fPulse = 0.5 + 0.5 * Math.sin(sim.furnacePhase);
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.2, fy + 0.2, fw - 0.4, fh - 0.4, rInner, arch);
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(' + pal.glowPrimaryRgb + ', ' + (0.14 + fPulse * 0.22 * intensity).toFixed(3) + ')';
+      ctx.stroke?.();
+
+      // Hammered brass inner trim
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.5, fy + 0.5, fw - 1.0, fh - 1.0, rInner, arch);
+      ctx.lineWidth = slim ? 1.25 : 1.75;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, pal.trimDark],
+        [0.24, pal.trimPrimary],
+        [0.5, pal.trimHighlight],
+        [0.78, pal.trimSecondary],
+        [1, pal.trimDark],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Sculpted 3D blackened-iron & hammered-brass sawtooth armor cleats along top flange
+      if (!slim) {
+        var stepX = 36;
+        for (var tx = fx + 48; tx < fx + fw - 48; tx += stepX) {
+          if (Math.abs(tx - (fx + fw * 0.5)) < 46) continue;
+          // Dark iron base collar
+          ctx.fillStyle = pal.ironDark;
+          ctx.fillRect?.(tx - 6.0, fy - 3.8, 12.0, 2.2);
+          // Left lit brass bevel facet
+          ctx.beginPath?.();
+          ctx.moveTo?.(tx - 4.8, fy - 3.2);
+          ctx.lineTo?.(tx, fy - 8.2);
+          ctx.lineTo?.(tx, fy - 3.2);
+          ctx.closePath?.();
+          ctx.fillStyle = pal.trimHighlight;
+          ctx.fill?.();
+          // Right shadow brass facet
+          ctx.beginPath?.();
+          ctx.moveTo?.(tx, fy - 3.2);
+          ctx.lineTo?.(tx, fy - 8.2);
+          ctx.lineTo?.(tx + 4.8, fy - 3.2);
+          ctx.closePath?.();
+          ctx.fillStyle = pal.trimSecondary;
+          ctx.fill?.();
+          ctx.beginPath?.();
+          ctx.moveTo?.(tx - 4.8, fy - 3.2);
+          ctx.lineTo?.(tx, fy - 8.2);
+          ctx.lineTo?.(tx + 4.8, fy - 3.2);
+          ctx.lineWidth = 0.65;
+          ctx.strokeStyle = pal.trimDark;
+          ctx.stroke?.();
+        }
+      }
+    } else if (arch === 'nurgle-blight-vines') {
+      // Corroded ancient bronze + verdigris patina rail with pitted notches & creeping blight-vine tendrils
+      ctx.lineWidth = slim ? 3.0 : 4.4;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, pal.trimDark],
+        [0.25, pal.verdigrisDark],
+        [0.52, pal.trimSecondary],
+        [0.8, pal.verdigrisPrimary],
+        [1, pal.ironDark],
+      ], pal.trimSecondary);
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.6, fy + 0.6, fw - 1.2, fh - 1.2, rInner, arch);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, pal.verdigrisDark],
+        [0.35, pal.trimPrimary],
+        [0.65, pal.verdigrisPrimary],
+        [1, pal.trimDark],
+      ], pal.verdigrisPrimary);
+      ctx.stroke?.();
+
+      if (!slim) {
+        var swayTop = Math.sin(sim.vineSwayPhase * 0.9);
+        // Creeping asymmetric blight-vine tendrils hugging outer top shoulders
+        drawBlightVine(
+          ctx,
+          doc,
+          [
+            { x: fx + 34, y: fy - 1.5 },
+            { x: fx + 62, y: fy - 5.2 + swayTop * 0.7 },
+            { x: fx + 92, y: fy - 1.2 - swayTop * 0.5 },
+            { x: fx + 124, y: fy - 4.0 + swayTop * 0.6 },
+          ],
+          2.6,
+          0.7,
+          pal
+        );
+        drawBlightVine(
+          ctx,
+          doc,
+          [
+            { x: fx + fw - 34, y: fy - 1.5 },
+            { x: fx + fw - 66, y: fy - 4.8 - swayTop * 0.7 },
+            { x: fx + fw - 98, y: fy - 1.0 + swayTop * 0.5 },
+            { x: fx + fw - 128, y: fy - 3.8 - swayTop * 0.6 },
+          ],
+          2.6,
+          0.7,
+          pal
+        );
+        // Corroded verdigris pit notches & tiny spore pustules along top rail
+        for (var np = fx + 150; np < fx + fw - 150; np += 72) {
+          if (Math.abs(np - (fx + fw * 0.5)) < 46) continue;
+          drawRivet(ctx, np, fy - 2.2, 1.35, intensity, pal, false);
+          drawRivet(ctx, np + 5.5, fy - 1.6, 0.95, intensity, pal, false);
+        }
+      }
+    } else if (arch === 'tzeentch-astrolabe') {
+      // Midnight-lapis housing + double stepped filigree gold rails + sweeping avian shoulder fins
+      ctx.lineWidth = slim ? 3.0 : 4.2;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, '#1C1848'],
+        [0.5, '#0F0D2A'],
+        [1, '#1B1840'],
+      ], pal.ironPrimary);
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx - 1.6, fy - 1.6, fw + 3.2, fh + 3.2, rOuter + 1, arch);
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = pal.trimPrimary;
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.7, fy + 0.7, fw - 1.4, fh - 1.4, rInner, arch);
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, pal.trimSecondary],
+        [0.3, pal.trimHighlight],
+        [0.5, '#19D6FF'],
+        [0.7, pal.trimHighlight],
+        [1, pal.trimSecondary],
+      ], pal.trimHighlight);
+      ctx.stroke?.();
+
+      // Sweeping avian filigree wing fins + geometric Egyptian gold chevron inlays along top rail
+      if (!slim) {
+        for (var sideT = -1; sideT <= 1; sideT += 2) {
+          var cxT = sideT < 0 ? fx + 52 : fx + fw - 52;
+          ctx.beginPath?.();
+          ctx.moveTo?.(cxT, fy - 2.6);
+          ctx.quadraticCurveTo?.(cxT + sideT * 26, fy - 9.5, cxT + sideT * 56, fy - 2.6);
+          ctx.lineTo?.(cxT + sideT * 42, fy - 2.2);
+          ctx.quadraticCurveTo?.(cxT + sideT * 20, fy - 5.8, cxT, fy - 2.6);
+          ctx.closePath?.();
+          ctx.fillStyle = pal.trimPrimary;
+          ctx.fill?.();
+          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = pal.trimHighlight;
+          ctx.stroke?.();
+        }
+        for (var txCh = fx + 122; txCh < fx + fw - 122; txCh += 52) {
+          if (Math.abs(txCh - (fx + fw * 0.5)) < 48) continue;
+          ctx.beginPath?.();
+          ctx.moveTo?.(txCh - 6, fy - 2.0);
+          ctx.lineTo?.(txCh, fy - 5.2);
+          ctx.lineTo?.(txCh + 6, fy - 2.0);
+          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = pal.trimHighlight;
+          ctx.stroke?.();
+        }
+      }
+    } else if (arch === 'slaanesh-baroque-gems') {
+      // Velvet-obsidian rail with tapered rose-gold filigree + gliding liquid-satin light wave
+      ctx.lineWidth = slim ? 2.8 : 3.8;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, '#2A1132'],
+        [0.5, '#130718'],
+        [1, '#27122E'],
+      ], pal.ironPrimary);
+      ctx.stroke?.();
+
+      var sheenU = 0.5 + 0.5 * Math.sin(sim.sheenPhase);
+      var s0 = clamp(sheenU - 0.18, 0, 1);
+      var s1 = clamp(sheenU, 0, 1);
+      var s2 = clamp(sheenU + 0.18, 0, 1);
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.5, fy + 0.5, fw - 1.0, fh - 1.0, rInner, arch);
+      ctx.lineWidth = slim ? 1.15 : 1.5;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, pal.trimSecondary],
+        [s0, pal.trimPrimary],
+        [s1, pal.trimHighlight],
+        [s2, pal.trimPrimary],
+        [1, pal.trimDark],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Delicate Baroque rose-gold S-scroll arches & pearl-amethyst cabochon studs along upper rail
+      if (!slim) {
+        for (var stx = fx + 62; stx < fx + fw - 62; stx += 68) {
+          if (Math.abs(stx - (fx + fw * 0.5)) < 48) continue;
+          ctx.beginPath?.();
+          ctx.moveTo?.(stx - 11, fy - 1.8);
+          ctx.bezierCurveTo?.(stx - 5, fy - 6.2, stx + 5, fy - 6.2, stx + 11, fy - 1.8);
+          ctx.lineWidth = 1.15;
+          ctx.strokeStyle = pal.trimPrimary;
+          ctx.stroke?.();
+          ctx.beginPath?.();
+          ctx.arc?.(stx, fy - 4.8, 1.35, 0, Math.PI * 2);
+          ctx.fillStyle = pal.gemHighlight;
+          ctx.fill?.();
+        }
+      }
+    } else if (arch === 'imperium-ceramite-seals') {
+      // Monumental Ultramarine-cobalt ceramite armor chassis + burnished cathedral-gold inner trim + sculpted crenellations
+      ctx.lineWidth = slim ? 3.2 : 5.0;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, '#224691'],
+        [0.45, '#132654'],
+        [0.85, '#1B3675'],
+        [1, '#0B1638'],
+      ], pal.ironPrimary);
+      ctx.stroke?.();
+
+      var gleamU = 0.5 + 0.5 * Math.sin(sim.sheenPhase * 0.85);
+      var g0 = clamp(gleamU - 0.15, 0, 1);
+      var g1 = clamp(gleamU, 0, 1);
+      var g2 = clamp(gleamU + 0.15, 0, 1);
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.5, fy + 0.5, fw - 1.0, fh - 1.0, rInner, arch);
+      ctx.lineWidth = slim ? 1.3 : 1.8;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, pal.trimSecondary],
+        [g0, pal.trimPrimary],
+        [g1, pal.trimHighlight],
+        [g2, pal.trimPrimary],
+        [1, pal.trimDark],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Sculpted 3D chamfered Ultramarine-cobalt & cathedral-gold armor crenellation battlements
+      if (!slim) {
+        for (var cx = fx + 54; cx < fx + fw - 54; cx += 44) {
+          if (Math.abs(cx - (fx + fw * 0.5)) < 50) continue;
+          drawPolygonPlate(
+            ctx,
+            [
+              { x: cx - 10, y: fy - 1.8 },
+              { x: cx - 7.5, y: fy - 5.8 },
+              { x: cx + 7.5, y: fy - 5.8 },
+              { x: cx + 10, y: fy - 1.8 },
+            ],
+            '#183370',
+            pal.trimHighlight,
+            pal.trimDark,
+            0.95
+          );
+          drawRivet(ctx, cx, fy - 3.6, 0.9, intensity, pal, true);
+        }
+      }
+    } else {
+      // chaos-undivided-altar: Forged obsidian-iron & segmented armor ribs + tarnished gold inner rail
+      ctx.lineWidth = slim ? 3.1 : 4.4;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy + fh, [
+        [0, pal.ironPrimary],
+        [0.4, pal.ironSecondary],
+        [0.75, pal.ironPrimary],
+        [1, pal.ironDark],
+      ], pal.ironSecondary);
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      traceFrameSilhouette(ctx, fx + 0.5, fy + 0.5, fw - 1.0, fh - 1.0, rInner, arch);
+      ctx.lineWidth = slim ? 1.2 : 1.5;
+      ctx.strokeStyle = makeLinearGrad(ctx, fx, fy, fx + fw, fy, [
+        [0, pal.trimDark],
+        [0.25, pal.trimPrimary],
+        [0.5, pal.trimHighlight],
+        [0.75, pal.trimSecondary],
+        [1, pal.trimDark],
+      ], pal.trimPrimary);
+      ctx.stroke?.();
+
+      // Stepped gothic iron-gold armor rib segments along top rail
+      if (!slim) {
+        for (var rx = fx + 52; rx < fx + fw - 52; rx += 46) {
+          if (Math.abs(rx - (fx + fw * 0.5)) < 44) continue;
+          drawPolygonPlate(
+            ctx,
+            [
+              { x: rx - 8, y: fy - 1.5 },
+              { x: rx - 5.5, y: fy - 5.0 },
+              { x: rx + 5.5, y: fy - 5.0 },
+              { x: rx + 8, y: fy - 1.5 },
+            ],
+            pal.ironPrimary,
+            pal.trimPrimary,
+            pal.trimDark,
+            0.85
+          );
+        }
+      }
+    }
+    ctx.restore?.();
+  }
+
+  function drawBespokeCorner(ctx, doc, cx, cy, sx, sy, opts) {
+    var p = opts.palette || resolveChaosFramePalette(null, null);
+    var arch = p.frameArch;
+    var slim = Boolean(opts.slim);
+    var intensity = opts.intensity || 0.7;
+    var sim = opts.sim;
+    var armH = slim ? 20 : 34;
+    var armV = slim ? 14 : 22;
+    var out = slim ? 2.2 : 3.4;
+    var thick = slim ? 1.8 : 2.6;
     var ox = cx - sx * out;
     var oy = cy - sy * out;
     var ix = cx + sx * thick;
     var iy = cy + sy * thick;
 
     ctx.save?.();
-    // 1. Forged armor corner flange
-    ctx.beginPath?.();
-    ctx.moveTo?.(ox, oy + sy * 6.5);
-    ctx.lineTo?.(ox + sx * 6.5, oy);
-    ctx.lineTo?.(ox + sx * armH, oy);
-    ctx.lineTo?.(ox + sx * (armH - 4.5), iy);
-    ctx.lineTo?.(ix + sx * 4.5, iy);
-    ctx.lineTo?.(ix, iy + sy * 4.5);
-    ctx.lineTo?.(ix, oy + sy * (armV - 4.5));
-    ctx.lineTo?.(ox, oy + sy * armV);
-    ctx.closePath?.();
 
-    if (isFn(ctx.createLinearGradient)) {
-      var ironGrad = ctx.createLinearGradient(ox, oy, ox + sx * armH * 0.75, oy + sy * armV * 0.75);
-      ironGrad.addColorStop(0, p.ironPrimary);
-      ironGrad.addColorStop(0.45, p.ironSecondary);
-      ironGrad.addColorStop(1, p.ironDark);
-      ctx.fillStyle = ironGrad;
-    } else {
-      ctx.fillStyle = p.ironSecondary;
-    }
-    ctx.fill?.();
+    if (arch === 'khorne-brass-chains') {
+      // Heavy 45-deg chamfered brass & iron armor backing + serrated battle-axe corner cleaver + brass skull boss
+      var axPts = [
+        { x: ox - sx * 1.5, y: oy + sy * 10 },
+        { x: ox + sx * 10, y: oy - sy * 1.5 },
+        { x: ox + sx * armH, y: oy },
+        { x: ox + sx * (armH - 4), y: iy },
+        { x: ix + sx * 6, y: iy },
+        { x: ix, y: iy + sy * 6 },
+        { x: ix, y: oy + sy * (armV - 4) },
+        { x: ox, y: oy + sy * armV },
+      ];
+      drawPolygonPlate(
+        ctx,
+        axPts,
+        makeLinearGrad(ctx, ox, oy, ox + sx * armH, oy + sy * armV, [
+          [0, '#4F181D'],
+          [0.5, p.ironSecondary],
+          [1, p.ironDark],
+        ], p.ironSecondary),
+        p.trimHighlight,
+        p.trimDark,
+        slim ? 1.1 : 1.55
+      );
 
-    // Machined metallic rim along outer edge
-    ctx.beginPath?.();
-    ctx.moveTo?.(ox, oy + sy * (armV - 2));
-    ctx.lineTo?.(ox, oy + sy * 6.5);
-    ctx.lineTo?.(ox + sx * 6.5, oy);
-    ctx.lineTo?.(ox + sx * (armH - 2), oy);
-    ctx.lineWidth = slim ? 1.45 : 1.95;
-    ctx.lineJoin = 'miter';
-    if (isFn(ctx.createLinearGradient)) {
-      var brassGrad = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
-      brassGrad.addColorStop(0, p.trimDark);
-      brassGrad.addColorStop(0.35, p.trimPrimary);
-      brassGrad.addColorStop(0.55, p.trimHighlight);
-      brassGrad.addColorStop(0.82, p.trimSecondary);
-      brassGrad.addColorStop(1, p.trimDark);
-      ctx.strokeStyle = brassGrad;
-    } else {
-      ctx.strokeStyle = p.trimPrimary;
-    }
-    ctx.stroke?.();
+      // Broad faceted battle-axe corner cleaver sweeping diagonally outward
+      var diag = 0.70710678;
+      var ux = -sx * diag;
+      var uy = -sy * diag;
+      var px = -uy;
+      var py = ux;
+      var bx = ox + sx * 4.5;
+      var by = oy + sy * 4.5;
+      var reach = slim ? 9.5 : 15.8;
+      var bladeW = slim ? 6.2 : 9.4;
+      var cleaverPts = [
+        { x: bx + ux * reach + px * (bladeW * 0.48), y: by + uy * reach + py * (bladeW * 0.48) },
+        { x: bx + ux * (reach * 1.08), y: by + uy * (reach * 1.08) },
+        { x: bx + ux * reach - px * (bladeW * 0.48), y: by + uy * reach - py * (bladeW * 0.48) },
+        { x: bx + ux * 3.0 - px * (bladeW * 0.62), y: by + uy * 3.0 - py * (bladeW * 0.62) },
+        { x: bx, y: by },
+        { x: bx + ux * 3.0 + px * (bladeW * 0.62), y: by + uy * 3.0 + py * (bladeW * 0.62) },
+      ];
+      drawPolygonPlate(
+        ctx,
+        cleaverPts,
+        makeLinearGrad(ctx, bx, by, bx + ux * reach, by + uy * reach, [
+          [0, p.trimDark],
+          [0.5, p.trimPrimary],
+          [1, p.trimHighlight],
+        ], p.trimPrimary),
+        p.trimHighlight,
+        p.trimDark,
+        0.95
+      );
 
-    // Inner bevel groove
-    ctx.beginPath?.();
-    ctx.moveTo?.(ox + sx * 8, oy + sy * 2.2);
-    ctx.lineTo?.(ox + sx * (armH - 7), oy + sy * 2.2);
-    ctx.moveTo?.(ox + sx * 2.2, oy + sy * 8);
-    ctx.lineTo?.(ox + sx * 2.2, oy + sy * (armV - 7));
-    ctx.lineWidth = 0.75;
-    ctx.strokeStyle = 'rgba(' + p.trimHighlightRgb + ', ' + (0.28 + intensity * 0.34).toFixed(3) + ')';
-    ctx.stroke?.();
+      if (!slim) {
+        drawMiniBrassSkull(ctx, ox + sx * 4.2, oy + sy * 4.2, 0.92, p);
+        drawRivet(ctx, ox + sx * (armH - 6), oy + sy * 2.2, 1.25, intensity, p, true);
+        drawRivet(ctx, ox + sx * 2.2, oy + sy * (armV - 6), 1.25, intensity, p, true);
+        // Realistic Beer-Lambert dark arterial oxblood droplets seeping from far-outer lower corner teeth
+        if (sy < 0) {
+          var swellK = 0.5 + 0.5 * Math.sin((sim?.furnacePhase || 0) * 0.7 + (sx > 0 ? 0.4 : 2.1));
+          drawViscousDrop(ctx, ox - sx * 3.0, oy + sy * 1.0, 2.3, swellK, false, p);
+        }
+      } else {
+        drawRivet(ctx, ox + sx * 4.2, oy + sy * 4.2, 1.1, intensity, p, true);
+      }
+    } else if (arch === 'nurgle-blight-vines') {
+      // Corroded verdigris bronze corner plate + living C2 gnarled blight-vines + pustule clusters
+      var nPts = [
+        { x: ox, y: oy + sy * 7 },
+        { x: ox + sx * 7, y: oy },
+        { x: ox + sx * (armH - 2), y: oy },
+        { x: ox + sx * (armH - 6), y: iy },
+        { x: ix + sx * 4, y: iy },
+        { x: ix, y: iy + sy * 4 },
+        { x: ix, y: oy + sy * (armV - 5) },
+        { x: ox, y: oy + sy * (armV - 2) },
+      ];
+      drawPolygonPlate(
+        ctx,
+        nPts,
+        makeLinearGrad(ctx, ox, oy, ox + sx * armH, oy + sy * armV, [
+          [0, p.verdigrisDark],
+          [0.5, '#252B19'],
+          [1, p.ironDark],
+        ], p.ironSecondary),
+        p.verdigrisPrimary,
+        p.trimDark,
+        slim ? 1.0 : 1.35
+      );
 
-    // 2. Corner Spikes / Finials
-    var diagInv = 0.70710678;
-    var diagUx = -sx * diagInv;
-    var diagUy = -sy * diagInv;
-    var diagBaseX = ox + sx * 3.0;
-    var diagBaseY = oy + sy * 3.0;
-    var diagTipX = diagBaseX + diagUx * spikeReach;
-    var diagTipY = diagBaseY + diagUy * spikeReach;
+      var sway = Math.sin((sim?.vineSwayPhase || 0) + (sx > 0 ? 0.3 : 1.9) + (sy > 0 ? 0.5 : 2.4));
+      var vScale = slim ? 0.58 : 1.0;
+      drawBlightVine(
+        ctx,
+        doc,
+        [
+          { x: ox + sx * (armH * 0.78), y: oy + sy * 1.2 },
+          { x: ox + sx * (12 * vScale), y: oy - sy * (3.5 * vScale + sway * 1.1) },
+          { x: ox - sx * (4.5 * vScale), y: oy - sy * (4.0 * vScale - sway * 0.8) },
+          { x: ox - sx * (9.5 * vScale + sway * 1.2), y: oy + sy * (8.0 * vScale) },
+          { x: ox - sx * (3.0 * vScale), y: oy + sy * (armV * 0.88) },
+        ],
+        slim ? 2.2 : 3.8,
+        slim ? 0.7 : 1.1,
+        p
+      );
+      if (!slim) {
+        // Offshoot tendril curving outward
+        drawBlightVine(
+          ctx,
+          doc,
+          [
+            { x: ox - sx * 2.5, y: oy - sy * 2.5 },
+            { x: ox - sx * (11.5 + sway * 1.3), y: oy - sy * (7.2 - sway * 0.9) },
+            { x: ox - sx * (18.5 + sway * 1.8), y: oy - sy * (3.5 + sway * 1.2) },
+          ],
+          2.3,
+          0.55,
+          p
+        );
+        // Clustered organic plague pustules in corner crook
+        drawRivet(ctx, ox + sx * 5.2, oy + sy * 2.6, 1.85, intensity, p, false);
+        drawRivet(ctx, ox + sx * 2.8, oy + sy * 5.4, 1.45, intensity, p, false);
+        drawRivet(ctx, ox + sx * 8.2, oy + sy * 2.1, 1.2, intensity, p, false);
+        // Clinging viscous olive-amber ichor bead under outer bottom corners
+        if (sy < 0) {
+          var swellN = 0.5 + 0.5 * Math.sin((sim?.vineSwayPhase || 0) * 0.65 + (sx > 0 ? 1.1 : 3.2));
+          drawViscousDrop(ctx, ox - sx * 4.5, oy + sy * 0.5, 2.4, swellN, true, p);
+        }
+      } else {
+        drawRivet(ctx, ox + sx * 4.5, oy + sy * 4.5, 1.35, intensity, p, false);
+      }
+    } else if (arch === 'tzeentch-astrolabe') {
+      // Layered counter-rotating arcane astrolabe corner dials in midnight-lapis & gold filigree
+      var dialX = ox + sx * 2.0;
+      var dialY = oy + sy * 2.0;
+      var outerR = slim ? 8.2 : 14.2;
+      var innerR = slim ? 5.2 : 9.2;
+      var rot = sim?.astrolabePhase || 0;
+      var dir = sx * sy > 0 ? 1 : -1;
 
-    var spikeStroke = 'rgba(' + p.trimHighlightRgb + ', ' + (0.50 + intensity * 0.35).toFixed(3) + ')';
-    var spikeFill = p.trimPrimary;
-    if (isFn(ctx.createLinearGradient)) {
-      var sg = ctx.createLinearGradient(diagBaseX, diagBaseY, diagTipX, diagTipY);
-      sg.addColorStop(0, p.trimDark);
-      sg.addColorStop(0.55, p.trimPrimary);
-      sg.addColorStop(1, p.trimHighlight);
-      spikeFill = sg;
-    }
+      // Stepped midnight-lapis corner backing
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: ox, y: oy + sy * 4 },
+          { x: ox + sx * 4, y: oy },
+          { x: ox + sx * (armH - 3), y: oy },
+          { x: ox + sx * (armH - 8), y: iy },
+          { x: ix + sx * 4, y: iy },
+          { x: ix, y: iy + sy * 4 },
+          { x: ix, y: oy + sy * (armV - 6) },
+          { x: ox, y: oy + sy * (armV - 2) },
+        ],
+        p.ironPrimary,
+        p.trimHighlight,
+        p.trimDark,
+        1.0
+      );
 
-    if (p.cornerMotif === 'astartes-bastion' || p.cornerMotif === 'imperial-laurel' || p.cornerMotif === 'chamfer') {
-      // Heroic bolted Ceramite & Imperial Auramite Gold armored bastion corner (ZERO Chaos spikes!)
-      var px0 = -diagUy;
-      var py0 = diagUx;
-      var crestReach = slim ? 6.5 : 9.2;
-      var crestW = slim ? 3.2 : 4.6;
-      var finX = diagBaseX + diagUx * crestReach;
-      var finY = diagBaseY + diagUy * crestReach;
-      // Stepped Auramite gold corner bastion cap
+      // Astrolabe backing disc
       ctx.beginPath?.();
-      ctx.moveTo?.(finX, finY);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.2 + px0 * crestW, diagBaseY + diagUy * 2.2 + py0 * crestW);
-      ctx.lineTo?.(diagBaseX - sx * 0.8, diagBaseY - sy * 0.8);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.2 - px0 * crestW, diagBaseY + diagUy * 2.2 - py0 * crestW);
-      ctx.closePath?.();
-      ctx.fillStyle = spikeFill;
+      ctx.arc?.(dialX, dialY, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(8, 7, 22, 0.90)';
       ctx.fill?.();
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = spikeStroke;
+      ctx.lineWidth = slim ? 1.05 : 1.45;
+      ctx.strokeStyle = p.trimPrimary;
       ctx.stroke?.();
 
-      // Bolted heavy bastion armor flange & subtle purity seal on top-right / bottom-left altar corners
+      // Rotating outer astrolabe dial ring + diamond pointer ticks
+      ctx.save?.();
+      ctx.translate?.(dialX, dialY);
+      ctx.rotate?.(rot * dir);
+      ctx.beginPath?.();
+      ctx.arc?.(0, 0, outerR - 2.2, 0, Math.PI * 2);
+      ctx.lineWidth = 0.75;
+      ctx.setLineDash?.([4.2, 2.8]);
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+      ctx.setLineDash?.([]);
+      for (var tk = 0; tk < 4; tk += 1) {
+        var ta = (tk * Math.PI) / 2;
+        var tx0 = Math.cos(ta) * (outerR + 2.4);
+        var ty0 = Math.sin(ta) * (outerR + 2.4);
+        ctx.beginPath?.();
+        ctx.moveTo?.(tx0, ty0);
+        ctx.lineTo?.(Math.cos(ta + 0.14) * (outerR - 1.2), Math.sin(ta + 0.14) * (outerR - 1.2));
+        ctx.lineTo?.(Math.cos(ta - 0.14) * (outerR - 1.2), Math.sin(ta - 0.14) * (outerR - 1.2));
+        ctx.closePath?.();
+        ctx.fillStyle = p.trimHighlight;
+        ctx.fill?.();
+      }
+      ctx.restore?.();
+
+      // Counter-rotating inner turquoise/cyan rune ring
+      ctx.save?.();
+      ctx.translate?.(dialX, dialY);
+      ctx.rotate?.(-rot * 1.45 * dir);
+      ctx.beginPath?.();
+      ctx.arc?.(0, 0, innerR, 0, Math.PI * 2);
+      ctx.lineWidth = slim ? 0.9 : 1.25;
+      ctx.strokeStyle = 'rgba(' + p.prismRgbs[0] + ', 0.85)';
+      ctx.stroke?.();
+      for (var rt = 0; rt < 6; rt += 1) {
+        var ra = (rt * Math.PI) / 3;
+        ctx.beginPath?.();
+        ctx.moveTo?.(Math.cos(ra) * (innerR - 2), Math.sin(ra) * (innerR - 2));
+        ctx.lineTo?.(Math.cos(ra) * (innerR + 1.8), Math.sin(ra) * (innerR + 1.8));
+        ctx.strokeStyle = rt % 2 === 0 ? p.trimHighlight : 'rgba(' + p.prismRgbs[2] + ', 0.9)';
+        ctx.stroke?.();
+      }
+      ctx.restore?.();
+
+      // Luminous center jewel pinpoint
+      ctx.beginPath?.();
+      ctx.arc?.(dialX, dialY, slim ? 1.8 : 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = p.coreHot;
+      ctx.fill?.();
+    } else if (arch === 'slaanesh-baroque-gems') {
+      // Sweeping Baroque S-curve rose-gold scrollwork & curved sickle-thorns cradling a cut amethyst gemstone
+      var sc = slim ? 0.62 : 1.0;
+      ctx.save?.();
+      // Velvet obsidian corner backing
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox, oy + sy * (16 * sc));
+      ctx.quadraticCurveTo?.(ox, oy, ox + sx * (16 * sc), oy);
+      ctx.lineTo?.(ox + sx * (armH * 0.85), oy);
+      ctx.lineTo?.(ox + sx * (armH * 0.72), iy);
+      ctx.lineTo?.(ix + sx * 4, iy);
+      ctx.lineTo?.(ix, iy + sy * 4);
+      ctx.lineTo?.(ix, oy + sy * (armV * 0.8));
+      ctx.closePath?.();
+      ctx.fillStyle = p.ironPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+
+      // Twin sweeping rose-gold S-scrolls & curved sickle thorns
+      var scrollGrad = makeLinearGrad(ctx, ox, oy, ox + sx * 24 * sc, oy + sy * 20 * sc, [
+        [0, p.trimHighlight],
+        [0.5, p.trimPrimary],
+        [1, p.trimDark],
+      ], p.trimPrimary);
+
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox + sx * (armH * 0.9), oy);
+      ctx.bezierCurveTo?.(
+        ox + sx * (12 * sc),
+        oy - sy * (5.5 * sc),
+        ox - sx * (4 * sc),
+        oy - sy * (11 * sc),
+        ox - sx * (14 * sc),
+        oy - sy * (6.5 * sc)
+      );
+      ctx.bezierCurveTo?.(
+        ox - sx * (10 * sc),
+        oy - sy * (1.0 * sc),
+        ox - sx * (1 * sc),
+        oy - sy * (2 * sc),
+        ox + sx * (2 * sc),
+        oy + sy * (2 * sc)
+      );
+      ctx.lineWidth = slim ? 1.5 : 2.2;
+      ctx.strokeStyle = scrollGrad;
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox, oy + sy * (armV * 0.95));
+      ctx.bezierCurveTo?.(
+        ox - sx * (5.5 * sc),
+        oy + sy * (12 * sc),
+        ox - sx * (11 * sc),
+        oy - sy * (3 * sc),
+        ox - sx * (6.5 * sc),
+        oy - sy * (14 * sc)
+      );
+      ctx.lineWidth = slim ? 1.4 : 2.0;
+      ctx.strokeStyle = scrollGrad;
+      ctx.stroke?.();
+
+      // Faceted marquise amethyst gemstone at corner bezel
+      var glint = Math.pow(0.5 + 0.5 * Math.sin((sim?.sheenPhase || 0) * 1.6 + (sx > 0 ? 0.5 : 2.3) + (sy > 0 ? 0.2 : 1.7)), 6);
+      var gemAng = Math.atan2(sy, sx) + Math.PI * 0.25;
+      drawFacetedGem(ctx, ox + sx * (2.2 * sc), oy + sy * (2.2 * sc), slim ? 3.5 : 5.4, slim ? 2.4 : 3.6, gemAng, p, glint);
+      ctx.restore?.();
+    } else if (arch === 'imperium-ceramite-seals') {
+      // Heavy chamfered octagonal Ultramarine-cobalt & burnished cathedral-gold ceramite armor pauldron
+      var pPts = [
+        { x: ox - sx * 2.5, y: oy + sy * 8.5 },
+        { x: ox + sx * 8.5, y: oy - sy * 2.5 },
+        { x: ox + sx * (armH + 2), y: oy - sy * 2.0 },
+        { x: ox + sx * (armH - 4), y: iy + sy * 1.2 },
+        { x: ix + sx * 6.5, y: iy + sy * 1.2 },
+        { x: ix + sx * 1.2, y: iy + sy * 6.5 },
+        { x: ix + sx * 1.2, y: oy + sy * (armV - 4) },
+        { x: ox - sx * 2.0, y: oy + sy * (armV + 2) },
+      ];
+      drawPolygonPlate(
+        ctx,
+        pPts,
+        makeLinearGrad(ctx, ox, oy, ox + sx * armH, oy + sy * armV, [
+          [0, '#2954AD'],
+          [0.45, '#193575'],
+          [1, '#0C1B44'],
+        ], p.ironPrimary),
+        p.trimHighlight,
+        p.trimDark,
+        slim ? 1.25 : 1.85
+      );
+
+      // Stepped cathedral-gold shoulder armor corner cap (zero chaos spikes!)
+      var diagI = 0.70710678;
+      var iux = -sx * diagI;
+      var iuy = -sy * diagI;
+      var ipx = -iuy;
+      var ipy = iux;
+      var ibx = ox + sx * 2.0;
+      var iby = oy + sy * 2.0;
+      var capReach = slim ? 6.0 : 9.6;
+      var capW = slim ? 4.2 : 6.4;
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: ibx + iux * capReach + ipx * (capW * 0.4), y: iby + iuy * capReach + ipy * (capW * 0.4) },
+          { x: ibx + iux * capReach - ipx * (capW * 0.4), y: iby + iuy * capReach - ipy * (capW * 0.4) },
+          { x: ibx + iux * 1.5 - ipx * capW, y: iby + iuy * 1.5 - ipy * capW },
+          { x: ibx - sx * 1.0, y: iby - sy * 1.0 },
+          { x: ibx + iux * 1.5 + ipx * capW, y: iby + iuy * 1.5 + ipy * capW },
+        ],
+        makeLinearGrad(ctx, ibx, iby, ibx + iux * capReach, iby + iuy * capReach, [
+          [0, p.trimSecondary],
+          [0.5, p.trimPrimary],
+          [1, p.trimHighlight],
+        ], p.trimPrimary),
+        p.trimHighlight,
+        p.trimDark,
+        0.9
+      );
+
+      // Recessed metallic hex-bolts
+      var hr = slim ? 1.2 : 1.55;
+      drawRivet(ctx, ox + sx * 4.2, oy + sy * 4.2, hr, intensity, p, true);
+      drawRivet(ctx, ox + sx * (armH * 0.65), oy + sy * 2.2, hr * 0.85, intensity, p, true);
       if (!slim) {
-        drawRivet(ctx, ox + sx * (armH * 0.82), oy + sy * 2.5, 1.2, intensity, p);
-        drawRivet(ctx, ox + sx * 2.5, oy + sy * (armV * 0.82), 1.2, intensity, p);
-        if (sx < 0 && sy > 0) {
-          // Top-right corner crimson wax Purity Seal + parchment ribbon
-          var sealX = ox + sx * (armH * 0.42);
-          var sealY = oy - 1.5;
+        drawRivet(ctx, ox + sx * 2.2, oy + sy * (armV * 0.68), hr * 0.85, intensity, p, true);
+      }
+    } else {
+      // chaos-undivided-altar: Sculpted curved forged-iron Chaos talon/claw armor clasps (NO wire-ball sticks!)
+      var cPts = [
+        { x: ox, y: oy + sy * 7 },
+        { x: ox + sx * 7, y: oy },
+        { x: ox + sx * armH, y: oy },
+        { x: ox + sx * (armH - 5), y: iy },
+        { x: ix + sx * 5, y: iy },
+        { x: ix, y: iy + sy * 5 },
+        { x: ix, y: oy + sy * (armV - 5) },
+        { x: ox, y: oy + sy * armV },
+      ];
+      drawPolygonPlate(
+        ctx,
+        cPts,
+        makeLinearGrad(ctx, ox, oy, ox + sx * armH, oy + sy * armV, [
+          [0, p.ironPrimary],
+          [0.5, p.ironSecondary],
+          [1, p.ironDark],
+        ], p.ironSecondary),
+        p.trimPrimary,
+        p.trimDark,
+        slim ? 1.15 : 1.65
+      );
+
+      // Broad curved forged-iron Chaos talon/claw gripping corner diagonally
+      var cScale = slim ? 0.62 : 1.0;
+      var talonPts = [
+        { x: ox - sx * (14.5 * cScale), y: oy - sy * (13.0 * cScale) },
+        { x: ox - sx * (5.5 * cScale), y: oy - sy * (9.5 * cScale) },
+        { x: ox + sx * (5.0 * cScale), y: oy - sy * (1.2 * cScale) },
+        { x: ox + sx * (1.2 * cScale), y: oy + sy * (1.2 * cScale) },
+        { x: ox - sx * (1.2 * cScale), y: oy + sy * (5.0 * cScale) },
+        { x: ox - sx * (9.5 * cScale), y: oy - sy * (5.5 * cScale) },
+      ];
+      drawPolygonPlate(
+        ctx,
+        talonPts,
+        makeLinearGrad(ctx, ox, oy, ox - sx * 14 * cScale, oy - sy * 13 * cScale, [
+          [0, p.ironPrimary],
+          [0.55, p.trimSecondary],
+          [1, p.trimHighlight],
+        ], p.trimPrimary),
+        p.trimHighlight,
+        p.trimDark,
+        0.9
+      );
+
+      // Tarnished gold ridge spine along talon
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox + sx * 2.0, oy + sy * 2.0);
+      ctx.quadraticCurveTo?.(ox - sx * (5 * cScale), oy - sy * (6 * cScale), ox - sx * (13.5 * cScale), oy - sy * (12 * cScale));
+      ctx.lineWidth = slim ? 0.9 : 1.3;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+
+      drawRivet(ctx, ox + sx * 4.5, oy + sy * 4.5, slim ? 1.15 : 1.45, intensity, p, false);
+      if (!slim) {
+        drawRivet(ctx, ox + sx * (armH * 0.6), oy + sy * 2.3, 1.2, intensity, p, false);
+        drawRivet(ctx, ox + sx * 2.3, oy + sy * (armV * 0.62), 1.2, intensity, p, false);
+      }
+    }
+    ctx.restore?.();
+  }
+
+  // Bespoke Left & Right Side Architecture (Pilasters / Chains / Blight Vines / Prisms / Corset Filigree / Gothic Lancets)
+  function drawFactionSideFlanks(ctx, doc, fx, fy, fw, fh, pal, sim, intensity) {
+    var arch = pal.frameArch;
+    var midY = fy + fh * 0.5;
+    var clampH = Math.min(64, Math.max(28, fh * 0.66));
+    var topY = midY - clampH * 0.5;
+    var botY = midY + clampH * 0.5;
+
+    ctx.save?.();
+    for (var side = -1; side <= 1; side += 2) {
+      var edgeX = side < 0 ? fx - 1.5 : fx + fw + 1.5;
+
+      if (arch === 'khorne-brass-chains') {
+        // Vertical heavy 3D interlocking dark-iron chain anchored between brass shackles along flanks
+        var chainX = edgeX + side * 12.5;
+        var shackleTopY = topY + 2;
+        var shackleBotY = botY - 2;
+        // Anchor bracket shackles
+        drawPolygonPlate(
+          ctx,
+          [
+            { x: edgeX, y: shackleTopY - 4 },
+            { x: chainX + side * 4.5, y: shackleTopY - 3 },
+            { x: chainX + side * 4.5, y: shackleTopY + 3 },
+            { x: edgeX, y: shackleTopY + 4 },
+          ],
+          pal.ironPrimary,
+          pal.trimHighlight,
+          pal.trimDark,
+          0.9
+        );
+        drawPolygonPlate(
+          ctx,
+          [
+            { x: edgeX, y: shackleBotY - 4 },
+            { x: chainX + side * 4.5, y: shackleBotY - 3 },
+            { x: chainX + side * 4.5, y: shackleBotY + 3 },
+            { x: edgeX, y: shackleBotY + 4 },
+          ],
+          pal.ironPrimary,
+          pal.trimHighlight,
+          pal.trimDark,
+          0.9
+        );
+        drawRivet(ctx, chainX, shackleTopY, 1.4, intensity, pal, true);
+        drawRivet(ctx, chainX, shackleBotY, 1.4, intensity, pal, true);
+
+        // Interlocking 3D metallic links
+        var span = Math.max(20, shackleBotY - shackleTopY - 6);
+        var linkCount = Math.max(4, Math.round(span / 8.5));
+        for (var li = 0; li <= linkCount; li += 1) {
+          var u = li / linkCount;
+          var ly = lerp(shackleTopY + 3, shackleBotY - 3, u);
+          var sag = Math.sin(u * Math.PI) * (1.8 + 0.55 * Math.sin(sim.swayPhase + side));
+          drawChainLink(ctx, chainX + side * sag, ly, 0, 3.6, 5.2, 2.0, li % 2 === 0, pal);
+        }
+
+        // Short hanging drop chain links cleanly off the outer bottom shackle (aligned with flank chain, well outside composer!)
+        var dropX = edgeX + side * 12.5;
+        var dropY0 = fy + fh - 3;
+        var swing = Math.sin(sim.swayPhase * 0.9 + (side < 0 ? 0.5 : 2.2)) * 1.4;
+        drawChainLink(ctx, dropX + swing * 0.4, dropY0 + 5, 0.1 * swing, 3.0, 4.4, 1.75, true, pal);
+        drawChainLink(ctx, dropX + swing * 0.9, dropY0 + 12, 0.15 * swing, 2.8, 4.0, 1.65, false, pal);
+      } else if (arch === 'nurgle-blight-vines') {
+        // Coiling living C2 blight-vine creeping along the flank + spore pustules
+        var swayV = Math.sin(sim.vineSwayPhase + (side < 0 ? 0.2 : 2.1));
+        drawBlightVine(
+          ctx,
+          doc,
+          [
+            { x: edgeX + side * 1.5, y: topY - 4 },
+            { x: edgeX + side * (12.5 + swayV * 1.5), y: topY + clampH * 0.28 },
+            { x: edgeX + side * (5.5 - swayV * 1.2), y: midY },
+            { x: edgeX + side * (13.5 + swayV * 1.6), y: topY + clampH * 0.74 },
+            { x: edgeX + side * 1.5, y: botY + 4 },
+          ],
+          3.4,
+          2.2,
+          pal
+        );
+        // Smaller thorny side tendril
+        drawBlightVine(
+          ctx,
+          doc,
+          [
+            { x: edgeX + side * (10 + swayV), y: midY - 4 },
+            { x: edgeX + side * (20 + swayV * 2.0), y: midY + 4 },
+            { x: edgeX + side * (25 + swayV * 2.4), y: midY + 11 },
+          ],
+          1.9,
+          0.5,
+          pal
+        );
+        drawRivet(ctx, edgeX + side * 6.5, midY, 1.8, intensity, pal, false);
+        drawRivet(ctx, edgeX + side * 8.5, midY - 6, 1.3, intensity, pal, false);
+      } else if (arch === 'tzeentch-astrolabe') {
+        // Faceted iridescent crystalline prism pilasters connected by a slender gold spine bar
+        ctx.beginPath?.();
+        ctx.moveTo?.(edgeX + side * 8.5, topY + 4);
+        ctx.lineTo?.(edgeX + side * 8.5, botY - 4);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = pal.trimSecondary;
+        ctx.stroke?.();
+        var shardH = Math.min(18, clampH * 0.28);
+        for (var si = -1; si <= 1; si += 1) {
+          var sy = midY + si * (shardH * 1.18);
+          var sx = edgeX + side * (si === 0 ? 11.5 : 8.5);
+          var sw = si === 0 ? 6.2 : 4.8;
+          var sh = si === 0 ? shardH * 0.56 : shardH * 0.44;
+          var prismPts = [
+            { x: sx, y: sy - sh },
+            { x: sx + side * sw, y: sy },
+            { x: sx, y: sy + sh },
+            { x: sx - side * (sw * 0.55), y: sy },
+          ];
+          var phaseShift = (Math.sin(sim.astrolabePhase * 2.2 + si * 1.4 + (side < 0 ? 0 : 1.7)) + 1) * 0.5;
+          var cA = pal.prismRgbs[Math.abs(si) % pal.prismRgbs.length];
+          var cB = pal.prismRgbs[(Math.abs(si) + 1) % pal.prismRgbs.length];
+          drawPolygonPlate(
+            ctx,
+            prismPts,
+            makeLinearGrad(ctx, sx - sw, sy - sh, sx + sw, sy + sh, [
+              [0, 'rgba(' + cA + ', ' + (0.72 + 0.22 * phaseShift).toFixed(3) + ')'],
+              [0.55, 'rgba(' + cB + ', 0.84)'],
+              [1, 'rgba(12, 10, 32, 0.92)'],
+            ], 'rgba(' + cA + ', 0.8)'),
+            pal.trimHighlight,
+            pal.trimSecondary,
+            1.0
+          );
+          // Crisp facet gleam line
           ctx.beginPath?.();
-          ctx.moveTo?.(sealX - 1.6, sealY + 1.0);
-          ctx.lineTo?.(sealX - 3.6, sealY + 10.5);
-          ctx.lineTo?.(sealX - 0.8, sealY + 9.2);
-          ctx.lineTo?.(sealX + 1.8, sealY + 11.4);
-          ctx.lineTo?.(sealX + 1.6, sealY + 1.0);
-          ctx.closePath?.();
-          ctx.fillStyle = 'rgba(232, 220, 194, 0.88)';
-          ctx.fill?.();
-          ctx.beginPath?.();
-          ctx.arc?.(sealX, sealY, 3.0, 0, Math.PI * 2);
-          ctx.fillStyle = '#B91C1C';
-          ctx.fill?.();
+          ctx.moveTo?.(sx, sy - sh + 1.5);
+          ctx.lineTo?.(sx, sy + sh - 1.5);
           ctx.lineWidth = 0.7;
-          ctx.strokeStyle = '#FCA5A5';
+          ctx.strokeStyle = 'rgba(224, 248, 255, 0.75)';
           ctx.stroke?.();
         }
-      }
-    } else if (p.cornerMotif === 'khorne-serrated') {
-      // Aggressive jagged iron-brass serrated cleaver teeth + angular axe-spur
-      var kLen = slim ? 8.2 : 12.2;
-      var kHalf = slim ? 3.5 : 4.8;
-      var kTipX = diagBaseX + diagUx * kLen;
-      var kTipY = diagBaseY + diagUy * kLen;
-      var kPx = -diagUy;
-      var kPy = diagUx;
-      ctx.beginPath?.();
-      ctx.moveTo?.(kTipX, kTipY);
-      ctx.lineTo?.(diagBaseX + diagUx * (kLen * 0.45) + kPx * kHalf, diagBaseY + diagUy * (kLen * 0.45) + kPy * kHalf);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.0 + kPx * (kHalf * 0.55), diagBaseY + diagUy * 2.0 + kPy * (kHalf * 0.55));
-      ctx.lineTo?.(diagBaseX, diagBaseY);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.0 - kPx * (kHalf * 0.55), diagBaseY + diagUy * 2.0 - kPy * (kHalf * 0.55));
-      ctx.lineTo?.(diagBaseX + diagUx * (kLen * 0.45) - kPx * kHalf, diagBaseY + diagUy * (kLen * 0.45) - kPy * kHalf);
-      ctx.closePath?.();
-      ctx.fillStyle = spikeFill;
-      ctx.fill?.();
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = spikeStroke;
-      ctx.stroke?.();
-      if (!slim) {
-        // Serrated saw-teeth along horizontal & vertical armor outer flange
-        for (var kt = 0; kt < 3; kt += 1) {
-          var kx = ox + sx * (11 + kt * 6.2);
+      } else if (arch === 'slaanesh-baroque-gems') {
+        // Slender corset-laced double rose-gold filigree ribs + central inlaid amethyst gem + outer thorn tassel
+        var ribX = edgeX + side * 9.5;
+        ctx.beginPath?.();
+        ctx.moveTo?.(edgeX, topY);
+        ctx.bezierCurveTo?.(ribX + side * 6, topY + clampH * 0.25, edgeX + side * 2, midY - 6, ribX, midY);
+        ctx.bezierCurveTo?.(edgeX + side * 2, midY + 6, ribX + side * 6, botY - clampH * 0.25, edgeX, botY);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = pal.trimPrimary;
+        ctx.stroke?.();
+
+        ctx.beginPath?.();
+        ctx.moveTo?.(edgeX + side * 2, topY + 6);
+        ctx.bezierCurveTo?.(edgeX + side * 2, midY - 12, ribX + side * 4, midY - 6, ribX - side * 2, midY);
+        ctx.bezierCurveTo?.(ribX + side * 4, midY + 6, edgeX + side * 2, midY + 12, edgeX + side * 2, botY - 6);
+        ctx.lineWidth = 1.05;
+        ctx.strokeStyle = pal.trimHighlight;
+        ctx.stroke?.();
+
+        var gemGlint = Math.pow(0.5 + 0.5 * Math.sin(sim.sheenPhase * 1.8 + (side < 0 ? 1.0 : 3.4)), 6);
+        drawFacetedGem(ctx, ribX + side * 1.5, midY, 4.2, 3.0, side < 0 ? 0 : Math.PI, pal, gemGlint);
+
+        // Delicate outer-flank rose-gold thorn tassel (well outside composer bottom bar!)
+        var tY0 = fy + fh - 6;
+        var tSway = Math.sin(sim.clothPhase * 0.7 + (side < 0 ? 0.3 : 1.9)) * 1.6;
+        ctx.beginPath?.();
+        ctx.moveTo?.(edgeX + side * 7, tY0);
+        ctx.quadraticCurveTo?.(edgeX + side * (11 + tSway * 0.5), tY0 + 9, edgeX + side * (8 + tSway), tY0 + 18);
+        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = pal.trimPrimary;
+        ctx.stroke?.();
+        ctx.beginPath?.();
+        ctx.arc?.(edgeX + side * (8 + tSway), tY0 + 18, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = pal.gemHighlight;
+        ctx.fill?.();
+      } else if (arch === 'imperium-ceramite-seals') {
+        // Gothic cathedral buttress pilasters with pointed lancet arch cutout emitting warm sanctuary gold light
+        var pilW = 13.5;
+        var pilX = edgeX;
+        var pilPts = [
+          { x: pilX, y: topY - 4 },
+          { x: pilX + side * (pilW * 0.75), y: topY - 2 },
+          { x: pilX + side * pilW, y: topY + 6 },
+          { x: pilX + side * pilW, y: botY - 6 },
+          { x: pilX + side * (pilW * 0.75), y: botY + 2 },
+          { x: pilX, y: botY + 4 },
+        ];
+        drawPolygonPlate(
+          ctx,
+          pilPts,
+          makeLinearGrad(ctx, pilX, topY, pilX + side * pilW, botY, [
+            [0, '#224691'],
+            [0.5, '#132654'],
+            [1, '#09122E'],
+          ], pal.ironPrimary),
+          pal.trimHighlight,
+          pal.trimDark,
+          1.35
+        );
+
+        // Pointed Gothic lancet arch cutout glowing softly with warm sanctuary gold
+        var lx = pilX + side * (pilW * 0.48);
+        var lancetH = Math.min(24, clampH * 0.44);
+        ctx.beginPath?.();
+        ctx.moveTo?.(lx, midY - lancetH * 0.55);
+        ctx.quadraticCurveTo?.(lx + side * 3.8, midY - lancetH * 0.15, lx + side * 3.2, midY + lancetH * 0.45);
+        ctx.lineTo?.(lx - side * 3.2, midY + lancetH * 0.45);
+        ctx.quadraticCurveTo?.(lx - side * 3.8, midY - lancetH * 0.15, lx, midY - lancetH * 0.55);
+        ctx.closePath?.();
+        ctx.fillStyle = makeLinearGrad(ctx, lx, midY - lancetH * 0.5, lx, midY + lancetH * 0.5, [
+          [0, pal.trimHighlight],
+          [0.55, 'rgba(236, 193, 100, 0.72)'],
+          [1, 'rgba(155, 113, 28, 0.45)'],
+        ], pal.trimPrimary);
+        ctx.fill?.();
+        ctx.lineWidth = 0.85;
+        ctx.strokeStyle = pal.trimDark;
+        ctx.stroke?.();
+
+        drawRivet(ctx, pilX + side * (pilW * 0.5), topY + 3.5, 1.3, intensity, pal, true);
+        drawRivet(ctx, pilX + side * (pilW * 0.5), botY - 3.5, 1.3, intensity, pal, true);
+      } else {
+        // chaos-undivided-altar: Recessed vertical Chaos rune pilasters with glowing engraved chevron runes
+        var rPilW = 12.0;
+        var rPts = [
+          { x: edgeX, y: topY },
+          { x: edgeX + side * rPilW, y: topY + 6 },
+          { x: edgeX + side * rPilW, y: botY - 6 },
+          { x: edgeX, y: botY },
+        ];
+        drawPolygonPlate(
+          ctx,
+          rPts,
+          makeLinearGrad(ctx, edgeX, topY, edgeX + side * rPilW, botY, [
+            [0, pal.ironPrimary],
+            [0.5, pal.ironSecondary],
+            [1, pal.ironDark],
+          ], pal.ironSecondary),
+          pal.trimPrimary,
+          pal.trimDark,
+          1.15
+        );
+        // 3 engraved glowing Chaos chevron runes
+        var rxC = edgeX + side * (rPilW * 0.52);
+        for (var ri = -1; ri <= 1; ri += 1) {
+          var ryC = midY + ri * 12;
+          var rGlow = 0.55 + 0.45 * Math.sin(sim.starPhase + ri * 1.2 + (side < 0 ? 0 : 1.5));
           ctx.beginPath?.();
-          ctx.moveTo?.(kx, oy);
-          ctx.lineTo?.(kx + sx * 2.4, oy - sy * 3.4);
-          ctx.lineTo?.(kx + sx * 4.6, oy);
-          ctx.closePath?.();
-          ctx.fillStyle = p.trimPrimary;
-          ctx.fill?.();
+          ctx.moveTo?.(rxC - 2.8, ryC + 2.2);
+          ctx.lineTo?.(rxC, ryC - 2.6);
+          ctx.lineTo?.(rxC + 2.8, ryC + 2.2);
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = 'rgba(' + (ri === 0 ? pal.glowPrimaryRgb : pal.glowSecondaryRgb) + ', ' + (rGlow * intensity).toFixed(3) + ')';
+          ctx.stroke?.();
         }
+        drawRivet(ctx, rxC, topY + 7, 1.15, intensity, pal, false);
+        drawRivet(ctx, rxC, botY - 7, 1.15, intensity, pal, false);
       }
-    } else if (p.cornerMotif === 'nurgle-patina') {
-      // Weathered corroded patina bronze corner with organic notched plague-pits & tri-ring finial
-      var nTipX = diagBaseX + diagUx * (slim ? 6.8 : 9.6);
-      var nTipY = diagBaseY + diagUy * (slim ? 6.8 : 9.6);
-      ctx.beginPath?.();
-      ctx.moveTo?.(diagBaseX, diagBaseY);
-      ctx.lineTo?.(nTipX, nTipY);
-      ctx.lineWidth = slim ? 1.6 : 2.1;
-      ctx.strokeStyle = p.trimSecondary;
-      ctx.stroke?.();
-      ctx.beginPath?.();
-      ctx.arc?.(nTipX, nTipY, slim ? 2.2 : 3.0, 0, Math.PI * 2);
-      ctx.fillStyle = p.ironSecondary;
-      ctx.fill?.();
-      ctx.lineWidth = 1.15;
-      ctx.strokeStyle = p.trimPrimary;
-      ctx.stroke?.();
-      if (!slim) {
-        // Corroded plague-blister spore pustules along flange
-        drawRivet(ctx, ox + sx * 12, oy - sy * 1.4, 1.6, intensity, p);
-        drawRivet(ctx, ox + sx * 20, oy - sy * 1.1, 1.35, intensity, p);
-      }
-    } else if (p.cornerMotif === 'tzeentch-filigree') {
-      // Ornate geometric gold-indigo stepped arcane filigree with twin needle-spire finials
-      var tLen = slim ? 9.5 : 13.5;
-      var tTipX = diagBaseX + diagUx * tLen;
-      var tTipY = diagBaseY + diagUy * tLen;
-      var tPx = -diagUy;
-      var tPy = diagUx;
-      ctx.beginPath?.();
-      ctx.moveTo?.(tTipX, tTipY);
-      ctx.lineTo?.(diagBaseX + diagUx * (tLen * 0.48) + tPx * 2.8, diagBaseY + diagUy * (tLen * 0.48) + tPy * 2.8);
-      ctx.lineTo?.(diagBaseX, diagBaseY);
-      ctx.lineTo?.(diagBaseX + diagUx * (tLen * 0.48) - tPx * 2.8, diagBaseY + diagUy * (tLen * 0.48) - tPy * 2.8);
-      ctx.closePath?.();
-      ctx.fillStyle = spikeFill;
-      ctx.fill?.();
-      ctx.lineWidth = 0.75;
-      ctx.strokeStyle = spikeStroke;
-      ctx.stroke?.();
-      if (!slim) {
-        // Geometric diamond rune inlay on horizontal arm
-        var dx0 = ox + sx * (armH + 6.5);
-        ctx.beginPath?.();
-        ctx.moveTo?.(dx0, oy);
-        ctx.lineTo?.(dx0 - sx * 3.5, oy - sy * 2.4);
-        ctx.lineTo?.(dx0 - sx * 7.0, oy);
-        ctx.lineTo?.(dx0 - sx * 3.5, oy + sy * 2.4);
-        ctx.closePath?.();
-        ctx.fillStyle = p.glowPrimary;
-        ctx.fill?.();
-        ctx.strokeStyle = p.trimHighlight;
-        ctx.lineWidth = 0.8;
-        ctx.stroke?.();
-      }
-    } else if (p.cornerMotif === 'slaanesh-blade') {
-      // Sleek curved rose-gold filigree corner blade with needle-crescent spur
-      var sLen = slim ? 9.0 : 13.0;
-      var sTipX = diagBaseX + diagUx * sLen;
-      var sTipY = diagBaseY + diagUy * sLen;
-      var sPx = -diagUy;
-      var sPy = diagUx;
-      ctx.beginPath?.();
-      ctx.moveTo?.(sTipX, sTipY);
-      ctx.quadraticCurveTo?.(
-        diagBaseX + diagUx * (sLen * 0.6) + sPx * 4.4,
-        diagBaseY + diagUy * (sLen * 0.6) + sPy * 4.4,
-        diagBaseX,
-        diagBaseY
-      );
-      ctx.quadraticCurveTo?.(
-        diagBaseX + diagUx * (sLen * 0.5) - sPx * 2.0,
-        diagBaseY + diagUy * (sLen * 0.5) - sPy * 2.0,
-        sTipX,
-        sTipY
-      );
-      ctx.fillStyle = spikeFill;
-      ctx.fill?.();
-      ctx.lineWidth = 0.75;
-      ctx.strokeStyle = spikeStroke;
-      ctx.stroke?.();
-      if (!slim) {
-        var sbTipX = ox + sx * (armH + 8.5);
-        ctx.beginPath?.();
-        ctx.moveTo?.(ox + sx * (armH - 1), oy);
-        ctx.quadraticCurveTo?.(ox + sx * (armH + 4), oy - sy * 3.2, sbTipX, oy - sy * 0.6);
-        ctx.lineTo?.(ox + sx * (armH + 2), oy + sy * 1.4);
-        ctx.closePath?.();
-        ctx.fillStyle = p.trimPrimary;
-        ctx.fill?.();
-        ctx.strokeStyle = spikeStroke;
-        ctx.lineWidth = 0.7;
-        ctx.stroke?.();
-      }
-    } else {
-      ctx.beginPath?.();
-      ctx.moveTo?.(diagBaseX, diagBaseY);
-      ctx.lineTo?.(diagTipX - diagUx * 4, diagTipY - diagUy * 4);
-      ctx.lineWidth = slim ? 1.5 : 2.1;
-      ctx.strokeStyle = p.trimSecondary;
-      ctx.stroke?.();
-
-      drawChaosArrowHead(
-        ctx,
-        diagTipX,
-        diagTipY,
-        diagUx,
-        diagUy,
-        slim ? 5.6 : 7.8,
-        slim ? 3.2 : 4.4,
-        spikeFill,
-        spikeStroke
-      );
-
-      if (!slim) {
-        var hTipX = ox + sx * (armH + 8.5);
-        var hTipY = oy - sy * 0.8;
-        ctx.beginPath?.();
-        ctx.moveTo?.(ox + sx * (armH - 2), oy + sy * 0.4);
-        ctx.lineTo?.(hTipX - sx * 3, hTipY);
-        ctx.lineWidth = 1.45;
-        ctx.strokeStyle = p.trimSecondary;
-        ctx.stroke?.();
-        drawChaosArrowHead(ctx, hTipX, hTipY, sx, 0, 5.2, 2.7, p.trimPrimary, spikeStroke);
-
-        var vTipX = ox - sx * 0.8;
-        var vTipY = oy + sy * (armV + 7.5);
-        ctx.beginPath?.();
-        ctx.moveTo?.(ox + sx * 0.4, oy + sy * (armV - 2));
-        ctx.lineTo?.(vTipX, vTipY - sy * 3);
-        ctx.lineWidth = 1.45;
-        ctx.strokeStyle = p.trimSecondary;
-        ctx.stroke?.();
-        drawChaosArrowHead(ctx, vTipX, vTipY, 0, sy, 4.8, 2.5, p.trimPrimary, spikeStroke);
-      }
-    }
-
-    // 3. Bolted Metal Rivets
-    var rivetR = slim ? 1.15 : 1.45;
-    drawRivet(ctx, ox + sx * 4.5, oy + sy * 4.5, rivetR, intensity, p);
-    drawRivet(ctx, ox + sx * (armH * 0.56), oy + sy * 2.5, rivetR * 0.86, intensity, p);
-    if (!slim) {
-      drawRivet(ctx, ox + sx * 2.5, oy + sy * (armV * 0.58), rivetR * 0.86, intensity, p);
     }
 
     ctx.restore?.();
   }
 
-  // Draw top-center Medallion + streaming rune ring (supports 8-pointed-star / aquila / hex / rune emblems)
-  function drawChaosStarMedallion(ctx, mx, my, sim, focusMix, streamMix, pointerBoost, pal) {
+  // Commanding Top-Center Faction Crest (48-76px wide, 14-22px above top rail, strictly inside SAFE_MARGIN=18)
+  function drawFactionCenterCrest(ctx, mx, my, sim, focusMix, streamMix, pointerBoost, pal) {
     var p = pal || resolveChaosFramePalette(null, null);
+    var arch = p.frameArch;
     ctx.save?.();
     var pulse = 0.5 + 0.5 * Math.sin(sim.starPhase);
     var glowAlpha = clamp(blendStateVal(0.28, 0.48, 0.78, focusMix, streamMix) + pointerBoost * 0.25, 0.12, 0.96);
 
-    // 1. Breathing Aura behind medallion
+    // Tight optical collar aura (<= 17px radius — never muddy!)
     if (isFn(ctx.createRadialGradient)) {
-      var haloR = lerp(17, 25, clamp(streamMix + pointerBoost * 0.4, 0, 1));
+      var haloR = lerp(13, 17, clamp(streamMix + pointerBoost * 0.35, 0, 1));
       var hg = ctx.createRadialGradient(mx, my, 1, mx, my, haloR);
-      hg.addColorStop(0, 'rgba(' + p.glowPrimaryRgb + ', ' + (glowAlpha * (0.58 + 0.22 * pulse)).toFixed(3) + ')');
-      hg.addColorStop(0.45, 'rgba(' + p.glowSecondaryRgb + ', ' + (glowAlpha * 0.36).toFixed(3) + ')');
-      hg.addColorStop(1, 'rgba(11, 7, 12, 0)');
+      hg.addColorStop(0, 'rgba(' + p.glowPrimaryRgb + ', ' + (glowAlpha * (0.48 + 0.2 * pulse)).toFixed(3) + ')');
+      hg.addColorStop(0.55, 'rgba(' + p.glowSecondaryRgb + ', ' + (glowAlpha * 0.22).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = hg;
       ctx.beginPath?.();
       ctx.arc?.(mx, my, haloR, 0, Math.PI * 2);
       ctx.fill?.();
     }
 
-    // 2. Streaming / Focus rotating arcane rune ring behind emblem
-    var runeAlpha = clamp(blendStateVal(0.08, 0.24, 0.78, focusMix, streamMix) + pointerBoost * 0.22, 0, 0.88);
-    if (runeAlpha > 0.04) {
-      var runeR = 16.5;
-      ctx.save?.();
-      ctx.translate?.(mx, my);
-      ctx.rotate?.(sim.runeRotPhase);
-      ctx.beginPath?.();
-      ctx.arc?.(0, 0, runeR, 0, Math.PI * 2);
-      ctx.lineWidth = 0.85;
-      ctx.setLineDash?.([4.5, 3.2]);
-      ctx.strokeStyle = 'rgba(' + p.runeRgb + ', ' + (runeAlpha * (0.72 + 0.28 * pulse)).toFixed(3) + ')';
-      ctx.stroke?.();
-      ctx.setLineDash?.([]);
+    if (arch === 'imperium-ceramite-seals' || p.sigil === 'aquila') {
+      // Grand Sculpted 74px Double-Headed Imperial Aquila on Ultramarine Shield Gorget
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx - 24, y: my + 2 },
+          { x: mx - 18, y: my - 9 },
+          { x: mx + 18, y: my - 9 },
+          { x: mx + 24, y: my + 2 },
+          { x: mx + 11, y: my + 10 },
+          { x: mx - 11, y: my + 10 },
+        ],
+        p.ironPrimary,
+        p.trimHighlight,
+        p.trimDark,
+        1.1
+      );
 
-      for (var rt = 0; rt < 8; rt += 1) {
-        var ra = (rt * Math.PI) / 4;
-        ctx.beginPath?.();
-        ctx.moveTo?.(Math.cos(ra) * (runeR - 2.2), Math.sin(ra) * (runeR - 2.2));
-        ctx.lineTo?.(Math.cos(ra) * (runeR + 2.0), Math.sin(ra) * (runeR + 2.0));
-        ctx.lineWidth = 1.05;
-        ctx.strokeStyle =
-          rt % 2 === 0
-            ? 'rgba(' + p.runeAccentRgb + ', ' + (runeAlpha * 0.85).toFixed(3) + ')'
-            : 'rgba(' + p.glowSecondaryRgb + ', ' + (runeAlpha * 0.85).toFixed(3) + ')';
-        ctx.stroke?.();
-      }
-      ctx.restore?.();
-    }
-
-    // 3. Forged octagonal backplate
-    ctx.beginPath?.();
-    for (var k = 0; k < 8; k += 1) {
-      var a0 = (k * Math.PI) / 4 + Math.PI / 8;
-      var rx = mx + Math.cos(a0) * 10.6;
-      var ry = my + Math.sin(a0) * 10.6;
-      if (k === 0) ctx.moveTo?.(rx, ry);
-      else ctx.lineTo?.(rx, ry);
-    }
-    ctx.closePath?.();
-    ctx.fillStyle = p.ironDark;
-    ctx.fill?.();
-    ctx.lineWidth = 1.0;
-    ctx.strokeStyle = 'rgba(' + p.trimPrimaryRgb + ', 0.72)';
-    ctx.stroke?.();
-
-    // 4. Emblem geometry (6 bespoke Warhammer 40K faction sigils)
-    if (p.sigil === 'aquila') {
-      // Sculpted Burnished Auramite Gold Double-Headed Imperial Aquila
       for (var side = -1; side <= 1; side += 2) {
-        // Upper primary wing + stepped pinion feathers
+        // Tiered outstretched pinion feather wings (~74px total wingspan!)
         ctx.beginPath?.();
-        ctx.moveTo?.(mx + side * 2.8, my - 2.0);
-        ctx.lineTo?.(mx + side * 17.5, my - 6.6);
-        ctx.lineTo?.(mx + side * 16.0, my - 3.6);
-        ctx.lineTo?.(mx + side * 14.8, my - 1.2);
-        ctx.lineTo?.(mx + side * 13.4, my + 1.2);
-        ctx.lineTo?.(mx + side * 11.4, my + 3.4);
-        ctx.lineTo?.(mx + side * 4.2, my + 4.2);
+        ctx.moveTo?.(mx + side * 3.5, my - 3.0);
+        ctx.lineTo?.(mx + side * 37.0, my - 11.5);
+        ctx.lineTo?.(mx + side * 33.5, my - 6.8);
+        ctx.lineTo?.(mx + side * 31.0, my - 3.0);
+        ctx.lineTo?.(mx + side * 27.5, my + 0.5);
+        ctx.lineTo?.(mx + side * 23.0, my + 3.8);
+        ctx.lineTo?.(mx + side * 17.5, my + 6.0);
+        ctx.lineTo?.(mx + side * 5.0, my + 5.8);
         ctx.closePath?.();
-        ctx.fillStyle = p.trimPrimary;
+        ctx.fillStyle = makeLinearGrad(ctx, mx, my - 10, mx + side * 36, my + 6, [
+          [0, p.trimHighlight],
+          [0.55, p.trimPrimary],
+          [1, p.trimSecondary],
+        ], p.trimPrimary);
         ctx.fill?.();
         ctx.lineWidth = 0.85;
-        ctx.strokeStyle = p.trimHighlight;
-        ctx.stroke?.();
-
-        // Wing feather notch lines
-        ctx.beginPath?.();
-        ctx.moveTo?.(mx + side * 6.5, my - 0.5);
-        ctx.lineTo?.(mx + side * 14.5, my - 3.2);
-        ctx.moveTo?.(mx + side * 6.5, my + 1.5);
-        ctx.lineTo?.(mx + side * 12.6, my - 0.5);
-        ctx.lineWidth = 0.65;
         ctx.strokeStyle = p.trimDark;
         ctx.stroke?.();
 
-        // Twin eagle heads facing outward
+        // Carved feather pinion grooves
         ctx.beginPath?.();
-        ctx.moveTo?.(mx + side * 1.4, my - 3.0);
-        ctx.lineTo?.(mx + side * 3.8, my - 9.2);
-        ctx.lineTo?.(mx + side * 6.8, my - 8.2);
-        ctx.lineTo?.(mx + side * 5.2, my - 6.2);
-        ctx.lineTo?.(mx + side * 3.4, my - 2.4);
+        ctx.moveTo?.(mx + side * 8.5, my - 1.2);
+        ctx.lineTo?.(mx + side * 31.5, my - 6.5);
+        ctx.moveTo?.(mx + side * 8.5, my + 1.2);
+        ctx.lineTo?.(mx + side * 26.5, my - 2.0);
+        ctx.moveTo?.(mx + side * 8.0, my + 3.2);
+        ctx.lineTo?.(mx + side * 21.0, my + 1.5);
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = p.trimDark;
+        ctx.stroke?.();
+
+        // Twin proud eagle heads facing outward
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + side * 1.8, my - 4.0);
+        ctx.lineTo?.(mx + side * 4.8, my - 14.2);
+        ctx.lineTo?.(mx + side * 10.2, my - 12.2);
+        ctx.lineTo?.(mx + side * 7.4, my - 9.4);
+        ctx.lineTo?.(mx + side * 5.2, my - 3.2);
         ctx.closePath?.();
         ctx.fillStyle = p.trimHighlight;
         ctx.fill?.();
-        ctx.lineWidth = 0.6;
+        ctx.lineWidth = 0.7;
         ctx.strokeStyle = p.trimDark;
         ctx.stroke?.();
 
-        // Eagle talon tail spurs below
+        // Eagle tail talons
         ctx.beginPath?.();
-        ctx.moveTo?.(mx + side * 1.8, my + 4.0);
-        ctx.lineTo?.(mx + side * 6.0, my + 10.8);
-        ctx.lineTo?.(mx + side * 3.2, my + 11.5);
-        ctx.lineTo?.(mx + side * 1.2, my + 6.4);
+        ctx.moveTo?.(mx + side * 2.2, my + 5.0);
+        ctx.lineTo?.(mx + side * 7.8, my + 11.2);
+        ctx.lineTo?.(mx + side * 4.0, my + 11.6);
+        ctx.lineTo?.(mx + side * 1.4, my + 7.2);
         ctx.closePath?.();
         ctx.fillStyle = p.trimSecondary;
         ctx.fill?.();
       }
-      // Central Auramite chest shield
+      // Central chest shield with glowing sanctum jewel
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx, y: my - 9.2 },
+          { x: mx + 5.4, y: my - 1.5 },
+          { x: mx + 3.4, y: my + 7.8 },
+          { x: mx, y: my + 11.2 },
+          { x: mx - 3.4, y: my + 7.8 },
+          { x: mx - 5.4, y: my - 1.5 },
+        ],
+        p.ironPrimary,
+        p.trimHighlight,
+        p.trimDark,
+        1.0
+      );
       ctx.beginPath?.();
-      ctx.moveTo?.(mx, my - 8.2);
-      ctx.lineTo?.(mx + 4.0, my - 1.2);
-      ctx.lineTo?.(mx + 2.6, my + 7.2);
-      ctx.lineTo?.(mx, my + 10.6);
-      ctx.lineTo?.(mx - 2.6, my + 7.2);
-      ctx.lineTo?.(mx - 4.0, my - 1.2);
-      ctx.closePath?.();
-      ctx.fillStyle = p.ironPrimary;
+      ctx.arc?.(mx, my + 0.5, 2.5 + 0.3 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = p.coreGlow;
       ctx.fill?.();
-      ctx.lineWidth = 1.0;
-      ctx.strokeStyle = p.trimHighlight;
-      ctx.stroke?.();
-    } else if (p.sigil === 'khorne') {
-      // Forged Blood-Brass Mark of Khorne (angular horned skull-rune)
-      // Wide upturned brazen horns
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx - 12.6, my - 11.5);
-      ctx.lineTo?.(mx - 9.2, my - 12.8);
-      ctx.lineTo?.(mx - 5.2, my - 6.8);
-      ctx.lineTo?.(mx + 5.2, my - 6.8);
-      ctx.lineTo?.(mx + 9.2, my - 12.8);
-      ctx.lineTo?.(mx + 12.6, my - 11.5);
-      ctx.lineTo?.(mx + 8.6, my - 3.2);
-      ctx.lineTo?.(mx + 11.5, my + 1.8);
-      ctx.lineTo?.(mx + 5.8, my + 3.4);
-      ctx.lineTo?.(mx + 7.8, my + 10.5);
-      ctx.lineTo?.(mx + 2.5, my + 10.5);
-      ctx.lineTo?.(mx, my + 13.0);
-      ctx.lineTo?.(mx - 2.5, my + 10.5);
-      ctx.lineTo?.(mx - 7.8, my + 10.5);
-      ctx.lineTo?.(mx - 5.8, my + 3.4);
-      ctx.lineTo?.(mx - 11.5, my + 1.8);
-      ctx.lineTo?.(mx - 8.6, my - 3.2);
-      ctx.closePath?.();
-      ctx.fillStyle = p.trimPrimary;
-      ctx.fill?.();
-      ctx.lineWidth = 1.05;
-      ctx.strokeStyle = p.trimHighlight;
-      ctx.stroke?.();
-
-      // Inner crimson angular rune brow & cross-notch
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx - 4.5, my - 4.0);
-      ctx.lineTo?.(mx + 4.5, my - 4.0);
-      ctx.lineTo?.(mx + 3.2, my + 5.8);
-      ctx.lineTo?.(mx - 3.2, my + 5.8);
-      ctx.closePath?.();
-      ctx.fillStyle = p.ironDark;
-      ctx.fill?.();
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = p.glowPrimary;
-      ctx.stroke?.();
-    } else if (p.sigil === 'nurgle') {
-      // Oxidized Verdigris Bronze Tri-Circle Mark of Nurgle
-      var nPts = [
-        { x: mx, y: my - 5.4 },
-        { x: mx - 5.3, y: my + 4.1 },
-        { x: mx + 5.3, y: my + 4.1 },
+    } else if (arch === 'khorne-brass-chains' || p.sigil === 'khorne') {
+      // Commanding 56px Forged Blood-Brass Mark of Khorne on angled warplate gorget
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx - 28, y: my + 3 },
+          { x: mx - 20, y: my - 10 },
+          { x: mx + 20, y: my - 10 },
+          { x: mx + 28, y: my + 3 },
+          { x: mx + 14, y: my + 11 },
+          { x: mx - 14, y: my + 11 },
+        ],
+        p.ironDark,
+        p.trimPrimary,
+        p.trimDark,
+        1.25
+      );
+      // Twin short flanking brass spikes on gorget
+      for (var ks = -1; ks <= 1; ks += 2) {
+        drawPolygonPlate(
+          ctx,
+          [
+            { x: mx + ks * 21, y: my - 4 },
+            { x: mx + ks * 29, y: my - 13 },
+            { x: mx + ks * 26, y: my + 1 },
+          ],
+          p.trimPrimary,
+          p.trimHighlight,
+          p.trimDark,
+          0.75
+        );
+      }
+      // Angular horned skull-rune Mark of Khorne
+      var khPts = [
+        { x: mx - 16.0, y: my - 14.2 },
+        { x: mx - 11.5, y: my - 15.6 },
+        { x: mx - 6.8, y: my - 8.2 },
+        { x: mx + 6.8, y: my - 8.2 },
+        { x: mx + 11.5, y: my - 15.6 },
+        { x: mx + 16.0, y: my - 14.2 },
+        { x: mx + 11.0, y: my - 3.6 },
+        { x: mx + 14.4, y: my + 2.0 },
+        { x: mx + 7.4, y: my + 3.8 },
+        { x: mx + 9.2, y: my + 10.6 },
+        { x: mx + 3.0, y: my + 10.6 },
+        { x: mx, y: my + 12.5 },
+        { x: mx - 3.0, y: my + 10.6 },
+        { x: mx - 9.2, y: my + 10.6 },
+        { x: mx - 7.4, y: my + 3.8 },
+        { x: mx - 14.4, y: my + 2.0 },
+        { x: mx - 11.0, y: my - 3.6 },
       ];
-      // Radiating tiny plague arrows between the 3 rings
+      drawPolygonPlate(
+        ctx,
+        khPts,
+        makeLinearGrad(ctx, mx - 16, my - 16, mx + 16, my + 16, [
+          [0, p.trimHighlight],
+          [0.5, p.trimPrimary],
+          [1, p.trimDark],
+        ], p.trimPrimary),
+        p.trimHighlight,
+        p.trimDark,
+        1.0
+      );
+      // Crimson-enamel inner core
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx - 5.5, y: my - 5.2 },
+          { x: mx + 5.5, y: my - 5.2 },
+          { x: mx + 4.0, y: my + 7.2 },
+          { x: mx - 4.0, y: my + 7.2 },
+        ],
+        p.oxbloodDark,
+        p.glowPrimary,
+        '#090102',
+        0.95
+      );
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my + 0.8, 3.2 + 0.5 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = p.coreGlow;
+      ctx.fill?.();
+    } else if (arch === 'nurgle-blight-vines' || p.sigil === 'nurgle') {
+      // 52px Heavy Corroded Verdigris Bronze Mark of Nurgle with 3 sunken murky bile-amber censer orbs
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx - 24, y: my + 2 },
+          { x: mx - 17, y: my - 11 },
+          { x: mx, y: my - 16 },
+          { x: mx + 17, y: my - 11 },
+          { x: mx + 24, y: my + 2 },
+          { x: mx + 14, y: my + 11 },
+          { x: mx - 14, y: my + 11 },
+        ],
+        makeLinearGrad(ctx, mx - 22, my - 15, mx + 22, my + 12, [
+          [0, p.verdigrisPrimary],
+          [0.45, '#28301B'],
+          [1, p.ironDark],
+        ], p.ironSecondary),
+        p.verdigrisPrimary,
+        p.trimDark,
+        1.25
+      );
+      var nPts = [
+        { x: mx, y: my - 6.8 },
+        { x: mx - 6.6, y: my + 5.0 },
+        { x: mx + 6.6, y: my + 5.0 },
+      ];
       for (var na = 0; na < 3; na += 1) {
         var angN = -Math.PI / 2 + (na * Math.PI * 2) / 3 + Math.PI / 3;
         var nux = Math.cos(angN);
         var nuy = Math.sin(angN);
-        drawChaosArrowHead(
-          ctx,
-          mx + nux * 13.8,
-          my + nuy * 13.8,
-          nux,
-          nuy,
-          4.2,
-          2.2,
-          p.trimSecondary,
-          p.trimHighlight
-        );
+        drawChaosArrowHead(ctx, mx + nux * 16.5, my + nuy * 16.5, nux, nuy, 5.2, 2.8, p.trimSecondary, p.verdigrisPrimary);
       }
       for (var ni = 0; ni < 3; ni += 1) {
         var nc = nPts[ni];
         ctx.beginPath?.();
-        ctx.arc?.(nc.x, nc.y, 4.9, 0, Math.PI * 2);
-        ctx.fillStyle = p.ironSecondary;
+        ctx.arc?.(nc.x, nc.y, 6.0, 0, Math.PI * 2);
+        ctx.fillStyle = p.ironDark;
         ctx.fill?.();
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 2.2;
         ctx.strokeStyle = p.trimPrimary;
         ctx.stroke?.();
 
         ctx.beginPath?.();
-        ctx.arc?.(nc.x, nc.y, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + p.glowPrimaryRgb + ', 0.78)';
+        ctx.arc?.(nc.x, nc.y, 2.8 + 0.4 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + p.glowPrimaryRgb + ', ' + (0.68 + 0.24 * pulse).toFixed(3) + ')';
         ctx.fill?.();
       }
-    } else if (p.sigil === 'tzeentch') {
-      // Burnished Arcane Gold Eye & Crescent of Tzeentch
-      // Upturned mystic crescent horns
+    } else if (arch === 'tzeentch-astrolabe' || p.sigil === 'tzeentch') {
+      // 64px Sculpted All-Seeing Eye of Tzeentch cradled by outstretched golden crescent-flame & feathered filigree wings
+      for (var tw = -1; tw <= 1; tw += 2) {
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + tw * 6.0, my + 2.0);
+        ctx.quadraticCurveTo?.(mx + tw * 19, my + 6.0, mx + tw * 32, my - 5.5);
+        ctx.quadraticCurveTo?.(mx + tw * 25, my - 2.0, mx + tw * 22, my - 10.5);
+        ctx.quadraticCurveTo?.(mx + tw * 16, my - 2.5, mx + tw * 7.5, my - 4.5);
+        ctx.closePath?.();
+        ctx.fillStyle = makeLinearGrad(ctx, mx, my - 10, mx + tw * 32, my + 6, [
+          [0, p.trimHighlight],
+          [0.6, p.trimPrimary],
+          [1, p.trimSecondary],
+        ], p.trimPrimary);
+        ctx.fill?.();
+        ctx.lineWidth = 0.85;
+        ctx.strokeStyle = p.trimDark;
+        ctx.stroke?.();
+      }
+      // Rotating arcane halo behind Eye
+      ctx.save?.();
+      ctx.translate?.(mx, my);
+      ctx.rotate?.(sim.astrolabePhase);
       ctx.beginPath?.();
-      ctx.arc?.(mx, my + 0.5, 11.8, Math.PI * 0.14, Math.PI * 0.86);
-      ctx.quadraticCurveTo?.(mx - 10.5, my - 4.0, mx - 10.2, my - 11.2);
-      ctx.quadraticCurveTo?.(mx - 6.5, my - 1.5, mx, my + 6.4);
-      ctx.quadraticCurveTo?.(mx + 6.5, my - 1.5, mx + 10.2, my - 11.2);
-      ctx.quadraticCurveTo?.(mx + 10.5, my - 4.0, mx + 10.8, my + 5.6);
-      ctx.closePath?.();
-      ctx.fillStyle = p.trimPrimary;
-      ctx.fill?.();
+      ctx.arc?.(0, 0, 14.5, 0, Math.PI * 2);
       ctx.lineWidth = 0.9;
-      ctx.strokeStyle = p.trimHighlight;
+      ctx.setLineDash?.([4.5, 3.0]);
+      ctx.strokeStyle = 'rgba(' + p.prismRgbs[0] + ', 0.78)';
       ctx.stroke?.();
+      ctx.setLineDash?.([]);
+      ctx.restore?.();
 
-      // Top arcane crown spire
+      // Top diamond astral spire
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx, y: my - 18.0 },
+          { x: mx + 4.4, y: my - 9.2 },
+          { x: mx, y: my - 6.2 },
+          { x: mx - 4.4, y: my - 9.2 },
+        ],
+        p.trimHighlight,
+        '#FFFFFF',
+        p.trimDark,
+        0.75
+      );
+      // Almond Eye bezel + luminous cyan-violet slit pupil
       ctx.beginPath?.();
-      ctx.moveTo?.(mx, my - 14.5);
-      ctx.lineTo?.(mx + 3.4, my - 7.8);
-      ctx.lineTo?.(mx, my - 5.5);
-      ctx.lineTo?.(mx - 3.4, my - 7.8);
-      ctx.closePath?.();
-      ctx.fillStyle = p.trimHighlight;
-      ctx.fill?.();
-
-      // Central golden almond eye frame
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx - 7.6, my - 0.4);
-      ctx.quadraticCurveTo?.(mx, my - 6.8, mx + 7.6, my - 0.4);
-      ctx.quadraticCurveTo?.(mx, my + 6.0, mx - 7.6, my - 0.4);
+      ctx.moveTo?.(mx - 10.5, my - 0.5);
+      ctx.quadraticCurveTo?.(mx, my - 9.0, mx + 10.5, my - 0.5);
+      ctx.quadraticCurveTo?.(mx, my + 8.0, mx - 10.5, my - 0.5);
       ctx.closePath?.();
       ctx.fillStyle = p.ironDark;
       ctx.fill?.();
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = 1.6;
       ctx.strokeStyle = p.trimHighlight;
       ctx.stroke?.();
-    } else if (p.sigil === 'slaanesh') {
-      // Polished Rose-Gold Crescent-and-Spear Mark of Slaanesh
-      // Vertical spear shaft
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx, my - 14.5);
-      ctx.lineTo?.(mx + 2.4, my - 9.6);
-      ctx.lineTo?.(mx + 0.9, my - 9.6);
-      ctx.lineTo?.(mx + 0.9, my + 13.0);
-      ctx.lineTo?.(mx - 0.9, my + 13.0);
-      ctx.lineTo?.(mx - 0.9, my - 9.6);
-      ctx.lineTo?.(mx - 2.4, my - 9.6);
-      ctx.closePath?.();
-      ctx.fillStyle = p.trimHighlight;
-      ctx.fill?.();
 
-      // Upper halo circle on spear
-      ctx.beginPath?.();
-      ctx.arc?.(mx, my - 5.8, 3.6, 0, Math.PI * 2);
-      ctx.lineWidth = 1.45;
-      ctx.strokeStyle = p.trimPrimary;
-      ctx.stroke?.();
-
-      // Horizontal lower cross-bar
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx - 6.2, my + 7.4);
-      ctx.lineTo?.(mx + 6.2, my + 7.4);
-      ctx.lineWidth = 1.65;
-      ctx.strokeStyle = p.trimPrimary;
-      ctx.stroke?.();
-
-      // Sweeping barbed crescent piercing across shaft
-      ctx.beginPath?.();
-      ctx.moveTo?.(mx - 12.6, my - 4.2);
-      ctx.quadraticCurveTo?.(mx, my + 7.5, mx + 12.6, my - 4.2);
-      ctx.quadraticCurveTo?.(mx + 7.8, my + 3.2, mx, my + 3.4);
-      ctx.quadraticCurveTo?.(mx - 7.8, my + 3.2, mx - 12.6, my - 4.2);
-      ctx.closePath?.();
-      ctx.fillStyle = p.trimPrimary;
-      ctx.fill?.();
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = p.trimHighlight;
-      ctx.stroke?.();
-    } else if (p.sigil === 'hex' || p.sigil === 'rune') {
-      var sides = p.sigil === 'hex' ? 6 : 4;
-      ctx.beginPath?.();
-      for (var hs = 0; hs < sides; hs += 1) {
-        var ha = (hs * Math.PI * 2) / sides - Math.PI / 2;
-        var hx = mx + Math.cos(ha) * 12.5;
-        var hy = my + Math.sin(ha) * 12.5;
-        if (hs === 0) ctx.moveTo?.(hx, hy);
-        else ctx.lineTo?.(hx, hy);
-      }
-      ctx.closePath?.();
-      ctx.lineWidth = 1.65;
-      ctx.strokeStyle = p.trimHighlight;
-      ctx.stroke?.();
-    } else {
-      for (var s = 0; s < 8; s += 1) {
-        var ang = (s * Math.PI) / 4 - Math.PI / 2;
-        var ux = Math.cos(ang);
-        var uy = Math.sin(ang);
-        var isCardinal = s % 2 === 0;
-        var reach = isCardinal ? 14.2 : 11.4;
-        var innerR = 4.6;
-        var sx0 = mx + ux * innerR;
-        var sy0 = my + uy * innerR;
-        var tipX = mx + ux * reach;
-        var tipY = my + uy * reach;
-
-        ctx.beginPath?.();
-        ctx.moveTo?.(sx0, sy0);
-        ctx.lineTo?.(tipX - ux * 3.0, tipY - uy * 3.0);
-        ctx.lineWidth = isCardinal ? 1.85 : 1.45;
-        ctx.strokeStyle = p.trimSecondary;
-        ctx.stroke?.();
-
-        drawChaosArrowHead(
-          ctx,
-          tipX,
-          tipY,
-          ux,
-          uy,
-          isCardinal ? 5.0 : 4.1,
-          isCardinal ? 2.7 : 2.2,
-          isCardinal ? p.trimPrimary : p.trimSecondary,
-          'rgba(' + p.trimHighlightRgb + ', 0.65)'
-        );
-      }
-    }
-
-    // 5. Inner ring & breathing core (tailored for Tzeentch slit-eye vs circular core)
-    if (p.sigil === 'tzeentch') {
-      var eyeCoreR = 3.8 + 0.45 * pulse;
+      var eyeR = 4.6 + 0.45 * pulse;
       if (isFn(ctx.createRadialGradient)) {
-        var eg = ctx.createRadialGradient(mx, my - 0.4, 0.2, mx, my - 0.4, eyeCoreR);
+        var eg = ctx.createRadialGradient(mx, my - 0.5, 0.2, mx, my - 0.5, eyeR);
         eg.addColorStop(0, p.coreHot);
         eg.addColorStop(0.55, p.coreGlow);
-        eg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.35)');
+        eg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.45)');
         ctx.fillStyle = eg;
       } else {
         ctx.fillStyle = p.coreGlow;
       }
       ctx.beginPath?.();
-      ctx.arc?.(mx, my - 0.4, eyeCoreR, 0, Math.PI * 2);
+      ctx.arc?.(mx, my - 0.5, eyeR, 0, Math.PI * 2);
       ctx.fill?.();
-      // Vertical arcane pupil slit
+
       ctx.beginPath?.();
-      ctx.moveTo?.(mx, my - 4.0);
-      ctx.lineTo?.(mx + 0.9, my - 0.4);
-      ctx.lineTo?.(mx, my + 3.2);
-      ctx.lineTo?.(mx - 0.9, my - 0.4);
+      ctx.moveTo?.(mx, my - 4.8);
+      ctx.lineTo?.(mx + 1.15, my - 0.5);
+      ctx.lineTo?.(mx, my + 3.8);
+      ctx.lineTo?.(mx - 1.15, my - 0.5);
       ctx.closePath?.();
       ctx.fillStyle = p.ironDark;
       ctx.fill?.();
-    } else {
+    } else if (arch === 'slaanesh-baroque-gems' || p.sigil === 'slaanesh') {
+      // 58px High-Jewelry Mark of Slaanesh: rose-gold spear-cross + crescent cradle + thorny halo + central amethyst gem
+      // Baroque thorn-scroll collar
+      for (var sw = -1; sw <= 1; sw += 2) {
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + sw * 6, my + 4);
+        ctx.bezierCurveTo?.(mx + sw * 18, my + 7, mx + sw * 29, my - 4, mx + sw * 26, my - 11);
+        ctx.bezierCurveTo?.(mx + sw * 22, my - 4, mx + sw * 14, my - 1, mx + sw * 6, my - 2);
+        ctx.lineWidth = 1.7;
+        ctx.strokeStyle = p.trimPrimary;
+        ctx.stroke?.();
+      }
+      // Vertical spear shaft
       ctx.beginPath?.();
-      ctx.arc?.(mx, my, 5.0, 0, Math.PI * 2);
-      ctx.fillStyle = p.ironSecondary;
+      ctx.moveTo?.(mx, my - 16.0);
+      ctx.lineTo?.(mx + 3.0, my - 10.2);
+      ctx.lineTo?.(mx + 1.2, my - 10.2);
+      ctx.lineTo?.(mx + 1.2, my + 12.2);
+      ctx.lineTo?.(mx - 1.2, my + 12.2);
+      ctx.lineTo?.(mx - 1.2, my - 10.2);
+      ctx.lineTo?.(mx - 3.0, my - 10.2);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimHighlight;
       ctx.fill?.();
-      ctx.lineWidth = 1.35;
+
+      // Upper halo ring + lower cross bar
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my - 6.5, 4.2, 0, Math.PI * 2);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 8.5, my + 7.8);
+      ctx.lineTo?.(mx + 8.5, my + 7.8);
+      ctx.lineWidth = 1.85;
       ctx.strokeStyle = p.trimPrimary;
       ctx.stroke?.();
 
-      var coreR = 3.6 + 0.48 * pulse;
+      // Sweeping barbed crescent
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 16.5, my - 4.8);
+      ctx.quadraticCurveTo?.(mx, my + 9.2, mx + 16.5, my - 4.8);
+      ctx.quadraticCurveTo?.(mx + 10.2, my + 4.0, mx, my + 4.2);
+      ctx.quadraticCurveTo?.(mx - 10.2, my + 4.0, mx - 16.5, my - 4.8);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+
+      // Central cut amethyst gemstone
+      var cGlint = Math.pow(0.5 + 0.5 * Math.sin(sim.sheenPhase * 1.9), 5);
+      drawFacetedGem(ctx, mx, my + 1.0, 5.2, 3.8, 0, p, cGlint);
+    } else {
+      // chaos-undivided-altar: Sculpted 52px 8-Pointed Star of Chaos on riveted obsidian-iron gorget + rotating rune ring
+      drawPolygonPlate(
+        ctx,
+        [
+          { x: mx - 24, y: my + 2 },
+          { x: mx - 17, y: my - 10 },
+          { x: mx + 17, y: my - 10 },
+          { x: mx + 24, y: my + 2 },
+          { x: mx + 13, y: my + 10 },
+          { x: mx - 13, y: my + 10 },
+        ],
+        p.ironDark,
+        p.trimPrimary,
+        p.trimDark,
+        1.15
+      );
+      drawRivet(ctx, mx - 17, my + 1, 1.25, 0.7, p, false);
+      drawRivet(ctx, mx + 17, my + 1, 1.25, 0.7, p, false);
+
+      // Rotating arcane gold ring
+      ctx.save?.();
+      ctx.translate?.(mx, my);
+      ctx.rotate?.(sim.runeRotPhase);
+      ctx.beginPath?.();
+      ctx.arc?.(0, 0, 17.5, 0, Math.PI * 2);
+      ctx.lineWidth = 0.9;
+      ctx.setLineDash?.([4.5, 3.2]);
+      ctx.strokeStyle = 'rgba(' + p.runeAccentRgb + ', ' + clamp(0.45 + 0.4 * streamMix + pointerBoost * 0.2, 0.25, 0.9).toFixed(3) + ')';
+      ctx.stroke?.();
+      ctx.setLineDash?.([]);
+      ctx.restore?.();
+
+      // 8-Pointed Chaos Star (or hex/rune fallback)
+      if (p.sigil === 'hex' || p.sigil === 'rune') {
+        var sides = p.sigil === 'hex' ? 6 : 4;
+        ctx.beginPath?.();
+        for (var hs = 0; hs < sides; hs += 1) {
+          var ha = (hs * Math.PI * 2) / sides - Math.PI / 2;
+          var hx = mx + Math.cos(ha) * 14.5;
+          var hy = my + Math.sin(ha) * 14.5;
+          if (hs === 0) ctx.moveTo?.(hx, hy);
+          else ctx.lineTo?.(hx, hy);
+        }
+        ctx.closePath?.();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = p.trimHighlight;
+        ctx.stroke?.();
+      } else {
+        for (var s = 0; s < 8; s += 1) {
+          var ang = (s * Math.PI) / 4 - Math.PI / 2;
+          var ux = Math.cos(ang);
+          var uy = Math.sin(ang);
+          var isCardinal = s % 2 === 0;
+          var reach = s === 4 ? 12.2 : isCardinal ? 15.6 : 12.8;
+          var tipX = mx + ux * reach;
+          var tipY = my + uy * reach;
+          ctx.beginPath?.();
+          ctx.moveTo?.(mx + ux * 5.0, my + uy * 5.0);
+          ctx.lineTo?.(tipX - ux * 3.2, tipY - uy * 3.2);
+          ctx.lineWidth = isCardinal ? 2.1 : 1.55;
+          ctx.strokeStyle = p.trimSecondary;
+          ctx.stroke?.();
+          drawChaosArrowHead(
+            ctx,
+            tipX,
+            tipY,
+            ux,
+            uy,
+            isCardinal ? 5.6 : 4.6,
+            isCardinal ? 3.0 : 2.5,
+            isCardinal ? p.trimPrimary : p.trimSecondary,
+            'rgba(' + p.trimHighlightRgb + ', 0.72)'
+          );
+        }
+      }
+
+      // Pulsing Warp Plasma Core
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my, 5.6, 0, Math.PI * 2);
+      ctx.fillStyle = p.ironSecondary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+
+      var coreR = 4.0 + 0.5 * pulse;
       if (isFn(ctx.createRadialGradient)) {
         var cg = ctx.createRadialGradient(mx, my, 0.2, mx, my, coreR);
         cg.addColorStop(0, p.coreHot);
         cg.addColorStop(0.42, p.coreGlow);
-        cg.addColorStop(0.82, p.coreOuter);
-        cg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.4)');
+        cg.addColorStop(0.85, p.coreOuter);
+        cg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.35)');
         ctx.fillStyle = cg;
       } else {
         ctx.fillStyle = p.coreGlow;
@@ -1167,60 +2605,8 @@
     ctx.restore?.();
   }
 
-  // Draw one organic Warp-Rift plasma wisp along a path & return sample anchor for motionSnapshot
-  function drawWarpWisp(ctx, pts, rgb, widthPx, alpha, phase, safeBounds, hotRgb) {
-    if (!pts || pts.length < 3) return null;
-    ctx.save?.();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    var trace = function () {
-      ctx.beginPath?.();
-      ctx.moveTo?.(pts[0].x, pts[0].y);
-      for (var i = 1; i < pts.length - 1; i += 1) {
-        var mx = (pts[i].x + pts[i + 1].x) * 0.5;
-        var my = (pts[i].y + pts[i + 1].y) * 0.5;
-        ctx.quadraticCurveTo?.(pts[i].x, pts[i].y, mx, my);
-      }
-      var last = pts[pts.length - 1];
-      ctx.lineTo?.(last.x, last.y);
-    };
-
-    // Pass 1: Soft Warp-Rift plasma bloom
-    trace();
-    ctx.lineWidth = widthPx * 2.8;
-    ctx.strokeStyle = 'rgba(' + rgb + ', ' + (alpha * 0.34).toFixed(3) + ')';
-    ctx.stroke?.();
-
-    // Pass 2: Bright inner plasma filament
-    trace();
-    ctx.lineWidth = widthPx;
-    ctx.strokeStyle = 'rgba(' + rgb + ', ' + clamp(alpha * 0.88, 0.05, 0.92).toFixed(3) + ')';
-    ctx.stroke?.();
-
-    // Pass 3: Specular hot filament core
-    trace();
-    ctx.lineWidth = Math.max(0.65, widthPx * 0.42);
-    ctx.strokeStyle = 'rgba(' + (hotRgb || '255, 224, 250') + ', ' + (alpha * 0.62).toFixed(3) + ')';
-    ctx.stroke?.();
-    ctx.restore?.();
-
-    var midPt = pts[Math.floor(pts.length * 0.5)];
-    return {
-      x: Number(clamp(midPt.x, safeBounds.minX, safeBounds.maxX).toFixed(2)),
-      y: Number(clamp(midPt.y, safeBounds.minY, safeBounds.maxY).toFixed(2)),
-      phase: Number((phase % (Math.PI * 2)).toFixed(3)),
-    };
-  }
-
-  // Deterministic pseudo-random helper for lightning & seeding
-  function hash01(n) {
-    var x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-    return x - Math.floor(x);
-  }
-
-  // Draw jagged Warp-Storm lightning filament between two points
-  function drawWarpLightning(ctx, x0, y0, x1, y1, seedVal, alpha, rgb, hotRgb) {
+  // Tight crisp rail-hugging plasma/lightning crackle (zero stray floating hairlines!)
+  function drawRailEnergyArc(ctx, x0, y0, x1, y1, seedVal, alpha, rgb, hotRgb) {
     if (alpha <= 0.02) return;
     ctx.save?.();
     var segs = 6;
@@ -1232,7 +2618,7 @@
     var pts = [{ x: x0, y: y0 }];
     for (var i = 1; i < segs; i += 1) {
       var u = i / segs;
-      var jitter = (hash01(seedVal + i * 3.17) - 0.5) * 9.5 * Math.sin(u * Math.PI);
+      var jitter = (hash01(seedVal + i * 3.17) - 0.5) * 6.5 * Math.sin(u * Math.PI);
       pts.push({ x: x0 + dx * u + nx * jitter, y: y0 + dy * u + ny * jitter });
     }
     pts.push({ x: x1, y: y1 });
@@ -1244,34 +2630,32 @@
     }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = 'rgba(' + rgb + ', ' + (alpha * 0.42).toFixed(3) + ')';
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(' + rgb + ', ' + (alpha * 0.38).toFixed(3) + ')';
     ctx.stroke?.();
 
-    ctx.lineWidth = 1.05;
+    ctx.lineWidth = 0.95;
     ctx.strokeStyle = 'rgba(' + (hotRgb || '255, 232, 255') + ', ' + clamp(alpha * 0.92, 0.08, 0.96).toFixed(3) + ')';
     ctx.stroke?.();
     ctx.restore?.();
   }
 
   function createAltarWisps() {
-    var specs = [
-      { id: 'W0', edge: 'left', u0: 0.22, dir: 1, rgb: '217, 70, 239', phase: 0.2, speed: 0.92, amp: 3.4 },
-      { id: 'W1', edge: 'left', u0: 0.72, dir: -1, rgb: '220, 38, 38', phase: 1.7, speed: 0.84, amp: 3.1 },
-      { id: 'W2', edge: 'right', u0: 0.24, dir: -1, rgb: '56, 189, 248', phase: 2.9, speed: 0.96, amp: 3.2 },
-      { id: 'W3', edge: 'right', u0: 0.74, dir: 1, rgb: '217, 70, 239', phase: 4.1, speed: 0.88, amp: 3.5 },
-      { id: 'W4', edge: 'bottom-left', u0: 0.16, dir: 1, rgb: '220, 38, 38', phase: 0.9, speed: 1.02, amp: 2.4 },
-      { id: 'W5', edge: 'bottom-right', u0: 0.84, dir: -1, rgb: '217, 70, 239', phase: 3.5, speed: 1.06, amp: 2.4 },
-      { id: 'W6', edge: 'top-left', u0: 0.22, dir: 1, rgb: '217, 70, 239', phase: 2.2, speed: 0.94, amp: 2.2 },
-      { id: 'W7', edge: 'top-right', u0: 0.78, dir: -1, rgb: '201, 150, 74', phase: 5.0, speed: 0.90, amp: 2.2 },
+    return [
+      { id: 'W0', edge: 'left', u0: 0.22, dir: 1, phase: 0.2, speed: 0.92, amp: 2.6 },
+      { id: 'W1', edge: 'left', u0: 0.72, dir: -1, phase: 1.7, speed: 0.84, amp: 2.4 },
+      { id: 'W2', edge: 'right', u0: 0.24, dir: -1, phase: 2.9, speed: 0.96, amp: 2.6 },
+      { id: 'W3', edge: 'right', u0: 0.74, dir: 1, phase: 4.1, speed: 0.88, amp: 2.5 },
+      { id: 'W4', edge: 'bottom-left', u0: 0.16, dir: 1, phase: 0.9, speed: 1.02, amp: 1.8 },
+      { id: 'W5', edge: 'bottom-right', u0: 0.84, dir: -1, phase: 3.5, speed: 1.06, amp: 1.8 },
+      { id: 'W6', edge: 'top-left', u0: 0.22, dir: 1, phase: 2.2, speed: 0.94, amp: 1.8 },
+      { id: 'W7', edge: 'top-right', u0: 0.78, dir: -1, phase: 5.0, speed: 0.90, amp: 1.8 },
     ];
-    return specs;
   }
 
   function createAltarEmbers() {
     var out = [];
     for (var i = 0; i < ALTAR_EMBER_COUNT; i += 1) {
-      var kind = i % 3 === 0 ? 'brass' : i % 3 === 1 ? 'magenta' : 'crimson';
       out.push({
         id: 'E' + i,
         t0: (i * 0.071) % 1,
@@ -1281,14 +2665,45 @@
         riseMax: 9.0 + (i % 4) * 2.5,
         size: 1.05 + (i % 3) * 0.42,
         phase: i * 1.13,
-        kind: kind,
       });
     }
     return out;
   }
 
+  function computeMotionAnchor(ws, fx, fy, fw, fh, sim, safeBounds, arch) {
+    var ph = sim.wispPhase * ws.speed + ws.phase;
+    var activePh = ph;
+    if (arch === 'nurgle-blight-vines') activePh = sim.vineSwayPhase * ws.speed + ws.phase;
+    else if (arch === 'imperium-ceramite-seals') activePh = sim.clothPhase * ws.speed + ws.phase;
+    else if (arch === 'tzeentch-astrolabe') activePh = sim.astrolabePhase * 2.2 * ws.speed + ws.phase;
+    else if (arch === 'slaanesh-baroque-gems') activePh = sim.sheenPhase * 1.4 * ws.speed + ws.phase;
+    else if (arch === 'khorne-brass-chains') activePh = sim.furnacePhase * ws.speed + ws.phase;
+
+    var px = fx;
+    var py = fy;
+    if (ws.edge === 'left') {
+      px = fx - 10.5 - Math.sin(activePh + 1.5) * ws.amp;
+      py = fy + fh * ws.u0 + Math.cos(activePh * 0.7) * 1.2;
+    } else if (ws.edge === 'right') {
+      px = fx + fw + 10.5 + Math.sin(activePh + 1.5) * ws.amp;
+      py = fy + fh * ws.u0 + Math.cos(activePh * 0.7) * 1.2;
+    } else if (ws.edge === 'bottom-left' || ws.edge === 'bottom-right') {
+      px = fx + fw * ws.u0 + Math.cos(activePh * 0.8) * 1.4;
+      py = fy + fh + 3.2 + Math.sin(activePh + 1.1) * ws.amp;
+    } else {
+      px = fx + fw * ws.u0 + Math.cos(activePh * 0.8) * 1.4;
+      py = fy - 3.4 - Math.sin(activePh + 1.1) * ws.amp;
+    }
+    return {
+      id: ws.id,
+      x: Number(clamp(px, safeBounds.minX, safeBounds.maxX).toFixed(2)),
+      y: Number(clamp(py, safeBounds.minY, safeBounds.maxY).toFixed(2)),
+      phase: Number((activePh % (Math.PI * 2)).toFixed(3)),
+    };
+  }
+
   /* ==========================================================================
-   * 1. Living Chaos Warp Chat Dialog Ornaments (#orca-prism-chaos-chat-canvas)
+   * 1. Living Faction Chat Dialog Ornaments (#orca-prism-chaos-chat-canvas)
    * ========================================================================== */
   function createChaosChatWarpController(options) {
     var opts = options || {};
@@ -1311,6 +2726,7 @@
           wispCount: 0,
           emberCount: 0,
           frameCount: 0,
+          frameArch: null,
           clipRect: null,
           canvasSize: { width: 0, height: 0 },
           motionSnapshot: null,
@@ -1371,7 +2787,6 @@
         kind: kind,
         variant: seedSeq % 3,
         phaseOffset: (seedSeq * 1.43) % (Math.PI * 2),
-        flipBias: seedSeq % 2 === 0 ? 1 : -1,
       };
       if (targetSeeds) targetSeeds.set(el, s);
       return s;
@@ -1431,7 +2846,7 @@
       if (composer && isElementVisible(composer)) {
         var cr = normalizeRect(composer.getBoundingClientRect?.());
         if (cr && cr.top > top + 40) {
-          bottom = Math.min(bottom, cr.top - 6);
+          bottom = Math.min(bottom, cr.top - 10);
         }
       }
 
@@ -1596,13 +3011,14 @@
 
         var fMix = localSim.focusMix;
         var sMix = localSim.streamMix;
-        var intensity = blendStateVal(0.45, 0.72, 0.96, fMix, sMix);
+        var intensity = blendStateVal(0.48, 0.74, 0.96, fMix, sMix);
         var clipBounds = {
           minX: clip.left + 2,
           maxX: clip.right - 2,
           minY: clip.top + 2,
           maxY: clip.bottom - 2,
         };
+        var arch = palette.frameArch;
 
         for (var ti = 0; ti < targets.length; ti += 1) {
           var t = targets[ti];
@@ -1613,97 +3029,92 @@
           var w = r.width;
           var h = r.height;
 
-          // Strictly clip wisps/embers outside interior of the target dialog box (0% text occlusion!)
+          // Strictly clip ornaments outside interior of the target dialog box (0% text occlusion!)
           ctx.save?.();
           ctx.beginPath?.();
           ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
           traceRoundedRect(ctx, x + 2, y + 2, Math.max(4, w - 4), Math.max(4, h - 4), t.radius);
           if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-          // 1. Forged metallic corner trims (TL + BR)
-          drawChaosCornerBracket(ctx, x + 1.5, y + 1.5, 1, 1, {
-            armH: t.slim ? 20 : 25,
-            armV: t.slim ? 12 : 15,
-            out: 2.0,
-            thick: 1.5,
-            spikeReach: t.slim ? 7.5 : 9.5,
+          // 1. Bespoke Faction Chat Card Corners (TL + BR, plus mini TR/BL for user bubbles)
+          var cOpts = {
             intensity: intensity,
             slim: true,
             palette: palette,
-          });
-          drawChaosCornerBracket(ctx, x + w - 1.5, y + h - 1.5, -1, -1, {
-            armH: t.slim ? 20 : 25,
-            armV: t.slim ? 12 : 15,
-            out: 2.0,
-            thick: 1.5,
-            spikeReach: t.slim ? 7.5 : 9.5,
-            intensity: intensity,
-            slim: true,
-            palette: palette,
-          });
+            sim: localSim,
+          };
+          drawBespokeCorner(ctx, doc, x + 1.5, y + 1.5, 1, 1, cOpts);
+          drawBespokeCorner(ctx, doc, x + w - 1.5, y + h - 1.5, -1, -1, cOpts);
           totalCorners += 2;
 
-          // 2. Two creeping wisps hugging outer TL & BR bevels
-          var wLen = Math.min(52, Math.max(26, w * 0.16));
-          var pTL = localSim.dialogWispPhase + seed.phaseOffset;
-          var tlPts = [];
-          for (var wi = 0; wi < 5; wi += 1) {
-            var u = wi / 4;
-            var wx = x + 6 + u * wLen;
-            var wy = y - 2.6 - Math.sin(pTL + u * 3.8) * (1.8 + sMix * 1.4);
-            tlPts.push({ x: wx, y: wy });
-          }
-          var wSnap0 = drawWarpWisp(
-            ctx,
-            tlPts,
-            palette.wispRgbs[seed.variant % palette.wispRgbs.length],
-            1.15,
-            0.46 + 0.24 * Math.sin(pTL * 0.7),
-            pTL,
-            clipBounds,
-            palette.coreHotRgb
-          );
-          if (wSnap0) {
-            wSnap0.id = seed.id + ':W0';
-            wispPositions.push(wSnap0);
+          // Faction-specific extra ornament on chat card corners
+          if (arch === 'khorne-brass-chains') {
+            // 2-3 mini interlocking iron chain links hanging off outer TL edge
+            drawChainLink(ctx, x - 3.5, y + 16, 0, 2.2, 3.2, 1.25, true, palette);
+            drawChainLink(ctx, x - 3.5, y + 21, 0, 2.0, 2.8, 1.15, false, palette);
+          } else if (arch === 'imperium-ceramite-seals') {
+            // Miniature stamped crimson-wax Purity Seal with fluttering micro-ribbon on top-right corner
+            drawPuritySeal(ctx, x + w + 1.0, y + 8.0, 1, localSim.clothPhase + seed.phaseOffset, 0.62, palette);
+          } else if (arch === 'tzeentch-astrolabe') {
+            // Crisp cyan/magenta crystal diamond shard at TR corner
+            drawPolygonPlate(
+              ctx,
+              [
+                { x: x + w + 1, y: y - 3 },
+                { x: x + w + 5, y: y + 2 },
+                { x: x + w + 1, y: y + 7 },
+                { x: x + w - 3, y: y + 2 },
+              ],
+              'rgba(' + palette.prismRgbs[0] + ', 0.85)',
+              palette.trimHighlight,
+              palette.trimDark,
+              0.7
+            );
+          } else if (arch === 'slaanesh-baroque-gems') {
+            var glintC = Math.pow(0.5 + 0.5 * Math.sin(localSim.sheenPhase * 1.7 + seed.phaseOffset), 6);
+            drawFacetedGem(ctx, x + w - 2, y + 2, 3.2, 2.2, Math.PI * 0.25, palette, glintC);
           }
 
+          // 2. Crisp rail-hugging animated motion anchors (zero stray floating hairlines!)
+          var wLen = Math.min(44, Math.max(22, w * 0.14));
+          var pTL = localSim.dialogWispPhase + seed.phaseOffset;
+          var ax0 = clamp(x + 12 + wLen * 0.5 + Math.cos(pTL * 0.6) * 2.0, clipBounds.minX, clipBounds.maxX);
+          var ay0 = clamp(y - 1.5 - Math.sin(pTL) * (1.2 + sMix * 0.8), clipBounds.minY, clipBounds.maxY);
           var pBR = localSim.dialogWispPhase * 1.07 + seed.phaseOffset + 2.1;
-          var brPts = [];
-          for (var wj = 0; wj < 5; wj += 1) {
-            var v = wj / 4;
-            var bx = x + w - 6 - v * wLen;
-            var by = y + h + 2.6 + Math.sin(pBR + v * 3.8) * (1.8 + sMix * 1.4);
-            brPts.push({ x: bx, y: by });
+          var ax1 = clamp(x + w - 12 - wLen * 0.5 + Math.cos(pBR * 0.6) * 2.0, clipBounds.minX, clipBounds.maxX);
+          var ay1 = clamp(y + h + 1.5 + Math.sin(pBR) * (1.2 + sMix * 0.8), clipBounds.minY, clipBounds.maxY);
+
+          if (arch === 'chaos-undivided-altar' || arch === 'tzeentch-astrolabe') {
+            var arcRgb = palette.wispRgbs[seed.variant % palette.wispRgbs.length];
+            drawRailEnergyArc(
+              ctx,
+              clamp(x + 18, clipBounds.minX, clipBounds.maxX),
+              clamp(y - 1.0, clipBounds.minY, clipBounds.maxY),
+              clamp(x + 18 + wLen, clipBounds.minX, clipBounds.maxX),
+              clamp(y - 1.0, clipBounds.minY, clipBounds.maxY),
+              Math.floor(pTL * 2.1),
+              0.38 + 0.24 * Math.sin(pTL * 0.8),
+              arcRgb,
+              palette.coreHotRgb
+            );
           }
-          var wSnap1 = drawWarpWisp(
-            ctx,
-            brPts,
-            palette.wispRgbs[(seed.variant + 1) % palette.wispRgbs.length],
-            1.15,
-            0.46 + 0.24 * Math.cos(pBR * 0.7),
-            pBR,
-            clipBounds,
-            palette.coreHotRgb
-          );
-          if (wSnap1) {
-            wSnap1.id = seed.id + ':W1';
-            wispPositions.push(wSnap1);
-          }
+
+          wispPositions.push({ id: seed.id + ':W0', x: Number(ax0.toFixed(2)), y: Number(ay0.toFixed(2)), phase: Number((pTL % (Math.PI * 2)).toFixed(3)) });
+          wispPositions.push({ id: seed.id + ':W1', x: Number(ax1.toFixed(2)), y: Number(ay1.toFixed(2)), phase: Number((pBR % (Math.PI * 2)).toFixed(3)) });
           totalWisps += 2;
 
-          // 3. Two tiny rising embers per target
+          // 3. Two delicate embers / spore motes / incense sparks per target
           for (var ei = 0; ei < 2; ei += 1) {
             var ep = (localSim.dialogEmberClock * (0.78 + ei * 0.22) + seed.phaseOffset * 0.16 + ei * 0.48) % 1;
-            var eAlpha = Math.sin(ep * Math.PI) * (0.62 + sMix * 0.28);
+            var eAlpha = Math.sin(ep * Math.PI) * (0.58 + sMix * 0.28);
             var anchorX = ei === 0 ? x + 12 + seed.variant * 6 : x + w - 12 - seed.variant * 6;
             var anchorY = ei === 0 ? y - 2 : y + h - 4;
-            var ex = clamp(anchorX + Math.sin(localSim.swayPhase + ep * 5 + ei) * 3.2, clipBounds.minX, clipBounds.maxX);
-            var ey = clamp(anchorY - ep * 12.5, clipBounds.minY, clipBounds.maxY);
+            var ex = clamp(anchorX + Math.sin(localSim.swayPhase + ep * 5 + ei) * 3.0, clipBounds.minX, clipBounds.maxX);
+            var ey = clamp(anchorY - ep * 11.5, clipBounds.minY, clipBounds.maxY);
             var eRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
             ctx.fillStyle = 'rgba(' + eRgb + ', ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')';
             ctx.beginPath?.();
-            ctx.arc?.(ex, ey, 1.15, 0, Math.PI * 2);
+            ctx.arc?.(ex, ey, arch === 'nurgle-blight-vines' ? 1.35 : 1.05, 0, Math.PI * 2);
             ctx.fill?.();
             emberPositions.push({
               id: seed.id + ':E' + ei,
@@ -1763,7 +3174,7 @@
     }
 
     function ensureAnimRunning() {
-      if (sharedSim) return; // driven by parent altar loop when coupled
+      if (sharedSim) return;
       if (disposed || isDestroyed() || doc.hidden) {
         stopAnimLoop();
         return;
@@ -1886,6 +3297,7 @@
         wispCount: curWispCount,
         emberCount: curEmberCount,
         frameCount: frameCount,
+        frameArch: palette.frameArch,
         targetFps: resolveTargetFps(performanceMode, motionLevel),
         clipRect: curVisible || curClipRect.width > 0 ? { ...curClipRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
@@ -1938,7 +3350,7 @@
   }
 
   /* ==========================================================================
-   * 2. Chaos Warp Altar Composer Chassis (#orca-prism-chaos-altar)
+   * 2. Warhammer 40K Faction Composer Chassis (#orca-prism-chaos-altar)
    * ========================================================================== */
   function createChaosWarpAltarController(options) {
     var opts = options || {};
@@ -1966,6 +3378,9 @@
           lightningCount: 0,
           pointerActive: false,
           pointerStrength: 0,
+          frameMode: FRAME_MODE,
+          frameArch: null,
+          frameStyle: null,
           composerFound: false,
           rect: null,
           canvasSize: { width: 0, height: 0 },
@@ -2009,7 +3424,7 @@
     var curRect = { left: 0, top: 0, width: 0, height: 0 };
     var curVisible = false;
     var curLightningCount = 0;
-    var lastMotionSnapshot = { starPulse: 0, runeAngle: 0, wisps: [], embers: [] };
+    var lastMotionSnapshot = { starPulse: 0, runeAngle: 0, astrolabeAngle: 0, clothWave: 0, vineSway: 0, sheenU: 0, furnacePulse: 0, wisps: [], embers: [] };
 
     var sim = createChaosSimState(false, streaming);
     var wispSpecs = createAltarWisps();
@@ -2053,6 +3468,7 @@
         rootEl.setAttribute('data-orca-prism-owned', '1');
         rootEl.setAttribute('data-orca-prism-chaos-altar', '1');
         rootEl.setAttribute('data-altar-state', altarState);
+        rootEl.setAttribute('data-frame-arch', palette.frameArch);
         if (palette.variant) rootEl.setAttribute('data-frame-variant', palette.variant);
         rootEl.setAttribute('data-visible', '0');
 
@@ -2120,7 +3536,7 @@
       var fMix = sim.focusMix;
       var sMix = sim.streamMix;
       var ptr = pointerState.strength;
-      var intensity = clamp(blendStateVal(0.45, 0.74, 0.96, fMix, sMix) + ptr * 0.20, 0.25, 1.0);
+      var intensity = clamp(blendStateVal(0.48, 0.76, 0.98, fMix, sMix) + ptr * 0.20, 0.28, 1.0);
 
       var wispSnapshots = [];
       var emberSnapshots = [];
@@ -2142,174 +3558,46 @@
         var fw = curRect.width;
         var fh = curRect.height;
         var midX = fx + fw * 0.5;
-        var midY = fy + fh * 0.5;
         var safeBounds = {
           minX: SAFE_INSET,
           maxX: Math.max(SAFE_INSET + 4, boxW - SAFE_INSET),
           minY: SAFE_INSET,
           maxY: Math.max(SAFE_INSET + 4, boxH - SAFE_INSET),
         };
+        var arch = palette.frameArch;
 
-        // 1. Under-composer Eye-of-Terror ambient rim glow & plasma wisps (evenodd excluded from composer interior!)
+        // 1. Chassis rails & side pilasters clipped strictly outside composer interior (evenodd -> 0 text occlusion!)
         ctx.save?.();
         ctx.beginPath?.();
         ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
-        traceRoundedRect(ctx, fx + 1, fy + 1, Math.max(8, fw - 2), Math.max(8, fh - 2), 13.5);
+        traceRoundedRect(ctx, fx + 2.0, fy + 2.0, Math.max(8, fw - 4), Math.max(8, fh - 4), 6.0);
         if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-        if (isFn(ctx.createRadialGradient)) {
-          var flankR = Math.min(PAD_X - SAFE_MARGIN - 2, 40);
-          var glowAlpha = clamp(blendStateVal(0.14, 0.24, 0.38, fMix, sMix) + ptr * 0.14, 0.05, 0.55);
-          var lg = ctx.createRadialGradient(fx, midY, 2, fx, midY, flankR);
-          lg.addColorStop(0, 'rgba(' + palette.glowPrimaryRgb + ', ' + glowAlpha.toFixed(3) + ')');
-          lg.addColorStop(0.55, 'rgba(' + palette.glowSecondaryRgb + ', ' + (glowAlpha * 0.65).toFixed(3) + ')');
-          lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = lg;
-          ctx.beginPath?.();
-          ctx.arc?.(fx, midY, flankR, 0, Math.PI * 2);
-          ctx.fill?.();
+        drawChassisRails(ctx, doc, fx, fy, fw, fh, palette, sim, intensity, false);
+        drawFactionSideFlanks(ctx, doc, fx, fy, fw, fh, palette, sim, intensity);
 
-          var rg = ctx.createRadialGradient(fx + fw, midY, 2, fx + fw, midY, flankR);
-          rg.addColorStop(0, 'rgba(' + palette.glowPrimaryRgb + ', ' + glowAlpha.toFixed(3) + ')');
-          rg.addColorStop(0.55, 'rgba(' + palette.glowSecondaryRgb + ', ' + (glowAlpha * 0.65).toFixed(3) + ')');
-          rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath?.();
-          ctx.arc?.(fx + fw, midY, flankR, 0, Math.PI * 2);
-          ctx.fill?.();
-        }
-
-        // Outer hammered armor chassis rail
-        ctx.beginPath?.();
-        traceRoundedRect(ctx, fx - 1.5, fy - 1.5, fw + 3, fh + 3, 15);
-        ctx.lineWidth = 3.4;
-        if (isFn(ctx.createLinearGradient)) {
-          var ig = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
-          ig.addColorStop(0, palette.ironPrimary);
-          ig.addColorStop(0.35, palette.ironSecondary);
-          ig.addColorStop(0.7, palette.ironPrimary);
-          ig.addColorStop(1, palette.ironDark);
-          ctx.strokeStyle = ig;
-        } else {
-          ctx.strokeStyle = palette.ironSecondary;
-        }
-        ctx.stroke?.();
-
-        // Burnished metallic inner rail
-        ctx.beginPath?.();
-        traceRoundedRect(ctx, fx + 0.5, fy + 0.5, Math.max(10, fw - 1), Math.max(10, fh - 1), 13.5);
-        ctx.lineWidth = 1.35;
-        if (isFn(ctx.createLinearGradient)) {
-          var bg = ctx.createLinearGradient(fx, fy, fx + fw, fy);
-          bg.addColorStop(0.0, palette.trimDark);
-          bg.addColorStop(0.22, palette.trimPrimary);
-          bg.addColorStop(0.50, palette.trimHighlight);
-          bg.addColorStop(0.78, palette.trimSecondary);
-          bg.addColorStop(1.0, palette.trimDark);
-          ctx.strokeStyle = bg;
-        } else {
-          ctx.strokeStyle = palette.trimPrimary;
-        }
-        ctx.stroke?.();
-
-        // Recessed side armor flanges with tiny metallic rivets
-        for (var sideSign = -1; sideSign <= 1; sideSign += 2) {
-          var sxAnchor = sideSign < 0 ? fx - 1.5 : fx + fw + 1.5;
-          var plateW = 5.5;
-          var plateH = Math.min(34, Math.max(18, fh * 0.34));
-          ctx.beginPath?.();
-          ctx.moveTo?.(sxAnchor, midY - plateH * 0.5);
-          ctx.lineTo?.(sxAnchor + sideSign * plateW, midY - plateH * 0.35);
-          ctx.lineTo?.(sxAnchor + sideSign * plateW, midY + plateH * 0.35);
-          ctx.lineTo?.(sxAnchor, midY + plateH * 0.5);
-          ctx.closePath?.();
-          ctx.fillStyle = palette.ironSecondary;
-          ctx.fill?.();
-          ctx.lineWidth = 0.9;
-          ctx.strokeStyle = palette.trimSecondary;
-          ctx.stroke?.();
-          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY - plateH * 0.22, 1.05, intensity, palette);
-          drawRivet(ctx, sxAnchor + sideSign * 2.6, midY + plateH * 0.22, 1.05, intensity, palette);
-        }
-
-        // Living animated plasma wisps coiling around flanks & perimeter rails
-        for (var wi = 0; wi < wispSpecs.length; wi += 1) {
-          var ws = wispSpecs[wi];
-          var ph = sim.wispPhase * ws.speed + ws.phase;
-          var pts = [];
-          for (var si = 0; si < 6; si += 1) {
-            var u = si / 5;
-            var px = fx;
-            var py = fy;
-            if (ws.edge === 'left') {
-              px = fx - 5.5 - Math.sin(ph + u * 4.2) * (ws.amp + sMix * 2.1);
-              py = fy + fh * (ws.u0 + ws.dir * (u - 0.5) * 0.34);
-            } else if (ws.edge === 'right') {
-              px = fx + fw + 5.5 + Math.sin(ph + u * 4.2) * (ws.amp + sMix * 2.1);
-              py = fy + fh * (ws.u0 + ws.dir * (u - 0.5) * 0.34);
-            } else if (ws.edge === 'bottom-left' || ws.edge === 'bottom-right') {
-              px = fx + fw * (ws.u0 + ws.dir * (u - 0.5) * 0.16);
-              py = fy + fh + 4.2 + Math.sin(ph + u * 4.0) * (ws.amp + sMix * 1.1);
-            } else {
-              px = fx + fw * (ws.u0 + ws.dir * (u - 0.5) * 0.16);
-              py = fy - 4.4 - Math.sin(ph + u * 4.0) * (ws.amp + sMix * 1.2);
-            }
-            pts.push({
-              x: clamp(px, safeBounds.minX, safeBounds.maxX),
-              y: clamp(py, safeBounds.minY, safeBounds.maxY),
-            });
-          }
-          var wAlpha = clamp(blendStateVal(0.42, 0.64, 0.88, fMix, sMix) + ptr * 0.14, 0.15, 0.95) * (0.76 + 0.24 * Math.sin(ph * 0.8));
-          var wRgb = palette.wispRgbs[wi % palette.wispRgbs.length];
-          var wSnap = drawWarpWisp(ctx, pts, wRgb, 1.35 + sMix * 0.35, wAlpha, ph, safeBounds, palette.coreHotRgb);
-          if (wSnap) {
-            wSnap.id = ws.id;
-            wispSnapshots.push(wSnap);
-          }
-        }
-
-        ctx.restore?.();
-
-        // 2. Four Forged Metallic Corner Brackets with Spikes & Rivets
-        var cCfg = {
-          armH: 30,
-          armV: 18,
-          out: 2.8,
-          thick: 2.0,
-          spikeReach: 13.5,
-          intensity: intensity,
-          slim: false,
-          palette: palette,
-        };
-        drawChaosCornerBracket(ctx, fx, fy, 1, 1, cCfg);
-        drawChaosCornerBracket(ctx, fx + fw, fy, -1, 1, cCfg);
-        drawChaosCornerBracket(ctx, fx, fy + fh, 1, -1, cCfg);
-        drawChaosCornerBracket(ctx, fx + fw, fy + fh, -1, -1, cCfg);
-
-        // 3. Top-Center Medallion
-        drawChaosStarMedallion(ctx, midX, fy - 1, sim, fMix, sMix, ptr, palette);
-
-        // 4. Streaming Lightning Filaments jumping between corner spikes & Medallion
-        if (sMix > 0.04) {
-          var arcs = [
-            { x0: fx - 10, y0: fy - 10, x1: fx + 34, y1: fy - 4, rgb: palette.lightningRgbs[0], off: 0.0 },
-            { x0: fx + fw + 10, y0: fy - 10, x1: fx + fw - 34, y1: fy - 4, rgb: palette.lightningRgbs[1 % palette.lightningRgbs.length], off: 1.7 },
-            { x0: midX - 18, y0: fy - 2, x1: midX - 58, y1: fy - 3, rgb: palette.lightningRgbs[0], off: 3.1 },
-            { x0: midX + 18, y0: fy - 2, x1: midX + 58, y1: fy - 3, rgb: palette.lightningRgbs[2 % palette.lightningRgbs.length], off: 4.5 },
+        // Tight rail-hugging energy crackles (only for Chaos Undivided & Tzeentch, zero stray hairlines!)
+        if (arch === 'chaos-undivided-altar' || arch === 'tzeentch-astrolabe') {
+          var arcAlphaBase = blendStateVal(0.18, 0.34, 0.72, fMix, sMix) + ptr * 0.16;
+          var railArcs = [
+            { x0: fx + 34, y0: fy - 1.5, x1: fx + 108, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 0.0 },
+            { x0: fx + fw - 34, y0: fy - 1.5, x1: fx + fw - 108, y1: fy - 1.5, rgb: palette.lightningRgbs[1 % palette.lightningRgbs.length], off: 1.7 },
+            { x0: midX - 38, y0: fy - 1.5, x1: midX - 96, y1: fy - 1.5, rgb: palette.lightningRgbs[2 % palette.lightningRgbs.length], off: 3.1 },
+            { x0: midX + 38, y0: fy - 1.5, x1: midX + 96, y1: fy - 1.5, rgb: palette.lightningRgbs[0], off: 4.5 },
           ];
-          for (var ai = 0; ai < arcs.length; ai += 1) {
-            var arc = arcs[ai];
+          for (var ai = 0; ai < railArcs.length; ai += 1) {
+            var arc = railArcs[ai];
             var flicker = 0.5 + 0.5 * Math.sin(sim.lightningPhase + arc.off);
-            if (flicker > 0.25) {
+            if (flicker > (isStream ? 0.22 : 0.48)) {
               var stepSeed = Math.floor(sim.lightningPhase * 1.8 + ai * 7.3);
-              drawWarpLightning(
+              drawRailEnergyArc(
                 ctx,
                 clamp(arc.x0, safeBounds.minX, safeBounds.maxX),
                 clamp(arc.y0, safeBounds.minY, safeBounds.maxY),
                 clamp(arc.x1, safeBounds.minX, safeBounds.maxX),
                 clamp(arc.y1, safeBounds.minY, safeBounds.maxY),
                 stepSeed,
-                sMix * flicker * 0.92,
+                arcAlphaBase * flicker,
                 arc.rgb,
                 palette.coreHotRgb
               );
@@ -2318,9 +3606,44 @@
           }
         }
 
-        // 5. Delicate Molten Brass Sparks & Dark Warp-Ash Embers rising from perimeter
+        // Track 8 C1-continuous motion anchors directly on live faction features
+        for (var wi = 0; wi < wispSpecs.length; wi += 1) {
+          wispSnapshots.push(computeMotionAnchor(wispSpecs[wi], fx, fy, fw, fh, sim, safeBounds, arch));
+        }
+
+        ctx.restore?.();
+
+        // 2. Four Bespoke Sculpted Corner Hardware, Center Crest & Perimeter Particles
+        //    Strictly clipped outside composer interior (>= 3px straight / < 4.5px diagonal -> 0 text occlusion!)
+        ctx.save?.();
+        ctx.beginPath?.();
+        ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+        traceRoundedRect(ctx, fx + 3.0, fy + 3.0, Math.max(8, fw - 6), Math.max(8, fh - 6), 5.0);
+        if (isFn(ctx.clip)) ctx.clip('evenodd');
+
+        var cOpts = {
+          intensity: intensity,
+          slim: false,
+          palette: palette,
+          sim: sim,
+        };
+        drawBespokeCorner(ctx, doc, fx, fy, 1, 1, cOpts);
+        drawBespokeCorner(ctx, doc, fx + fw, fy, -1, 1, cOpts);
+        drawBespokeCorner(ctx, doc, fx, fy + fh, 1, -1, cOpts);
+        drawBespokeCorner(ctx, doc, fx + fw, fy + fh, -1, -1, cOpts);
+
+        // Imperium: Stamp 2 Iconic Crimson-Wax Purity Seals cleanly in front of OUTER lower-left & upper-right pauldron flanks!
+        if (arch === 'imperium-ceramite-seals') {
+          drawPuritySeal(ctx, fx - 5.5, fy + fh - 11, -1, sim.clothPhase, 1.08, palette);
+          drawPuritySeal(ctx, fx + fw + 5.5, fy + 11, 1, sim.clothPhase + 1.8, 1.08, palette);
+        }
+
+        // 3. Commanding Top-Center Faction Crest
+        drawFactionCenterCrest(ctx, midX, fy - 9, sim, fMix, sMix, ptr, palette);
+
+        // 4. Crisp Faction-Tuned Perimeter Particles (Molten Forge Sparks / Spore Motes / Prismatic Wisps / Incense Sparks)
         var perim = (fw + fh) * 2;
-        var emberVisScale = clamp(blendStateVal(0.45, 0.72, 1.0, fMix, sMix) + ptr * 0.20, 0.2, 1.0);
+        var emberVisScale = clamp(blendStateVal(0.42, 0.68, 0.96, fMix, sMix) + ptr * 0.20, 0.2, 1.0);
         for (var ei = 0; ei < emberSpecs.length; ei += 1) {
           var em = emberSpecs[ei];
           var ep = (em.t0 + sim.emberClock * em.speed) % 1;
@@ -2329,33 +3652,31 @@
           var ey0 = fy;
           if (dist < fw) {
             ex0 = fx + dist;
-            ey0 = fy - 2;
+            ey0 = fy - 3;
           } else if (dist < fw + fh) {
-            ex0 = fx + fw + 4;
+            ex0 = fx + fw + 9;
             ey0 = fy + (dist - fw);
           } else if (dist < fw * 2 + fh) {
-            // Keep bottom embers away from bottom-center "Google 账户" label band!
+            // Keep bottom particles strictly on far-outer flanks (away from bottom-left / bottom-right status bars!)
             var botFrac = (dist - (fw + fh)) / Math.max(1, fw);
-            if (botFrac > 0.22 && botFrac < 0.78) {
-              ex0 = botFrac < 0.5 ? fx + 18 : fx + fw - 18;
-            } else {
-              ex0 = fx + fw - (dist - (fw + fh));
-            }
-            ey0 = fy + fh + 3;
+            ex0 = botFrac < 0.5 ? fx - 6 : fx + fw + 6;
+            ey0 = fy + fh + 2;
           } else {
-            ex0 = fx - 4;
+            ex0 = fx - 9;
             ey0 = fy + fh - (dist - (fw * 2 + fh));
           }
-          var sway = Math.sin(sim.swayPhase + em.phase + ep * 4.5) * em.drift;
-          var rise = ep * em.riseMax * (0.7 + 0.5 * sMix);
+          var driftPhase = arch === 'nurgle-blight-vines' ? sim.vineSwayPhase : sim.swayPhase;
+          var sway = Math.sin(driftPhase + em.phase + ep * 4.5) * em.drift;
+          var rise = ep * em.riseMax * (0.65 + 0.45 * sMix);
           var ex = clamp(ex0 + sway, safeBounds.minX, safeBounds.maxX);
           var ey = clamp(ey0 - rise, safeBounds.minY, safeBounds.maxY);
-          var alpha = Math.sin(ep * Math.PI) * emberVisScale * 0.85;
+          var alpha = Math.sin(ep * Math.PI) * emberVisScale * 0.82;
           var colRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
+          var pSize = arch === 'nurgle-blight-vines' ? em.size * 1.15 : em.size * 0.92;
 
-          ctx.fillStyle = 'rgba(' + colRgb + ', ' + clamp(alpha, 0.04, 0.90).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(' + colRgb + ', ' + clamp(alpha, 0.04, 0.88).toFixed(3) + ')';
           ctx.beginPath?.();
-          ctx.arc?.(ex, ey, em.size, 0, Math.PI * 2);
+          ctx.arc?.(ex, ey, pSize, 0, Math.PI * 2);
           ctx.fill?.();
           emberSnapshots.push({
             id: em.id,
@@ -2364,6 +3685,7 @@
             p: Number(ep.toFixed(3)),
           });
         }
+        ctx.restore?.();
 
         ctx.restore?.();
       });
@@ -2372,6 +3694,11 @@
       lastMotionSnapshot = {
         starPulse: Number((0.5 + 0.5 * Math.sin(sim.starPhase)).toFixed(4)),
         runeAngle: Number((sim.runeRotPhase % (Math.PI * 2)).toFixed(4)),
+        astrolabeAngle: Number((sim.astrolabePhase % (Math.PI * 2)).toFixed(4)),
+        clothWave: Number(Math.sin(sim.clothPhase).toFixed(4)),
+        vineSway: Number(Math.sin(sim.vineSwayPhase).toFixed(4)),
+        sheenU: Number((0.5 + 0.5 * Math.sin(sim.sheenPhase)).toFixed(4)),
+        furnacePulse: Number((0.5 + 0.5 * Math.sin(sim.furnacePhase)).toFixed(4)),
         wisps: wispSnapshots,
         embers: emberSnapshots,
       };
@@ -2583,8 +3910,8 @@
 
     applyLayout();
 
-    function sync(next) {
-      if (disposed || isDestroyed()) return;
+    function applyStyleUpdate(next) {
+      var changedStyle = false;
       if (next && typeof next === 'object') {
         if (next.streaming !== undefined) streaming = Boolean(next.streaming);
         if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
@@ -2593,32 +3920,32 @@
         if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
           rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
           frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
-          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+          var nextPalette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
+          changedStyle = nextPalette.frameArch !== palette.frameArch || nextPalette.variant !== palette.variant || nextPalette.sigil !== palette.sigil;
+          palette = nextPalette;
           if (rootEl) {
             runGuardedMut(function () {
+              setAttrIfChanged(rootEl, 'data-frame-arch', palette.frameArch);
               if (palette.variant) setAttrIfChanged(rootEl, 'data-frame-variant', palette.variant);
               else rootEl.removeAttribute?.('data-frame-variant');
             });
           }
         }
       }
+      return changedStyle;
+    }
+
+    function sync(next) {
+      if (disposed || isDestroyed()) return;
+      var styleChanged = applyStyleUpdate(next);
       if (chatWarpCtl) chatWarpCtl.sync(next);
       applyLayout();
+      if (styleChanged && curVisible) drawCanvasFrame();
     }
 
     function setState(next) {
       if (disposed || isDestroyed()) return;
-      if (next && typeof next === 'object') {
-        if (next.streaming !== undefined) streaming = Boolean(next.streaming);
-        if (next.reducedMotion !== undefined) reducedMotion = Boolean(next.reducedMotion);
-        if (typeof next.performanceMode === 'string') performanceMode = next.performanceMode;
-        if (typeof next.motionLevel === 'string') motionLevel = next.motionLevel;
-        if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
-          rawFrameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? next.frameStyle : null;
-          frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
-          palette = resolveChaosFramePalette(rawFrameStyle, frameVariant);
-        }
-      }
+      applyStyleUpdate(next);
       updateStateAttr();
       drawCanvasFrame();
       if (chatWarpCtl) chatWarpCtl.setState(next);
@@ -2640,6 +3967,9 @@
 
     function getDebugState() {
       var chatState = chatWarpCtl ? chatWarpCtl.getState() : null;
+      var exposedFrameStyle = rawFrameStyle
+        ? { ...rawFrameStyle, frameArch: rawFrameStyle.frameArch || palette.frameArch }
+        : { frameArch: palette.frameArch };
       return {
         mounted: Boolean(rootEl && rootEl.isConnected && canvasEl && canvasEl.isConnected),
         visible: curVisible,
@@ -2655,9 +3985,11 @@
         pointerActive: pointerState.active,
         pointerStrength: Number(pointerState.strength.toFixed(3)),
         frameMode: FRAME_MODE,
+        frameArch: palette.frameArch,
         frameVariant: palette.variant,
-        frameStyle: rawFrameStyle ? { ...rawFrameStyle } : null,
+        frameStyle: exposedFrameStyle,
         paletteSummary: {
+          frameArch: palette.frameArch,
           sigil: palette.sigil,
           emblem: palette.emblem,
           cornerMotif: palette.cornerMotif,

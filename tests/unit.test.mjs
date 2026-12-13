@@ -10643,12 +10643,12 @@ test('warhammer-chaos built-in 6 faction sub-themes resolve 12 new alpha-transpa
 
   // 2. Verify all 6 built-in sub-themes resolve cleanly with mother surface/layout invariance
   const expectedSpecs = [
-    { id: 'chaos-daemons', actors: ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette'], sigil: 'chaos-star', cornerMotif: 'barbed-chaos', clickSigil: 'chaos-star', hasButtonPalette: false },
-    { id: 'khorne', actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'], sigil: 'khorne', cornerMotif: 'khorne-serrated', clickSigil: 'khorne', hasButtonPalette: true },
-    { id: 'nurgle', actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'], sigil: 'nurgle', cornerMotif: 'nurgle-patina', clickSigil: 'nurgle', hasButtonPalette: true },
-    { id: 'tzeentch', actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'], sigil: 'tzeentch', cornerMotif: 'tzeentch-filigree', clickSigil: 'tzeentch', hasButtonPalette: true },
-    { id: 'slaanesh', actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'], sigil: 'slaanesh', cornerMotif: 'slaanesh-blade', clickSigil: 'slaanesh', hasButtonPalette: true },
-    { id: 'imperium-astartes', actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'], sigil: 'aquila', cornerMotif: 'astartes-bastion', clickSigil: 'aquila', hasButtonPalette: true, customIcon: true },
+    { id: 'chaos-daemons', frameArch: 'chaos-undivided-altar', actors: ['khorne-bloodletter', 'nurgle-nurgling', 'tzeentch-horror', 'slaanesh-daemonette'], sigil: 'chaos-star', cornerMotif: 'barbed-chaos', clickSigil: 'chaos-star', hasButtonPalette: false },
+    { id: 'khorne', frameArch: 'khorne-brass-chains', actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'], sigil: 'khorne', cornerMotif: 'khorne-serrated', clickSigil: 'khorne', hasButtonPalette: true },
+    { id: 'nurgle', frameArch: 'nurgle-blight-vines', actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'], sigil: 'nurgle', cornerMotif: 'nurgle-patina', clickSigil: 'nurgle', hasButtonPalette: true },
+    { id: 'tzeentch', frameArch: 'tzeentch-astrolabe', actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'], sigil: 'tzeentch', cornerMotif: 'tzeentch-filigree', clickSigil: 'tzeentch', hasButtonPalette: true },
+    { id: 'slaanesh', frameArch: 'slaanesh-baroque-gems', actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'], sigil: 'slaanesh', cornerMotif: 'slaanesh-blade', clickSigil: 'slaanesh', hasButtonPalette: true },
+    { id: 'imperium-astartes', frameArch: 'imperium-ceramite-seals', actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'], sigil: 'aquila', cornerMotif: 'astartes-bastion', clickSigil: 'aquila', hasButtonPalette: true, customIcon: true },
   ];
 
   const defaultCat = listThemes({ themesDir: null });
@@ -10656,12 +10656,14 @@ test('warhammer-chaos built-in 6 faction sub-themes resolve 12 new alpha-transpa
   assert.ok(whEntry);
   assert.deepEqual(whEntry.subthemes.map((s) => s.id), expectedSpecs.map((s) => s.id));
   assert.equal(whEntry.subthemes.find((s) => s.id === 'imperium-astartes')?.hasCustomIcon, true);
+  assert.equal(new Set(expectedSpecs.map((s) => s.frameArch)).size, 6, 'all 6 sub-themes must use 6 distinct frameArch values');
 
   const baseMother = resolveTheme('warhammer-chaos', { themesDir: null, subtheme: 'chaos-daemons' });
   for (const spec of expectedSpecs) {
     const r = resolveTheme('warhammer-chaos', { themesDir: null, subtheme: spec.id });
     assert.equal(r.activeSubthemeId, spec.id);
     assert.deepEqual(r.mascot.actors.map((a) => a.id), spec.actors);
+    assert.equal(r.frameStyle?.frameArch, spec.frameArch);
     assert.equal(r.frameStyle?.sigil, spec.sigil);
     assert.equal(r.frameStyle?.cornerMotif, spec.cornerMotif);
     assert.equal(r.clickPalette?.sigil, spec.clickSigil);
@@ -10755,14 +10757,43 @@ test('warhammer-chaos built-in 6 faction sub-themes resolve 12 new alpha-transpa
         altarCanvas0,
         `${spec.id} must preserve same altar canvas for C1 continuity`
       );
+      assert.equal(api.state.chaosWarpAltar?.frameArch, spec.frameArch);
+      assert.equal(api.state.chaosWarpAltar?.frameStyle?.frameArch, spec.frameArch);
+      assert.equal(api.state.chaosWarpAltar?.paletteSummary?.frameArch, spec.frameArch);
       assert.equal(api.state.chaosWarpAltar?.paletteSummary?.sigil, spec.sigil);
       assert.equal(api.state.chaosWarpAltar?.paletteSummary?.cornerMotif, spec.cornerMotif);
+      assert.equal(api.state.chaosWarpAltar?.chatWarp?.frameArch, spec.frameArch);
       assert.equal(api.state.chaosClickFx?.paletteResolved?.sigil, spec.clickSigil);
       assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), spec.hasButtonPalette ? '1' : null);
+
+      // Verify strict C1 phase continuity at t >= 50s across identical updateConfig() & focus/stream transitions for every frameArch
+      const altarCtl = ctx.__orcaChaosWarpAltar;
+      assert.ok(altarCtl);
+      altarCtl.advanceTime(50000);
+      const before = altarCtl.getState();
+      api.updateConfig({ theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': spec.id } });
+      altarCtl.setState({ streaming: true });
+      altarCtl.advanceTime(16.7);
+      const after = altarCtl.getState();
+      assert.strictEqual(doc.getElementById('orca-prism-chaos-altar')?.querySelector('canvas.orca-wh-altar-canvas'), altarCanvas0);
+      for (const w0 of before.motionSnapshot.wisps) {
+        const w1 = after.motionSnapshot.wisps.find((x) => x.id === w0.id);
+        const d = Math.hypot(w1.x - w0.x, w1.y - w0.y);
+        assert.ok(d < 2.5, `${spec.frameArch} wisp ${w0.id} jumped ${d.toFixed(3)}px >= 2.5px`);
+      }
+      const angleDiff = Math.abs(after.motionSnapshot.astrolabeAngle - before.motionSnapshot.astrolabeAngle);
+      assert.ok(angleDiff < 0.2 || angleDiff > Math.PI * 1.8, `${spec.frameArch} astrolabeAngle jumped ${angleDiff}`);
+      assert.ok(Math.abs(after.motionSnapshot.clothWave - before.motionSnapshot.clothWave) < 0.25, `${spec.frameArch} clothWave jumped`);
+      assert.ok(Math.abs(after.motionSnapshot.vineSway - before.motionSnapshot.vineSway) < 0.25, `${spec.frameArch} vineSway jumped`);
+      assert.ok(Math.abs(after.motionSnapshot.sheenU - before.motionSnapshot.sheenU) < 0.25, `${spec.frameArch} sheenU jumped`);
+      assert.ok(Math.abs(after.motionSnapshot.furnacePulse - before.motionSnapshot.furnacePulse) < 0.25, `${spec.frameArch} furnacePulse jumped`);
+      altarCtl.setState({ streaming: false });
     }
 
     vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-wh6.js' });
     assert.equal(ctx.__orcaPrism, undefined);
+    assert.equal(doc.getElementById('orca-prism-chaos-altar'), null);
+    assert.equal(doc.getElementById('orca-prism-chaos-chat-canvas'), null);
   } finally {
     if (ctx.__orcaPrism) {
       try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-wh6-cleanup.js' }); } catch {}

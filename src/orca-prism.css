@@ -1297,6 +1297,20 @@ html[data-orca-prism="on"][data-orca-prism-composer-frame="nightcity-hud"] .nati
   display: none !important;
 }
 
+html[data-orca-prism="on"][data-orca-prism-composer-frame="chaos-warp-altar"] .native-chat-composer-card {
+  border-color: rgba(132, 104, 72, 0.32) !important;
+  background-image:
+    linear-gradient(178deg, rgba(24, 17, 29, 0.24) 0%, rgba(10, 7, 14, 0.44) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px -12px rgba(0, 0, 0, 0.88) !important;
+}
+
+html[data-orca-prism="on"][data-orca-prism-frame="chaos-warp-altar"] .native-chat-composer-card > .ag-cs-prism-rim-cv,
+html[data-orca-prism="on"][data-orca-prism-composer-frame="chaos-warp-altar"] .native-chat-composer-card > .ag-cs-prism-rim-cv {
+  display: none !important;
+}
+
 html[data-orca-prism="on"] [data-shell-card] {
   border-color: var(--op-hairline) !important;
   box-shadow: var(--op-specular) !important;
