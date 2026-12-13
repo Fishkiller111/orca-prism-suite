@@ -80,6 +80,7 @@ const SCREENSHOT_BB_BEASTS = process.env.ORCA_PRISM_SMOKE_BB_BEASTS || '/tmp/bb-
 const SCREENSHOT_BB_OUTER_GODS = process.env.ORCA_PRISM_SMOKE_BB_OUTER_GODS || '/tmp/bb-subtheme-outer-gods.png';
 const SCREENSHOT_BB_GREAT_ONES = process.env.ORCA_PRISM_SMOKE_BB_GREAT_ONES || '/tmp/bb-subtheme-great-ones.png';
 const SCREENSHOT_BB_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_COMPARE || '/tmp/bb-subthemes-compare.png';
+const SCREENSHOT_BB_TYPO_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_TYPO_COMPARE || '/tmp/bb-subtheme-typography-compare.png';
 const SCREENSHOT_WH_TYPO_COMPARE = process.env.ORCA_PRISM_SMOKE_WH_TYPO_COMPARE || '/tmp/wh40k-subtheme-typography-compare.png';
 
 function findChromeBinary() {
@@ -5107,6 +5108,118 @@ async function main() {
     await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
     await sleep(320);
 
+    const captureSubthemeTypoReportAndShot = async (subId, label, outPath, reportsMap, closeupsMap) => {
+      const probe = await monitorSession.evaluate(`(() => {
+        const html = document.documentElement;
+        const cs = getComputedStyle(html);
+        const h3 = document.querySelector('#reply-box .native-chat-markdown h3');
+        const strong = document.querySelector('#reply-box .native-chat-markdown strong');
+        const em = document.querySelector('#reply-box .native-chat-markdown em');
+        const body = document.querySelector('#reply-box .native-chat-markdown');
+        const muted = document.querySelector('#reply-box [data-native-chat-message-tone="faint"]');
+        const link = document.querySelector('#reply-box .native-chat-markdown a');
+        const inlineCode = document.querySelector('#reply-box .native-chat-markdown code.bg-accent');
+        const quote = document.querySelector('#reply-box .native-chat-markdown blockquote');
+        const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+        const cardHead = document.querySelector('#reply-box .group\\\\/chat-card .chat-card-head');
+        const codeHdr = document.querySelector('[data-native-chat-code-block="1"] .code-hdr');
+        const activeTab = document.querySelector('[data-testid="sortable-tab"][data-active="true"]');
+        const activeWt = document.querySelector('[data-worktree-card-surface][data-worktree-card-active="true"] .wt-name');
+        const activeThread = document.querySelector('[data-bot-sidebar-chat="1"][aria-current="true"]');
+        const effortSpan = document.getElementById('model-effort-span');
+        const editor = document.getElementById('composer-editor');
+        const smoothCaret = document.querySelector('.ag-cs-smooth-caret');
+        const mainCol = document.querySelector('[data-app-page-column]');
+        const comp = document.querySelector('.native-chat-composer-card');
+        const mainRect = mainCol?.getBoundingClientRect();
+        const compRect = comp?.getBoundingClientRect();
+        return {
+          rootSubTextAttr: html.getAttribute('data-orca-sub-text'),
+          headingColor: h3 ? getComputedStyle(h3).color : '',
+          boldColor: strong ? getComputedStyle(strong).color : '',
+          italicColor: em ? getComputedStyle(em).color : '',
+          bodyColor: body ? getComputedStyle(body).color : '',
+          mutedColor: muted ? getComputedStyle(muted).color : '',
+          linkColor: link ? getComputedStyle(link).color : '',
+          inlineCodeColor: inlineCode ? getComputedStyle(inlineCode).color : '',
+          inlineCodeBg: inlineCode ? getComputedStyle(inlineCode).backgroundColor : '',
+          inlineCodeBorder: inlineCode ? getComputedStyle(inlineCode).borderLeftColor : '',
+          blockquoteBorder: quote ? getComputedStyle(quote).borderLeftColor : '',
+          userBubbleBg: bubble ? getComputedStyle(bubble).backgroundColor : '',
+          userBubbleBorder: bubble ? getComputedStyle(bubble).borderLeftColor : '',
+          cardHeadColor: cardHead ? getComputedStyle(cardHead).color : '',
+          codeHeaderColor: codeHdr ? getComputedStyle(codeHdr).color : '',
+          activeTabColor: activeTab ? getComputedStyle(activeTab).color : '',
+          activeWorktreeColor: activeWt ? getComputedStyle(activeWt).color : '',
+          activeThreadColor: activeThread ? getComputedStyle(activeThread).color : '',
+          effortBadgeColor: effortSpan ? getComputedStyle(effortSpan).color : '',
+          editorTextColor: editor ? getComputedStyle(editor).color : '',
+          smoothCaretBg: smoothCaret ? getComputedStyle(smoothCaret).backgroundColor : '',
+          subCaretVar: cs.getPropertyValue('--orca-sub-caret').trim(),
+          subPlaceholderVar: cs.getPropertyValue('--orca-sub-placeholder').trim(),
+          subSelectionBgVar: cs.getPropertyValue('--orca-sub-selection-bg').trim(),
+          subAccentVar: cs.getPropertyValue('--orca-sub-text-accent').trim(),
+          subBadgeVar: cs.getPropertyValue('--orca-sub-badge-text').trim(),
+          clip: mainRect && compRect ? {
+            x: 0,
+            y: 0,
+            width: Math.min(window.innerWidth, Math.round(mainRect.right)),
+            height: Math.min(window.innerHeight, Math.round(compRect.bottom + 28)),
+            scale: 1,
+          } : null,
+        };
+      })()`);
+      assert.ok(probe.clip, `${subId} typography clip rect must exist`);
+      const typoShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: probe.clip }, 8000);
+      fs.writeFileSync(outPath, Buffer.from(typoShot.data, 'base64'));
+      reportsMap[subId] = probe;
+      closeupsMap[subId] = { label, b64: typoShot.data };
+      console.log(`[smoke] Saved typography close-up (${subId}) to ${outPath}`);
+      return probe;
+    };
+
+    const composeGridContactSheet = async (panels, cols, rows) => {
+      const sheetEval = await monitorSession.send(
+        'Runtime.evaluate',
+        {
+          expression: `(async (panels, cols, rows) => {
+            const loadImg = (b64) => new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = reject;
+              img.src = 'data:image/png;base64,' + b64;
+            });
+            const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+            const pad = 20;
+            const labelH = 34;
+            const pw = Math.max(...imgs.map((im) => im.width));
+            const ph = Math.max(...imgs.map((im) => im.height));
+            const cv = document.createElement('canvas');
+            cv.width = cols * pw + (cols + 1) * pad;
+            cv.height = rows * (ph + labelH) + (rows + 1) * pad;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#07070B';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+            imgs.forEach((im, idx) => {
+              const c = idx % cols;
+              const r = Math.floor(idx / cols);
+              const x = pad + c * (pw + pad);
+              const y = pad + r * (ph + labelH + pad);
+              ctx.fillStyle = '#F3EFE6';
+              ctx.fillText(panels[idx].label, x + 6, y + 24);
+              ctx.drawImage(im, x, y + labelH, pw, ph);
+            });
+            return cv.toDataURL('image/png');
+          })(${JSON.stringify(panels)}, ${cols}, ${rows})`,
+          returnByValue: true,
+          awaitPromise: true,
+        },
+        12000
+      );
+      return String(sheetEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    };
+
     const bbSubthemeSpecs = [
       {
         id: 'yharnam-paleblood',
@@ -5117,6 +5230,8 @@ async function main() {
         actors: ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter'],
         closeupPath: SCREENSHOT_BB_YHARNAM,
         label: 'Yharnam Paleblood  |  yharnam-blood-altar',
+        typoPath: '/tmp/bb-typo-yharnam.png',
+        typoLabel: 'Yharnam Paleblood  |  Aged Ivory & Oxblood',
       },
       {
         id: 'beasts-scourge',
@@ -5128,6 +5243,8 @@ async function main() {
         actors: ['cleric-beast', 'vicar-amelia', 'blood-starved-beast'],
         closeupPath: SCREENSHOT_BB_BEASTS,
         label: 'Scourge of Beasts  |  beasts-scourge-frame',
+        typoPath: '/tmp/bb-typo-beasts.png',
+        typoLabel: 'Scourge of Beasts  |  Ember & Charred Oxblood',
       },
       {
         id: 'outer-gods',
@@ -5138,6 +5255,8 @@ async function main() {
         actors: ['moon-presence', 'amygdala', 'celestial-emissary'],
         closeupPath: SCREENSHOT_BB_OUTER_GODS,
         label: 'Outer Gods  |  outer-gods-cosmos-frame',
+        typoPath: '/tmp/bb-typo-outer-gods.png',
+        typoLabel: 'Outer Gods  |  Paleblood Silver & Cosmic Indigo',
       },
       {
         id: 'great-ones',
@@ -5148,11 +5267,15 @@ async function main() {
         actors: ['ebrietas', 'rom-spider', 'orphan-kos'],
         closeupPath: SCREENSHOT_BB_GREAT_ONES,
         label: 'Great Ones  |  great-ones-abyssal-frame',
+        typoPath: '/tmp/bb-typo-great-ones.png',
+        typoLabel: 'Great Ones  |  Abyssal Teal & Insight Gold',
       },
     ];
 
     const bbCloseups = {};
     const bbFingerprints = {};
+    const bbTypoCloseups = {};
+    const bbTypoReports = {};
     for (const sp of bbSubthemeSpecs) {
       if (sp.viaSettingsClick) {
         await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
@@ -5236,6 +5359,7 @@ async function main() {
       fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
       bbCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
       console.log(`[smoke] Saved Bloodborne 2x close-up to ${sp.closeupPath}`);
+      await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, bbTypoReports, bbTypoCloseups);
     }
 
     // Verify unmistakable architectural pixel & alpha-silhouette differentiation across all 4 Bloodborne sub-themes (6 pairs)
@@ -5307,6 +5431,42 @@ async function main() {
     fs.writeFileSync(SCREENSHOT_BB_COMPARE, Buffer.from(bbCompareB64, 'base64'));
     console.log(`[smoke] Saved Bloodborne 2x2 comparison contact sheet to ${SCREENSHOT_BB_COMPARE}`);
 
+    // Verify all 4 Bloodborne sub-themes apply unmistakable computed typography & UI accent text colors
+    const bbTypoMatrix = bbFpIds.map((id) => ({ id, ...bbTypoReports[id] }));
+    console.log('[smoke] Bloodborne 4-subtheme computed typography matrix:', JSON.stringify(bbTypoMatrix.map((t) => ({
+      id: t.id,
+      heading: t.headingColor,
+      bold: t.boldColor,
+      link: t.linkColor,
+      inlineCode: t.inlineCodeColor,
+      inlineCodeBg: t.inlineCodeBg,
+      quoteBorder: t.blockquoteBorder,
+      userBubbleBorder: t.userBubbleBorder,
+      activeTab: t.activeTabColor,
+      activeNav: t.activeWorktreeColor,
+      effortBadge: t.effortBadgeColor,
+      caretVar: t.subCaretVar,
+    })), null, 2));
+    for (const t of bbTypoMatrix) {
+      assert.equal(t.rootSubTextAttr, '1', `${t.id} must set data-orca-sub-text="1"`);
+      assert.ok(t.subCaretVar && t.subPlaceholderVar && t.subAccentVar && t.subBadgeVar, `${t.id} must emit --orca-sub-* vars`);
+    }
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.headingColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed heading color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.boldColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed bold color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.linkColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed link color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.inlineCodeColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed inline code text color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.inlineCodeBg)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed inline code bg');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.blockquoteBorder)).size, 4, 'all 4 Bloodborne sub-themes must have distinct computed blockquote border color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.activeTabColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct active tab color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.subCaretVar)).size, 4, 'all 4 Bloodborne sub-themes must have distinct composer caret color');
+    assert.equal(new Set(bbTypoMatrix.map((t) => t.effortBadgeColor)).size, 4, 'all 4 Bloodborne sub-themes must have distinct effort badge color');
+
+    const bbTypo4Panels = bbFpIds.map((id) => bbTypoCloseups[id]);
+    const bbTypoCompare4B64 = await composeGridContactSheet(bbTypo4Panels, 2, 2);
+    assert.ok(bbTypoCompare4B64.length > 2000, 'must compose Bloodborne 4-panel typography comparison contact sheet');
+    fs.writeFileSync(SCREENSHOT_BB_TYPO_COMPARE, Buffer.from(bbTypoCompare4B64, 'base64'));
+    console.log(`[smoke] Saved Bloodborne 4-panel typography comparison contact sheet to ${SCREENSHOT_BB_TYPO_COMPARE}`);
+
     // Restore default yharnam-paleblood & reply-box nodes before warhammer-chaos section
     await monitorSession.evaluate(`(() => {
       window.__orcaPrism?.applySubtheme?.('yharnam-paleblood');
@@ -5321,7 +5481,21 @@ async function main() {
       }
       delete window.__bbSavedScopePad;
     })()`);
-    await sleep(240);
+    await sleep(450);
+    const bbRestored = await monitorSession.evaluate(`(() => {
+      const html = document.documentElement;
+      const h3 = document.querySelector('#reply-box .native-chat-markdown h3');
+      const link = document.querySelector('#reply-box .native-chat-markdown a');
+      return {
+        activeSub: window.__orcaPrism?.activeSubthemeId || null,
+        linkVar: getComputedStyle(html).getPropertyValue('--orca-chat-link-color').trim(),
+        headingColor: h3 ? getComputedStyle(h3).color : '',
+        linkColor: link ? getComputedStyle(link).color : '',
+      };
+    })()`);
+    console.log('[smoke] Bloodborne restored yharnam-paleblood check:', JSON.stringify(bbRestored));
+    assert.equal(bbRestored.headingColor, bbTypoReports['yharnam-paleblood'].headingColor, 'restoring yharnam-paleblood must restore baseline heading color');
+    assert.equal(bbRestored.linkColor, bbTypoReports['yharnam-paleblood'].linkColor, 'restoring yharnam-paleblood must restore baseline link color');
 
     // 7a-ter. Flagship warhammer-chaos (Chaos Warp Altar + Chat Dialog Warp + Click VFX + Zero Border/Occlusion + Continuity)
     // Trim extra raw text nodes appended to #reply-box by the earlier streaming probe so the composer sits cleanly inside viewport with bottom breathing room; restore right after 7a-quater
@@ -5545,76 +5719,6 @@ async function main() {
     const whTypoCloseups = {};
     const whTypoReports = {};
 
-    const captureWhTypoReportAndShot = async (subId, label, outPath) => {
-      const probe = await monitorSession.evaluate(`(() => {
-        const html = document.documentElement;
-        const cs = getComputedStyle(html);
-        const h3 = document.querySelector('#reply-box .native-chat-markdown h3');
-        const strong = document.querySelector('#reply-box .native-chat-markdown strong');
-        const em = document.querySelector('#reply-box .native-chat-markdown em');
-        const body = document.querySelector('#reply-box .native-chat-markdown');
-        const muted = document.querySelector('#reply-box [data-native-chat-message-tone="faint"]');
-        const link = document.querySelector('#reply-box .native-chat-markdown a');
-        const inlineCode = document.querySelector('#reply-box .native-chat-markdown code.bg-accent');
-        const quote = document.querySelector('#reply-box .native-chat-markdown blockquote');
-        const bubble = document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
-        const cardHead = document.querySelector('#reply-box .group\\\\/chat-card .chat-card-head');
-        const codeHdr = document.querySelector('[data-native-chat-code-block="1"] .code-hdr');
-        const activeTab = document.querySelector('[data-testid="sortable-tab"][data-active="true"]');
-        const activeWt = document.querySelector('[data-worktree-card-surface][data-worktree-card-active="true"] .wt-name');
-        const activeThread = document.querySelector('[data-bot-sidebar-chat="1"][aria-current="true"]');
-        const effortSpan = document.getElementById('model-effort-span');
-        const editor = document.getElementById('composer-editor');
-        const smoothCaret = document.querySelector('.ag-cs-smooth-caret');
-        const mainCol = document.querySelector('[data-app-page-column]');
-        const comp = document.querySelector('.native-chat-composer-card');
-        const mainRect = mainCol?.getBoundingClientRect();
-        const compRect = comp?.getBoundingClientRect();
-        return {
-          rootSubTextAttr: html.getAttribute('data-orca-sub-text'),
-          headingColor: h3 ? getComputedStyle(h3).color : '',
-          boldColor: strong ? getComputedStyle(strong).color : '',
-          italicColor: em ? getComputedStyle(em).color : '',
-          bodyColor: body ? getComputedStyle(body).color : '',
-          mutedColor: muted ? getComputedStyle(muted).color : '',
-          linkColor: link ? getComputedStyle(link).color : '',
-          inlineCodeColor: inlineCode ? getComputedStyle(inlineCode).color : '',
-          inlineCodeBg: inlineCode ? getComputedStyle(inlineCode).backgroundColor : '',
-          inlineCodeBorder: inlineCode ? getComputedStyle(inlineCode).borderLeftColor : '',
-          blockquoteBorder: quote ? getComputedStyle(quote).borderLeftColor : '',
-          userBubbleBg: bubble ? getComputedStyle(bubble).backgroundColor : '',
-          userBubbleBorder: bubble ? getComputedStyle(bubble).borderLeftColor : '',
-          cardHeadColor: cardHead ? getComputedStyle(cardHead).color : '',
-          codeHeaderColor: codeHdr ? getComputedStyle(codeHdr).color : '',
-          activeTabColor: activeTab ? getComputedStyle(activeTab).color : '',
-          activeWorktreeColor: activeWt ? getComputedStyle(activeWt).color : '',
-          activeThreadColor: activeThread ? getComputedStyle(activeThread).color : '',
-          effortBadgeColor: effortSpan ? getComputedStyle(effortSpan).color : '',
-          editorTextColor: editor ? getComputedStyle(editor).color : '',
-          smoothCaretBg: smoothCaret ? getComputedStyle(smoothCaret).backgroundColor : '',
-          subCaretVar: cs.getPropertyValue('--orca-sub-caret').trim(),
-          subPlaceholderVar: cs.getPropertyValue('--orca-sub-placeholder').trim(),
-          subSelectionBgVar: cs.getPropertyValue('--orca-sub-selection-bg').trim(),
-          subAccentVar: cs.getPropertyValue('--orca-sub-text-accent').trim(),
-          subBadgeVar: cs.getPropertyValue('--orca-sub-badge-text').trim(),
-          clip: mainRect && compRect ? {
-            x: 0,
-            y: 0,
-            width: Math.min(window.innerWidth, Math.round(mainRect.right)),
-            height: Math.min(window.innerHeight, Math.round(compRect.bottom + 28)),
-            scale: 1,
-          } : null,
-        };
-      })()`);
-      assert.ok(probe.clip, `${subId} typography clip rect must exist`);
-      const typoShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: probe.clip }, 8000);
-      fs.writeFileSync(outPath, Buffer.from(typoShot.data, 'base64'));
-      whTypoReports[subId] = probe;
-      whTypoCloseups[subId] = { label, b64: typoShot.data };
-      console.log(`[smoke] Saved typography close-up (${subId}) to ${outPath}`);
-      return probe;
-    };
-
     const chaosFpInfo = await getWhAltarFingerprintAndOcclusion();
     assert.ok(chaosFpInfo);
     assert.equal(chaosFpInfo.altarInnerOcclusionNonZero, 0, 'chaos-daemons must have 0 composer interior occlusion pixels');
@@ -5623,7 +5727,7 @@ async function main() {
     fs.writeFileSync('/tmp/wh40k-v2-frame-chaos.png', Buffer.from(chaosCloseupShot.data, 'base64'));
     whCloseups['chaos-daemons'] = { label: 'Chaos Undivided  |  chaos-undivided-altar', b64: chaosCloseupShot.data };
     console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png');
-    await captureWhTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Gold & Warp Magenta', '/tmp/wh40k-typo-chaos.png');
+    await captureSubthemeTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Gold & Warp Magenta', '/tmp/wh40k-typo-chaos.png', whTypoReports, whTypoCloseups);
 
     // Multi-frame motion + click continuity check for Warhammer Chaos
     const whBeforeT0 = await monitorSession.evaluate(`(() => {
@@ -5963,7 +6067,7 @@ async function main() {
       fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
       whCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
       console.log(`[smoke] Saved 2x close-up to ${sp.closeupPath}`);
-      await captureWhTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath);
+      await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, whTypoReports, whTypoCloseups);
     }
 
     // Verify unmistakable architectural/geometric pixel & alpha-silhouette differentiation across ALL 6 sub-themes (15 pairs)
@@ -6067,47 +6171,7 @@ async function main() {
 
     // Compose 6-panel Warhammer 40K typography & chat transcript comparison sheet (/tmp/wh40k-subtheme-typography-compare.png)
     const whTypo6Panels = fpIds.map((id) => whTypoCloseups[id]);
-    const whTypoCompare6Eval = await monitorSession.send(
-      'Runtime.evaluate',
-      {
-        expression: `(async (panels) => {
-          const loadImg = (b64) => new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = reject;
-            img.src = 'data:image/png;base64,' + b64;
-          });
-          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
-          const pad = 20;
-          const labelH = 34;
-          const cols = 2;
-          const rows = 3;
-          const pw = Math.max(...imgs.map((im) => im.width));
-          const ph = Math.max(...imgs.map((im) => im.height));
-          const cv = document.createElement('canvas');
-          cv.width = cols * pw + (cols + 1) * pad;
-          cv.height = rows * (ph + labelH) + (rows + 1) * pad;
-          const ctx = cv.getContext('2d');
-          ctx.fillStyle = '#07070B';
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
-          imgs.forEach((im, idx) => {
-            const c = idx % cols;
-            const r = Math.floor(idx / cols);
-            const x = pad + c * (pw + pad);
-            const y = pad + r * (ph + labelH + pad);
-            ctx.fillStyle = '#F3EFE6';
-            ctx.fillText(panels[idx].label, x + 6, y + 24);
-            ctx.drawImage(im, x, y + labelH, pw, ph);
-          });
-          return cv.toDataURL('image/png');
-        })(${JSON.stringify(whTypo6Panels)})`,
-        returnByValue: true,
-        awaitPromise: true,
-      },
-      12000
-    );
-    const whTypoCompare6B64 = String(whTypoCompare6Eval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    const whTypoCompare6B64 = await composeGridContactSheet(whTypo6Panels, 2, 3);
     assert.ok(whTypoCompare6B64.length > 2000, 'must compose 6-panel typography comparison contact sheet');
     fs.writeFileSync(SCREENSHOT_WH_TYPO_COMPARE, Buffer.from(whTypoCompare6B64, 'base64'));
     console.log(`[smoke] Saved 6-panel typography comparison contact sheet to ${SCREENSHOT_WH_TYPO_COMPARE}`);

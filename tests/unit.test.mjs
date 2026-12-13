@@ -11309,3 +11309,170 @@ test('all 6 Warhammer 40K sub-themes resolve distinct typography & textPalette C
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('all 4 Bloodborne sub-themes resolve distinct typography & textPalette CSS vars and hot-swap cleanly with zero residue', () => {
+  const bbSubIds = ['yharnam-paleblood', 'beasts-scourge', 'outer-gods', 'great-ones'];
+  const parseCssVars = (cssStr) => {
+    const map = {};
+    for (const m of cssStr.matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gm)) {
+      map[m[1]] = m[2].replace(/\s*!important\s*$/, '').trim();
+    }
+    return map;
+  };
+
+  const mother = resolveTheme('bloodborne', { themesDir: null });
+  const headings = new Set();
+  const strongs = new Set();
+  const links = new Set();
+  const codeTexts = new Set();
+  const codeBgs = new Set();
+  const quoteBorders = new Set();
+  const subAccents = new Set();
+  const subCarets = new Set();
+  const activeTabTexts = new Set();
+  const activeNavTexts = new Set();
+  const badgeTexts = new Set();
+
+  for (const subId of bbSubIds) {
+    const theme = resolveTheme('bloodborne', { themesDir: null, subtheme: subId });
+    assert.equal(JSON.stringify(theme.surfaces), JSON.stringify(mother.surfaces), `${subId} must preserve mother surfaces`);
+    assert.equal(JSON.stringify(theme.typography), JSON.stringify(mother.typography), `${subId} must preserve mother typography`);
+    if (subId === 'yharnam-paleblood') {
+      assert.equal(Boolean(theme.buttonPalette), false, 'yharnam-paleblood must preserve buttonPalette: null invariant');
+    }
+
+    const vars = parseCssVars(buildThemeCssVars(theme));
+    for (const k of [
+      '--chat-heading', '--chat-strong', '--chat-link', '--chat-code-text',
+      '--chat-code-bg', '--chat-quote-border', '--orca-sub-text-accent',
+      '--orca-sub-caret', '--orca-sub-active-tab-text', '--orca-sub-active-nav-text',
+      '--orca-sub-badge-text',
+    ]) {
+      assert.ok(vars[k], `${subId} must emit ${k}`);
+    }
+
+    headings.add(vars['--chat-heading']);
+    strongs.add(vars['--chat-strong']);
+    links.add(vars['--chat-link']);
+    codeTexts.add(vars['--chat-code-text']);
+    codeBgs.add(vars['--chat-code-bg']);
+    quoteBorders.add(vars['--chat-quote-border']);
+    subAccents.add(vars['--orca-sub-text-accent']);
+    subCarets.add(vars['--orca-sub-caret']);
+    activeTabTexts.add(vars['--orca-sub-active-tab-text']);
+    activeNavTexts.add(vars['--orca-sub-active-nav-text']);
+    badgeTexts.add(vars['--orca-sub-badge-text']);
+  }
+
+  for (const [label, setObj] of [
+    ['--chat-heading', headings],
+    ['--chat-strong', strongs],
+    ['--chat-link', links],
+    ['--chat-code-text', codeTexts],
+    ['--chat-code-bg', codeBgs],
+    ['--chat-quote-border', quoteBorders],
+    ['--orca-sub-text-accent', subAccents],
+    ['--orca-sub-caret', subCarets],
+    ['--orca-sub-active-tab-text', activeTabTexts],
+    ['--orca-sub-active-nav-text', activeNavTexts],
+    ['--orca-sub-badge-text', badgeTexts],
+  ]) {
+    assert.equal(setObj.size, 4, `all 4 Bloodborne sub-themes must have distinct ${label}`);
+  }
+
+  // Runtime live hot-swap updates #orca-prism-theme-vars across all 4 Bloodborne sub-themes and cleans up on obsidian + removeScript
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+  doc.body.appendChild(composerCard);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const ctx = {
+    document: doc,
+    console,
+    Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'bloodborne', themeSubthemes: { bloodborne: 'yharnam-paleblood' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-bb-typo.js' });
+    const api = ctx.__orcaPrism;
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), '1');
+
+    let varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--chat-heading: #E6CBA0 !important;'));
+    assert.ok(varsText.includes('--orca-sub-badge-text: #C4A470;'));
+
+    api.applySubtheme('beasts-scourge');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--chat-heading: #FF984F !important;'));
+    assert.ok(varsText.includes('--orca-sub-caret: #FF6B35;'));
+
+    api.applySubtheme('outer-gods');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--chat-heading: #B8C8FF !important;'));
+    assert.ok(varsText.includes('--orca-sub-caret: #A5B4FC;'));
+
+    api.applySubtheme('great-ones');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--chat-heading: #5EEAD4 !important;'));
+    assert.ok(varsText.includes('--orca-sub-caret: #2DD4BF;'));
+
+    api.applySubtheme('yharnam-paleblood');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.ok(varsText.includes('--chat-heading: #E6CBA0 !important;'));
+    assert.ok(varsText.includes('--orca-sub-badge-text: #C4A470;'));
+
+    api.applyTheme('obsidian');
+    varsText = doc.getElementById('orca-prism-theme-vars')?.textContent || '';
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), null);
+    assert.equal(varsText.includes('--orca-sub-text-'), false);
+    assert.equal(varsText.includes('--orca-sub-caret:'), false);
+
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-bb-typo.js' });
+    assert.equal(doc.documentElement.getAttribute('data-orca-sub-text'), null);
+    assert.equal(doc.getElementById('orca-prism-theme-vars'), null);
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-bb-typo-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});

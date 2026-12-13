@@ -529,27 +529,28 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(16, 13, 18, 0.92) 86%, #3A0D15 14%) !important;
+  background-color: var(--orca-chat-user-bg, color-mix(in srgb, rgba(16, 13, 18, 0.92) 86%, #3A0D15 14%)) !important;
   background-image:
-    radial-gradient(90% 90% at 100% 0%, rgba(196, 164, 112, 0.09), transparent 55%),
-    radial-gradient(90% 110% at 0% 100%, rgba(138, 17, 30, 0.18), transparent 58%),
-    linear-gradient(176deg, rgba(230, 203, 160, 0.075) 0%, rgba(56, 10, 16, 0.10) 42%, rgba(6, 5, 9, 0.36) 100%) !important;
-  border-color: rgba(196, 164, 112, 0.38) !important;
+    radial-gradient(90% 90% at 100% 0%, color-mix(in srgb, var(--orca-chat-user-rim, rgba(230, 203, 160, 0.28)) 32%, transparent), transparent 55%),
+    radial-gradient(90% 110% at 0% 100%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(138, 17, 30, 0.36)) 48%, transparent), transparent 58%),
+    linear-gradient(176deg, color-mix(in srgb, var(--orca-chat-user-rim, rgba(230, 203, 160, 0.28)) 26%, transparent) 0%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(56, 10, 16, 0.28)) 28%, transparent) 42%, rgba(6, 5, 9, 0.36) 100%) !important;
+  border-color: var(--orca-chat-user-border, rgba(196, 164, 112, 0.38)) !important;
+  color: var(--orca-chat-fg-strong, #FFF8EE) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 203, 160, 0.28),
-    inset 3px 0 0 0 #B81D2B,
-    inset 0 0 22px -10px rgba(138, 17, 30, 0.42),
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(230, 203, 160, 0.28)),
+    inset 3px 0 0 0 var(--orca-chat-user-spine, #B81D2B),
+    inset 0 0 22px -10px var(--orca-chat-user-glow, rgba(138, 17, 30, 0.42)),
     0 12px 30px -10px rgba(0, 0, 0, 0.92) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface:hover {
-  border-color: rgba(214, 40, 57, 0.56) !important;
+  border-color: var(--orca-chat-user-border-hover, rgba(214, 40, 57, 0.56)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(244, 214, 164, 0.34),
-    inset 3px 0 0 0 #D62839,
-    inset 0 0 26px -8px rgba(184, 29, 43, 0.46),
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(244, 214, 164, 0.34)),
+    inset 3px 0 0 0 var(--orca-chat-user-border-hover, #D62839),
+    inset 0 0 26px -8px var(--orca-chat-user-glow, rgba(184, 29, 43, 0.46)),
     0 14px 34px -10px rgba(0, 0, 0, 0.94),
-    0 0 18px -6px rgba(184, 29, 43, 0.32) !important;
+    0 0 18px -6px var(--orca-chat-user-glow, rgba(184, 29, 43, 0.32)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] [data-native-chat-root]::before {
@@ -711,9 +712,9 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
   border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(135deg, rgba(230, 203, 160, 0.14) 0%, transparent 18%),
-    linear-gradient(315deg, rgba(184, 29, 43, 0.16) 0%, transparent 20%);
-  box-shadow: inset 0 0 0 1px rgba(196, 164, 112, 0.08);
+    linear-gradient(135deg, color-mix(in srgb, var(--orca-chat-card-rim, rgba(230, 203, 160, 0.22)) 55%, transparent) 0%, transparent 18%),
+    linear-gradient(315deg, color-mix(in srgb, var(--orca-chat-user-glow, rgba(184, 29, 43, 0.36)) 44%, transparent) 0%, transparent 20%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orca-chat-card-border, rgba(196, 164, 112, 0.28)) 30%, transparent);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .bg-chat-user-surface,
@@ -807,17 +808,20 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-code-block] {
   position: relative;
-  border-color: rgba(196, 164, 112, 0.30) !important;
+  background-color: var(--orca-chat-code-bg, rgba(10, 9, 14, 0.93)) !important;
+  border-color: var(--orca-chat-code-border, rgba(196, 164, 112, 0.30)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(210, 218, 230, 0.14),
-    inset 0 0 0 1px rgba(196, 164, 112, 0.08),
-    inset 3px 0 0 -1px rgba(116, 12, 24, 0.58),
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(210, 218, 230, 0.14)),
+    inset 0 0 0 1px color-mix(in srgb, var(--orca-chat-code-border, #C4A470) 24%, transparent),
+    inset 3px 0 0 -1px color-mix(in srgb, var(--orca-chat-user-spine, #B81D2B) 68%, transparent),
     0 12px 28px -12px rgba(0, 0, 0, 0.90) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-code-block] > div:first-child:not(:last-child) {
-  background-image: linear-gradient(90deg, rgba(77, 8, 17, 0.36) 0%, rgba(28, 18, 22, 0.18) 38%, rgba(196, 164, 112, 0.08) 100%) !important;
-  border-bottom-color: rgba(196, 164, 112, 0.24) !important;
+  background-color: var(--orca-chat-code-header-bg, rgba(26, 16, 22, 0.92)) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-user-spine, #B81D2B) 26%, transparent) 0%, var(--orca-chat-code-header-bg, rgba(28, 18, 22, 0.18)) 42%, color-mix(in srgb, var(--orca-chat-code-border, #C4A470) 22%, transparent) 100%) !important;
+  border-bottom-color: var(--orca-chat-code-border, rgba(196, 164, 112, 0.24)) !important;
+  color: var(--orca-sub-text-accent, var(--orca-chat-fg-faint, #A69888)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-code-block]::after {
@@ -828,19 +832,25 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(56px 20px at 0% 0%, rgba(77, 8, 17, 0.28), transparent 72%),
-    radial-gradient(56px 20px at 100% 100%, rgba(60, 5, 12, 0.24), transparent 72%),
-    linear-gradient(135deg, rgba(196, 164, 112, 0.12) 0%, transparent 14%),
-    linear-gradient(315deg, rgba(196, 164, 112, 0.10) 0%, transparent 14%);
+    radial-gradient(56px 20px at 0% 0%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(77, 8, 17, 0.28)) 64%, transparent), transparent 72%),
+    radial-gradient(56px 20px at 100% 100%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(60, 5, 12, 0.24)) 56%, transparent), transparent 72%),
+    linear-gradient(135deg, color-mix(in srgb, var(--orca-chat-card-rim, rgba(196, 164, 112, 0.22)) 48%, transparent) 0%, transparent 14%),
+    linear-gradient(315deg, color-mix(in srgb, var(--orca-chat-card-rim, rgba(196, 164, 112, 0.20)) 40%, transparent) 0%, transparent 14%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] .group\/chat-card,
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-tool-run-state],
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-ask-row],
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat-root] [data-native-chat-receipt] {
+  background-color: var(--orca-chat-card-bg, rgba(14, 12, 18, 0.88)) !important;
   background-image:
-    radial-gradient(85% 90% at 100% 0%, rgba(196, 164, 112, 0.06), transparent 55%),
-    linear-gradient(176deg, rgba(96, 12, 20, 0.16) 0%, rgba(14, 12, 18, 0.08) 42%, rgba(5, 4, 8, 0.34) 100%) !important;
+    radial-gradient(85% 90% at 100% 0%, color-mix(in srgb, var(--orca-chat-card-rim, rgba(196, 164, 112, 0.22)) 30%, transparent), transparent 55%),
+    linear-gradient(176deg, color-mix(in srgb, var(--orca-chat-card-bg-hover, rgba(96, 12, 20, 0.22)) 44%, transparent) 0%, rgba(14, 12, 18, 0.08) 42%, rgba(5, 4, 8, 0.34) 100%) !important;
+  border-color: var(--orca-chat-card-border, rgba(196, 164, 112, 0.28)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(196, 164, 112, 0.22)),
+    inset 2.5px 0 0 0 var(--orca-chat-user-spine, #B81D2B),
+    0 10px 26px -12px rgba(0, 0, 0, 0.90) !important;
 }
 
 /* Flagship Cyberpunk 2077 · Edgerunners 1x2 diagonal S1 <-> S2 interlaced ornaments, surfaces & typography */
@@ -4916,13 +4926,13 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] :is(
   .bg-accent
 ) {
   background-color: rgba(34, 16, 22, 0.86) !important;
-  background-image: linear-gradient(90deg, rgba(184, 29, 43, 0.24) 0%, rgba(196, 164, 112, 0.12) 64%, transparent 100%) !important;
-  border-color: rgba(196, 164, 112, 0.46) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-user-spine, #B81D2B) 24%, transparent) 0%, color-mix(in srgb, var(--orca-chat-card-border, #C4A470) 24%, transparent) 64%, transparent 100%) !important;
+  border-color: var(--orca-chat-card-border, rgba(196, 164, 112, 0.46)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(230, 203, 160, 0.22),
-    inset 3px 0 0 #B81D2B,
-    0 2px 12px -4px rgba(184, 29, 43, 0.34) !important;
-  color: #FFF9F0 !important;
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(230, 203, 160, 0.22)),
+    inset 3px 0 0 var(--orca-chat-user-spine, #B81D2B),
+    0 2px 12px -4px var(--orca-chat-user-glow, rgba(184, 29, 43, 0.34)) !important;
+  color: var(--orca-sub-active-nav-text, var(--orca-chat-fg-strong, #FFF9F0)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] :is(
@@ -5016,8 +5026,8 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] :is(
   > svg:last-of-type,
   > span:last-child > svg:only-child
 ) {
-  color: #C4A470 !important;
-  filter: drop-shadow(0 0 6px rgba(196, 164, 112, 0.52));
+  color: var(--orca-sub-badge-text, #C4A470) !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--orca-sub-badge-text, #C4A470) 52%, transparent));
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] :is(

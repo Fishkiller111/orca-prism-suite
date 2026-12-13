@@ -919,6 +919,30 @@
           }
         }
 
+        // Strictly protect every target's readable text interior (>= 11px inset) from stray droplets/curls
+        if (targets.length > 0 && typeof ctx.globalCompositeOperation === 'string' && isFn(ctx.fill)) {
+          ctx.save?.();
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = '#000000';
+          for (var ci = 0; ci < targets.length; ci += 1) {
+            var cr = targets[ci].rect;
+            if (cr.width >= 44 && cr.height >= 36) {
+              ctx.beginPath?.();
+              P.traceRoundedRect(
+                ctx,
+                cr.left + 11,
+                cr.top + 11,
+                Math.max(4, cr.width - 22),
+                Math.max(4, cr.height - 22),
+                Math.max(2, targets[ci].radius - 4)
+              );
+              ctx.closePath?.();
+              ctx.fill?.();
+            }
+          }
+          ctx.restore?.();
+        }
+
         ctx.restore?.();
       });
 
