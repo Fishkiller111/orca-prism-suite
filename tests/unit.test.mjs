@@ -9694,6 +9694,11 @@ test('orca-chaos-warp-altar.js mounts ONLY for chaos-warp-altar, enforces safe p
     assert.equal(st0.emberCount, 14);
     assert.equal(st0.chatWarp?.mounted, true);
     assert.equal(st0.chatWarp?.trackedTargets, 3);
+    const chaosBoxW = 680 + altarMod.PAD_X * 2;
+    const chaosBoxH = 112 + altarMod.PAD_TOP + altarMod.PAD_BOTTOM;
+    assert.ok(altarCanvas.width >= chaosBoxW * 2, 'chaos altar canvas must use minimum 2x supersampled backing buffer');
+    assert.ok(altarCanvas.height >= chaosBoxH * 2, 'chaos altar canvas height must use minimum 2x supersampled backing buffer');
+    assert.ok(chatCanvas.width >= 1280 * 2, 'chaos chat warp canvas must use minimum 2x supersampled backing buffer');
 
     // Advance to t >= 50s to verify strict C1 continuity across focus/streaming/pointer/updateConfig
     ctl.advanceTime(0);

@@ -5653,7 +5653,7 @@ async function main() {
       const chatCanvas = document.getElementById('orca-prism-chaos-chat-canvas');
       const comp = document.querySelector('.native-chat-composer-card');
       const editor = document.getElementById('composer-editor');
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
 
       let altarOuterBorderNonZero = 0;
       if (altarCanvas) {
@@ -5778,18 +5778,19 @@ async function main() {
     console.log(`[smoke] Saved warhammer-chaos flagship screenshot to ${SCREENSHOT_WARHAMMER_CHAOS}`);
 
     const getWhAltarFingerprintAndOcclusion = async () => monitorSession.evaluate(`(() => {
-      const altarCanvas = document.querySelector('#orca-prism-chaos-altar canvas.orca-wh-altar-canvas');
+      const altar = document.getElementById('orca-prism-chaos-altar');
+      const altarCanvas = altar?.querySelector('canvas.orca-wh-altar-canvas');
       const comp = document.querySelector('.native-chat-composer-card');
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
       if (!altarCanvas || !comp) return null;
       const ctx = altarCanvas.getContext('2d');
       const w = altarCanvas.width;
       const h = altarCanvas.height;
       const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
       const cr = comp.getBoundingClientRect();
-      const padX = 74;
-      const padTop = 46;
-      const padBot = 46;
+      const ar = altar?.getBoundingClientRect();
+      const padX = ar ? Math.round(cr.left - ar.left) : 78;
+      const padTop = ar ? Math.round(cr.top - ar.top) : 52;
       const innerX0 = Math.floor((padX + cr.width * 0.22) * dpr);
       const innerY0 = Math.floor((padTop + 14) * dpr);
       const innerX1 = Math.ceil((padX + cr.width * 0.78) * dpr);
@@ -5798,6 +5799,23 @@ async function main() {
       for (let y = innerY0; y < innerY1; y += 2) {
         for (let x = innerX0; x < innerX1; x += 2) {
           if (data[(y * w + x) * 4 + 3] > 8) altarInnerOcclusionNonZero += 1;
+        }
+      }
+      // Measure max painted bottom center overhang (within middle 50% of composer width) below composer bottom
+      const midX0 = Math.floor((padX + cr.width * 0.25) * dpr);
+      const midX1 = Math.ceil((padX + cr.width * 0.75) * dpr);
+      const compBotY = Math.round((padTop + cr.height) * dpr);
+      let maxBottomCenterOverhangPx = 0;
+      for (let y = compBotY; y < h; y += 1) {
+        let rowHas = false;
+        for (let x = midX0; x <= midX1; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 10) {
+            rowHas = true;
+            break;
+          }
+        }
+        if (rowHas) {
+          maxBottomCenterOverhangPx = Math.max(maxBottomCenterOverhangPx, (y - compBotY) / dpr);
         }
       }
       // 4px-strided structural fingerprint for architectural differentiation across sub-themes
@@ -5809,15 +5827,24 @@ async function main() {
           fp.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
         }
       }
+      const clipX = Math.max(0, Math.round(cr.left) - 82);
+      const clipY = Math.max(0, Math.round(cr.top) - 210);
       const clipBox = {
-        x: Math.max(0, Math.round(cr.left) - 82),
-        y: Math.max(0, Math.round(cr.top) - 185),
-        width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 82), Math.round(cr.width) + 164),
-        height: Math.min(window.innerHeight - Math.max(0, Math.round(cr.top) - 185), Math.round(cr.height) + 232),
+        x: clipX,
+        y: clipY,
+        width: Math.min(window.innerWidth - clipX, Math.round(cr.width) + 164),
+        height: Math.min(window.innerHeight - clipY, Math.round(cr.height) + 252),
         scale: 2,
       };
       return {
         altarInnerOcclusionNonZero,
+        maxBottomCenterOverhangPx,
+        compW: Math.round(cr.width),
+        compH: Math.round(cr.height),
+        relLeft: Math.round(cr.left) - clipX,
+        relTop: Math.round(cr.top) - clipY,
+        padX,
+        padTop,
         w,
         h,
         fp,
@@ -5832,12 +5859,31 @@ async function main() {
 
     const chaosFpInfo = await getWhAltarFingerprintAndOcclusion();
     assert.ok(chaosFpInfo);
+    assert.ok(
+      chaosFpInfo.w >= (chaosFpInfo.compW + chaosFpInfo.padX * 2) * 2,
+      `chaos-daemons altar canvas must render at >= 2x supersampled resolution (w=${chaosFpInfo.w})`
+    );
     assert.equal(chaosFpInfo.altarInnerOcclusionNonZero, 0, 'chaos-daemons must have 0 composer interior occlusion pixels');
+    assert.ok(
+      chaosFpInfo.maxBottomCenterOverhangPx <= 10,
+      `chaos-daemons bottom center overhang (${chaosFpInfo.maxBottomCenterOverhangPx}px) must stay <= 10px`
+    );
     whFingerprints['chaos-daemons'] = chaosFpInfo.fp;
     const chaosCloseupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: chaosFpInfo.clipBox }, 8000);
-    fs.writeFileSync('/tmp/wh40k-v2-frame-chaos.png', Buffer.from(chaosCloseupShot.data, 'base64'));
-    whCloseups['chaos-daemons'] = { label: 'Chaos Undivided  |  chaos-undivided-altar', b64: chaosCloseupShot.data };
-    console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png');
+    const chaosCloseupBuf = Buffer.from(chaosCloseupShot.data, 'base64');
+    fs.writeFileSync('/tmp/wh40k-v2-frame-chaos.png', chaosCloseupBuf);
+    fs.writeFileSync('/tmp/wh40k-hd-chaos.png', chaosCloseupBuf);
+    whCloseups['chaos-daemons'] = {
+      id: 'chaos-daemons',
+      label: 'Chaos Undivided  |  chaos-undivided-altar',
+      b64: chaosCloseupShot.data,
+      clipBox: chaosFpInfo.clipBox,
+      compW: chaosFpInfo.compW,
+      compH: chaosFpInfo.compH,
+      relLeft: chaosFpInfo.relLeft,
+      relTop: chaosFpInfo.relTop,
+    };
+    console.log('[smoke] Saved 2x close-up to /tmp/wh40k-v2-frame-chaos.png & /tmp/wh40k-hd-chaos.png');
     await captureSubthemeTypoReportAndShot('chaos-daemons', 'Chaos Undivided  |  Gold & Warp Magenta', '/tmp/wh40k-typo-chaos.png', whTypoReports, whTypoCloseups);
 
     // Multi-frame motion + click continuity check for Warhammer Chaos
@@ -5848,8 +5894,14 @@ async function main() {
     })()`);
     await sleep(650);
     const whAfterT1 = await monitorSession.evaluate(`window.__orcaChaosWarpAltar?.getState?.() || null`);
-    assert.ok(whAfterT1.frameCount > whBeforeT0.frameCount + 10, 'Warhammer altar frameCount must advance continuously');
-    assert.ok(whAfterT1.chatWarp.frameCount > whBeforeT0.chatWarp.frameCount + 10, 'Warhammer chat warp frameCount must advance continuously');
+    assert.ok(
+      whAfterT1.frameCount > whBeforeT0.frameCount + 10,
+      `Warhammer altar frameCount must advance continuously (${whBeforeT0.frameCount} -> ${whAfterT1.frameCount})`
+    );
+    assert.ok(
+      whAfterT1.chatWarp.frameCount > whBeforeT0.chatWarp.frameCount + 10,
+      `Warhammer chat warp frameCount must advance continuously (${whBeforeT0.chatWarp.frameCount} -> ${whAfterT1.chatWarp.frameCount})`
+    );
     const whWispDelta = Math.max(
       ...whBeforeT0.motionSnapshot.wisps.map((w0) => {
         const w1 = whAfterT1.motionSnapshot.wisps.find((x) => x.id === w0.id);
@@ -6006,7 +6058,7 @@ async function main() {
       const cs = getComputedStyle(html);
       const altar = document.getElementById('orca-prism-chaos-altar');
       const altarCanvas = altar?.querySelector('canvas.orca-wh-altar-canvas');
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
       let altarOuterBorderNonZero = 0;
       if (altarCanvas) {
         const ctx = altarCanvas.getContext('2d');
@@ -6064,6 +6116,7 @@ async function main() {
         actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'],
         screenshot: SCREENSHOT_WH_KHORNE,
         closeupPath: '/tmp/wh40k-v2-frame-khorne.png',
+        hdPath: '/tmp/wh40k-hd-khorne.png',
         typoPath: '/tmp/wh40k-typo-khorne.png',
         typoLabel: 'Khorne  |  Arterial Crimson & Brass',
         label: 'Khorne  |  khorne-brass-chains',
@@ -6077,6 +6130,7 @@ async function main() {
         actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'],
         screenshot: SCREENSHOT_WH_NURGLE,
         closeupPath: '/tmp/wh40k-v2-frame-nurgle.png',
+        hdPath: '/tmp/wh40k-hd-nurgle.png',
         typoPath: '/tmp/wh40k-typo-nurgle.png',
         typoLabel: 'Nurgle  |  Patina Lime & Verdigris',
         label: 'Nurgle  |  nurgle-blight-vines',
@@ -6090,6 +6144,7 @@ async function main() {
         actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'],
         screenshot: SCREENSHOT_WH_TZEENTCH,
         closeupPath: '/tmp/wh40k-v2-frame-tzeentch.png',
+        hdPath: '/tmp/wh40k-hd-tzeentch.png',
         typoPath: '/tmp/wh40k-typo-tzeentch.png',
         typoLabel: 'Tzeentch  |  Arcane Cyan & Egyptian Gold',
         label: 'Tzeentch  |  tzeentch-astrolabe',
@@ -6103,6 +6158,7 @@ async function main() {
         actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'],
         screenshot: SCREENSHOT_WH_SLAANESH,
         closeupPath: '/tmp/wh40k-v2-frame-slaanesh.png',
+        hdPath: '/tmp/wh40k-hd-slaanesh.png',
         typoPath: '/tmp/wh40k-typo-slaanesh.png',
         typoLabel: 'Slaanesh  |  Rose-Gold & Amethyst',
         label: 'Slaanesh  |  slaanesh-baroque-gems',
@@ -6116,6 +6172,7 @@ async function main() {
         actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'],
         screenshot: SCREENSHOT_WH_IMPERIUM,
         closeupPath: '/tmp/wh40k-v2-frame-imperium.png',
+        hdPath: '/tmp/wh40k-hd-imperium.png',
         typoPath: '/tmp/wh40k-typo-imperium.png',
         typoLabel: 'Space Marines  |  Cathedral Gold & Cobalt',
         label: 'Space Marines  |  imperium-ceramite-seals',
@@ -6172,12 +6229,31 @@ async function main() {
 
       const fpInfo = await getWhAltarFingerprintAndOcclusion();
       assert.ok(fpInfo);
+      assert.ok(
+        fpInfo.w >= (fpInfo.compW + fpInfo.padX * 2) * 2,
+        `${sp.id} altar canvas must render at >= 2x supersampled resolution (w=${fpInfo.w})`
+      );
       assert.equal(fpInfo.altarInnerOcclusionNonZero, 0, `${sp.id} must have 0 composer interior occlusion pixels`);
+      assert.ok(
+        fpInfo.maxBottomCenterOverhangPx <= 10,
+        `${sp.id} bottom center overhang (${fpInfo.maxBottomCenterOverhangPx}px) must stay <= 10px`
+      );
       whFingerprints[sp.id] = fpInfo.fp;
       const closeupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: fpInfo.clipBox }, 8000);
-      fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
-      whCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
-      console.log(`[smoke] Saved 2x close-up to ${sp.closeupPath}`);
+      const closeupBuf = Buffer.from(closeupShot.data, 'base64');
+      fs.writeFileSync(sp.closeupPath, closeupBuf);
+      if (sp.hdPath) fs.writeFileSync(sp.hdPath, closeupBuf);
+      whCloseups[sp.id] = {
+        id: sp.id,
+        label: sp.label,
+        b64: closeupShot.data,
+        clipBox: fpInfo.clipBox,
+        compW: fpInfo.compW,
+        compH: fpInfo.compH,
+        relLeft: fpInfo.relLeft,
+        relTop: fpInfo.relTop,
+      };
+      console.log(`[smoke] Saved 2x close-up to ${sp.closeupPath} & ${sp.hdPath}`);
       await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, whTypoReports, whTypoCloseups);
     }
 
@@ -6247,8 +6323,92 @@ async function main() {
     );
     const whCompare6B64 = String(whCompare6Eval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
     assert.ok(whCompare6B64.length > 2000, 'must compose 6-panel v2 comparison contact sheet');
-    fs.writeFileSync(SCREENSHOT_WH_V2_COMPARE, Buffer.from(whCompare6B64, 'base64'));
-    console.log(`[smoke] Saved 6-panel v2 comparison contact sheet to ${SCREENSHOT_WH_V2_COMPARE}`);
+    const whCompare6Buf = Buffer.from(whCompare6B64, 'base64');
+    fs.writeFileSync(SCREENSHOT_WH_V2_COMPARE, whCompare6Buf);
+    fs.writeFileSync('/tmp/wh40k-hd-compare-6.png', whCompare6Buf);
+    console.log(`[smoke] Saved 6-panel v2 comparison contact sheet to ${SCREENSHOT_WH_V2_COMPARE} & /tmp/wh40k-hd-compare-6.png`);
+
+    // Compose zoomed 2.5x+ detail crop contact sheet (/tmp/wh40k-hd-details-crops.png): Center Crest + Top-Left Corner + Right Flank for all 6 sub-themes
+    const whDetailPanels = fpIds.map((id) => ({
+      id,
+      label: whCloseups[id].label,
+      b64: whCloseups[id].b64,
+      clipBox: whCloseups[id].clipBox,
+      compW: whCloseups[id].compW,
+      compH: whCloseups[id].compH,
+      relLeft: whCloseups[id].relLeft,
+      relTop: whCloseups[id].relTop,
+    }));
+    const whDetailEval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panels) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+          const pad = 16;
+          const labelW = 240;
+          const cellW = 320;
+          const cellH = 220;
+          const headerH = 38;
+          const cv = document.createElement('canvas');
+          cv.width = labelW + 3 * (cellW + pad) + pad;
+          cv.height = headerH + imgs.length * (cellH + pad) + pad;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.fillStyle = '#E6D6BC';
+          const colTitles = ['Center Crest (2.5x+)', 'Top-Left Corner (2.5x+)', 'Right Flank & Pilaster/Chain (2.5x+)'];
+          colTitles.forEach((t, ci) => ctx.fillText(t, labelW + ci * (cellW + pad) + 8, 26));
+          imgs.forEach((im, ri) => {
+            const p = panels[ri];
+            const scaleX = im.width / Math.max(1, p.clipBox.width);
+            const scaleY = im.height / Math.max(1, p.clipBox.height);
+            const y = headerH + ri * (cellH + pad);
+            ctx.fillStyle = '#F3EFE6';
+            ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillText(p.id, 14, y + cellH * 0.5);
+            const compTop = p.relTop * scaleY;
+            const compLeft = p.relLeft * scaleX;
+            const compW = p.compW * scaleX;
+            const compH = p.compH * scaleY;
+            const crops = [
+              { sx: compLeft + compW * 0.5 - 58 * scaleX, sy: compTop - 32 * scaleY, sw: 116 * scaleX, sh: 64 * scaleY },
+              { sx: compLeft - 36 * scaleX, sy: compTop - 28 * scaleY, sw: 88 * scaleX, sh: 72 * scaleY },
+              { sx: compLeft + compW - 22 * scaleX, sy: compTop - 16 * scaleY, sw: 76 * scaleX, sh: compH + 32 * scaleY },
+            ];
+            crops.forEach((c, ci) => {
+              const dx = labelW + ci * (cellW + pad);
+              ctx.fillStyle = '#0B0B11';
+              ctx.fillRect(dx, y, cellW, cellH);
+              ctx.strokeStyle = 'rgba(200, 185, 160, 0.28)';
+              ctx.strokeRect(dx - 1, y - 1, cellW + 2, cellH + 2);
+              const sx = Math.max(0, Math.min(im.width - 10, c.sx));
+              const sy = Math.max(0, Math.min(im.height - 10, c.sy));
+              const sw = Math.min(im.width - sx, c.sw);
+              const sh = Math.min(im.height - sy, c.sh);
+              const fit = Math.min(cellW / sw, cellH / sh);
+              const dw = sw * fit;
+              const dh = sh * fit;
+              ctx.drawImage(im, sx, sy, sw, sh, dx + (cellW - dw) * 0.5, y + (cellH - dh) * 0.5, dw, dh);
+            });
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(whDetailPanels)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const whDetailB64 = String(whDetailEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(whDetailB64.length > 2000, 'must compose Warhammer detail crops contact sheet');
+    fs.writeFileSync('/tmp/wh40k-hd-details-crops.png', Buffer.from(whDetailB64, 'base64'));
+    console.log('[smoke] Saved Warhammer 40K 2.5x detail crops contact sheet to /tmp/wh40k-hd-details-crops.png');
 
     // Verify all 6 Warhammer 40K sub-themes apply genuinely distinct computed typography & UI accent colors
     const typoMatrix = fpIds.map((id) => ({ id, ...whTypoReports[id] }));
