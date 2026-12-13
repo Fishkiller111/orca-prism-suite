@@ -2,12 +2,13 @@
 /**
  * Reproducible Animated GIF Hero Banner Generator for Orca Prism Suite.
  *
- * Captures 100% real rendered UI frames across all 8 built-in themes (including
- * living multi-frame sequences for Bloodborne & Cyberpunk 2077) from Headless
- * Chrome via CDP, composites them inside a museum-grade obsidian gallery stage
- * with diagonal (~24 deg) Prismatic Optical Beam Sweeps and a synchronized
- * bottom Theme Spectrum Dock, and encodes docs/assets/banner.gif via two-pass
- * FFmpeg palette optimization (strictly <= 4.5 MB, infinite loop).
+ * Captures 100% real rendered UI frames across all 9 built-in themes (including
+ * living multi-frame sequences for Warhammer 40K · Chaos Daemons, Bloodborne &
+ * Cyberpunk 2077) from Headless Chrome via CDP, composites them inside a
+ * museum-grade obsidian gallery stage with diagonal (~24 deg) Prismatic Optical
+ * Beam Sweeps and a synchronized bottom Theme Spectrum Dock, and encodes
+ * docs/assets/banner.gif via two-pass FFmpeg palette optimization (strictly
+ * <= 4.5 MB, infinite loop).
  *
  * Never modifies /Applications/Orca.app, /Applications/Orca Prism.app, or $HOME.
  */
@@ -55,18 +56,33 @@ const CAPTURE_VIEWPORT = {
 // Curated high-contrast theme choreography (all durations are exact 0.04s multiples for uniform 25fps GIF timing)
 const THEME_CHOREOGRAPHY = [
   {
+    id: 'warhammer-chaos',
+    dockLabel: 'Chaos 40K',
+    displayTitle: 'Warhammer 40K · Chaos Daemons',
+    tier: 'flagship',
+    liveFrames: 4,
+    liveIntervalMs: 240,
+    settleMs: 720,
+    dwellSec: 1.52,
+    haloPrimary: '#C9964A',
+    haloSecondary: '#C026D3',
+    haloTertiary: '#C81E2B',
+    swatches: ['#C9964A', '#C026D3'],
+    sweepFrames: 8,
+  },
+  {
     id: 'bloodborne',
     dockLabel: 'Bloodborne',
     displayTitle: 'Yharnam Paleblood',
     tier: 'flagship',
-    liveFrames: 5,
-    liveIntervalMs: 220,
+    liveFrames: 4,
+    liveIntervalMs: 240,
     settleMs: 700,
-    dwellSec: 1.48,
+    dwellSec: 1.44,
     haloPrimary: '#B81D2B',
     haloSecondary: '#C4A470',
     swatches: ['#B81D2B', '#C4A470'],
-    sweepFrames: 10,
+    sweepFrames: 8,
   },
   {
     id: 'cyberpunk-2077',
@@ -81,7 +97,7 @@ const THEME_CHOREOGRAPHY = [
     haloSecondary: '#00F0FF',
     haloTertiary: '#FCEE0A',
     swatches: ['#FCEE0A', '#FF1F7D'],
-    sweepFrames: 10,
+    sweepFrames: 8,
   },
   {
     id: 'cyber-jade',
@@ -90,11 +106,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#2DD4BF',
     haloSecondary: '#38BDF8',
     swatches: ['#2DD4BF', '#38BDF8'],
-    sweepFrames: 9,
+    sweepFrames: 7,
   },
   {
     id: 'ember',
@@ -103,11 +119,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#FF541C',
     haloSecondary: '#DC2626',
     swatches: ['#FF541C', '#DC2626'],
-    sweepFrames: 9,
+    sweepFrames: 7,
   },
   {
     id: 'aurum-sovereign',
@@ -116,11 +132,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#E8C468',
     haloSecondary: '#B89038',
     swatches: ['#E8C468', '#F8E4A8'],
-    sweepFrames: 9,
+    sweepFrames: 7,
   },
   {
     id: 'sakura-noir',
@@ -129,11 +145,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#F472B6',
     haloSecondary: '#C084FC',
     swatches: ['#F472B6', '#C084FC'],
-    sweepFrames: 9,
+    sweepFrames: 7,
   },
   {
     id: 'obsidian',
@@ -142,11 +158,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#669DF6',
     haloSecondary: '#9B72CB',
     swatches: ['#669DF6', '#9B72CB'],
-    sweepFrames: 9,
+    sweepFrames: 7,
   },
   {
     id: 'vampire',
@@ -155,11 +171,11 @@ const THEME_CHOREOGRAPHY = [
     tier: 'standard',
     liveFrames: 1,
     settleMs: 360,
-    dwellSec: 0.92,
+    dwellSec: 0.88,
     haloPrimary: '#E11D48',
     haloSecondary: '#9333EA',
     swatches: ['#E11D48', '#9333EA'],
-    sweepFrames: 10,
+    sweepFrames: 8,
   },
 ];
 
@@ -556,8 +572,8 @@ function buildCompositorHtml(themesMeta, assetsBaseUrl) {
           curX += ctx.measureText(ch).width + (ch === ' ' ? 1.5 : 1.7);
         }
 
-        // Subtle pill: 8 THEMES · 2 APEX · LOSSLESS CDP
-        const subText = '8 THEMES · 2 APEX · LOSSLESS CDP';
+        // Subtle pill: 9 THEMES · 3 APEX · LOSSLESS CDP
+        const subText = '9 THEMES · 3 APEX · LOSSLESS CDP';
         ctx.font = '600 9.5px ' + FONT_UI;
         const subW = ctx.measureText(subText).width + 18;
         const subX = curX + 12;
@@ -749,7 +765,7 @@ function buildCompositorHtml(themesMeta, assetsBaseUrl) {
       }
 
       function drawSpectrumDock(fromIdx, toIdx, blendT) {
-        const dockW = 936;
+        const dockW = 964;
         const dockH = 34;
         const dockX = Math.round((W - dockW) / 2);
         const dockY = 592;
@@ -799,7 +815,7 @@ function buildCompositorHtml(themesMeta, assetsBaseUrl) {
           drawDockHighlightPill(dockX, dockY, dockH, padX, slotW, activeFloatIdx, pillC1, pillC2, 1);
         }
 
-        // Draw all 8 theme swatches & labels
+        // Draw all 9 theme swatches & labels
         for (let i = 0; i < count; i++) {
           const th = THEMES[i];
           const sx = dockX + padX + i * slotW;
@@ -813,10 +829,10 @@ function buildCompositorHtml(themesMeta, assetsBaseUrl) {
           }
 
           ctx.save();
-          ctx.font = (act > 0.5 ? '600' : '500') + ' 10.6px ' + FONT_UI;
+          ctx.font = (act > 0.5 ? '600' : '500') + ' 10.2px ' + FONT_UI;
           const labelW = ctx.measureText(th.dockLabel).width;
-          const dotSize = 7;
-          const gap = 6;
+          const dotSize = 6.5;
+          const gap = 5.5;
           const totalW = dotSize + gap + labelW;
           const startX = sx + (slotW - totalW) / 2;
           const dotCx = startX + dotSize / 2;
@@ -885,7 +901,7 @@ async function main() {
   ensureFfmpeg();
   const chromeBin = findChromeBinary();
   const catalog = loadThemesCatalog();
-  assert.ok(catalog.themes.length === 8, `Expected 8 built-in themes, got ${catalog.themes.length}`);
+  assert.ok(catalog.themes.length === 9, `Expected 9 built-in themes, got ${catalog.themes.length}`);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-prism-banner-gif-'));
   const profileDir = path.join(tmpDir, 'chrome-profile');
@@ -948,21 +964,21 @@ async function main() {
     const bundle = buildInjectBundle(
       {
         ...DEFAULT_CONFIG,
-        theme: 'bloodborne',
+        theme: 'warhammer-chaos',
         autoCheckUpdates: true,
       },
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.3.2',
+        appVersion: '1.4.0',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.3.2',
-          latestVersion: '1.3.2',
+          currentVersion: '1.4.0',
+          latestVersion: '1.4.0',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.3.2',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.4.0',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
@@ -1062,9 +1078,9 @@ async function main() {
         if (curr.liveFrames > 1) {
           // Exact 0.04s multiples for 25fps GIF grid alignment
           const round04 = (sec) => Math.max(0.08, Math.round(sec / 0.04) * 0.04);
-          const firstHold = idx === 0 ? 0.36 : 0.44;
-          const lastHold = idx === 0 ? 0.24 : 0.80;
           const midCount = curr.liveFrames - 2;
+          const firstHold = idx === 0 ? 0.36 : 0.44;
+          const lastHold = idx === 0 ? 0.28 : (midCount > 0 ? 0.44 : 0.80);
           const midDur = midCount > 0 ? round04((curr.dwellSec - firstHold - lastHold) / midCount) : 0.24;
           for (let f = 0; f < curr.liveFrames; f++) {
             const dur = f === 0 ? firstHold : f === curr.liveFrames - 1 ? lastHold : midDur;

@@ -473,7 +473,7 @@ function buildShowcaseFixtureHtml() {
             </div>
             <div data-worktree-card-surface>
               <div class="wt-name">main</div>
-              <div class="wt-sub">v1.3.2 • 14m ago</div>
+              <div class="wt-sub">v1.4.0 • 14m ago</div>
             </div>
           </div>
         </div>
@@ -515,7 +515,7 @@ function buildShowcaseFixtureHtml() {
                                     </div>
                                     <div data-native-chat-message-author="user">
                                       <div class="bg-chat-user-surface rounded-xl border border-chat-user-border px-3.5 py-2.5 text-sm text-chat-foreground-strong select-text" data-native-chat-user-msg="1">
-                                        <div class="native-chat-markdown"><p>Theme the conversation history bubbles, <strong>changed-file cards</strong>, and <code class="bg-accent">--chat-*</code> typography across all 8 presets.</p></div>
+                                        <div class="native-chat-markdown"><p>Theme the conversation history bubbles, <strong>changed-file cards</strong>, and <code class="bg-accent">--chat-*</code> typography across all 9 presets.</p></div>
                                       </div>
                                       <div data-native-chat-find-skip="true"><time class="text-chat-foreground-faint">19:04</time></div>
                                     </div>
@@ -606,7 +606,7 @@ function buildShowcaseFixtureHtml() {
     <footer data-orca-status-bar>
       <div class="status-left">
         <span>orca-prism-suite • feat/webgl2-aurora</span>
-        <span>v1.3.2</span>
+        <span>v1.4.0</span>
       </div>
       <div data-usage-area>
         <div data-usage-row>
@@ -964,15 +964,15 @@ async function main() {
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.3.2',
+        appVersion: '1.4.0',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.3.2',
-          latestVersion: '1.3.2',
+          currentVersion: '1.4.0',
+          latestVersion: '1.4.0',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.3.2',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.4.0',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
