@@ -49,7 +49,7 @@
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
 | `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 6 大阵营子主题** (`Warhammer 40K`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 六阵营独立立绘矩阵（`chaos-daemons`、`khorne`、`nurgle`、`tzeentch`、`slaanesh`、`imperium-astartes`）（`sprite-pack` PNG） | `chaos-warp-forge` — **旗舰定制**：6 套独立雕刻祭坛/装甲外框（混沌未分黑铁八芒星、恐虐锯齿铜斧铁链、纳垢铜绿枯萎藤蔓、奸奇双旋星盘晶柱、色孽巴洛克玫瑰金宝石、帝皇钴蓝陶钢双头鹰与蜡封纯净印记）+ 八芒星/阵营亚空间裂隙点击特效（`chaos-warp-rift`）与动态气泡装饰 |
-| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒** (`Yharnam Paleblood`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人 (`sprite-pack` PNG) | `paleblood-hunt` — **旗舰定制**：冷钢锯肉刀血符斩击 + 暗黑湿润古神触手鞭（`blood-rune-slash`），锻铁古铜雅南哥特祭坛、气泡/文件卡四角盘绕古神触手与暗黑凝血渗出、炽亮琥珀信使提灯 |
+| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒 · 4 大典藏子主题** (`Bloodborne`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 四大子主题独立立绘矩阵（`yharnam-paleblood`、`beasts-scourge`、`outer-gods`、`great-ones`）（`sprite-pack` PNG） | `paleblood-hunt` — **旗舰定制**：4 套超高清 2× 精雕外框（八角锻铁猎人印记领环与 C² 凝血触手、弯角骨棘与染血亚麻绷带铁链、星辰钟楼镂空银星盘与拟真角膜灵视之眼、双遍编织 80 节点珠光渊海触手与钙化珊瑚骨冠）+ 血符斩击 / 三连兽爪动脉血痕 / 彼岸呼唤星爆 / 伊碧塔丝先兆涌动点击特效与统一子主题文本同步 |
 | `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：S1（赛博黄/电光青）× S2（霓虹品红/警示猩红/暗夜紫）渐变式交错极光与双向交错战术 HUD 轨道、S1 // S2 双通道光桥、对角交错 2x 气泡/文件卡边角装饰、斯安威斯坦交错残影与切片点击特效（`sandevistan-glitch`） |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
@@ -116,22 +116,24 @@
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="血源诅咒典藏版主题" width="100%" />
       <br />
-      <strong>血源诅咒 · 典藏 APEX (Yharnam Paleblood)</strong> — 午夜黑曜与凝血深红明暗对比、锻铁古铜雅南哥特祭坛与气泡/文件卡四角盘绕湿润古神触手及暗黑凝血渗出、4 位写实手绘 L3 伴侣立绘（梦境人偶 × 古神 × 炽亮信使提灯 × 亚楠猎人）
+      <strong>血源诅咒 · 亚楠苍白之血 · 典藏 APEX (Yharnam Paleblood)</strong> — 午夜黑曜与凝血深红明暗对比、八角锻铁猎人印记领环与黑曜紫罗兰 C² 触手及 Beer-Lambert 凝血渗出、统一子主题文本配色，配备 4 位写实手绘 L3 伴侣立绘（梦境人偶 × 古神 × 信使提灯 × 亚楠猎人；另内置 3 套可热切换血源子主题）
     </td>
   </tr>
 </table>
 
 ---
 
-## 典藏子主题体系 &amp; 战锤 40K 六大阵营精雕外框展示
+## 典藏子主题体系 &amp; 统一文本配色同步（战锤 40K × 6 · 血源诅咒 × 4）
 
-典藏 APEX 旗舰主题现已全面支持 **内置及外置即放即用（`themes/subthemes/<motherId>/*.json`）子主题机制**（通过 `mother:subId` 标识）。可在 **设置 → 外观 → 典藏子主题** 栏一键切换，或使用 CLI（`node bin/orca-prism.mjs theme set warhammer-chaos:<subId>`）。在完整保留母版熏黑布局的前提下，实现 **萌宠矩阵、外框建筑结构、按钮调色板、点击特效及应用图标** 的零残留原地热切换。
+典藏 APEX 旗舰主题全面支持 **内置及外置即放即用（`themes/subthemes/<motherId>/*.json`）子主题机制**（通过 `mother:subId` 标识）。可在 **设置 → 外观 → 典藏子主题** 栏一键切换，或使用 CLI（`node bin/orca-prism.mjs theme set bloodborne:outer-gods`）。
+
+所有 **6 大战锤 40K 阵营** 与 **4 大血源诅咒子主题** 均在完整保留母版熏黑布局的前提下，实现 **萌宠矩阵、超高清精雕外框、按钮调色板、点击特效、应用图标以及统一子主题文本与 UI 强调色** 的零残留原地热切换——动态同步 Markdown 标题、加粗强调、正文暖冷色温、行内代码胶囊、链接、引用块、用户气泡、改动文件卡、输入框光标/选区/占位符、激活标签页、侧边栏高亮及模型思考档位（`XHigh`）文字，同时严格保持深色对比度与零残留卸载。
 
 <p align="center">
-  <img src="docs/assets/details/warhammer-subthemes.png" alt="战锤 40K — 六大阵营子主题与专属精雕外框展示" width="100%" />
+  <img src="docs/assets/details/warhammer-subthemes.png" alt="战锤 40K — 六大阵营子主题、专属精雕外框与阵营文本配色展示" width="100%" />
 </p>
 
-| 子主题 ID | 阵营名称 | 专属精雕外框与特效特征 | 阵营专属萌宠矩阵（`L3`） |
+| 战锤子主题 ID | 阵营名称 | 专属精雕外框与特效特征 | 阵营专属萌宠矩阵（`L3`） |
 | :--- | :--- | :--- | :--- |
 | `chaos-daemons` | **混沌未分** (`Chaos Undivided`) | 黑铁利爪、混沌黄铜镶边、呼吸八芒星徽章与亚空间裂隙点击特效 | 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 |
 | `khorne` | **恐虐** (`Khorne`) | 45° 锯齿黄铜战斧角甲、3D 锻铁锁链、颅骨铆钉与熔炉余烬 | 放血鬼 × 恐虐猎犬 × 嗜血狂魔 |
@@ -139,6 +141,17 @@
 | `tzeentch` | **奸奇** (`Tzeentch`) | 反向双旋黄金花丝星盘、虹彩水晶立柱与全视之眼 | 粉红惧妖 × 奸奇烈焰魔 × 万变魔君 |
 | `slaanesh` | **色孽** (`Slaanesh`) | 巴洛克玫瑰金棘刺卷草、镶嵌紫水晶宝石与丝缎流光 | 色孽欲魔 × 色孽魔兽 × 守密者 |
 | `imperium-astartes` | **帝皇星际战士** (`Imperium Space Marines`) | 倒角极限战士钴蓝与黄金陶钢装甲、哥特扶壁、阔翼双头鹰徽、飘动红蜡纯净印记与帝国双头鹰图标 | 原铸星际战士 × 终结者连长 × 伺服颅骨 × 救赎者无畏 |
+
+<p align="center">
+  <img src="docs/assets/details/bloodborne-subthemes.png" alt="血源诅咒 — 四大典藏子主题、超高清 2x 精雕外框与子主题文本配色展示" width="100%" />
+</p>
+
+| 血源子主题 ID | 子主题名称 | 超高清 2× 精雕外框与特效特征 | 子主题专属萌宠矩阵（`L3`） |
+| :--- | :--- | :--- | :--- |
+| `yharnam-paleblood` | **亚楠苍白之血**（默认） | 八角锻铁猎人印记领环、黑曜紫罗兰 C² 触手、Beer-Lambert 凝血渗出与锯肉刀血符斩击特效 | 梦境人偶 × 古神 × 信使提灯 × 亚楠猎人 |
+| `beasts-scourge` | **野兽瘟疫** (`Scourge of Beasts`) | 弯曲骨角扣甲与染血亚麻绷带、3D 锻铁猎人锁链、旧亚楠余烬裂隙、解剖级鹿角颅骨徽章与三连兽爪动脉血痕特效 | 圣职者野兽 × 阿梅利亚主教 × 渴血兽 |
+| `outer-gods` | **外神降临** (`Outer Gods`) | 星辰钟楼镂空银制星盘表盘、拟真高光角膜灵视之眼、哥特星穹彩窗壁柱、苍白之血月蚀轨道徽章与「彼岸的呼唤」星光迸发特效 | 月神 × 亚米达拉 × 星界使者 |
+| `great-ones` | **古神低语** (`Great Ones`) | 双遍编织 80 节点珠光渊海青紫 C² 触手、嵌 99 灵视金瞳的钙化珊瑚骨冠、卡丽尔符文石柱、分叉伊碧塔丝骨扇徽章与「伊碧塔丝的先兆」涌动特效 | 宇宙之女伊碧塔丝 × 愚笨蜘蛛罗姆 × 科斯的孤儿 |
 
 ---
 
@@ -195,7 +208,7 @@
       <br />
       <strong>设置 → 外观面板（主题切换、典藏子主题与自动更新）</strong>
       <br />
-      <sub>零闪烁 3×3 主题切换卡片、6 枚典藏子主题切换条、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+      <sub>零闪烁 3×3 主题切换卡片、典藏子主题切换条（支持战锤 40K 6 大阵营与血源诅咒 4 大子主题）、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="卡片内直选 Orca 应用图标" width="100%" />
@@ -360,7 +373,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **9 套内置深色主题**（三款典藏 APEX 旗舰领衔：**战锤 40K 六阵营子主题版** × **血源诅咒** × **赛博朋克 2077 · 边缘行者**）与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题及子主题引擎**
+- **9 套内置深色主题**（三款典藏 APEX 旗舰领衔：**战锤 40K 六阵营子主题版** × **血源诅咒四大子主题版** × **赛博朋克 2077 · 边缘行者**），配备统一子主题文本配色同步与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题及子主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）

@@ -473,7 +473,7 @@ function buildShowcaseFixtureHtml() {
             </div>
             <div data-worktree-card-surface>
               <div class="wt-name">main</div>
-              <div class="wt-sub">v1.5.0 • 14m ago</div>
+              <div class="wt-sub">v1.6.0 • 14m ago</div>
             </div>
           </div>
         </div>
@@ -606,7 +606,7 @@ function buildShowcaseFixtureHtml() {
     <footer data-orca-status-bar>
       <div class="status-left">
         <span>orca-prism-suite • feat/webgl2-aurora</span>
-        <span>v1.5.0</span>
+        <span>v1.6.0</span>
       </div>
       <div data-usage-area>
         <div data-usage-row>
@@ -964,15 +964,15 @@ async function main() {
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.5.0',
+        appVersion: '1.6.0',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.5.0',
-          latestVersion: '1.5.0',
+          currentVersion: '1.6.0',
+          latestVersion: '1.6.0',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.5.0',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.6.0',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
@@ -1613,7 +1613,236 @@ async function main() {
     });
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
-    // 10. Detail 9: Warhammer 40K 6-Faction Bespoke Sub-Theme Frames & Mascots Showcase (2x3 Gallery)
+    // 10. Detail 9 & 10: APEX Flagship Sub-Theme Galleries (Warhammer 40K 2x3 + Bloodborne 2x2)
+    async function captureSubthemeGallery({
+      motherId,
+      panels,
+      rows,
+      title,
+      subtitle,
+      tagText = 'ORCA PRISM v1.6.0 · APEX',
+      glowColors = ['rgba(201, 150, 74, 0.16)', 'rgba(192, 38, 211, 0.08)'],
+      pillColors = {
+        fill: 'rgba(201, 150, 74, 0.16)',
+        stroke: 'rgba(201, 150, 74, 0.55)',
+        text: '#FDE68A',
+      },
+      outFilename,
+    }) {
+      const subthemeShots = [];
+      for (const panel of panels) {
+        await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify(motherId + ':' + panel.id)})`);
+        await session.evaluate(`document.getElementById('composer-editor')?.focus()`);
+        await sleep(520);
+        await exciteBackdropWave(session);
+        await sleep(460);
+
+        const frameClip = await session.evaluate(`(() => {
+          const comp = document.querySelector('.native-chat-composer-card')?.getBoundingClientRect();
+          if (!comp) return null;
+          const padX = 48;
+          const padTop = 98;
+          const padBot = 50;
+          const x = Math.max(0, Math.round(comp.left) - padX);
+          const y = Math.max(0, Math.round(comp.top) - padTop);
+          const width = Math.min(window.innerWidth - x, Math.round(comp.width) + padX * 2);
+          const height = Math.min(window.innerHeight - y, Math.round(comp.height) + padTop + padBot);
+          return { x, y, width, height, scale: 2 };
+        })()`);
+        assert.ok(frameClip, `Missing composer clip for ${motherId} subtheme ${panel.id}`);
+        const res = await session.send('Page.captureScreenshot', {
+          format: 'png',
+          clip: frameClip,
+        }, 10000);
+        subthemeShots.push({
+          ...panel,
+          dataUrl: `data:image/png;base64,${res.data}`,
+        });
+      }
+      await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
+
+      const galleryDataUrl = await session.evaluate(`(async () => {
+        const panels = ${JSON.stringify(subthemeShots)};
+        const loaded = await Promise.all(panels.map((p) => new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve({ ...p, img });
+          img.onerror = reject;
+          img.src = p.dataUrl;
+        })));
+
+        const W = 1600;
+        const COLS = 2;
+        const ROWS = ${rows};
+        const PAD_X = 28;
+        const PAD_TOP = 84;
+        const PAD_BOT = 28;
+        const GAP_X = 22;
+        const GAP_Y = 20;
+        const CARD_W = Math.floor((W - PAD_X * 2 - GAP_X * (COLS - 1)) / COLS);
+        const HEADER_H = 54;
+        const IMG_PAD_X = 12;
+        const IMG_PAD_BOT = 12;
+        const refImg = loaded[0].img;
+        const IMG_W = CARD_W - IMG_PAD_X * 2;
+        const IMG_H = Math.round(IMG_W * (refImg.height / refImg.width));
+        const CARD_H = HEADER_H + IMG_H + IMG_PAD_BOT;
+        const H = PAD_TOP + ROWS * CARD_H + (ROWS - 1) * GAP_Y + PAD_BOT;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif';
+
+        function rr(x, y, w, h, r) {
+          const rad = Math.min(r, w / 2, h / 2);
+          ctx.beginPath();
+          ctx.moveTo(x + rad, y);
+          ctx.lineTo(x + w - rad, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+          ctx.lineTo(x + w, y + h - rad);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+          ctx.lineTo(x + rad, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+          ctx.lineTo(x, y + rad);
+          ctx.quadraticCurveTo(x, y, x + rad, y);
+          ctx.closePath();
+        }
+
+        // Deep obsidian gallery backdrop
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#07080D');
+        bg.addColorStop(0.5, '#0B0A12');
+        bg.addColorStop(1, '#07080D');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle header glow
+        const topGlow = ctx.createRadialGradient(W * 0.5, 0, 20, W * 0.5, 0, 560);
+        topGlow.addColorStop(0, ${JSON.stringify(glowColors[0])});
+        topGlow.addColorStop(0.55, ${JSON.stringify(glowColors[1])});
+        topGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = topGlow;
+        ctx.fillRect(0, 0, W, 220);
+
+        // Gallery Title & Subtitle
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.font = '700 22px ' + FONT;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText(${JSON.stringify(title)}, PAD_X, 31);
+
+        ctx.font = '500 13px ' + FONT;
+        ctx.fillStyle = '#9BA3B8';
+        ctx.fillText(${JSON.stringify(subtitle)}, PAD_X, 56);
+
+        // Top right v1.6.0 APEX pill
+        const tagText = ${JSON.stringify(tagText)};
+        ctx.font = '700 11px ' + FONT;
+        const tagW = ctx.measureText(tagText).width + 24;
+        const tagX = W - PAD_X - tagW;
+        const tagY = 20;
+        rr(tagX, tagY, tagW, 26, 13);
+        ctx.fillStyle = ${JSON.stringify(pillColors.fill)};
+        ctx.fill();
+        ctx.strokeStyle = ${JSON.stringify(pillColors.stroke)};
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = ${JSON.stringify(pillColors.text)};
+        ctx.textAlign = 'center';
+        ctx.fillText(tagText, tagX + tagW / 2, tagY + 13.5);
+
+        loaded.forEach((p, idx) => {
+          const col = idx % COLS;
+          const row = Math.floor(idx / COLS);
+          const cx = PAD_X + col * (CARD_W + GAP_X);
+          const cy = PAD_TOP + row * (CARD_H + GAP_Y);
+
+          // Card container
+          ctx.save();
+          rr(cx, cy, CARD_W, CARD_H, 14);
+          const cardGrad = ctx.createLinearGradient(cx, cy, cx, cy + CARD_H);
+          cardGrad.addColorStop(0, 'rgba(18, 20, 30, 0.96)');
+          cardGrad.addColorStop(1, 'rgba(10, 11, 18, 0.98)');
+          ctx.fillStyle = cardGrad;
+          ctx.fill();
+
+          const brdGrad = ctx.createLinearGradient(cx, cy, cx + CARD_W, cy + CARD_H);
+          brdGrad.addColorStop(0, p.swatches[0] + '88');
+          brdGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+          brdGrad.addColorStop(1, p.swatches[1] + '77');
+          ctx.strokeStyle = brdGrad;
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+
+          // Swatch dots
+          let dotX = cx + 18;
+          const headY = cy + 20;
+          p.swatches.forEach((hex) => {
+            ctx.fillStyle = hex;
+            ctx.beginPath();
+            ctx.arc(dotX, headY, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            dotX += 12;
+          });
+
+          // Sub-theme / Faction Title
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 13.5px ' + FONT;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillText(p.title, dotX + 4, headY + 0.5);
+
+          // Badge pill on top-right of card
+          ctx.font = '700 9.5px ' + FONT;
+          const bText = p.badge;
+          const bW = ctx.measureText(bText).width + 16;
+          const bX = cx + CARD_W - 14 - bW;
+          const bY = headY - 9.5;
+          rr(bX, bY, bW, 19, 9.5);
+          ctx.fillStyle = p.swatches[0] + '26';
+          ctx.fill();
+          ctx.strokeStyle = p.swatches[0] + '88';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = '#F8FAFC';
+          ctx.textAlign = 'center';
+          ctx.fillText(bText, bX + bW / 2, headY + 0.5);
+
+          // Caption line
+          ctx.textAlign = 'left';
+          ctx.font = '500 11px ' + FONT;
+          ctx.fillStyle = '#9BA3B8';
+          ctx.fillText(p.caption, cx + 14, cy + 40);
+
+          // Cropped live UI screenshot inside card
+          const ix = cx + IMG_PAD_X;
+          const iy = cy + HEADER_H;
+          rr(ix, iy, IMG_W, IMG_H, 10);
+          ctx.save();
+          ctx.clip();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(p.img, ix, iy, IMG_W, IMG_H);
+          ctx.restore();
+
+          rr(ix + 0.5, iy + 0.5, IMG_W - 1, IMG_H - 1, 10);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        return canvas.toDataURL('image/png');
+      })()`, { awaitPromise: true });
+
+      const galleryBuf = Buffer.from(galleryDataUrl.slice('data:image/png;base64,'.length), 'base64');
+      const subthemesOutPath = path.join(DETAILS_OUT_DIR, outFilename);
+      saveOptimizedPng(subthemesOutPath, galleryBuf);
+      const subSizeKb = (fs.statSync(subthemesOutPath).size / 1024).toFixed(1);
+      console.log(`[docs-shot] Saved ${path.relative(REPO_ROOT, subthemesOutPath)} (${subSizeKb} KB)`);
+    }
+
     const WARHAMMER_SUBTHEME_PANELS = [
       {
         id: 'chaos-daemons',
@@ -1659,220 +1888,62 @@ async function main() {
       },
     ];
 
-    const subthemeShots = [];
-    for (const panel of WARHAMMER_SUBTHEME_PANELS) {
-      await session.evaluate(`window.__orcaPrism.applyTheme(${JSON.stringify('warhammer-chaos:' + panel.id)})`);
-      await session.evaluate(`document.getElementById('composer-editor')?.focus()`);
-      await sleep(520);
-      await exciteBackdropWave(session);
-      await sleep(460);
+    await captureSubthemeGallery({
+      motherId: 'warhammer-chaos',
+      panels: WARHAMMER_SUBTHEME_PANELS,
+      rows: 3,
+      title: 'Warhammer 40K — 6 Faction Sub-Themes & Bespoke Sculpted Frames',
+      subtitle: 'Hot-swappable under warhammer-chaos:<subId> · Swaps sculpted frame architecture, mascots, typography, button FX & click VFX',
+      outFilename: 'warhammer-subthemes.png',
+    });
 
-      const frameClip = await session.evaluate(`(() => {
-        const comp = document.querySelector('.native-chat-composer-card')?.getBoundingClientRect();
-        if (!comp) return null;
-        const padX = 48;
-        const padTop = 98;
-        const padBot = 50;
-        const x = Math.max(0, Math.round(comp.left) - padX);
-        const y = Math.max(0, Math.round(comp.top) - padTop);
-        const width = Math.min(window.innerWidth - x, Math.round(comp.width) + padX * 2);
-        const height = Math.min(window.innerHeight - y, Math.round(comp.height) + padTop + padBot);
-        return { x, y, width, height, scale: 2 };
-      })()`);
-      assert.ok(frameClip, `Missing composer clip for warhammer subtheme ${panel.id}`);
-      const res = await session.send('Page.captureScreenshot', {
-        format: 'png',
-        clip: frameClip,
-      }, 10000);
-      subthemeShots.push({
-        ...panel,
-        dataUrl: `data:image/png;base64,${res.data}`,
-      });
-    }
-    await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
+    const BLOODBORNE_SUBTHEME_PANELS = [
+      {
+        id: 'yharnam-paleblood',
+        title: 'YHARNAM PALEBLOOD',
+        badge: "HUNTER'S DREAM",
+        swatches: ['#B81D2B', '#C4A470', '#C8D3E6'],
+        caption: "Wrought-Iron Collar, C² Tentacles & Oxblood · Plain Doll × Great One × Messenger × Hunter",
+      },
+      {
+        id: 'beasts-scourge',
+        title: 'SCOURGE OF BEASTS',
+        badge: 'BLOOD MOON',
+        swatches: ['#D9381E', '#F97316', '#8A1219'],
+        caption: 'Bone-Antler Clasps, Iron Chains & Embers · Cleric Beast × Vicar Amelia × Blood-Starved Beast',
+      },
+      {
+        id: 'outer-gods',
+        title: 'OUTER GODS',
+        badge: 'ASTRAL VEIL',
+        swatches: ['#818CF8', '#C084FC', '#67E8F9'],
+        caption: 'Astral Clocktower Astrolabes & Insight Eyes · Moon Presence × Amygdala × Celestial Emissary',
+      },
+      {
+        id: 'great-ones',
+        title: 'GREAT ONES',
+        badge: 'ABYSSAL DREAM',
+        swatches: ['#2DD4BF', '#A78BFA', '#F5C451'],
+        caption: 'Pearlescent Abyssal Tentacles & Coral-Bone Crowns · Ebrietas × Rom × Orphan of Kos',
+      },
+    ];
 
-    const galleryDataUrl = await session.evaluate(`(async () => {
-      const panels = ${JSON.stringify(subthemeShots)};
-      const loaded = await Promise.all(panels.map((p) => new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve({ ...p, img });
-        img.onerror = reject;
-        img.src = p.dataUrl;
-      })));
+    await captureSubthemeGallery({
+      motherId: 'bloodborne',
+      panels: BLOODBORNE_SUBTHEME_PANELS,
+      rows: 2,
+      title: 'Bloodborne — 4 Flagship Sub-Themes & Ultra-HD 2× Sculpted Frames',
+      subtitle: 'Hot-swappable under bloodborne:<subId> · Swaps sculpted frame architecture, mascots, typography, button FX & click VFX',
+      glowColors: ['rgba(184, 29, 43, 0.18)', 'rgba(196, 164, 112, 0.09)'],
+      pillColors: {
+        fill: 'rgba(184, 29, 43, 0.18)',
+        stroke: 'rgba(196, 164, 112, 0.58)',
+        text: '#F4D6A4',
+      },
+      outFilename: 'bloodborne-subthemes.png',
+    });
 
-      const W = 1600;
-      const COLS = 2;
-      const ROWS = 3;
-      const PAD_X = 28;
-      const PAD_TOP = 84;
-      const PAD_BOT = 28;
-      const GAP_X = 22;
-      const GAP_Y = 20;
-      const CARD_W = Math.floor((W - PAD_X * 2 - GAP_X * (COLS - 1)) / COLS);
-      const HEADER_H = 54;
-      const IMG_PAD_X = 12;
-      const IMG_PAD_BOT = 12;
-      const refImg = loaded[0].img;
-      const IMG_W = CARD_W - IMG_PAD_X * 2;
-      const IMG_H = Math.round(IMG_W * (refImg.height / refImg.width));
-      const CARD_H = HEADER_H + IMG_H + IMG_PAD_BOT;
-      const H = PAD_TOP + ROWS * CARD_H + (ROWS - 1) * GAP_Y + PAD_BOT;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d', { alpha: false });
-      const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif';
-
-      function rr(x, y, w, h, r) {
-        const rad = Math.min(r, w / 2, h / 2);
-        ctx.beginPath();
-        ctx.moveTo(x + rad, y);
-        ctx.lineTo(x + w - rad, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-        ctx.lineTo(x + w, y + h - rad);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-        ctx.lineTo(x + rad, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-        ctx.lineTo(x, y + rad);
-        ctx.quadraticCurveTo(x, y, x + rad, y);
-        ctx.closePath();
-      }
-
-      // Deep obsidian gallery backdrop
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#07080D');
-      bg.addColorStop(0.5, '#0B0A12');
-      bg.addColorStop(1, '#07080D');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle header glow
-      const topGlow = ctx.createRadialGradient(W * 0.5, 0, 20, W * 0.5, 0, 560);
-      topGlow.addColorStop(0, 'rgba(201, 150, 74, 0.16)');
-      topGlow.addColorStop(0.55, 'rgba(192, 38, 211, 0.08)');
-      topGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = topGlow;
-      ctx.fillRect(0, 0, W, 220);
-
-      // Gallery Title & Subtitle
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.font = '700 22px ' + FONT;
-      ctx.fillStyle = '#F8FAFC';
-      ctx.fillText('Warhammer 40K — 6 Faction Sub-Themes & Bespoke Sculpted Frames', PAD_X, 31);
-
-      ctx.font = '500 13px ' + FONT;
-      ctx.fillStyle = '#9BA3B8';
-      ctx.fillText('Hot-swappable under warhammer-chaos:<subId> · Preserves mother layout while swapping sculpted frame architecture, mascots, button FX & click VFX', PAD_X, 56);
-
-      // Top right v1.5.0 APEX pill
-      const tagText = 'ORCA PRISM v1.5.0 · APEX';
-      ctx.font = '700 11px ' + FONT;
-      const tagW = ctx.measureText(tagText).width + 24;
-      const tagX = W - PAD_X - tagW;
-      const tagY = 20;
-      rr(tagX, tagY, tagW, 26, 13);
-      ctx.fillStyle = 'rgba(201, 150, 74, 0.16)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(201, 150, 74, 0.55)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = '#FDE68A';
-      ctx.textAlign = 'center';
-      ctx.fillText(tagText, tagX + tagW / 2, tagY + 13.5);
-
-      loaded.forEach((p, idx) => {
-        const col = idx % COLS;
-        const row = Math.floor(idx / COLS);
-        const cx = PAD_X + col * (CARD_W + GAP_X);
-        const cy = PAD_TOP + row * (CARD_H + GAP_Y);
-
-        // Card container
-        ctx.save();
-        rr(cx, cy, CARD_W, CARD_H, 14);
-        const cardGrad = ctx.createLinearGradient(cx, cy, cx, cy + CARD_H);
-        cardGrad.addColorStop(0, 'rgba(18, 20, 30, 0.96)');
-        cardGrad.addColorStop(1, 'rgba(10, 11, 18, 0.98)');
-        ctx.fillStyle = cardGrad;
-        ctx.fill();
-
-        const brdGrad = ctx.createLinearGradient(cx, cy, cx + CARD_W, cy + CARD_H);
-        brdGrad.addColorStop(0, p.swatches[0] + '88');
-        brdGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-        brdGrad.addColorStop(1, p.swatches[1] + '77');
-        ctx.strokeStyle = brdGrad;
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
-
-        // Swatch dots
-        let dotX = cx + 18;
-        const headY = cy + 20;
-        p.swatches.forEach((hex) => {
-          ctx.fillStyle = hex;
-          ctx.beginPath();
-          ctx.arc(dotX, headY, 4.2, 0, Math.PI * 2);
-          ctx.fill();
-          dotX += 12;
-        });
-
-        // Faction Title
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 13.5px ' + FONT;
-        ctx.fillStyle = '#F8FAFC';
-        ctx.fillText(p.title, dotX + 4, headY + 0.5);
-
-        // Badge pill on top-right of card
-        ctx.font = '700 9.5px ' + FONT;
-        const bText = p.badge;
-        const bW = ctx.measureText(bText).width + 16;
-        const bX = cx + CARD_W - 14 - bW;
-        const bY = headY - 9.5;
-        rr(bX, bY, bW, 19, 9.5);
-        ctx.fillStyle = p.swatches[0] + '26';
-        ctx.fill();
-        ctx.strokeStyle = p.swatches[0] + '88';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = '#F8FAFC';
-        ctx.textAlign = 'center';
-        ctx.fillText(bText, bX + bW / 2, headY + 0.5);
-
-        // Caption line
-        ctx.textAlign = 'left';
-        ctx.font = '500 11px ' + FONT;
-        ctx.fillStyle = '#9BA3B8';
-        ctx.fillText(p.caption, cx + 14, cy + 40);
-
-        // Cropped live UI screenshot inside card
-        const ix = cx + IMG_PAD_X;
-        const iy = cy + HEADER_H;
-        rr(ix, iy, IMG_W, IMG_H, 10);
-        ctx.save();
-        ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(p.img, ix, iy, IMG_W, IMG_H);
-        ctx.restore();
-
-        rr(ix + 0.5, iy + 0.5, IMG_W - 1, IMG_H - 1, 10);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.restore();
-      });
-
-      return canvas.toDataURL('image/png');
-    })()`, { awaitPromise: true });
-
-    const galleryBuf = Buffer.from(galleryDataUrl.slice('data:image/png;base64,'.length), 'base64');
-    const subthemesOutPath = path.join(DETAILS_OUT_DIR, 'warhammer-subthemes.png');
-    saveOptimizedPng(subthemesOutPath, galleryBuf);
-    const subSizeKb = (fs.statSync(subthemesOutPath).size / 1024).toFixed(1);
-    console.log(`[docs-shot] Saved ${path.relative(REPO_ROOT, subthemesOutPath)} (${subSizeKb} KB)`);
-
-    console.log('[docs-shot] All 18 screenshots + close-ups captured cleanly.');
+    console.log('[docs-shot] All 19 screenshots + close-ups captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;

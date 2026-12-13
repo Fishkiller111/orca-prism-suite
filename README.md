@@ -49,7 +49,7 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `warhammer-chaos` | **Warhammer 40K** (6 Faction Sub-Themes) | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 6 Faction Rosters (`chaos-daemons`, `khorne`, `nurgle`, `tzeentch`, `slaanesh`, `imperium-astartes`) (`sprite-pack` PNG) | **6 Bespoke Sculpted Faction Frames** (Chaos Undivided Altar, Khorne Brass Axes &amp; Chains, Nurgle Verdigris Blight-Vines, Tzeentch Rotating Astrolabes, Slaanesh Baroque Rose-Gold &amp; Gems, Imperium Cobalt Ceramite &amp; Purity Seals) + **8-Pointed Chaos Star / Faction Warp-Rift** Canvas 2D click VFX + `chaos-warp-forge` |
-| `bloodborne` | **Yharnam Paleblood** | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` Plain Doll × Great One × Glowing Dream Messenger × Yharnam Hunter (`sprite-pack` PNG) | **Yharnam Forged-Iron Gothic Altar** + **Chat Bubble &amp; File Card Corner Tentacles** with dark oxblood seepage + **Glowing Dream Messenger Lantern** + **Saw-Cleaver &amp; Blood-Rune Slash** click VFX + `paleblood-hunt` Insight shimmer |
+| `bloodborne` | **Bloodborne** (4 Flagship Sub-Themes) | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 4 Sub-Theme Rosters (`yharnam-paleblood`, `beasts-scourge`, `outer-gods`, `great-ones`) (`sprite-pack` PNG) | **4 Bespoke Ultra-HD 2× Sculpted Frames** (Yharnam Forged-Iron Collar &amp; C² Oxblood Tentacles, Bone-Antler &amp; Bandage Chains, Astral Clocktower Astrolabes &amp; Insight Eyes, Abyssal Pearlescent Tentacles &amp; Coral-Bone Crowns) + **Blood-Rune / Beast-Claw / Call Beyond / Augur of Ebrietas** click VFX + `paleblood-hunt` |
 | `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
@@ -75,7 +75,7 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/themes/bloodborne.png" alt="Bloodborne Yharnam Paleblood Flagship Theme" width="100%" />
       <br />
-      <strong>Flagship APEX — Yharnam Paleblood (Bloodborne)</strong> — Midnight obsidian &amp; congealed arterial crimson chiaroscuro, hammered wrought-iron &amp; oxidized bronze <strong>Yharnam Gothic Altar</strong>, chat bubble/card corner <strong>Eldritch Tentacles</strong> &amp; dark oxblood seepage, plus 4 painted L3 companions (Plain Doll, Great One, glowing Dream Messenger Lantern &amp; Yharnam Hunter)
+      <strong>Flagship APEX — Bloodborne · Yharnam Paleblood</strong> — Midnight obsidian &amp; congealed arterial crimson chiaroscuro, octagonal wrought-iron Hunter's Mark collar &amp; C² oxblood tentacles, matching chat bubble/card corner ornaments, unified sub-theme typography, and 4 painted L3 companions (Plain Doll, Great One, Dream Messenger Lantern &amp; Yharnam Hunter — plus 3 additional hot-swappable Bloodborne sub-themes)
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/themes/cyberpunk-2077.png" alt="Cyberpunk 2077 Edgerunners Flagship Theme" width="100%" />
@@ -123,15 +123,17 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 ---
 
-## APEX Flagship Sub-Themes &amp; Warhammer 40K 6-Faction Showcase
+## APEX Flagship Sub-Themes &amp; Unified Typography Sync (Warhammer 40K × 6 · Bloodborne × 4)
 
-Flagship APEX themes now support **built-in and drop-in sub-themes** (`themes/subthemes/<motherId>/*.json`) addressed via `mother:subId`. Switch with one click under **Settings → Appearance → Flagship Sub-Themes** or via CLI (`node bin/orca-prism.mjs theme set warhammer-chaos:<subId>`). Sub-themes preserve the mother theme's smoked-glass layout while hot-swapping **mascots, frame architecture, button palette, click VFX, and app icon** with zero residue.
+Flagship APEX themes support **built-in and drop-in sub-themes** (`themes/subthemes/<motherId>/*.json`) addressed via `mother:subId`. Switch with one click under **Settings → Appearance → Flagship Sub-Themes** or via CLI (`node bin/orca-prism.mjs theme set bloodborne:outer-gods`).
+
+Every **Warhammer 40K** (6 factions) and **Bloodborne** (4 sub-themes) preset preserves the mother layout while hot-swapping **mascots, ultra-HD sculpted frame architecture, button palette, click VFX, app icon, and unified sub-theme typography** — dynamically tinting markdown headings, bold emphasis, prose warmth, inline code pills, links, blockquotes, user bubbles, changed-file cards, composer caret/selection/placeholder, active tabs, sidebar highlights, and model effort (`XHigh`) labels while maintaining crisp dark-mode contrast and zero-residue teardown.
 
 <p align="center">
-  <img src="docs/assets/details/warhammer-subthemes.png" alt="Warhammer 40K — 6 Faction Sub-Themes & Bespoke Sculpted Frames" width="100%" />
+  <img src="docs/assets/details/warhammer-subthemes.png" alt="Warhammer 40K — 6 Faction Sub-Themes, Bespoke Sculpted Frames & Per-Faction Typography" width="100%" />
 </p>
 
-| Sub-Theme ID | Faction | Bespoke Sculpted Frame &amp; VFX Signature | Faction Mascot Roster (`L3`) |
+| Warhammer Sub-Theme ID | Faction | Bespoke Sculpted Frame &amp; VFX Signature | Faction Mascot Roster (`L3`) |
 | :--- | :--- | :--- | :--- |
 | `chaos-daemons` | **Chaos Undivided** | Obsidian-iron claws, Chaos-brass trim, breathing 8-Pointed Chaos Star &amp; Warp-Rift click VFX | Bloodletter × Nurgling × Pink Horror × Daemonette |
 | `khorne` | **Khorne** | 45° serrated brass battle-axe corners, 3D iron chains, skull studs &amp; forge embers | Bloodletter × Flesh Hound × Bloodthirster |
@@ -139,6 +141,17 @@ Flagship APEX themes now support **built-in and drop-in sub-themes** (`themes/su
 | `tzeentch` | **Tzeentch** | Counter-rotating gold filigree astrolabes, iridescent crystal pillars &amp; All-Seeing Eye | Pink Horror × Flamer × Lord of Change |
 | `slaanesh` | **Slaanesh** | Baroque rose-gold thorny scrollwork, inlaid amethyst gemstones &amp; satin sheen | Daemonette × Fiend × Keeper of Secrets |
 | `imperium-astartes` | **Imperium · Space Marines** | Chamfered Ultramarine-cobalt &amp; gold ceramite armor plates, Gothic buttresses, wide Double-Headed Aquila, fluttering red-wax Purity Seals &amp; Imperial Aquila app icon | Intercessor × Terminator Captain × Servo-Skull × Redemptor Dreadnought |
+
+<p align="center">
+  <img src="docs/assets/details/bloodborne-subthemes.png" alt="Bloodborne — 4 Flagship Sub-Themes, Ultra-HD 2x Sculpted Frames & Sub-Theme Typography" width="100%" />
+</p>
+
+| Bloodborne Sub-Theme ID | Sub-Theme | Ultra-HD 2× Sculpted Frame &amp; VFX Signature | Sub-Theme Mascot Roster (`L3`) |
+| :--- | :--- | :--- | :--- |
+| `yharnam-paleblood` | **Yharnam Paleblood** *(default)* | Octagonal forged wrought-iron Hunter's Mark collar, obsidian-plum C² tentacles, Beer-Lambert oxblood seepage &amp; Blood-Rune Slash click VFX | Plain Doll × Great One × Dream Messenger × Yharnam Hunter |
+| `beasts-scourge` | **Scourge of Beasts** | Curved bone-antler clasps &amp; blood-stained linen bandages, 3D forged iron hunter chains, Old Yharnam ember fissures, anatomical antlered skull crest &amp; triple beast-claw arterial slash VFX | Cleric Beast × Vicar Amelia × Blood-Starved Beast |
+| `outer-gods` | **Outer Gods** | Astral Clocktower pierced silver astrolabe dials, photorealistic glossy corneal Insight Eyes, Gothic stained-glass starfield pilasters, Paleblood Lunar Eclipse orbit crest &amp; "A Call Beyond" cosmic starlight burst VFX | Moon Presence × Amygdala × Celestial Emissary |
+| `great-ones` | **Great Ones** | Two-pass depth-weaving 80-station pearlescent abyssal-teal &amp; lavender C² tentacles, calcified coral-bone crowns with recessed 99-Insight golden eyes, Caryll-rune stone pilasters, bifurcated Ebrietas bone-fan crest &amp; "Augur of Ebrietas" surge VFX | Ebrietas × Rom the Vacuous Spider × Orphan of Kos |
 
 ---
 
@@ -199,7 +212,7 @@ Flagship APEX themes now support **built-in and drop-in sub-themes** (`themes/su
       <br />
       <strong>Settings → Appearance Hub (Theme Switcher, Sub-Themes &amp; Auto-Updater)</strong>
       <br />
-      <sub>Zero-flash 3×3 theme switching, 6-pill Flagship Sub-Theme switcher strip, 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
+      <sub>Zero-flash 3×3 theme switching, Flagship Sub-Theme switcher strip (6 Warhammer 40K factions &amp; 4 Bloodborne presets), 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="Direct In-Card App Icon Picker" width="100%" />
@@ -364,7 +377,7 @@ Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https:
 
 Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
 - A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
-- **9 built-in dark themes** (led by 3 Flagship APEX editions: **Warhammer 40K** with 6 faction sub-themes, **Yharnam Paleblood**, and **Cyberpunk 2077 · Edgerunners**) plus an extensible `L1` / `L2` / `L3` **custom theme &amp; sub-theme engine** with SVG sanitization
+- **9 built-in dark themes** (led by 3 Flagship APEX editions: **Warhammer 40K** with 6 faction sub-themes, **Bloodborne** with 4 flagship sub-themes, and **Cyberpunk 2077 · Edgerunners**) with unified sub-theme typography sync and an extensible `L1` / `L2` / `L3` **custom theme &amp; sub-theme engine** with SVG sanitization
 - **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
 - **Universal drag-and-stack mascots** across all themes and custom species
 - **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)
