@@ -1673,11 +1673,19 @@
         return;
       }
       const clickPalette = activeTheme?.clickPalette && typeof activeTheme.clickPalette === 'object' ? activeTheme.clickPalette : null;
+      const clickVariant =
+        (typeof clickPalette?.clickVariant === 'string' && clickPalette.clickVariant) ||
+        (typeof clickPalette?.variant === 'string' && clickPalette.variant) ||
+        (typeof clickPalette?.sigil === 'string' && clickPalette.sigil) ||
+        activeTheme?.composerFrameVariant ||
+        activeTheme?.activeSubthemeId ||
+        null;
       if (!bloodClickFxCtl) {
         bloodClickFxCtl = bloodClickFxApi.createBloodClickFxController({
           doc,
           win,
           clickPalette,
+          clickVariant,
           isMotionReduced,
           isDestroyed: () => destroyed,
           runGuardedMut,
@@ -1689,7 +1697,7 @@
           },
         });
       } else {
-        safe(() => bloodClickFxCtl.sync?.({ clickPalette }));
+        safe(() => bloodClickFxCtl.sync?.({ clickPalette, clickVariant }));
       }
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
     }

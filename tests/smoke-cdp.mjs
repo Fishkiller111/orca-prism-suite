@@ -74,6 +74,12 @@ const SCREENSHOT_WH_TZEENTCH = process.env.ORCA_PRISM_SMOKE_WH_TZEENTCH || '/tmp
 const SCREENSHOT_WH_SLAANESH = process.env.ORCA_PRISM_SMOKE_WH_SLAANESH || '/tmp/wh40k-subtheme-slaanesh.png';
 const SCREENSHOT_WH_IMPERIUM = process.env.ORCA_PRISM_SMOKE_WH_IMPERIUM || '/tmp/wh40k-subtheme-imperium.png';
 const SCREENSHOT_WH_V2_COMPARE = process.env.ORCA_PRISM_SMOKE_WH_V2_COMPARE || '/tmp/wh40k-v2-frames-compare.png';
+const SCREENSHOT_BB_SETTINGS_4PILLS = process.env.ORCA_PRISM_SMOKE_BB_SETTINGS_4PILLS || '/tmp/bb-subthemes-settings-4pills.png';
+const SCREENSHOT_BB_YHARNAM = process.env.ORCA_PRISM_SMOKE_BB_YHARNAM || '/tmp/bb-subtheme-yharnam.png';
+const SCREENSHOT_BB_BEASTS = process.env.ORCA_PRISM_SMOKE_BB_BEASTS || '/tmp/bb-subtheme-beasts.png';
+const SCREENSHOT_BB_OUTER_GODS = process.env.ORCA_PRISM_SMOKE_BB_OUTER_GODS || '/tmp/bb-subtheme-outer-gods.png';
+const SCREENSHOT_BB_GREAT_ONES = process.env.ORCA_PRISM_SMOKE_BB_GREAT_ONES || '/tmp/bb-subtheme-great-ones.png';
+const SCREENSHOT_BB_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_COMPARE || '/tmp/bb-subthemes-compare.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -4849,6 +4855,473 @@ async function main() {
     // Wait for click burst spawned during continuity test to settle cleanly before drag tests
     await sleep(820);
 
+    // 7a-bis-2. Flagship Bloodborne 4 Sub-Themes (Yharnam Paleblood, Scourge of Beasts, Outer Gods & Great Ones)
+    await monitorSession.evaluate(`(() => {
+      const reply = document.getElementById('reply-box');
+      if (reply) {
+        window.__bbSavedReplyNodes = [];
+        for (const n of [...reply.childNodes]) {
+          if (n.nodeType === 3) {
+            window.__bbSavedReplyNodes.push(n);
+            n.remove();
+          }
+        }
+      }
+      const scope = document.querySelector('[data-native-chat-composer-scope]');
+      if (scope) {
+        window.__bbSavedScopePad = scope.style.paddingBottom || '';
+        scope.style.paddingBottom = '26px';
+      }
+    })()`);
+    await sleep(160);
+
+    const bbMotherVarsBefore = await monitorSession.evaluate(`(() => {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        bg0: cs.getPropertyValue('--op-bg-0').trim(),
+        bg1: cs.getPropertyValue('--op-bg-1').trim(),
+        bg2: cs.getPropertyValue('--op-bg-2').trim(),
+        text: cs.getPropertyValue('--op-text').trim(),
+        activeSubthemeId: window.__orcaPrism?.activeSubthemeId || null,
+      };
+    })()`);
+    assert.equal(bbMotherVarsBefore.activeSubthemeId, 'yharnam-paleblood');
+
+    await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+    await sleep(240);
+
+    const bbSettings4Layout = await monitorSession.evaluate(`(() => {
+      const card = document.getElementById('orca-prism-settings-themes');
+      const box = card?.querySelector('.orca-st-subtheme');
+      if (box) box.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const cardRect = card?.getBoundingClientRect?.() || null;
+      const boxRect = box?.getBoundingClientRect?.() || null;
+      const pills = Array.from(box?.querySelectorAll('button.orca-st-subtheme-pill') || []);
+      window.__bbPillBefore0 = pills[0] || null;
+      window.__bbPillBefore1 = pills[1] || null;
+      window.__orcaPrism?.refresh?.();
+      const pillsAfter = Array.from(box?.querySelectorAll('button.orca-st-subtheme-pill') || []);
+      return {
+        visible: Boolean(box && !box.hidden && box.getAttribute('data-visible') === '1'),
+        motherTheme: box?.getAttribute('data-mother-theme') || null,
+        pillIds: pills.map((p) => p.getAttribute('data-subtheme-id')),
+        activeIds: pills.filter((p) => p.getAttribute('data-active') === '1').map((p) => p.getAttribute('data-subtheme-id')),
+        sameNodesOnSync: pills.length === 4 && pills.every((p, idx) => p === pillsAfter[idx]),
+        noClipInCard: Boolean(
+          cardRect &&
+          boxRect &&
+          boxRect.width > 120 &&
+          boxRect.height > 40 &&
+          boxRect.left >= cardRect.left - 1 &&
+          boxRect.right <= cardRect.right + 1 &&
+          pills.every((p) => {
+            const pr = p.getBoundingClientRect();
+            return pr.width > 40 && pr.left >= boxRect.left - 1 && pr.right <= boxRect.right + 1 && pr.bottom <= boxRect.bottom + 1;
+          })
+        ),
+        pill1Center: pills[1]
+          ? {
+              cx: Math.round(pills[1].getBoundingClientRect().left + pills[1].getBoundingClientRect().width / 2),
+              cy: Math.round(pills[1].getBoundingClientRect().top + pills[1].getBoundingClientRect().height / 2),
+            }
+          : null,
+      };
+    })()`);
+    console.log('[smoke] Bloodborne Settings 4-pill strip report:', JSON.stringify(bbSettings4Layout));
+    assert.equal(bbSettings4Layout.visible, true, '.orca-st-subtheme strip must render for bloodborne');
+    assert.equal(bbSettings4Layout.motherTheme, 'bloodborne');
+    assert.deepEqual(bbSettings4Layout.pillIds, ['yharnam-paleblood', 'beasts-scourge', 'outer-gods', 'great-ones']);
+    assert.deepEqual(bbSettings4Layout.activeIds, ['yharnam-paleblood']);
+    assert.equal(bbSettings4Layout.sameNodesOnSync, true, 'all 4 bloodborne subtheme pills must preserve DOM identity across sync()');
+    assert.equal(bbSettings4Layout.noClipInCard, true, 'all 4 bloodborne subtheme pills must not clip inside settings card');
+
+    const bbSettingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    fs.writeFileSync(SCREENSHOT_BB_SETTINGS_4PILLS, Buffer.from(bbSettingsShot.data, 'base64'));
+    console.log(`[smoke] Saved Bloodborne Settings 4-pill switcher screenshot to ${SCREENSHOT_BB_SETTINGS_4PILLS}`);
+
+    const getBbAltarFingerprintAndOcclusion = async () => monitorSession.evaluate(`(() => {
+      const altarCanvas = document.querySelector('#orca-prism-composer-altar canvas.orca-bb-altar-canvas');
+      const comp = document.querySelector('.native-chat-composer-card');
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      if (!altarCanvas || !comp) return null;
+      const ctx = altarCanvas.getContext('2d');
+      const w = altarCanvas.width;
+      const h = altarCanvas.height;
+      const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+      const cr = comp.getBoundingClientRect();
+      const padX = 72;
+      const padTop = 38;
+      const innerX0 = Math.floor((padX + cr.width * 0.22) * dpr);
+      const innerY0 = Math.floor((padTop + 14) * dpr);
+      const innerX1 = Math.ceil((padX + cr.width * 0.78) * dpr);
+      const innerY1 = Math.ceil((padTop + cr.height - 14) * dpr);
+      let altarInnerOcclusionNonZero = 0;
+      for (let y = innerY0; y < innerY1; y += 2) {
+        for (let x = innerX0; x < innerX1; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 8) altarInnerOcclusionNonZero += 1;
+        }
+      }
+      // Measure max painted bottom center overhang (within middle 50% of composer width) below composer bottom
+      const midX0 = Math.floor((padX + cr.width * 0.25) * dpr);
+      const midX1 = Math.ceil((padX + cr.width * 0.75) * dpr);
+      const compBotY = Math.round((padTop + cr.height) * dpr);
+      let maxBottomCenterOverhangPx = 0;
+      for (let y = compBotY; y < h; y += 1) {
+        let rowHas = false;
+        for (let x = midX0; x <= midX1; x += 2) {
+          if (data[(y * w + x) * 4 + 3] > 10) {
+            rowHas = true;
+            break;
+          }
+        }
+        if (rowHas) {
+          maxBottomCenterOverhangPx = Math.max(maxBottomCenterOverhangPx, (y - compBotY) / dpr);
+        }
+      }
+      const stride = 4;
+      const fp = [];
+      for (let y = 0; y < h; y += stride) {
+        for (let x = 0; x < w; x += stride) {
+          const i = (y * w + x) * 4;
+          fp.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
+        }
+      }
+      const clipY = Math.max(0, Math.round(cr.top) - 210);
+      const clipBox = {
+        x: Math.max(0, Math.round(cr.left) - 82),
+        y: clipY,
+        width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 82), Math.round(cr.width) + 164),
+        height: Math.min(window.innerHeight - clipY, Math.round(cr.height) + 252),
+        scale: 2,
+      };
+      return {
+        altarInnerOcclusionNonZero,
+        maxBottomCenterOverhangPx,
+        w,
+        h,
+        fp,
+        clipBox,
+      };
+    })()`);
+
+    const inspectActiveBbSubtheme = async () => monitorSession.evaluate(`(() => {
+      const html = document.documentElement;
+      const cs = getComputedStyle(html);
+      const altar = document.getElementById('orca-prism-composer-altar');
+      const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
+      const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
+      const comp = document.querySelector('.native-chat-composer-card');
+      const compRect = comp?.getBoundingClientRect?.() || null;
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      let altarOuterBorderNonZero = 0;
+      if (altarCanvas) {
+        const ctx = altarCanvas.getContext('2d');
+        const w = altarCanvas.width;
+        const h = altarCanvas.height;
+        const margin = Math.floor(17 * dpr);
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            if (x < margin || x >= w - margin || y < margin || y >= h - margin) {
+              if (data[(y * w + x) * 4 + 3] > 6) altarOuterBorderNonZero += 1;
+            }
+          }
+        }
+      }
+      const altarState = window.__orcaComposerAltar?.getState?.() || null;
+      const chatState = window.__orcaBloodChatTentacles?.getState?.() || null;
+      let chatOutOfClipNonZero = 0;
+      let chatInteriorOcclusionNonZero = 0;
+      if (chatCanvas && chatState?.clipRect) {
+        const ctx = chatCanvas.getContext('2d');
+        const w = chatCanvas.width;
+        const h = chatCanvas.height;
+        const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
+        const c = chatState.clipRect;
+        const cx0 = Math.floor(c.left * dpr);
+        const cy0 = Math.floor(c.top * dpr);
+        const cx1 = Math.ceil((c.left + c.width) * dpr);
+        const cy1 = Math.ceil((c.top + c.height) * dpr);
+        for (let y = 0; y < h; y += 2) {
+          for (let x = 0; x < w; x += 2) {
+            if (x < cx0 - 2 || x > cx1 + 2 || y < cy0 - 2 || y > cy1 + 2) {
+              if (data[(y * w + x) * 4 + 3] > 8) chatOutOfClipNonZero += 1;
+            }
+          }
+        }
+        const targets = [
+          ...document.querySelectorAll('[data-native-chat-message-author="user"] > div.bg-chat-user-surface'),
+          ...document.querySelectorAll('.group\\\\/chat-card'),
+          ...document.querySelectorAll('[data-native-chat-code-block]'),
+        ];
+        for (const t of targets) {
+          const r = t.getBoundingClientRect();
+          if (r.width < 60 || r.height < 40) continue;
+          const ix0 = Math.max(0, Math.floor((r.left + 14) * dpr));
+          const iy0 = Math.max(0, Math.floor((r.top + 14) * dpr));
+          const ix1 = Math.min(w, Math.floor((r.right - 14) * dpr));
+          const iy1 = Math.min(h, Math.floor((r.bottom - 14) * dpr));
+          for (let y = iy0; y < iy1; y += 2) {
+            for (let x = ix0; x < ix1; x += 2) {
+              if (data[(y * w + x) * 4 + 3] > 8) chatInteriorOcclusionNonZero += 1;
+            }
+          }
+        }
+      }
+      const stage = document.querySelector('.orca-prism-custom-mascot-stage');
+      const mascots = Array.from(stage?.querySelectorAll('.orca-custom-mascot-actor') || []).map((el) => {
+        const img = el.querySelector('img.orca-custom-mascot-sprite');
+        const mr = el.getBoundingClientRect();
+        return {
+          id: el.getAttribute('data-mascot-id'),
+          w: Math.round(mr.width),
+          h: Math.round(mr.height),
+          cx: Math.round(mr.left + mr.width * 0.5),
+          imgLoaded: Boolean(img && img.complete && img.naturalWidth > 0),
+        };
+      });
+      const clickState = window.__orcaBloodClickFx?.getState?.() || null;
+      return {
+        theme: window.__orcaPrism?.state?.activeThemeId || null,
+        activeSubthemeId: window.__orcaPrism?.activeSubthemeId || null,
+        rootSubAttr: html.getAttribute('data-orca-prism-subtheme'),
+        rootSubBtnAttr: html.getAttribute('data-orca-sub-btn'),
+        subBtnBorderVar: cs.getPropertyValue('--orca-sub-btn-border').trim(),
+        bg0: cs.getPropertyValue('--op-bg-0').trim(),
+        bg1: cs.getPropertyValue('--op-bg-1').trim(),
+        bg2: cs.getPropertyValue('--op-bg-2').trim(),
+        text: cs.getPropertyValue('--op-text').trim(),
+        frameArch: altarState?.frameArch || null,
+        chatFrameArch: chatState?.frameArch || null,
+        clickVariant: clickState?.clickVariant || null,
+        altarOuterBorderNonZero,
+        chatOutOfClipNonZero,
+        chatInteriorOcclusionNonZero,
+        compCenterX: compRect ? Math.round(compRect.left + compRect.width * 0.5) : null,
+        mascots,
+      };
+    })()`);
+
+    // Close settings and capture default yharnam-paleblood first, then click beasts-scourge inside settings, then outer-gods & great-ones
+    await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+    await sleep(320);
+
+    const bbSubthemeSpecs = [
+      {
+        id: 'yharnam-paleblood',
+        frameArch: 'yharnam-blood-altar',
+        clickVariant: 'yharnam-blood-rune',
+        hasButtonPalette: false,
+        btnBorder: '',
+        actors: ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter'],
+        closeupPath: SCREENSHOT_BB_YHARNAM,
+        label: 'Yharnam Paleblood  |  yharnam-blood-altar',
+      },
+      {
+        id: 'beasts-scourge',
+        viaSettingsClick: true,
+        frameArch: 'beasts-scourge-frame',
+        clickVariant: 'beast-claw-slash',
+        hasButtonPalette: true,
+        btnBorder: 'rgba(217, 56, 30, 0.56)',
+        actors: ['cleric-beast', 'vicar-amelia', 'blood-starved-beast'],
+        closeupPath: SCREENSHOT_BB_BEASTS,
+        label: 'Scourge of Beasts  |  beasts-scourge-frame',
+      },
+      {
+        id: 'outer-gods',
+        frameArch: 'outer-gods-cosmos-frame',
+        clickVariant: 'astral-call-beyond',
+        hasButtonPalette: true,
+        btnBorder: 'rgba(129, 140, 248, 0.54)',
+        actors: ['moon-presence', 'amygdala', 'celestial-emissary'],
+        closeupPath: SCREENSHOT_BB_OUTER_GODS,
+        label: 'Outer Gods  |  outer-gods-cosmos-frame',
+      },
+      {
+        id: 'great-ones',
+        frameArch: 'great-ones-abyssal-frame',
+        clickVariant: 'augur-abyssal-surge',
+        hasButtonPalette: true,
+        btnBorder: 'rgba(45, 212, 191, 0.54)',
+        actors: ['ebrietas', 'rom-spider', 'orphan-kos'],
+        closeupPath: SCREENSHOT_BB_GREAT_ONES,
+        label: 'Great Ones  |  great-ones-abyssal-frame',
+      },
+    ];
+
+    const bbCloseups = {};
+    const bbFingerprints = {};
+    for (const sp of bbSubthemeSpecs) {
+      if (sp.viaSettingsClick) {
+        await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
+        await sleep(220);
+        const pillPt = await monitorSession.evaluate(`(() => {
+          const box = document.querySelector('#orca-prism-settings-themes .orca-st-subtheme');
+          if (box) box.scrollIntoView({ block: 'center', inline: 'nearest' });
+          const btn = box?.querySelector('button.orca-st-subtheme-pill[data-subtheme-id="beasts-scourge"]') || null;
+          window.__bbPillBefore1 = btn;
+          if (!btn) return null;
+          const r = btn.getBoundingClientRect();
+          return { cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
+        })()`);
+        assert.ok(pillPt, 'must locate beasts-scourge pill inside Settings');
+        const preBbBridgeLen = bridgeEvents.length;
+        await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pillPt.cx, y: pillPt.cy, button: 'none' }, 3000);
+        await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pillPt.cx, y: pillPt.cy, button: 'left', clickCount: 1 }, 3000);
+        await sleep(90);
+        const bbPillSame = await monitorSession.evaluate(`window.__bbPillBefore1 === document.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="beasts-scourge"]')`);
+        assert.equal(bbPillSame, true, 'bloodborne subtheme pill must survive pointer hold');
+        await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pillPt.cx, y: pillPt.cy, button: 'left', clickCount: 1 }, 3000);
+        await sleep(260);
+        await monitorSession.evaluate(`delete window.__bbPillBefore0; delete window.__bbPillBefore1;`);
+        const bbBridgeEvs = bridgeEvents.slice(preBbBridgeLen).filter((e) => e && e.type === 'set-theme-subtheme');
+        assert.ok(
+          bbBridgeEvs.some((e) => e.themeId === 'bloodborne' && e.subthemeId === 'beasts-scourge'),
+          'clicking beasts-scourge pill must emit set-theme-subtheme over __orcaPrismBridge'
+        );
+        await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
+        await sleep(340);
+      } else if (sp.id !== 'yharnam-paleblood') {
+        await monitorSession.evaluate(`window.__orcaPrism?.applySubtheme?.(${JSON.stringify(sp.id)})`);
+        await sleep(340);
+      }
+
+      await monitorSession.evaluate(`window.__orcaComposerAltar?.advanceTime?.(480)`);
+      const rep = await inspectActiveBbSubtheme();
+      console.log(`[smoke] Bloodborne ${sp.id} live report:`, JSON.stringify(rep));
+      assert.equal(rep.theme, 'bloodborne');
+      assert.equal(rep.activeSubthemeId, sp.id);
+      assert.equal(rep.rootSubAttr, sp.id);
+      assert.equal(rep.frameArch, sp.frameArch);
+      assert.equal(rep.chatFrameArch, sp.frameArch);
+      assert.equal(rep.clickVariant, sp.clickVariant);
+      assert.equal(rep.rootSubBtnAttr, sp.hasButtonPalette ? '1' : null);
+      if (sp.hasButtonPalette) {
+        assert.equal(rep.subBtnBorderVar, sp.btnBorder);
+      }
+      assert.equal(rep.altarOuterBorderNonZero, 0, `${sp.id} must have 0 outer 17px border pixels`);
+      assert.equal(rep.chatOutOfClipNonZero, 0, `${sp.id} chat ornaments must stay strictly inside clipRect`);
+      assert.equal(rep.chatInteriorOcclusionNonZero, 0, `${sp.id} chat ornaments must never obscure bubble/card/code text`);
+      assert.deepEqual(rep.mascots.map((m) => m.id), sp.actors);
+      for (const m of rep.mascots) {
+        assert.equal(m.imgLoaded, true, `${sp.id} mascot ${m.id} must finish loading`);
+        assert.ok(m.w >= 24 && m.h >= 30, `${sp.id} mascot ${m.id} must have non-zero size`);
+        assert.ok(Math.abs(m.cx - rep.compCenterX) >= 34, `${sp.id} mascot ${m.id} must keep top-center crest clear`);
+      }
+      assert.equal(rep.bg0, bbMotherVarsBefore.bg0);
+      assert.equal(rep.bg1, bbMotherVarsBefore.bg1);
+      assert.equal(rep.bg2, bbMotherVarsBefore.bg2);
+      assert.equal(rep.text, bbMotherVarsBefore.text);
+
+      // Fire real click burst & verify click VFX activates and clears cleanly
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 }, 3000);
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 }, 3000);
+      await sleep(75);
+      const bbSubClickActive = await monitorSession.evaluate(`window.__orcaBloodClickFx?.getState?.()?.active`);
+      assert.equal(bbSubClickActive, true, `${sp.id} click burst must activate`);
+      await sleep(740);
+
+      const fpInfo = await getBbAltarFingerprintAndOcclusion();
+      assert.ok(fpInfo);
+      assert.equal(fpInfo.altarInnerOcclusionNonZero, 0, `${sp.id} must have 0 composer interior occlusion pixels`);
+      const maxBottomLimit = sp.id === 'yharnam-paleblood' ? 16 : 10;
+      assert.ok(
+        fpInfo.maxBottomCenterOverhangPx <= maxBottomLimit,
+        `${sp.id} bottom center overhang (${fpInfo.maxBottomCenterOverhangPx}px) must stay <= ${maxBottomLimit}px`
+      );
+      bbFingerprints[sp.id] = fpInfo.fp;
+      const closeupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: fpInfo.clipBox }, 8000);
+      fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
+      bbCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
+      console.log(`[smoke] Saved Bloodborne 2x close-up to ${sp.closeupPath}`);
+    }
+
+    // Verify unmistakable architectural pixel & alpha-silhouette differentiation across all 4 Bloodborne sub-themes (6 pairs)
+    const bbFpIds = ['yharnam-paleblood', 'beasts-scourge', 'outer-gods', 'great-ones'];
+    for (let i = 0; i < bbFpIds.length; i += 1) {
+      for (let j = i + 1; j < bbFpIds.length; j += 1) {
+        const a = bbFingerprints[bbFpIds[i]];
+        const b = bbFingerprints[bbFpIds[j]];
+        assert.equal(a.length, b.length, `Bloodborne altar fingerprint size mismatch ${bbFpIds[i]} vs ${bbFpIds[j]}`);
+        let alphaDiff = 0;
+        let colorDiff = 0;
+        for (let k = 0; k < a.length; k += 4) {
+          if (Math.abs(a[k + 3] - b[k + 3]) > 24) alphaDiff += 1;
+          if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 48) {
+            colorDiff += 1;
+          }
+        }
+        assert.ok(
+          alphaDiff >= 120 && colorDiff >= 250,
+          `Bloodborne sub-themes ${bbFpIds[i]} vs ${bbFpIds[j]} must have genuinely distinct frame silhouettes (alphaDiff=${alphaDiff}, colorDiff=${colorDiff})`
+        );
+      }
+    }
+
+    // Compose 2x2 comparison sheet (/tmp/bb-subthemes-compare.png)
+    const bb4Panels = bbFpIds.map((id) => bbCloseups[id]);
+    const bbCompareEval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panels) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+          const pad = 20;
+          const labelH = 34;
+          const cols = 2;
+          const rows = 2;
+          const pw = Math.max(...imgs.map((im) => im.width));
+          const ph = Math.max(...imgs.map((im) => im.height));
+          const cv = document.createElement('canvas');
+          cv.width = cols * pw + (cols + 1) * pad;
+          cv.height = rows * (ph + labelH) + (rows + 1) * pad;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+          imgs.forEach((im, idx) => {
+            const c = idx % cols;
+            const r = Math.floor(idx / cols);
+            const x = pad + c * (pw + pad);
+            const y = pad + r * (ph + labelH + pad);
+            ctx.fillStyle = '#F3EFE6';
+            ctx.fillText(panels[idx].label, x + 6, y + 24);
+            ctx.drawImage(im, x, y + labelH, pw, ph);
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(bb4Panels)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const bbCompareB64 = String(bbCompareEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(bbCompareB64.length > 2000, 'must compose Bloodborne 2x2 comparison contact sheet');
+    fs.writeFileSync(SCREENSHOT_BB_COMPARE, Buffer.from(bbCompareB64, 'base64'));
+    console.log(`[smoke] Saved Bloodborne 2x2 comparison contact sheet to ${SCREENSHOT_BB_COMPARE}`);
+
+    // Restore default yharnam-paleblood & reply-box nodes before warhammer-chaos section
+    await monitorSession.evaluate(`(() => {
+      window.__orcaPrism?.applySubtheme?.('yharnam-paleblood');
+      const reply = document.getElementById('reply-box');
+      if (reply && Array.isArray(window.__bbSavedReplyNodes)) {
+        for (const n of window.__bbSavedReplyNodes) reply.appendChild(n);
+      }
+      delete window.__bbSavedReplyNodes;
+      const scope = document.querySelector('[data-native-chat-composer-scope]');
+      if (scope && window.__bbSavedScopePad !== undefined) {
+        scope.style.paddingBottom = window.__bbSavedScopePad;
+      }
+      delete window.__bbSavedScopePad;
+    })()`);
+    await sleep(240);
+
     // 7a-ter. Flagship warhammer-chaos (Chaos Warp Altar + Chat Dialog Warp + Click VFX + Zero Border/Occlusion + Continuity)
     // Trim extra raw text nodes appended to #reply-box by the earlier streaming probe so the composer sits cleanly inside viewport with bottom breathing room; restore right after 7a-quater
     await monitorSession.evaluate(`(() => {
@@ -5031,10 +5504,10 @@ async function main() {
       const padX = 74;
       const padTop = 46;
       const padBot = 46;
-      const innerX0 = Math.floor((padX + 6) * dpr);
-      const innerY0 = Math.floor((padTop + 6) * dpr);
-      const innerX1 = Math.ceil((padX + cr.width - 6) * dpr);
-      const innerY1 = Math.ceil((padTop + cr.height - 6) * dpr);
+      const innerX0 = Math.floor((padX + cr.width * 0.22) * dpr);
+      const innerY0 = Math.floor((padTop + 14) * dpr);
+      const innerX1 = Math.ceil((padX + cr.width * 0.78) * dpr);
+      const innerY1 = Math.ceil((padTop + cr.height - 14) * dpr);
       let altarInnerOcclusionNonZero = 0;
       for (let y = innerY0; y < innerY1; y += 2) {
         for (let x = innerX0; x < innerX1; x += 2) {

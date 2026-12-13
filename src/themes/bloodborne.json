@@ -24,7 +24,385 @@
       "composerFrame": "yharnam-altar",
       "composerFrameVariant": "yharnam-paleblood",
       "interactionFx": "paleblood-hunt",
-      "clickEffect": "blood-rune-slash"
+      "clickEffect": "blood-rune-slash",
+      "frameStyle": {
+        "frameArch": "yharnam-blood-altar",
+        "sigil": "hunters-mark",
+        "cornerMotif": "yharnam-gothic-clasp",
+        "trimPrimary": "#745F44",
+        "trimSecondary": "#5E4D39",
+        "trimHighlight": "#3E3630",
+        "trimDark": "#241F1E",
+        "ironPrimary": "#2B2629",
+        "ironSecondary": "#18151A",
+        "ironDark": "#121014",
+        "glowPrimary": "#B81D2B",
+        "glowSecondary": "#C4A470"
+      },
+      "clickPalette": {
+        "clickVariant": "yharnam-blood-rune",
+        "sigil": "hunters-mark",
+        "primary": "#D62839",
+        "secondary": "#C4A470",
+        "tertiary": "#7F121D",
+        "core": "#EFE9DE",
+        "ash": "#260308"
+      }
+    },
+    {
+      "id": "beasts-scourge",
+      "name": "野兽瘟疫",
+      "nameEn": "Scourge of Beasts",
+      "badge": "血月狩猎",
+      "badgeEn": "Blood Moon",
+      "description": "Old Yharnam charred iron & beast-bone antler hunting chassis with smoldering embers, blood-soaked bandages & 3 Scourge Beasts (Cleric Beast, Vicar Amelia & Blood-Starved Beast)",
+      "descriptionEn": "Old Yharnam charred iron & beast-bone antler hunting chassis with smoldering embers, blood-soaked bandages & 3 Scourge Beasts (Cleric Beast, Vicar Amelia & Blood-Starved Beast)",
+      "swatches": ["#D9381E", "#F97316", "#8A1219", "#1E1412"],
+      "overrides": ["mascot", "frame", "buttons", "click"],
+      "composerFrame": "yharnam-altar",
+      "composerFrameVariant": "beasts-scourge",
+      "interactionFx": "paleblood-hunt",
+      "clickEffect": "blood-rune-slash",
+      "mascot": {
+        "mode": "sprite-pack",
+        "pixelated": false,
+        "actors": [
+          {
+            "id": "cleric-beast",
+            "name": "圣职者野兽",
+            "nameEn": "Cleric Beast",
+            "pixelated": false,
+            "width": 53,
+            "height": 78,
+            "anchorFrac": 0.14,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/cleric-beast-idle.png"], "fps": 2, "width": 53, "height": 78, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/cleric-beast-idle.png"], "fps": 3, "width": 53, "height": 78, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/cleric-beast-working.png"], "fps": 3, "width": 53, "height": 78, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/cleric-beast-working.png"], "fps": 3, "width": 53, "height": 78, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/cleric-beast-working.png"], "fps": 3, "width": 53, "height": 78, "pixelated": false }
+            }
+          },
+          {
+            "id": "vicar-amelia",
+            "name": "阿梅利亚主教",
+            "nameEn": "Vicar Amelia",
+            "pixelated": false,
+            "width": 41,
+            "height": 74,
+            "anchorFrac": 0.31,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/vicar-amelia-idle.png"], "fps": 2, "width": 41, "height": 74, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/vicar-amelia-idle.png"], "fps": 3, "width": 41, "height": 74, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/vicar-amelia-working.png"], "fps": 3, "width": 41, "height": 74, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/vicar-amelia-working.png"], "fps": 3, "width": 41, "height": 74, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/vicar-amelia-working.png"], "fps": 3, "width": 41, "height": 74, "pixelated": false }
+            }
+          },
+          {
+            "id": "blood-starved-beast",
+            "name": "渴血兽",
+            "nameEn": "Blood-Starved Beast",
+            "pixelated": false,
+            "width": 71,
+            "height": 58,
+            "anchorFrac": 0.83,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/blood-starved-beast-idle.png"], "fps": 2, "width": 71, "height": 58, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/blood-starved-beast-idle.png"], "fps": 3, "width": 71, "height": 58, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/blood-starved-beast-working.png"], "fps": 3, "width": 71, "height": 58, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/blood-starved-beast-working.png"], "fps": 3, "width": 71, "height": 58, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/blood-starved-beast-working.png"], "fps": 3, "width": 71, "height": 58, "pixelated": false }
+            }
+          }
+        ]
+      },
+      "frameStyle": {
+        "frameArch": "beasts-scourge-frame",
+        "sigil": "beast-antler-skull",
+        "cornerMotif": "antler-claw-bandage",
+        "trimPrimary": "#B8A68E",
+        "trimSecondary": "#7A6A56",
+        "trimHighlight": "#DFD1BC",
+        "trimDark": "#332922",
+        "ironPrimary": "#261E1C",
+        "ironSecondary": "#15100F",
+        "ironDark": "#090606",
+        "glowPrimary": "#D9381E",
+        "glowSecondary": "#F97316",
+        "oxbloodDark": "#240305",
+        "oxbloodMid": "#63080D",
+        "emberColors": ["#F97316", "#D9381E", "#FBBF24"]
+      },
+      "buttonPalette": {
+        "bg": "rgba(32, 12, 10, 0.84)",
+        "hoverBg": "rgba(74, 20, 14, 0.92)",
+        "activeBg": "rgba(116, 26, 16, 0.96)",
+        "border": "rgba(217, 56, 30, 0.56)",
+        "hoverBorder": "rgba(249, 115, 22, 0.88)",
+        "activeBorder": "#D9381E",
+        "glow": "0 0 18px -4px rgba(217, 56, 30, 0.54)",
+        "sheen": "rgba(249, 115, 22, 0.28)",
+        "accent": "rgba(217, 56, 30, 0.34)",
+        "text": "#FDE6DC"
+      },
+      "clickPalette": {
+        "clickVariant": "beast-claw-slash",
+        "sigil": "beast-claw-slash",
+        "primary": "#D9381E",
+        "secondary": "#F97316",
+        "tertiary": "#8A1219",
+        "core": "#FFE7C7",
+        "ash": "#2A0805"
+      },
+      "accentOverrides": {
+        "accent": "#D9381E",
+        "accent2": "#F97316",
+        "accentGlow": "rgba(217, 56, 30, 0.48)",
+        "accentBorder": "rgba(249, 115, 22, 0.44)",
+        "accentSoft": "rgba(217, 56, 30, 0.16)",
+        "rim": "rgba(249, 115, 22, 0.54)",
+        "glow": "rgba(217, 56, 30, 0.48)"
+      }
+    },
+    {
+      "id": "outer-gods",
+      "name": "外神降临",
+      "nameEn": "Outer Gods",
+      "badge": "星界帷幕",
+      "badgeEn": "Astral Veil",
+      "description": "Tarnished astral-silver & midnight-indigo Astral Clocktower reliquary frame with orbiting lunar-eclipse rings, dilating Insight eyes & 3 Outer Gods (Moon Presence, Amygdala & Celestial Emissary)",
+      "descriptionEn": "Tarnished astral-silver & midnight-indigo Astral Clocktower reliquary frame with orbiting lunar-eclipse rings, dilating Insight eyes & 3 Outer Gods (Moon Presence, Amygdala & Celestial Emissary)",
+      "swatches": ["#818CF8", "#C084FC", "#67E8F9", "#E2E8F0"],
+      "overrides": ["mascot", "frame", "buttons", "click"],
+      "composerFrame": "yharnam-altar",
+      "composerFrameVariant": "outer-gods",
+      "interactionFx": "paleblood-hunt",
+      "clickEffect": "blood-rune-slash",
+      "mascot": {
+        "mode": "sprite-pack",
+        "pixelated": false,
+        "actors": [
+          {
+            "id": "moon-presence",
+            "name": "月神",
+            "nameEn": "Moon Presence",
+            "pixelated": false,
+            "width": 40,
+            "height": 76,
+            "anchorFrac": 0.14,
+            "bobMode": "levitate",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/moon-presence-idle.png"], "fps": 2, "width": 40, "height": 76, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/moon-presence-idle.png"], "fps": 3, "width": 40, "height": 76, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/moon-presence-working.png"], "fps": 3, "width": 40, "height": 76, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/moon-presence-working.png"], "fps": 3, "width": 40, "height": 76, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/moon-presence-working.png"], "fps": 3, "width": 40, "height": 76, "pixelated": false }
+            }
+          },
+          {
+            "id": "amygdala",
+            "name": "亚米达拉",
+            "nameEn": "Amygdala",
+            "pixelated": false,
+            "width": 61,
+            "height": 78,
+            "anchorFrac": 0.31,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/amygdala-idle.png"], "fps": 2, "width": 61, "height": 78, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/amygdala-idle.png"], "fps": 3, "width": 61, "height": 78, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/amygdala-working.png"], "fps": 3, "width": 61, "height": 78, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/amygdala-working.png"], "fps": 3, "width": 61, "height": 78, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/amygdala-working.png"], "fps": 3, "width": 61, "height": 78, "pixelated": false }
+            }
+          },
+          {
+            "id": "celestial-emissary",
+            "name": "星界使者",
+            "nameEn": "Celestial Emissary",
+            "pixelated": false,
+            "width": 35,
+            "height": 70,
+            "anchorFrac": 0.83,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/celestial-emissary-idle.png"], "fps": 2, "width": 35, "height": 70, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/celestial-emissary-idle.png"], "fps": 3, "width": 35, "height": 70, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/celestial-emissary-working.png"], "fps": 3, "width": 35, "height": 70, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/celestial-emissary-working.png"], "fps": 3, "width": 35, "height": 70, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/celestial-emissary-working.png"], "fps": 3, "width": 35, "height": 70, "pixelated": false }
+            }
+          }
+        ]
+      },
+      "frameStyle": {
+        "frameArch": "outer-gods-cosmos-frame",
+        "sigil": "paleblood-lunar-eclipse",
+        "cornerMotif": "astral-clockwork-eye",
+        "trimPrimary": "#B8C4D9",
+        "trimSecondary": "#64748B",
+        "trimHighlight": "#E2E8F0",
+        "trimDark": "#1E2235",
+        "ironPrimary": "#1E1B3A",
+        "ironSecondary": "#111024",
+        "ironDark": "#080714",
+        "glowPrimary": "#818CF8",
+        "glowSecondary": "#67E8F9",
+        "runeAccent": "#C084FC",
+        "emberColors": ["#E2E8F0", "#A5B4FC", "#67E8F9"]
+      },
+      "buttonPalette": {
+        "bg": "rgba(18, 17, 42, 0.84)",
+        "hoverBg": "rgba(38, 34, 82, 0.92)",
+        "activeBg": "rgba(56, 46, 114, 0.96)",
+        "border": "rgba(129, 140, 248, 0.54)",
+        "hoverBorder": "rgba(103, 232, 249, 0.86)",
+        "activeBorder": "#C084FC",
+        "glow": "0 0 18px -4px rgba(129, 140, 248, 0.54)",
+        "sheen": "rgba(226, 232, 240, 0.28)",
+        "accent": "rgba(192, 132, 252, 0.32)",
+        "text": "#E2E8F0"
+      },
+      "clickPalette": {
+        "clickVariant": "astral-call-beyond",
+        "sigil": "astral-call-beyond",
+        "primary": "#E2E8F0",
+        "secondary": "#818CF8",
+        "tertiary": "#67E8F9",
+        "core": "#F8FAFC",
+        "ash": "#312E81"
+      },
+      "accentOverrides": {
+        "accent": "#818CF8",
+        "accent2": "#67E8F9",
+        "accentGlow": "rgba(129, 140, 248, 0.48)",
+        "accentBorder": "rgba(192, 132, 252, 0.44)",
+        "accentSoft": "rgba(129, 140, 248, 0.16)",
+        "rim": "rgba(103, 232, 249, 0.54)",
+        "glow": "rgba(129, 140, 248, 0.48)"
+      }
+    },
+    {
+      "id": "great-ones",
+      "name": "古神低语",
+      "nameEn": "Great Ones",
+      "badge": "深海梦魇",
+      "badgeEn": "Abyssal Dream",
+      "description": "Calcified pale-ivory sea-chitin & Chalice gold-stone gothic frame with pearlescent abyssal-teal tentacles, golden 99-Insight eyes & 3 Great Ones (Ebrietas, Rom & Orphan of Kos)",
+      "descriptionEn": "Calcified pale-ivory sea-chitin & Chalice gold-stone gothic frame with pearlescent abyssal-teal tentacles, golden 99-Insight eyes & 3 Great Ones (Ebrietas, Rom & Orphan of Kos)",
+      "swatches": ["#2DD4BF", "#A78BFA", "#F5C451", "#18282C"],
+      "overrides": ["mascot", "frame", "buttons", "click"],
+      "composerFrame": "yharnam-altar",
+      "composerFrameVariant": "great-ones",
+      "interactionFx": "paleblood-hunt",
+      "clickEffect": "blood-rune-slash",
+      "mascot": {
+        "mode": "sprite-pack",
+        "pixelated": false,
+        "actors": [
+          {
+            "id": "ebrietas",
+            "name": "宇宙之女·伊碧塔丝",
+            "nameEn": "Ebrietas",
+            "pixelated": false,
+            "width": 76,
+            "height": 78,
+            "anchorFrac": 0.14,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/ebrietas-idle.png"], "fps": 2, "width": 76, "height": 78, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/ebrietas-idle.png"], "fps": 3, "width": 76, "height": 78, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/ebrietas-working.png"], "fps": 3, "width": 76, "height": 78, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/ebrietas-working.png"], "fps": 3, "width": 76, "height": 78, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/ebrietas-working.png"], "fps": 3, "width": 76, "height": 78, "pixelated": false }
+            }
+          },
+          {
+            "id": "rom-spider",
+            "name": "愚笨蜘蛛·罗姆",
+            "nameEn": "Rom, the Vacuous Spider",
+            "pixelated": false,
+            "width": 76,
+            "height": 54,
+            "anchorFrac": 0.31,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/rom-spider-idle.png"], "fps": 2, "width": 76, "height": 54, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/rom-spider-idle.png"], "fps": 3, "width": 76, "height": 54, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/rom-spider-working.png"], "fps": 3, "width": 76, "height": 54, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/rom-spider-working.png"], "fps": 3, "width": 76, "height": 54, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/rom-spider-working.png"], "fps": 3, "width": 76, "height": 54, "pixelated": false }
+            }
+          },
+          {
+            "id": "orphan-kos",
+            "name": "科斯的孤儿",
+            "nameEn": "Orphan of Kos",
+            "pixelated": false,
+            "width": 73,
+            "height": 74,
+            "anchorFrac": 0.83,
+            "bobMode": "gentle",
+            "states": {
+              "idle": { "frames": ["assets/bloodborne/orphan-kos-idle.png"], "fps": 2, "width": 73, "height": 74, "pixelated": false },
+              "walk": { "frames": ["assets/bloodborne/orphan-kos-idle.png"], "fps": 3, "width": 73, "height": 74, "pixelated": false },
+              "typing": { "frames": ["assets/bloodborne/orphan-kos-working.png"], "fps": 3, "width": 73, "height": 74, "pixelated": false },
+              "working": { "frames": ["assets/bloodborne/orphan-kos-working.png"], "fps": 3, "width": 73, "height": 74, "pixelated": false },
+              "poke": { "frames": ["assets/bloodborne/orphan-kos-working.png"], "fps": 3, "width": 73, "height": 74, "pixelated": false }
+            }
+          }
+        ]
+      },
+      "frameStyle": {
+        "frameArch": "great-ones-abyssal-frame",
+        "sigil": "milkweed-third-eye",
+        "cornerMotif": "chitin-crown-tentacle",
+        "trimPrimary": "#D6CEBA",
+        "trimSecondary": "#9A8F78",
+        "trimHighlight": "#EFE8D6",
+        "trimDark": "#4A4338",
+        "ironPrimary": "#1D4F56",
+        "ironSecondary": "#122B32",
+        "ironDark": "#091519",
+        "glowPrimary": "#2DD4BF",
+        "glowSecondary": "#F5C451",
+        "runeAccent": "#A78BFA",
+        "emberColors": ["#2DD4BF", "#F5C451", "#A78BFA"]
+      },
+      "buttonPalette": {
+        "bg": "rgba(12, 32, 36, 0.84)",
+        "hoverBg": "rgba(22, 58, 62, 0.92)",
+        "activeBg": "rgba(32, 78, 82, 0.96)",
+        "border": "rgba(45, 212, 191, 0.54)",
+        "hoverBorder": "rgba(245, 196, 81, 0.86)",
+        "activeBorder": "#A78BFA",
+        "glow": "0 0 18px -4px rgba(45, 212, 191, 0.54)",
+        "sheen": "rgba(245, 196, 81, 0.28)",
+        "accent": "rgba(167, 139, 250, 0.32)",
+        "text": "#E6FAF6"
+      },
+      "clickPalette": {
+        "clickVariant": "augur-abyssal-surge",
+        "sigil": "augur-abyssal-surge",
+        "primary": "#2DD4BF",
+        "secondary": "#A78BFA",
+        "tertiary": "#F5C451",
+        "core": "#ECFDF5",
+        "ash": "#1D4F56"
+      },
+      "accentOverrides": {
+        "accent": "#2DD4BF",
+        "accent2": "#F5C451",
+        "accentGlow": "rgba(45, 212, 191, 0.48)",
+        "accentBorder": "rgba(245, 196, 81, 0.44)",
+        "accentSoft": "rgba(45, 212, 191, 0.16)",
+        "rim": "rgba(45, 212, 191, 0.54)",
+        "glow": "rgba(167, 139, 250, 0.48)"
+      }
     }
   ],
   "appIcon": "assets/icons/bloodborne.png",

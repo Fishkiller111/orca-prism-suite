@@ -10802,3 +10802,295 @@ test('warhammer-chaos built-in 6 faction sub-themes resolve 12 new alpha-transpa
     for (const id of trackedTimers) globalThis.clearTimeout(id);
   }
 });
+
+test('bloodborne built-in 4 sub-themes resolve 18 alpha-transparent PNGs (zero white pockets), 4 distinct frameArch/clickVariant/buttonPalette & live C1 hot-swap at t>=50s', () => {
+  const decodePng = (filePath, checkPureWhite = true) => {
+    const buf = fs.readFileSync(filePath);
+    assert.equal(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a', `${filePath} must be valid PNG`);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.equal(buf[25], 6, `${filePath} must be RGBA colorType=6`);
+    const idatChunks = [];
+    let off = 8;
+    while (off + 8 <= buf.length) {
+      const len = buf.readUInt32BE(off);
+      const kind = buf.slice(off + 4, off + 8).toString('ascii');
+      if (kind === 'IDAT') idatChunks.push(buf.slice(off + 8, off + 8 + len));
+      off += 12 + len;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+    const bpp = 4;
+    const rowBytes = width * bpp;
+    const stride = rowBytes + 1;
+    assert.equal(raw.length, height * stride);
+    const rgba = new Uint8Array(width * height * 4);
+    const prev = new Uint8Array(rowBytes);
+    const curr = new Uint8Array(rowBytes);
+    const paeth = (a, b, c) => {
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    };
+    let transparentPx = 0;
+    let opaquePx = 0;
+    let pureWhiteOpaquePx = 0;
+    for (let y = 0; y < height; y += 1) {
+      const base = y * stride;
+      const f = raw[base];
+      for (let i = 0; i < rowBytes; i += 1) {
+        const x = raw[base + 1 + i];
+        const a = i >= bpp ? curr[i - bpp] : 0;
+        const b = prev[i];
+        const c = i >= bpp ? prev[i - bpp] : 0;
+        if (f === 0) curr[i] = x;
+        else if (f === 1) curr[i] = (x + a) & 255;
+        else if (f === 2) curr[i] = (x + b) & 255;
+        else if (f === 3) curr[i] = (x + ((a + b) >> 1)) & 255;
+        else curr[i] = (x + paeth(a, b, c)) & 255;
+      }
+      rgba.set(curr, y * rowBytes);
+      for (let x = 0; x < width; x += 1) {
+        const o = x * 4;
+        const al = curr[o + 3];
+        if (al === 0) transparentPx += 1;
+        else if (al >= 240) opaquePx += 1;
+        if (al >= 180 && curr[o] >= 248 && curr[o + 1] >= 248 && curr[o + 2] >= 248) {
+          pureWhiteOpaquePx += 1;
+        }
+      }
+      prev.set(curr);
+    }
+    const cornerAlphas = [
+      rgba[3],
+      rgba[(width - 1) * 4 + 3],
+      rgba[((height - 1) * width) * 4 + 3],
+      rgba[(height * width - 1) * 4 + 3],
+    ];
+    assert.deepEqual(cornerAlphas, [0, 0, 0, 0], `${filePath} must have transparent corners`);
+    assert.ok(transparentPx > 0 && opaquePx > 0);
+    if (checkPureWhite) {
+      assert.equal(pureWhiteOpaquePx, 0, `${filePath} must have zero trapped pure-white pocket pixels`);
+    }
+    return { width, height, byteLength: buf.length };
+  };
+
+  // 1. Verify all 18 newly extracted Bloodborne miniature PNGs (9 idle + 9 working)
+  const newSprites = [
+    ['cleric-beast', 106, 156],
+    ['vicar-amelia', 82, 148],
+    ['blood-starved-beast', 142, 116],
+    ['moon-presence', 80, 152],
+    ['amygdala', 122, 156],
+    ['celestial-emissary', 70, 140],
+    ['ebrietas', 152, 156],
+    ['rom-spider', 152, 108],
+    ['orphan-kos', 146, 148],
+  ];
+  for (const [slug, expW, expH] of newSprites) {
+    for (const st of ['idle', 'working']) {
+      const fp = path.join(REPO_ROOT, 'src', 'themes', 'assets', 'bloodborne', `${slug}-${st}.png`);
+      assert.equal(fs.existsSync(fp), true, `missing ${slug}-${st}.png`);
+      const info = decodePng(fp, st === 'idle');
+      assert.equal(info.width, expW, `${slug}-${st}.png width`);
+      assert.equal(info.height, expH, `${slug}-${st}.png height`);
+      assert.ok(info.byteLength <= 512 * 1024, `${slug}-${st}.png must stay within MAX_ASSET_BYTES`);
+    }
+  }
+
+  // 2. Verify all 4 Bloodborne sub-themes resolve cleanly with mother surface/layout invariance
+  const expectedSpecs = [
+    {
+      id: 'yharnam-paleblood',
+      frameArch: 'yharnam-blood-altar',
+      clickVariant: 'yharnam-blood-rune',
+      actors: ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter'],
+      hasButtonPalette: false,
+    },
+    {
+      id: 'beasts-scourge',
+      frameArch: 'beasts-scourge-frame',
+      clickVariant: 'beast-claw-slash',
+      actors: ['cleric-beast', 'vicar-amelia', 'blood-starved-beast'],
+      hasButtonPalette: true,
+    },
+    {
+      id: 'outer-gods',
+      frameArch: 'outer-gods-cosmos-frame',
+      clickVariant: 'astral-call-beyond',
+      actors: ['moon-presence', 'amygdala', 'celestial-emissary'],
+      hasButtonPalette: true,
+    },
+    {
+      id: 'great-ones',
+      frameArch: 'great-ones-abyssal-frame',
+      clickVariant: 'augur-abyssal-surge',
+      actors: ['ebrietas', 'rom-spider', 'orphan-kos'],
+      hasButtonPalette: true,
+    },
+  ];
+
+  const defaultCat = listThemes({ themesDir: null });
+  const bbEntry = defaultCat.find((t) => t.id === 'bloodborne');
+  assert.ok(bbEntry);
+  assert.deepEqual(bbEntry.subthemes.map((s) => s.id), expectedSpecs.map((s) => s.id));
+  assert.equal(new Set(expectedSpecs.map((s) => s.frameArch)).size, 4, 'all 4 Bloodborne sub-themes must use distinct frameArch');
+  assert.equal(new Set(expectedSpecs.map((s) => s.clickVariant)).size, 4, 'all 4 Bloodborne sub-themes must use distinct clickVariant');
+
+  const baseMother = resolveTheme('bloodborne', { themesDir: null, subtheme: 'yharnam-paleblood' });
+  for (const spec of expectedSpecs) {
+    const r = resolveTheme('bloodborne', { themesDir: null, subtheme: spec.id });
+    assert.equal(r.activeSubthemeId, spec.id);
+    assert.deepEqual(r.mascot.actors.map((a) => a.id), spec.actors);
+    assert.equal(r.frameStyle?.frameArch, spec.frameArch);
+    assert.equal(r.clickPalette?.clickVariant, spec.clickVariant);
+    assert.equal(Boolean(r.buttonPalette), spec.hasButtonPalette);
+    assert.deepEqual(r.surfaces, baseMother.surfaces, `${spec.id} must preserve mother surfaces`);
+    assert.deepEqual(r.typography, baseMother.typography, `${spec.id} must preserve mother typography`);
+    for (const actor of r.mascot.actors) {
+      assert.ok(actor.states.idle.frames[0].startsWith('data:image/png;base64,'));
+      assert.ok(actor.states.working.frames[0].startsWith('data:image/png;base64,'));
+    }
+  }
+
+  // 3. Live runtime hot-swap across all 4 Bloodborne sub-themes preserves same canvas & C1 continuity at t >= 50s
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+  doc.body.appendChild(composerCard);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const ctx = {
+    document: doc,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    Float32Array,
+    Uint8Array,
+    Promise,
+    JSON,
+    RegExp,
+    Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'bloodborne', themeSubthemes: { bloodborne: 'yharnam-paleblood' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-bb4-subthemes.js' });
+    const api = ctx.__orcaPrism;
+    const altarCanvas0 = doc.getElementById('orca-prism-composer-altar')?.querySelector('canvas.orca-bb-altar-canvas');
+    const chatCanvas0 = doc.getElementById('orca-prism-blood-chat-canvas');
+    assert.ok(altarCanvas0);
+    assert.ok(chatCanvas0);
+
+    for (const spec of [...expectedSpecs.slice(1), expectedSpecs[0]]) {
+      const res = api.applySubtheme(spec.id);
+      assert.equal(res.applied, true);
+      assert.equal(api.activeSubthemeId, spec.id);
+      assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), spec.id);
+      assert.deepEqual(Array.from(api.state.mascotDebug.actors, (a) => a.id), spec.actors);
+      assert.strictEqual(
+        doc.getElementById('orca-prism-composer-altar')?.querySelector('canvas.orca-bb-altar-canvas'),
+        altarCanvas0,
+        `${spec.id} must preserve same composer altar canvas for C1 continuity`
+      );
+      assert.strictEqual(
+        doc.getElementById('orca-prism-blood-chat-canvas'),
+        chatCanvas0,
+        `${spec.id} must preserve same chat canvas for C1 continuity`
+      );
+      assert.equal(api.state.composerAltar?.frameArch, spec.frameArch);
+      assert.equal(api.state.composerAltar?.frameStyle?.frameArch, spec.frameArch);
+      assert.equal(api.state.bloodChatTentacles?.frameArch, spec.frameArch);
+      assert.equal(api.state.bloodClickFx?.clickVariant, spec.clickVariant);
+      assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), spec.hasButtonPalette ? '1' : null);
+
+      const altarCtl = ctx.__orcaComposerAltar;
+      assert.ok(altarCtl);
+      altarCtl.advanceTime(50000);
+      const before = altarCtl.getState();
+      api.updateConfig({ theme: 'bloodborne', themeSubthemes: { bloodborne: spec.id } });
+      altarCtl.setState({ streaming: true });
+      altarCtl.advanceTime(16.7);
+      const after = altarCtl.getState();
+      assert.strictEqual(doc.getElementById('orca-prism-composer-altar')?.querySelector('canvas.orca-bb-altar-canvas'), altarCanvas0);
+
+      for (const t0 of before.motionSnapshot.tips || []) {
+        const t1 = (after.motionSnapshot.tips || []).find((x) => x.id === t0.id);
+        assert.ok(t1, `${spec.frameArch}: missing tip ${t0.id}`);
+        const d = Math.hypot(t1.x - t0.x, t1.y - t0.y);
+        assert.ok(d < 2.5, `${spec.frameArch} tip ${t0.id} jumped ${d.toFixed(3)}px >= 2.5px`);
+      }
+      for (const p0 of before.motionSnapshot.particles || []) {
+        const p1 = (after.motionSnapshot.particles || []).find((x) => x.id === p0.id);
+        assert.ok(p1, `${spec.frameArch}: missing particle ${p0.id}`);
+        const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        assert.ok(d < 3.5, `${spec.frameArch} particle ${p0.id} jumped ${d.toFixed(3)}px >= 3.5px`);
+      }
+      for (const phaseKey of ['furnacePulsePhase', 'emberClock', 'orbitPhase', 'eyeDilationPhase', 'gazeDriftPhase', 'starlightClock', 'abyssalWavePhase', 'sporeClock']) {
+        if (typeof before.motionSnapshot[phaseKey] === 'number' && typeof after.motionSnapshot[phaseKey] === 'number') {
+          assert.ok(
+            Math.abs(after.motionSnapshot[phaseKey] - before.motionSnapshot[phaseKey]) < 0.25,
+            `${spec.frameArch} ${phaseKey} jumped`
+          );
+        }
+      }
+      altarCtl.setState({ streaming: false });
+    }
+
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-bb4.js' });
+    assert.equal(ctx.__orcaPrism, undefined);
+    assert.equal(doc.getElementById('orca-prism-composer-altar'), null);
+    assert.equal(doc.getElementById('orca-prism-blood-chat-canvas'), null);
+    assert.equal(doc.getElementById('orca-prism-blood-click-canvas'), null);
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-bb4-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});

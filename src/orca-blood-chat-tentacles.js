@@ -449,6 +449,7 @@
     var motionLevel = typeof opts.motionLevel === 'string' ? opts.motionLevel : 'ultra';
     var frameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? { ...opts.frameStyle } : null;
     var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
+    var frameArch = isFn(P.resolveBloodFrameArch) ? P.resolveBloodFrameArch(frameStyle, frameVariant) : 'yharnam-blood-altar';
 
     var canvasEl = null;
     var ctx = null;
@@ -647,6 +648,150 @@
           var target = targets[ti];
           var r = target.rect;
           var seed = getElementSeed(target.el, target.kind, r);
+
+          if (frameArch === 'beasts-scourge-frame') {
+            var emberMix = 0.5 + 0.5 * Math.sin(sim.furnacePulsePhase + seed.phase);
+            // Perimeter charred-iron & bone-antler corner brackets + smoldering ember sparks (ZERO tentacles)
+            ctx.save?.();
+            if (isFn(ctx.clip)) {
+              ctx.beginPath?.();
+              ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+              P.traceRoundedRect(ctx, r.left + 1.5, r.top + 1.5, Math.max(4, r.width - 3), Math.max(4, r.height - 3), target.radius);
+              ctx.clip('evenodd');
+            }
+            ctx.strokeStyle = 'rgba(217, 56, 30, ' + (0.28 + 0.28 * emberMix).toFixed(2) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath?.();
+            P.traceRoundedRect(ctx, r.left - 0.5, r.top - 0.5, r.width + 1, r.height + 1, target.radius + 0.5);
+            ctx.stroke?.();
+            ctx.restore?.();
+
+            if (isFn(P.drawBeastCornerClasp)) {
+              P.drawBeastCornerClasp(ctx, r.left + 1.5, r.top + 1.5, 1, 1, target.slim, emberMix, 1);
+              P.drawBeastCornerClasp(ctx, r.left + r.width - 1.5, r.top + r.height - 1.5, -1, -1, target.slim, emberMix, 1);
+            }
+            // Tiny dark arterial clinging bead on bottom-right corner
+            var bx = clamp(r.left + r.width - 13, clip.left + 3, clip.right - 3);
+            var by = clamp(r.top + r.height + 1.2, clip.top + 3, clip.bottom - 6);
+            P.drawMeniscusBloodDrop(ctx, bx, by, by + 4.4, 1.9, 1.0, by + 1.8, 1.35, by + 3.2);
+            totalDrops += 1;
+            // Subtle rising ember sparks near corners
+            for (var ei = 0; ei < 3; ei += 1) {
+              var ep = (seed.rivPhase + sim.emberClock * 0.22 + ei * 0.33) % 1;
+              var ex = clamp(ei === 0 ? r.left - 3 + Math.sin(sim.tSec + ei) * 2.5 : r.left + r.width + 2 + Math.cos(sim.tSec + ei) * 2.5, clip.left + 3, clip.right - 3);
+              var ey = clamp((ei === 0 ? r.top + 10 : r.top + r.height - 2) - ep * 14, clip.top + 3, clip.bottom - 3);
+              var ea = Math.sin(clamp(ep, 0, 1) * Math.PI) * 0.78;
+              ctx.fillStyle = ei % 2 === 0 ? 'rgba(249, 115, 22, ' + ea.toFixed(2) + ')' : 'rgba(217, 56, 30, ' + ea.toFixed(2) + ')';
+              ctx.beginPath?.();
+              ctx.arc?.(ex, ey, 1.05, 0, Math.PI * 2);
+              ctx.fill?.();
+            }
+            continue;
+          }
+
+          if (frameArch === 'outer-gods-cosmos-frame') {
+            var dilMix = 0.5 + 0.5 * Math.sin(sim.eyeDilationPhase + seed.phase);
+            var gzX = Math.cos(sim.gazeDriftPhase + seed.phase) * 0.7;
+            var gzY = Math.sin(sim.gazeDriftPhase * 0.8 + seed.phase) * 0.45;
+            ctx.save?.();
+            if (isFn(ctx.clip)) {
+              ctx.beginPath?.();
+              ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+              P.traceRoundedRect(ctx, r.left + 1.5, r.top + 1.5, Math.max(4, r.width - 3), Math.max(4, r.height - 3), target.radius);
+              ctx.clip('evenodd');
+            }
+            ctx.strokeStyle = 'rgba(165, 180, 252, ' + (0.34 + 0.24 * dilMix).toFixed(2) + ')';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath?.();
+            P.traceRoundedRect(ctx, r.left - 0.5, r.top - 0.5, r.width + 1, r.height + 1, target.radius + 0.5);
+            ctx.stroke?.();
+            ctx.restore?.();
+
+            if (isFn(P.drawOuterGodCornerRing)) {
+              P.drawOuterGodCornerRing(ctx, r.left - 0.5, r.top - 0.5, 1, 1, true, sim.orbitPhase + seed.phase, dilMix, gzX, gzY);
+              P.drawOuterGodCornerRing(ctx, r.left + r.width + 0.5, r.top + r.height + 0.5, -1, -1, true, sim.orbitPhase + seed.phase + 1.2, dilMix, gzX, gzY);
+            }
+            if (isFn(P.drawStarSparkle)) {
+              for (var si2 = 0; si2 < 3; si2 += 1) {
+                var spP = (seed.rivPhase + sim.starlightClock * 0.16 + si2 * 0.34) % 1;
+                var sx2 = clamp(si2 === 0 ? r.left + 14 + spP * 28 : r.left + r.width - 14 - spP * 28, clip.left + 4, clip.right - 4);
+                var sy2 = clamp(si2 === 0 ? r.top - 4 : r.top + r.height + 4, clip.top + 4, clip.bottom - 4);
+                var sa2 = Math.sin(spP * Math.PI) * 0.85;
+                P.drawStarSparkle(ctx, sx2, sy2, 1.85, sim.orbitPhase + si2, si2 % 2 === 0 ? '#67e8f9' : '#e2e8f0', sa2);
+              }
+            }
+            continue;
+          }
+
+          if (frameArch === 'great-ones-abyssal-frame') {
+            var goEyePulse = 0.5 + 0.5 * Math.sin(sim.eyeDilationPhase + seed.phase);
+            var goGzX = Math.cos(sim.gazeDriftPhase + seed.phase) * 0.55;
+            var goGzY = Math.sin(sim.gazeDriftPhase * 0.8 + seed.phase) * 0.35;
+            var abChatSim = {
+              tSec: sim.tSec,
+              focusMix: sim.focusMix,
+              streamMix: sim.streamMix,
+              wavePhase: sim.abyssalWavePhase,
+              pulsePhase: sim.pulsePhase,
+              glintPhase: sim.glintPhase,
+              cupPhase: sim.cupPhase,
+              twitchPhase: sim.twitchPhase,
+            };
+            var goSpecs = buildDialogTentacles(target, seed).slice(0, 2);
+            var goGeoms = [];
+            for (var gsi = 0; gsi < goSpecs.length; gsi += 1) {
+              var gItem = goSpecs[gsi];
+              var gGeom = P.sampleSplineGeometry(gItem.waypoints, gItem.spec, vw, vh, abChatSim, false, isStream, 1, null, 1);
+              goGeoms.push({ geom: gGeom, item: gItem });
+              totalTentacles += 1;
+              tipPositions.push({ id: gItem.spec.id, x: Number(gGeom.sx[gGeom.segs].toFixed(2)), y: Number(gGeom.sy[gGeom.segs].toFixed(2)) });
+            }
+            ctx.save?.();
+            if (isFn(ctx.clip)) {
+              ctx.beginPath?.();
+              ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+              P.traceRoundedRect(ctx, r.left + 1.5, r.top + 1.5, Math.max(4, r.width - 3), Math.max(4, r.height - 3), target.radius);
+              ctx.clip('evenodd');
+            }
+            ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.30 + 0.25 * goEyePulse).toFixed(2) + ')';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath?.();
+            P.traceRoundedRect(ctx, r.left - 0.5, r.top - 0.5, r.width + 1, r.height + 1, target.radius + 0.5);
+            ctx.stroke?.();
+            for (var gg1 = 0; gg1 < goGeoms.length; gg1 += 1) {
+              var gmGo1 = goGeoms[gg1].geom;
+              for (var spGo1 = 0; spGo1 < gmGo1.spans.length; spGo1 += 1) {
+                if (gmGo1.spans[spGo1].pass !== 1) continue;
+                P.drawTentacleSpan(ctx, gmGo1, gmGo1.spans[spGo1].kStart, gmGo1.spans[spGo1].kEnd, 1, r.left, r.top, r.width, r.height, vw, vh, false, isStream, skinPattern, target.radius, P.ABYSSAL_TENTACLE_PALETTE);
+              }
+            }
+            ctx.restore?.();
+
+            if (isFn(P.drawGreatOneCornerCrown)) {
+              P.drawGreatOneCornerCrown(ctx, r.left - 0.5, r.top - 0.5, 1, 1, true, goEyePulse, goGzX, goGzY);
+              P.drawGreatOneCornerCrown(ctx, r.left + r.width + 0.5, r.top + r.height + 0.5, -1, -1, true, goEyePulse, goGzX, goGzY);
+            }
+            for (var gg2 = 0; gg2 < goGeoms.length; gg2 += 1) {
+              var gmGo2 = goGeoms[gg2].geom;
+              for (var spGo2 = 0; spGo2 < gmGo2.spans.length; spGo2 += 1) {
+                if (gmGo2.spans[spGo2].pass !== 2) continue;
+                P.drawTentacleSpan(ctx, gmGo2, gmGo2.spans[spGo2].kStart, gmGo2.spans[spGo2].kEnd, 2, r.left, r.top, r.width, r.height, vw, vh, false, isStream, skinPattern, target.radius, P.ABYSSAL_TENTACLE_PALETTE);
+              }
+            }
+            // Bioluminescent phantasm spores
+            for (var spi = 0; spi < 3; spi += 1) {
+              var spProg = (seed.dropPhase + sim.sporeClock * 0.18 + spi * 0.33) % 1;
+              var spX = clamp(spi === 0 ? r.left + 12 + spProg * 26 : r.left + r.width - 12 - spProg * 26, clip.left + 3, clip.right - 3);
+              var spY = clamp(spi === 0 ? r.top - 5 : r.top + r.height + 5, clip.top + 3, clip.bottom - 3);
+              var spA = Math.sin(spProg * Math.PI) * 0.85;
+              ctx.fillStyle = spi % 2 === 0 ? 'rgba(45, 212, 191, ' + spA.toFixed(2) + ')' : 'rgba(245, 196, 81, ' + spA.toFixed(2) + ')';
+              ctx.beginPath?.();
+              ctx.arc?.(spX, spY, 1.25, 0, Math.PI * 2);
+              ctx.fill?.();
+            }
+            continue;
+          }
+
           var specs = buildDialogTentacles(target, seed);
           var geoms = [];
 
@@ -907,6 +1052,7 @@
         if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
           frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
           frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          frameArch = isFn(P.resolveBloodFrameArch) ? P.resolveBloodFrameArch(frameStyle, frameVariant) : 'yharnam-blood-altar';
         }
       }
       applyLayout();
@@ -922,6 +1068,7 @@
         if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
           frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
           frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          frameArch = isFn(P.resolveBloodFrameArch) ? P.resolveBloodFrameArch(frameStyle, frameVariant) : 'yharnam-blood-altar';
         }
       }
       drawFrame();
@@ -951,8 +1098,9 @@
         bloodDropCount: curBloodDropCount,
         frameCount: frameCount,
         targetFps: P.resolveTargetFps(performanceMode, motionLevel),
+        frameArch: frameArch,
         frameVariant: frameVariant,
-        frameStyle: frameStyle ? { ...frameStyle } : null,
+        frameStyle: frameStyle ? { ...frameStyle, frameArch: frameStyle.frameArch || frameArch } : { frameArch: frameArch },
         clipRect: curVisible || curClipRect.width > 0 ? { ...curClipRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
         motionSnapshot: curVisible ? lastMotionSnapshot : null,
@@ -996,6 +1144,7 @@
 
     return {
       sync: sync,
+      updateConfig: sync,
       setState: setState,
       advanceTime: advanceTime,
       getState: getDebugState,

@@ -110,6 +110,19 @@
     var lastBurstParticles = 0;
     var bursts = [];
     var clickPalette = opts.clickPalette && typeof opts.clickPalette === 'object' ? { ...opts.clickPalette } : null;
+    function resolveClickVariant(cp, cv) {
+      var raw =
+        (typeof cv === 'string' && cv.trim()) ||
+        (cp && typeof cp.clickVariant === 'string' && cp.clickVariant.trim()) ||
+        (cp && typeof cp.variant === 'string' && cp.variant.trim()) ||
+        (cp && typeof cp.sigil === 'string' && cp.sigil.trim()) ||
+        '';
+      if (raw === 'beast-claw-slash' || raw === 'beasts-scourge') return 'beast-claw-slash';
+      if (raw === 'astral-call-beyond' || raw === 'outer-gods') return 'astral-call-beyond';
+      if (raw === 'augur-abyssal-surge' || raw === 'great-ones') return 'augur-abyssal-surge';
+      return 'yharnam-blood-rune';
+    }
+    var clickVariant = resolveClickVariant(clickPalette, opts.clickVariant);
 
     function syncCanvasBacking() {
       if (!canvas || !doc) return;
@@ -209,6 +222,7 @@
         elapsed: 0,
         duration: 380,
         reduced: true,
+        variant: clickVariant,
         slashAngle: -0.56,
         halfLen: 20,
         sagitta: 3,
@@ -340,6 +354,7 @@
         elapsed: 0,
         duration: duration,
         reduced: false,
+        variant: clickVariant,
         slashAngle: slashAngle,
         halfLen: halfLen,
         sagitta: sagitta,
@@ -774,6 +789,223 @@
       }
     }
 
+    function drawBeastClawBurst(burst, t, dtFrames) {
+      if (!ctx) return;
+      // Triple curved arterial claw-slash arcs (0-210ms)
+      if (!burst.reduced && t <= 210) {
+        var u = clamp(t / 210, 0, 1);
+        var sEnd = clamp(u / 0.28, 0.20, 1);
+        var sStart = u < 0.30 ? 0 : Math.pow((u - 0.30) / 0.70, 1.25);
+        var slashAlpha = u < 0.25 ? 1 : Math.pow(1 - (u - 0.25) / 0.75, 1.35);
+        if (sEnd > sStart + 0.03 && slashAlpha > 0.01) {
+          var offsets = [-7.5, 0, 7.5];
+          ctx.save();
+          ctx.translate(burst.x, burst.y);
+          ctx.rotate(burst.slashAngle);
+          for (var ci = 0; ci < offsets.length; ci += 1) {
+            var oy = offsets[ci];
+            var lenScale = ci === 1 ? 1.06 : 0.86;
+            var p0x = -burst.halfLen * lenScale;
+            var p0y = oy + burst.sagitta * 0.42;
+            var pcx = 0;
+            var pcy = oy - burst.sagitta * 1.15;
+            var p1x = burst.halfLen * lenScale;
+            var p1y = oy + burst.sagitta * 0.22;
+            var steps = 16;
+            var poly = [];
+            for (var i = 0; i <= steps; i += 1) {
+              var lt = i / steps;
+              var ev = evalQuadBezier(p0x, p0y, pcx, pcy, p1x, p1y, lerp(sStart, sEnd, lt));
+              var tLen = Math.hypot(ev.tx, ev.ty) || 1;
+              var nx = -ev.ty / tLen;
+              var ny = ev.tx / tLen;
+              var hw = (ci === 1 ? 1.45 : 1.05) * Math.pow(Math.sin(lt * Math.PI), 1.15);
+              poly.push({ lx: ev.x + nx * hw, ly: ev.y + ny * hw, rx: ev.x - nx * hw, ry: ev.y - ny * hw });
+            }
+            ctx.fillStyle = 'rgba(138, 18, 25, ' + (0.68 * slashAlpha).toFixed(3) + ')';
+            drawTaperedRibbon(ctx, poly);
+            ctx.fillStyle = 'rgba(249, 115, 22, ' + (0.78 * slashAlpha).toFixed(3) + ')';
+            drawTaperedRibbon(ctx, poly.map(function (pt) {
+              return { lx: lerp(pt.lx, pt.rx, 0.28), ly: lerp(pt.ly, pt.ry, 0.28), rx: lerp(pt.rx, pt.lx, 0.28), ry: lerp(pt.ry, pt.ly, 0.28) };
+            }));
+          }
+          ctx.restore();
+        }
+      }
+      // Hot Old Yharnam ember spark burst
+      if (burst.sparks && burst.sparks.length > 0) {
+        for (var s = 0; s < burst.sparks.length; s += 1) {
+          var sp = burst.sparks[s];
+          if (t > sp.life) continue;
+          if (dtFrames > 0) {
+            var sDrag = Math.pow(sp.drag, dtFrames);
+            sp.vx *= sDrag;
+            sp.vy = sp.vy * sDrag - 0.03 * dtFrames; // embers lift slightly
+            sp.x += sp.vx * dtFrames;
+            sp.y += sp.vy * dtFrames;
+          }
+          var uS = clamp(t / sp.life, 0, 1);
+          var sa = Math.pow(1 - uS, 1.3);
+          ctx.save();
+          ctx.strokeStyle = uS < 0.45 ? 'rgba(255, 231, 199, ' + sa.toFixed(3) + ')' : 'rgba(249, 115, 22, ' + (sa * 0.9).toFixed(3) + ')';
+          ctx.lineWidth = sp.width * 1.25;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sp.x - sp.vx * 1.4, sp.y - sp.vy * 1.4);
+          ctx.lineTo(sp.x, sp.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawAstralCallBeyondBurst(burst, t, dtFrames) {
+      if (!ctx) return;
+      // 1. Lunar-silver eclipse shockwave ring
+      if (t <= 420) {
+        var u = clamp(t / 420, 0, 1);
+        var r = 6 + easeOutCubic(u) * (burst.ringMaxRadius + 8);
+        var alpha = (burst.reduced ? 0.35 : 0.72) * Math.pow(1 - u, 1.4);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(226, 232, 240, ' + alpha.toFixed(3) + ')';
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(129, 140, 248, ' + (alpha * 0.85).toFixed(3) + ')';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r * 0.68, u * 1.4, u * 1.4 + Math.PI * 1.45);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 2. Central 4-point starlight flash + radiating "A Call Beyond" cyan-violet needles
+      var uStar = clamp(t / 340, 0, 1);
+      var sa = (1 - uStar);
+      if (sa > 0.02) {
+        ctx.save();
+        ctx.translate(burst.x, burst.y);
+        ctx.rotate(uStar * 0.65);
+        var sr = (burst.reduced ? 8 : 14) * (1 - uStar * 0.4);
+        ctx.fillStyle = 'rgba(248, 250, 252, ' + (0.85 * sa).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(0, -sr); ctx.quadraticCurveTo(2, -2, sr, 0);
+        ctx.quadraticCurveTo(2, 2, 0, sr); ctx.quadraticCurveTo(-2, 2, -sr, 0);
+        ctx.quadraticCurveTo(-2, -2, 0, -sr);
+        ctx.fill();
+        var rayCount = burst.reduced ? 4 : 8;
+        for (var ri = 0; ri < rayCount; ri += 1) {
+          var ang = (ri / rayCount) * Math.PI * 2 + burst.slashAngle * 0.4;
+          var r0 = 5 + easeOutCubic(uStar) * 14;
+          var r1 = r0 + (ri % 2 === 0 ? 22 : 14) * (1 - uStar * 0.3);
+          ctx.strokeStyle = ri % 2 === 0
+            ? 'rgba(103, 232, 249, ' + (0.85 * sa).toFixed(3) + ')'
+            : 'rgba(192, 132, 252, ' + (0.78 * sa).toFixed(3) + ')';
+          ctx.lineWidth = ri % 2 === 0 ? 1.5 : 1.1;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+          ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // 3. Stardust motes (using droplets trajectories)
+      if (burst.droplets && burst.droplets.length > 0) {
+        for (var d = 0; d < burst.droplets.length; d += 1) {
+          var m = burst.droplets[d];
+          if (t > m.life) continue;
+          if (dtFrames > 0) {
+            m.vx *= Math.pow(0.92, dtFrames);
+            m.vy *= Math.pow(0.92, dtFrames);
+            m.x += m.vx * dtFrames;
+            m.y += m.vy * dtFrames;
+          }
+          var ma = Math.pow(1 - clamp(t / m.life, 0, 1), 1.35);
+          ctx.fillStyle = d % 3 === 0
+            ? 'rgba(103, 232, 249, ' + (0.85 * ma).toFixed(3) + ')'
+            : d % 3 === 1
+              ? 'rgba(192, 132, 252, ' + (0.78 * ma).toFixed(3) + ')'
+              : 'rgba(226, 232, 240, ' + (0.82 * ma).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, Math.max(0.75, m.r * 0.72), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawAugurAbyssalBurst(burst, t, dtFrames) {
+      if (!ctx) return;
+      // 1. Golden 99-Insight concentric rune ripples
+      if (t <= 440) {
+        var u = clamp(t / 440, 0, 1);
+        var rad = 6 + easeOutCubic(u) * (burst.ringMaxRadius + 6);
+        var alpha = (burst.reduced ? 0.35 : 0.72) * Math.pow(1 - u, 1.35);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 196, 81, ' + alpha.toFixed(3) + ')';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(45, 212, 191, ' + (alpha * 0.85).toFixed(3) + ')';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, rad * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 2. Swirling pearlescent abyssal-teal & lavender eldritch tendrils
+      if (burst.wisps && burst.wisps.length > 0) {
+        for (var w = 0; w < burst.wisps.length; w += 1) {
+          var wisp = burst.wisps[w];
+          if (t > wisp.life) continue;
+          var uw = clamp(t / wisp.life, 0, 1);
+          var wa = (uw < 0.16 ? easeOutCubic(uw / 0.16) : Math.pow(1 - (uw - 0.16) / 0.84, 1.3));
+          var dirX = Math.cos(wisp.angle);
+          var dirY = Math.sin(wisp.angle);
+          var perpX = -dirY;
+          var perpY = dirX;
+          ctx.save();
+          ctx.beginPath();
+          for (var i = 0; i <= 14; i += 1) {
+            var frac = i / 14;
+            var d = frac * wisp.length * (0.28 + 0.72 * easeOutCubic(uw));
+            var lat = Math.sin(frac * Math.PI * wisp.freq + wisp.phase + uw * 3.0) * wisp.curlAmp * frac;
+            var px = burst.x + dirX * d + perpX * lat;
+            var py = burst.y + dirY * d + perpY * lat;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = w % 2 === 0
+            ? 'rgba(45, 212, 191, ' + (0.84 * wa).toFixed(3) + ')'
+            : 'rgba(167, 139, 250, ' + (0.78 * wa).toFixed(3) + ')';
+          ctx.lineWidth = 2.1 * (1 - uw * 0.4);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // 3. Bioluminescent Phantasm spores
+      if (burst.droplets && burst.droplets.length > 0) {
+        for (var di = 0; di < burst.droplets.length; di += 1) {
+          var dr = burst.droplets[di];
+          if (t > dr.life) continue;
+          if (dtFrames > 0) {
+            dr.vx *= Math.pow(0.91, dtFrames);
+            dr.vy *= Math.pow(0.91, dtFrames);
+            dr.x += dr.vx * dtFrames;
+            dr.y += dr.vy * dtFrames;
+          }
+          var da = Math.pow(1 - clamp(t / dr.life, 0, 1), 1.3);
+          ctx.fillStyle = di % 2 === 0
+            ? 'rgba(45, 212, 191, ' + (0.85 * da).toFixed(3) + ')'
+            : 'rgba(245, 196, 81, ' + (0.82 * da).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(dr.x, dr.y, Math.max(0.8, dr.r * 0.78), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
     function renderFrame(now, advancePhysics) {
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, viewportW, viewportH);
@@ -791,12 +1023,23 @@
         b.elapsed = t;
         if (t >= b.duration) continue;
 
-        drawShockwaveRing(b, t);
-        drawAerosolMist(b, t, dtFrames);
-        drawCaryllWhisper(b, t);
-        drawIchorWisps(b, t);
-        drawBallisticDroplets(b, t, dtFrames);
-        drawColdSteelSlashAndSparks(b, t, dtFrames);
+        if (b.variant === 'beast-claw-slash') {
+          drawShockwaveRing(b, t);
+          drawAerosolMist(b, t, dtFrames);
+          drawBallisticDroplets(b, t, dtFrames);
+          drawBeastClawBurst(b, t, dtFrames);
+        } else if (b.variant === 'astral-call-beyond') {
+          drawAstralCallBeyondBurst(b, t, dtFrames);
+        } else if (b.variant === 'augur-abyssal-surge') {
+          drawAugurAbyssalBurst(b, t, dtFrames);
+        } else {
+          drawShockwaveRing(b, t);
+          drawAerosolMist(b, t, dtFrames);
+          drawCaryllWhisper(b, t);
+          drawIchorWisps(b, t);
+          drawBallisticDroplets(b, t, dtFrames);
+          drawColdSteelSlashAndSparks(b, t, dtFrames);
+        }
 
         remaining.push(b);
       }
@@ -871,8 +1114,13 @@
 
     function sync(next) {
       if (disposed || isDestroyed()) return;
-      if (next && typeof next === 'object' && next.clickPalette !== undefined) {
-        clickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? { ...next.clickPalette } : null;
+      if (next && typeof next === 'object') {
+        if (next.clickPalette !== undefined) {
+          clickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? { ...next.clickPalette } : null;
+        }
+        if (next.clickVariant !== undefined || next.clickPalette !== undefined) {
+          clickVariant = resolveClickVariant(clickPalette, next.clickVariant);
+        }
       }
       syncCanvasBacking();
     }
@@ -885,7 +1133,12 @@
         activeBurstCount: bursts.length,
         totalClicks: totalClicks,
         lastBurstParticles: lastBurstParticles,
+        clickVariant: clickVariant,
         clickPalette: clickPalette ? { ...clickPalette } : null,
+        paletteResolved: {
+          variant: clickVariant,
+          sigil: (clickPalette && clickPalette.sigil) || clickVariant,
+        },
       };
     }
 

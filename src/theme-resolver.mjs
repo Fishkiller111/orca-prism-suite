@@ -45,6 +45,8 @@ const ALLOWED_BUTTON_PALETTE_KEYS = new Set([
 const ALLOWED_CLICK_PALETTE_KEYS = new Set([
   'sigil',
   'emblem',
+  'variant',
+  'clickVariant',
   'primary',
   'secondary',
   'tertiary',
