@@ -6803,8 +6803,10 @@ test('orca-composer-altar.js mounts ONLY for yharnam-altar, tracks ResizeObserve
   // Verify zero white-fog ellipse / fillRect clipping, strict >= 18px canvas interior margin,
   // foreground coiling points over composer corners, and clear center typing interior
   const altarCanvas = altarEl.querySelector('.orca-bb-altar-canvas');
-  const boxW = altarCanvas.width;
-  const boxH = altarCanvas.height;
+  const boxW = 680 + altarMod.PAD_X * 2;
+  const boxH = 112 + altarMod.PAD_TOP + altarMod.PAD_BOTTOM;
+  assert.ok(altarCanvas.width >= boxW * 2, 'altar canvas must use minimum 2x supersampled backing buffer');
+  assert.ok(altarCanvas.height >= boxH * 2, 'altar canvas height must use minimum 2x supersampled backing buffer');
   const mockCtx = altarCanvas.getContext('2d');
   let ellipseCalls = 0;
   let fillRectCalls = 0;

@@ -4114,10 +4114,10 @@ async function main() {
         const ctx = altarCanvas.getContext('2d');
         const w = altarCanvas.width;
         const h = altarCanvas.height;
-        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
         const margin = Math.floor(17 * dpr);
-        const fx = compRect && altarRect ? Math.round((compRect.left - altarRect.left) * dpr) : Math.round(72 * dpr);
-        const fy = compRect && altarRect ? Math.round((compRect.top - altarRect.top) * dpr) : Math.round(38 * dpr);
+        const fx = compRect && altarRect ? Math.round((compRect.left - altarRect.left) * dpr) : Math.round(78 * dpr);
+        const fy = compRect && altarRect ? Math.round((compRect.top - altarRect.top) * dpr) : Math.round(50 * dpr);
         const fw = compRect ? Math.round(compRect.width * dpr) : 0;
         const fh = compRect ? Math.round(compRect.height * dpr) : 0;
         const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
@@ -4296,7 +4296,7 @@ async function main() {
       let chatOutsideClipPixels = 0;
       if (chatCanvas && chatState?.clipRect) {
         const ctx = chatCanvas.getContext('2d');
-        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
         const w = chatCanvas.width;
         const h = chatCanvas.height;
         const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
@@ -4441,7 +4441,7 @@ async function main() {
       function snapCanvasAlpha(canvas, rx, ry, rw, rh) {
         if (!canvas) return null;
         const ctx = canvas.getContext('2d');
-        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
         const sx = Math.max(0, Math.floor(rx * dpr));
         const sy = Math.max(0, Math.floor(ry * dpr));
         const sw = Math.min(canvas.width - sx, Math.ceil(rw * dpr));
@@ -4488,7 +4488,7 @@ async function main() {
       const ar = altar?.getBoundingClientRect();
       const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
       const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
 
       let altarBorderNonZeroT1 = 0;
       if (altarCanvas) {
@@ -4942,17 +4942,19 @@ async function main() {
     console.log(`[smoke] Saved Bloodborne Settings 4-pill switcher screenshot to ${SCREENSHOT_BB_SETTINGS_4PILLS}`);
 
     const getBbAltarFingerprintAndOcclusion = async () => monitorSession.evaluate(`(() => {
-      const altarCanvas = document.querySelector('#orca-prism-composer-altar canvas.orca-bb-altar-canvas');
+      const altar = document.getElementById('orca-prism-composer-altar');
+      const altarCanvas = altar?.querySelector('canvas.orca-bb-altar-canvas');
       const comp = document.querySelector('.native-chat-composer-card');
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
       if (!altarCanvas || !comp) return null;
       const ctx = altarCanvas.getContext('2d');
       const w = altarCanvas.width;
       const h = altarCanvas.height;
       const data = ctx ? ctx.getImageData(0, 0, w, h).data : [];
       const cr = comp.getBoundingClientRect();
-      const padX = 72;
-      const padTop = 38;
+      const ar = altar?.getBoundingClientRect();
+      const padX = ar ? Math.round(cr.left - ar.left) : 78;
+      const padTop = ar ? Math.round(cr.top - ar.top) : 50;
       const innerX0 = Math.floor((padX + cr.width * 0.22) * dpr);
       const innerY0 = Math.floor((padTop + 14) * dpr);
       const innerX1 = Math.ceil((padX + cr.width * 0.78) * dpr);
@@ -4988,17 +4990,24 @@ async function main() {
           fp.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
         }
       }
+      const clipX = Math.max(0, Math.round(cr.left) - 82);
       const clipY = Math.max(0, Math.round(cr.top) - 210);
       const clipBox = {
-        x: Math.max(0, Math.round(cr.left) - 82),
+        x: clipX,
         y: clipY,
-        width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 82), Math.round(cr.width) + 164),
+        width: Math.min(window.innerWidth - clipX, Math.round(cr.width) + 164),
         height: Math.min(window.innerHeight - clipY, Math.round(cr.height) + 252),
         scale: 2,
       };
       return {
         altarInnerOcclusionNonZero,
         maxBottomCenterOverhangPx,
+        compW: Math.round(cr.width),
+        compH: Math.round(cr.height),
+        relLeft: Math.round(cr.left) - clipX,
+        relTop: Math.round(cr.top) - clipY,
+        padX,
+        padTop,
         w,
         h,
         fp,
@@ -5014,7 +5023,7 @@ async function main() {
       const chatCanvas = document.getElementById('orca-prism-blood-chat-canvas');
       const comp = document.querySelector('.native-chat-composer-card');
       const compRect = comp?.getBoundingClientRect?.() || null;
-      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
       let altarOuterBorderNonZero = 0;
       if (altarCanvas) {
         const ctx = altarCanvas.getContext('2d');
@@ -5229,6 +5238,7 @@ async function main() {
         btnBorder: '',
         actors: ['plain-doll', 'great-one', 'dream-messenger', 'yharnam-hunter'],
         closeupPath: SCREENSHOT_BB_YHARNAM,
+        hdPath: '/tmp/bb-hd-yharnam.png',
         label: 'Yharnam Paleblood  |  yharnam-blood-altar',
         typoPath: '/tmp/bb-typo-yharnam.png',
         typoLabel: 'Yharnam Paleblood  |  Aged Ivory & Oxblood',
@@ -5242,6 +5252,7 @@ async function main() {
         btnBorder: 'rgba(217, 56, 30, 0.56)',
         actors: ['cleric-beast', 'vicar-amelia', 'blood-starved-beast'],
         closeupPath: SCREENSHOT_BB_BEASTS,
+        hdPath: '/tmp/bb-hd-beasts.png',
         label: 'Scourge of Beasts  |  beasts-scourge-frame',
         typoPath: '/tmp/bb-typo-beasts.png',
         typoLabel: 'Scourge of Beasts  |  Ember & Charred Oxblood',
@@ -5254,6 +5265,7 @@ async function main() {
         btnBorder: 'rgba(129, 140, 248, 0.54)',
         actors: ['moon-presence', 'amygdala', 'celestial-emissary'],
         closeupPath: SCREENSHOT_BB_OUTER_GODS,
+        hdPath: '/tmp/bb-hd-outer-gods.png',
         label: 'Outer Gods  |  outer-gods-cosmos-frame',
         typoPath: '/tmp/bb-typo-outer-gods.png',
         typoLabel: 'Outer Gods  |  Paleblood Silver & Cosmic Indigo',
@@ -5266,6 +5278,7 @@ async function main() {
         btnBorder: 'rgba(45, 212, 191, 0.54)',
         actors: ['ebrietas', 'rom-spider', 'orphan-kos'],
         closeupPath: SCREENSHOT_BB_GREAT_ONES,
+        hdPath: '/tmp/bb-hd-great-ones.png',
         label: 'Great Ones  |  great-ones-abyssal-frame',
         typoPath: '/tmp/bb-typo-great-ones.png',
         typoLabel: 'Great Ones  |  Abyssal Teal & Insight Gold',
@@ -5348,6 +5361,10 @@ async function main() {
 
       const fpInfo = await getBbAltarFingerprintAndOcclusion();
       assert.ok(fpInfo);
+      assert.ok(
+        fpInfo.w >= (fpInfo.compW + fpInfo.padX * 2) * 2,
+        `${sp.id} altar canvas must render at >= 2x supersampled resolution (w=${fpInfo.w}, logical=${fpInfo.compW + fpInfo.padX * 2})`
+      );
       assert.equal(fpInfo.altarInnerOcclusionNonZero, 0, `${sp.id} must have 0 composer interior occlusion pixels`);
       const maxBottomLimit = sp.id === 'yharnam-paleblood' ? 16 : 10;
       assert.ok(
@@ -5356,9 +5373,19 @@ async function main() {
       );
       bbFingerprints[sp.id] = fpInfo.fp;
       const closeupShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: fpInfo.clipBox }, 8000);
-      fs.writeFileSync(sp.closeupPath, Buffer.from(closeupShot.data, 'base64'));
-      bbCloseups[sp.id] = { label: sp.label, b64: closeupShot.data };
-      console.log(`[smoke] Saved Bloodborne 2x close-up to ${sp.closeupPath}`);
+      const closeupBuf = Buffer.from(closeupShot.data, 'base64');
+      fs.writeFileSync(sp.closeupPath, closeupBuf);
+      if (sp.hdPath) fs.writeFileSync(sp.hdPath, closeupBuf);
+      bbCloseups[sp.id] = {
+        label: sp.label,
+        b64: closeupShot.data,
+        clipBox: fpInfo.clipBox,
+        compW: fpInfo.compW,
+        compH: fpInfo.compH,
+        relLeft: fpInfo.relLeft,
+        relTop: fpInfo.relTop,
+      };
+      console.log(`[smoke] Saved Bloodborne 2x close-up to ${sp.closeupPath} & ${sp.hdPath}`);
       await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, bbTypoReports, bbTypoCloseups);
     }
 
@@ -5428,8 +5455,92 @@ async function main() {
     );
     const bbCompareB64 = String(bbCompareEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
     assert.ok(bbCompareB64.length > 2000, 'must compose Bloodborne 2x2 comparison contact sheet');
-    fs.writeFileSync(SCREENSHOT_BB_COMPARE, Buffer.from(bbCompareB64, 'base64'));
-    console.log(`[smoke] Saved Bloodborne 2x2 comparison contact sheet to ${SCREENSHOT_BB_COMPARE}`);
+    const bbCompareBuf = Buffer.from(bbCompareB64, 'base64');
+    fs.writeFileSync(SCREENSHOT_BB_COMPARE, bbCompareBuf);
+    fs.writeFileSync('/tmp/bb-hd-compare-4.png', bbCompareBuf);
+    console.log(`[smoke] Saved Bloodborne 2x2 comparison contact sheet to ${SCREENSHOT_BB_COMPARE} & /tmp/bb-hd-compare-4.png`);
+
+    // Compose zoomed 2.5x detail crop contact sheet (/tmp/bb-hd-details-crops.png): Center Crest + Top-Left Corner + Right Flank for all 4 sub-themes
+    const bbDetailPanels = bbFpIds.map((id) => ({
+      id,
+      label: bbCloseups[id].label,
+      b64: bbCloseups[id].b64,
+      clipBox: bbCloseups[id].clipBox,
+      compW: bbCloseups[id].compW,
+      compH: bbCloseups[id].compH,
+      relLeft: bbCloseups[id].relLeft,
+      relTop: bbCloseups[id].relTop,
+    }));
+    const bbDetailEval = await monitorSession.send(
+      'Runtime.evaluate',
+      {
+        expression: `(async (panels) => {
+          const loadImg = (b64) => new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = 'data:image/png;base64,' + b64;
+          });
+          const imgs = await Promise.all(panels.map((p) => loadImg(p.b64)));
+          const pad = 16;
+          const labelW = 240;
+          const cellW = 320;
+          const cellH = 220;
+          const headerH = 38;
+          const cv = document.createElement('canvas');
+          cv.width = labelW + 3 * (cellW + pad) + pad;
+          cv.height = headerH + imgs.length * (cellH + pad) + pad;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#07070B';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.fillStyle = '#E6D6BC';
+          const colTitles = ['Center Crest (2.5x+)', 'Top-Left Corner (2.5x+)', 'Right Flank & Pilaster/Chain (2.5x+)'];
+          colTitles.forEach((t, ci) => ctx.fillText(t, labelW + ci * (cellW + pad) + 8, 26));
+          imgs.forEach((im, ri) => {
+            const p = panels[ri];
+            const scaleX = im.width / Math.max(1, p.clipBox.width);
+            const scaleY = im.height / Math.max(1, p.clipBox.height);
+            const y = headerH + ri * (cellH + pad);
+            ctx.fillStyle = '#F3EFE6';
+            ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillText(p.id, 14, y + cellH * 0.5);
+            const compTop = p.relTop * scaleY;
+            const compLeft = p.relLeft * scaleX;
+            const compW = p.compW * scaleX;
+            const compH = p.compH * scaleY;
+            const crops = [
+              { sx: compLeft + compW * 0.5 - 58 * scaleX, sy: compTop - 32 * scaleY, sw: 116 * scaleX, sh: 64 * scaleY },
+              { sx: compLeft - 36 * scaleX, sy: compTop - 28 * scaleY, sw: 88 * scaleX, sh: 72 * scaleY },
+              { sx: compLeft + compW - 22 * scaleX, sy: compTop - 16 * scaleY, sw: 76 * scaleX, sh: compH + 32 * scaleY },
+            ];
+            crops.forEach((c, ci) => {
+              const dx = labelW + ci * (cellW + pad);
+              ctx.fillStyle = '#0B0B11';
+              ctx.fillRect(dx, y, cellW, cellH);
+              ctx.strokeStyle = 'rgba(200, 185, 160, 0.28)';
+              ctx.strokeRect(dx - 1, y - 1, cellW + 2, cellH + 2);
+              const sx = Math.max(0, Math.min(im.width - 10, c.sx));
+              const sy = Math.max(0, Math.min(im.height - 10, c.sy));
+              const sw = Math.min(im.width - sx, c.sw);
+              const sh = Math.min(im.height - sy, c.sh);
+              const fit = Math.min(cellW / sw, cellH / sh);
+              const dw = sw * fit;
+              const dh = sh * fit;
+              ctx.drawImage(im, sx, sy, sw, sh, dx + (cellW - dw) * 0.5, y + (cellH - dh) * 0.5, dw, dh);
+            });
+          });
+          return cv.toDataURL('image/png');
+        })(${JSON.stringify(bbDetailPanels)})`,
+        returnByValue: true,
+        awaitPromise: true,
+      },
+      12000
+    );
+    const bbDetailB64 = String(bbDetailEval?.result?.value || '').replace(/^data:image\/png;base64,/, '');
+    assert.ok(bbDetailB64.length > 2000, 'must compose Bloodborne detail crops contact sheet');
+    fs.writeFileSync('/tmp/bb-hd-details-crops.png', Buffer.from(bbDetailB64, 'base64'));
+    console.log('[smoke] Saved Bloodborne 2.5x detail crops contact sheet to /tmp/bb-hd-details-crops.png');
 
     // Verify all 4 Bloodborne sub-themes apply unmistakable computed typography & UI accent text colors
     const bbTypoMatrix = bbFpIds.map((id) => ({ id, ...bbTypoReports[id] }));

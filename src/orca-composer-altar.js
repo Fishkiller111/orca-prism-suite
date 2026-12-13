@@ -24,9 +24,9 @@
 
   var ALTAR_ID = 'orca-prism-composer-altar';
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  var PAD_X = 72;
-  var PAD_TOP = 38;
-  var PAD_BOTTOM = 42;
+  var PAD_X = 78;
+  var PAD_TOP = 50;
+  var PAD_BOTTOM = 44;
   var SAFE_MARGIN = 18;
   var SAFE_INSET = SAFE_MARGIN + 3;
   var TENTACLE_COUNT = 6;
@@ -449,6 +449,159 @@
 
       return targetCtx.createPattern(tile, 'repeat');
     }) || null;
+  }
+
+  function createTilePattern(doc, targetCtx, seed, size, paintFn) {
+    if (!doc || !isFn(doc.createElement) || !targetCtx || !isFn(targetCtx.createPattern)) return null;
+    return safe(function () {
+      var tile = doc.createElement('canvas');
+      tile.width = size;
+      tile.height = size;
+      var pCtx = isFn(tile.getContext) ? tile.getContext('2d') : null;
+      if (!pCtx) return null;
+      pCtx.clearRect?.(0, 0, size, size);
+      paintFn(pCtx, createMulberry32(seed), size);
+      return targetCtx.createPattern(tile, 'repeat');
+    }) || null;
+  }
+
+  function paintWrappedDabs(pCtx, rand, size, count, minR, maxR, pickColor) {
+    for (var i = 0; i < count; i += 1) {
+      var px = rand() * size;
+      var py = rand() * size;
+      var rad = minR + rand() * (maxR - minR);
+      pCtx.fillStyle = pickColor(rand);
+      for (var ox = -size; ox <= size; ox += size) {
+        for (var oy = -size; oy <= size; oy += size) {
+          if (px + ox < -maxR || px + ox > size + maxR || py + oy < -maxR || py + oy > size + maxR) continue;
+          pCtx.beginPath?.();
+          pCtx.arc?.(px + ox, py + oy, rad, 0, Math.PI * 2);
+          pCtx.fill?.();
+        }
+      }
+    }
+  }
+
+  function paintTiledStreaks(pCtx, rand, size, count, minLen, maxLen, baseAng, spreadAng, lw, pickColor) {
+    pCtx.lineWidth = lw;
+    pCtx.lineCap = 'round';
+    for (var i = 0; i < count; i += 1) {
+      var sx = rand() * size;
+      var sy = rand() * size;
+      var len = minLen + rand() * (maxLen - minLen);
+      var ang = baseAng + (rand() - 0.5) * spreadAng;
+      var dx = Math.cos(ang) * len;
+      var dy = Math.sin(ang) * len;
+      pCtx.strokeStyle = pickColor(rand);
+      for (var ox = -size; ox <= size; ox += size) {
+        for (var oy = -size; oy <= size; oy += size) {
+          if (sx + ox < -maxLen || sx + ox > size + maxLen || sy + oy < -maxLen || sy + oy > size + maxLen) continue;
+          pCtx.beginPath?.();
+          pCtx.moveTo?.(sx + ox, sy + oy);
+          pCtx.lineTo?.(sx + ox + dx, sy + oy + dy);
+          pCtx.stroke?.();
+        }
+      }
+    }
+  }
+
+  function buildMaterialPatterns(doc, targetCtx) {
+    if (!doc || !targetCtx) return null;
+    var skinGrain = buildSkinGrainPattern(doc, targetCtx);
+
+    // Hammered charred wrought iron + forge soot micro-pits (Beasts)
+    var charredIron = createTilePattern(doc, targetCtx, 0x42454153, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 62, 1.2, 4.2, function (r) {
+        var t = r();
+        return t < 0.48
+          ? 'rgba(8, 5, 5, ' + (0.24 + r() * 0.22).toFixed(2) + ')'
+          : t < 0.85
+            ? 'rgba(42, 30, 26, ' + (0.18 + r() * 0.16).toFixed(2) + ')'
+            : 'rgba(130, 106, 92, ' + (0.08 + r() * 0.08).toFixed(2) + ')';
+      });
+      paintTiledStreaks(c, rand, sz, 28, 2, 6, -0.35, 1.8, 0.6, function (r) {
+        return r() > 0.45 ? 'rgba(6, 4, 4, 0.30)' : 'rgba(194, 166, 140, 0.12)';
+      });
+    });
+
+    // Striated bleached bone-grain + longitudinal Haversian fissures (Beasts & Great Ones)
+    var boneGrain = createTilePattern(doc, targetCtx, 0x424f4e45, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 34, 1.0, 3.0, function (r) {
+        return r() < 0.6
+          ? 'rgba(56, 44, 34, ' + (0.10 + r() * 0.14).toFixed(2) + ')'
+          : 'rgba(244, 232, 210, ' + (0.08 + r() * 0.10).toFixed(2) + ')';
+      });
+      paintTiledStreaks(c, rand, sz, 44, 5, 14, 0.18, 0.28, 0.55, function (r) {
+        return r() > 0.38 ? 'rgba(48, 36, 28, 0.24)' : 'rgba(248, 240, 224, 0.18)';
+      });
+    });
+
+    // Brushed tarnished antique silver + fine astral patina (Outer Gods)
+    var tarnishedSilver = createTilePattern(doc, targetCtx, 0x53494c56, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 32, 1.2, 3.6, function (r) {
+        return r() < 0.55
+          ? 'rgba(20, 22, 48, ' + (0.14 + r() * 0.14).toFixed(2) + ')'
+          : 'rgba(226, 232, 240, ' + (0.07 + r() * 0.09).toFixed(2) + ')';
+      });
+      paintTiledStreaks(c, rand, sz, 48, 6, 16, 0.05, 0.18, 0.45, function (r) {
+        return r() > 0.42 ? 'rgba(226, 232, 240, 0.16)' : 'rgba(30, 41, 68, 0.22)';
+      });
+    });
+
+    // Deep starry nebula micro-shimmer (Outer Gods lancet glass & eclipse core)
+    var nebulaGrain = createTilePattern(doc, targetCtx, 0x4e454255, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 40, 2.2, 7.0, function (r) {
+        var t = r();
+        return t < 0.45
+          ? 'rgba(79, 70, 229, ' + (0.08 + r() * 0.10).toFixed(2) + ')'
+          : t < 0.8
+            ? 'rgba(139, 92, 246, ' + (0.06 + r() * 0.09).toFixed(2) + ')'
+            : 'rgba(56, 189, 248, ' + (0.05 + r() * 0.07).toFixed(2) + ')';
+      });
+      paintWrappedDabs(c, rand, sz, 22, 0.35, 0.75, function (r) {
+        return r() > 0.35 ? 'rgba(226, 232, 240, 0.55)' : 'rgba(103, 232, 249, 0.62)';
+      });
+    });
+
+    // Wet mottled bruised-lavender & ocean-teal abyssal skin-grain (Great Ones tentacles)
+    var abyssalSkin = createTilePattern(doc, targetCtx, 0x41425953, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 56, 1.4, 4.4, function (r) {
+        var t = r();
+        return t < 0.40
+          ? 'rgba(7, 22, 26, ' + (0.20 + r() * 0.18).toFixed(2) + ')'
+          : t < 0.76
+            ? 'rgba(76, 54, 99, ' + (0.16 + r() * 0.16).toFixed(2) + ')'
+            : 'rgba(94, 234, 212, ' + (0.07 + r() * 0.09).toFixed(2) + ')';
+      });
+      paintTiledStreaks(c, rand, sz, 26, 3, 7, 0.25, 0.9, 0.6, function (r) {
+        return r() > 0.42 ? 'rgba(5, 18, 22, 0.28)' : 'rgba(153, 246, 228, 0.14)';
+      });
+    });
+
+    // Calcified pitted ancient coral-bone & micro-barnacle texture (Great Ones)
+    var calcifiedCoral = createTilePattern(doc, targetCtx, 0x434f5241, 64, function (c, rand, sz) {
+      paintWrappedDabs(c, rand, sz, 50, 0.9, 2.8, function (r) {
+        var t = r();
+        return t < 0.46
+          ? 'rgba(38, 32, 24, ' + (0.16 + r() * 0.18).toFixed(2) + ')'
+          : t < 0.82
+            ? 'rgba(154, 143, 120, ' + (0.12 + r() * 0.12).toFixed(2) + ')'
+            : 'rgba(239, 232, 214, ' + (0.10 + r() * 0.12).toFixed(2) + ')';
+      });
+      paintTiledStreaks(c, rand, sz, 22, 2, 6, 0.4, 1.4, 0.55, function (r) {
+        return r() > 0.5 ? 'rgba(28, 24, 19, 0.24)' : 'rgba(245, 240, 226, 0.16)';
+      });
+    });
+
+    return {
+      skinGrain: skinGrain,
+      charredIron: charredIron,
+      boneGrain: boneGrain,
+      tarnishedSilver: tarnishedSilver,
+      nebulaGrain: nebulaGrain,
+      abyssalSkin: abyssalSkin,
+      calcifiedCoral: calcifiedCoral,
+    };
   }
 
   function clampInsideCanvas(val, lo, hi) {
@@ -950,22 +1103,22 @@
   }
 
   var ABYSSAL_TENTACLE_PALETTE = Object.freeze({
-    bodyP2: 'rgba(20, 56, 64, 0.98)',
-    bodyP1: 'rgba(13, 38, 46, 0.98)',
-    coreP2: 'rgba(42, 108, 114, 0.94)',
-    coreP1: 'rgba(29, 79, 86, 0.90)',
-    ridgeP2: 'rgba(76, 54, 99, 0.82)',
-    ridgeP1: 'rgba(58, 42, 78, 0.72)',
-    ventralStroke: 'rgba(5, 18, 22, 0.88)',
+    bodyP2: 'rgba(22, 34, 48, 0.98)',
+    bodyP1: 'rgba(14, 24, 34, 0.98)',
+    coreP2: 'rgba(38, 96, 106, 0.95)',
+    coreP1: 'rgba(26, 68, 76, 0.91)',
+    ridgeP2: 'rgba(88, 64, 118, 0.84)',
+    ridgeP1: 'rgba(64, 46, 88, 0.74)',
+    ventralStroke: 'rgba(4, 14, 18, 0.90)',
     glazeRgb: '45, 212, 191',
-    creaseDark: 'rgba(7, 22, 26, ',
-    creaseLight: 'rgba(153, 246, 228, ',
-    moistRgb: '153, 246, 228',
-    glintRgb: '245, 196, 81',
-    cupOuter: 'rgba(9, 26, 30, 0.86)',
-    cupCollar: 'rgba(56, 152, 158, 0.90)',
-    cupInner: 'rgba(6, 18, 22, 0.94)',
-    cupRimRgb: '245, 196, 81',
+    creaseDark: 'rgba(6, 18, 22, ',
+    creaseLight: 'rgba(186, 246, 236, ',
+    moistRgb: '192, 244, 236',
+    glintRgb: '238, 224, 184',
+    cupOuter: 'rgba(8, 20, 26, 0.88)',
+    cupCollar: 'rgba(64, 134, 140, 0.90)',
+    cupInner: 'rgba(5, 14, 18, 0.95)',
+    cupRimRgb: '214, 244, 236',
   });
 
   function drawTentacleSpan(ctx, geom, kStart, kEnd, passNum, fx, fy, fw, fh, boxW, boxH, isFocus, isStream, skinPattern, clipRadius, palette) {
@@ -2184,21 +2337,303 @@
     ctx.restore?.();
   }
 
+  function drawIronRivet(ctx, x, y, r, hiCol, midCol, darkCol) {
+    if (!ctx) return;
+    ctx.save?.();
+    ctx.fillStyle = 'rgba(3, 2, 3, 0.78)';
+    ctx.beginPath?.();
+    ctx.arc?.(x + 0.35, y + 0.45, r + 0.6, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    if (isFn(ctx.createRadialGradient)) {
+      var rg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 0.1, x, y, r);
+      rg.addColorStop(0, hiCol);
+      rg.addColorStop(0.55, midCol);
+      rg.addColorStop(1, darkCol);
+      ctx.fillStyle = rg;
+    } else {
+      ctx.fillStyle = midCol;
+    }
+    ctx.beginPath?.();
+    ctx.arc?.(x, y, r, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    ctx.strokeStyle = 'rgba(245, 236, 224, 0.38)';
+    ctx.lineWidth = 0.55;
+    ctx.beginPath?.();
+    ctx.arc?.(x, y, r * 0.76, Math.PI * 0.95, Math.PI * 1.65);
+    ctx.stroke?.();
+    ctx.restore?.();
+  }
+
+  function drawForgedChainLink3D(ctx, cx, cy, angle, rx, ry, thick, isFaceOn, emberMix) {
+    if (!ctx) return;
+    ctx.save?.();
+    ctx.translate?.(cx, cy);
+    ctx.rotate?.(angle);
+    var emA = clamp(0.14 + 0.24 * (emberMix || 0), 0.08, 0.42);
+    if (isFaceOn) {
+      // Cast wall shadow
+      ctx.beginPath?.();
+      ctx.ellipse?.(0.9, 1.2, rx, ry, 0, 0, Math.PI * 2);
+      ctx.lineWidth = thick + 1.5;
+      ctx.strokeStyle = 'rgba(3, 2, 2, 0.72)';
+      ctx.stroke?.();
+
+      // Cylindrical forged dark-iron body
+      var lg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(-rx, -ry, rx, ry) : null;
+      if (lg) {
+        lg.addColorStop(0, '#6a5b54');
+        lg.addColorStop(0.32, '#342926');
+        lg.addColorStop(0.72, '#171110');
+        lg.addColorStop(1, '#080505');
+      }
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.lineWidth = thick;
+      ctx.strokeStyle = lg || '#2a201d';
+      ctx.stroke?.();
+
+      // Inner dark soot crevice
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, Math.max(0.8, rx - thick * 0.48), Math.max(1.2, ry - thick * 0.48), 0, 0, Math.PI * 2);
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = 'rgba(4, 2, 2, 0.85)';
+      ctx.stroke?.();
+
+      // Top-left steel specular catchlight + subtle furnace rim bounce
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, rx, ry, 0, Math.PI * 0.94, Math.PI * 1.65);
+      ctx.lineWidth = Math.max(0.65, thick * 0.34);
+      ctx.strokeStyle = 'rgba(214, 198, 178, 0.56)';
+      ctx.stroke?.();
+
+      ctx.beginPath?.();
+      ctx.ellipse?.(0, 0, rx, ry, 0, Math.PI * 0.05, Math.PI * 0.55);
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = 'rgba(249, 115, 22, ' + emA.toFixed(2) + ')';
+      ctx.stroke?.();
+    } else {
+      // Edge-on interlocking forged link bar
+      ctx.fillStyle = 'rgba(3, 2, 2, 0.70)';
+      ctx.beginPath?.();
+      traceRoundedRect(ctx, -thick * 0.65 + 0.8, -ry + 0.9, thick * 1.35, ry * 2, thick * 0.55);
+      ctx.fill?.();
+
+      var bg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(-thick, 0, thick, 0) : null;
+      if (bg) {
+        bg.addColorStop(0, '#857369');
+        bg.addColorStop(0.45, '#332724');
+        bg.addColorStop(1, '#0c0808');
+      }
+      ctx.fillStyle = bg || '#332724';
+      ctx.beginPath?.();
+      traceRoundedRect(ctx, -thick * 0.65, -ry, thick * 1.35, ry * 2, thick * 0.55);
+      ctx.fill?.();
+      ctx.lineWidth = 0.65;
+      ctx.strokeStyle = 'rgba(8, 5, 5, 0.88)';
+      ctx.stroke?.();
+
+      // Highlight strip along left shoulder
+      ctx.strokeStyle = 'rgba(222, 208, 188, 0.45)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath?.();
+      ctx.moveTo?.(-thick * 0.32, -ry * 0.72);
+      ctx.lineTo?.(-thick * 0.32, ry * 0.72);
+      ctx.stroke?.();
+    }
+    ctx.restore?.();
+  }
+
+  function drawTaperedBoneHorn(ctx, p0, cp, p1, wBase, wMid, wTip, bonePattern, grooveCount, shadowOff) {
+    if (!ctx) return;
+    var steps = 14;
+    var sx = [];
+    var sy = [];
+    var lx = [];
+    var ly = [];
+    var rx = [];
+    var ry = [];
+    var hx = [];
+    var hy = [];
+    for (var i = 0; i <= steps; i += 1) {
+      var t = i / steps;
+      var omt = 1 - t;
+      var x = omt * omt * p0.x + 2 * omt * t * cp.x + t * t * p1.x;
+      var y = omt * omt * p0.y + 2 * omt * t * cp.y + t * t * p1.y;
+      var tx = 2 * omt * (cp.x - p0.x) + 2 * t * (p1.x - cp.x);
+      var ty = 2 * omt * (cp.y - p0.y) + 2 * t * (p1.y - cp.y);
+      var d = Math.hypot(tx, ty) || 1;
+      var nx = -ty / d;
+      var ny = tx / d;
+      var w = t < 0.45 ? lerp(wBase, wMid, t / 0.45) : lerp(wMid, wTip, (t - 0.45) / 0.55);
+      sx.push(x);
+      sy.push(y);
+      lx.push(x + nx * w);
+      ly.push(y + ny * w);
+      rx.push(x - nx * w);
+      ry.push(y - ny * w);
+      var litSign = (nx * -0.55 + ny * -0.85) >= 0 ? 1 : -1;
+      hx.push(x + nx * litSign * w * 0.56);
+      hy.push(y + ny * litSign * w * 0.56);
+    }
+
+    function traceHorn(ox, oy) {
+      ctx.beginPath?.();
+      ctx.moveTo?.(lx[0] + ox, ly[0] + oy);
+      for (var a = 1; a <= steps; a += 1) ctx.lineTo?.(lx[a] + ox, ly[a] + oy);
+      ctx.lineTo?.(p1.x + ox, p1.y + oy);
+      for (var b = steps; b >= 0; b -= 1) ctx.lineTo?.(rx[b] + ox, ry[b] + oy);
+      ctx.closePath?.();
+    }
+
+    // Cast shadow
+    var shX = shadowOff ? shadowOff.x : 1.0;
+    var shY = shadowOff ? shadowOff.y : 1.6;
+    ctx.fillStyle = 'rgba(4, 2, 2, 0.72)';
+    traceHorn(shX, shY);
+    ctx.fill?.();
+
+    // Base bone gradient
+    var bg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y) : null;
+    if (bg) {
+      bg.addColorStop(0, '#46372c');
+      bg.addColorStop(0.38, '#a69278');
+      bg.addColorStop(0.78, '#dfd2bc');
+      bg.addColorStop(1, '#786856');
+    }
+    ctx.fillStyle = bg || '#b8a48a';
+    traceHorn(0, 0);
+    ctx.fill?.();
+
+    if (bonePattern) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.34;
+      ctx.fillStyle = bonePattern;
+      traceHorn(0, 0);
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+
+    ctx.strokeStyle = 'rgba(26, 18, 14, 0.88)';
+    ctx.lineWidth = 0.75;
+    traceHorn(0, 0);
+    ctx.stroke?.();
+
+    // Longitudinal bone grooves
+    var gc = grooveCount || 2;
+    for (var g = 0; g < gc; g += 1) {
+      var bias = gc === 1 ? 0 : (g === 0 ? -0.32 : 0.28);
+      ctx.strokeStyle = 'rgba(38, 28, 20, 0.56)';
+      ctx.lineWidth = 0.55;
+      ctx.beginPath?.();
+      for (var k = 1; k < steps - 1; k += 1) {
+        var gx = lerp(sx[k], lx[k], bias + 0.5) * 0.5 + sx[k] * 0.5;
+        var gy = lerp(sy[k], ly[k], bias + 0.5) * 0.5 + sy[k] * 0.5;
+        if (k === 1) ctx.moveTo?.(gx, gy);
+        else ctx.lineTo?.(gx, gy);
+      }
+      ctx.stroke?.();
+    }
+
+    // Ivory-ash dorsal catchlight ridge
+    ctx.strokeStyle = 'rgba(244, 234, 214, 0.62)';
+    ctx.lineWidth = 0.72;
+    ctx.lineCap = 'round';
+    ctx.beginPath?.();
+    ctx.moveTo?.(hx[1], hy[1]);
+    for (var h = 2; h <= steps - 1; h += 1) ctx.lineTo?.(hx[h], hy[h]);
+    ctx.stroke?.();
+  }
+
+  function drawFrayedBandageStrip(ctx, x0, y0, x1, y1, halfW, bloodSoak) {
+    if (!ctx) return;
+    var dx = x1 - x0;
+    var dy = y1 - y0;
+    var len = Math.hypot(dx, dy) || 1;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var mx = (x0 + x1) * 0.5 + nx * 0.9;
+    var my = (y0 + y1) * 0.5 + ny * 0.9;
+
+    ctx.save?.();
+    // Cast cloth shadow
+    ctx.fillStyle = 'rgba(5, 2, 3, 0.65)';
+    ctx.beginPath?.();
+    ctx.moveTo?.(x0 + nx * halfW + 0.7, y0 + ny * halfW + 0.9);
+    ctx.quadraticCurveTo?.(mx + nx * halfW + 0.7, my + ny * halfW + 0.9, x1 + nx * halfW + 0.7, y1 + ny * halfW + 0.9);
+    ctx.lineTo?.(x1 - nx * halfW + 0.7, y1 - ny * halfW + 0.9);
+    ctx.quadraticCurveTo?.(mx - nx * halfW + 0.7, my - ny * halfW + 0.9, x0 - nx * halfW + 0.7, y0 - ny * halfW + 0.9);
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // Aged Healing Church linen gradient
+    var cg = isFn(ctx.createLinearGradient)
+      ? ctx.createLinearGradient(x0 + nx * halfW, y0 + ny * halfW, x1 - nx * halfW, y1 - ny * halfW)
+      : null;
+    if (cg) {
+      cg.addColorStop(0, '#cbbca4');
+      cg.addColorStop(0.5, '#9d8974');
+      cg.addColorStop(1, '#645243');
+    }
+    ctx.fillStyle = cg || '#a38f79';
+    ctx.beginPath?.();
+    ctx.moveTo?.(x0 + nx * halfW, y0 + ny * halfW);
+    ctx.quadraticCurveTo?.(mx + nx * halfW, my + ny * halfW, x1 + nx * halfW, y1 + ny * halfW);
+    ctx.lineTo?.(x1 + nx * (halfW * 0.2), y1 + ny * (halfW * 0.2));
+    ctx.lineTo?.(x1 - nx * (halfW * 0.35), y1 - ny * (halfW * 0.35));
+    ctx.lineTo?.(x1 - nx * halfW, y1 - ny * halfW);
+    ctx.quadraticCurveTo?.(mx - nx * halfW, my - ny * halfW, x0 - nx * halfW, y0 - ny * halfW);
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    // Beer-Lambert dried arterial oxblood soaking along torn bandage hem
+    if (bloodSoak > 0.05) {
+      var bg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(x0, y0, x1, y1) : null;
+      if (bg) {
+        bg.addColorStop(0, 'rgba(34, 4, 7, ' + (0.76 * bloodSoak).toFixed(2) + ')');
+        bg.addColorStop(0.45, 'rgba(72, 8, 12, ' + (0.62 * bloodSoak).toFixed(2) + ')');
+        bg.addColorStop(1, 'rgba(26, 3, 5, ' + (0.86 * bloodSoak).toFixed(2) + ')');
+      }
+      ctx.fillStyle = bg || 'rgba(56, 6, 10, 0.72)';
+      ctx.beginPath?.();
+      ctx.moveTo?.(x0 - nx * halfW * 0.15, y0 - ny * halfW * 0.15);
+      ctx.quadraticCurveTo?.(mx - nx * halfW * 0.35, my - ny * halfW * 0.35, x1 - nx * halfW * 0.25, y1 - ny * halfW * 0.25);
+      ctx.lineTo?.(x1 - nx * halfW, y1 - ny * halfW);
+      ctx.quadraticCurveTo?.(mx - nx * halfW, my - ny * halfW, x0 - nx * halfW, y0 - ny * halfW);
+      ctx.closePath?.();
+      ctx.fill?.();
+    }
+
+    // Crisp woven linen crease & dark edge thread
+    ctx.strokeStyle = 'rgba(24, 14, 10, 0.82)';
+    ctx.lineWidth = 0.6;
+    ctx.stroke?.();
+    ctx.strokeStyle = 'rgba(232, 220, 200, 0.36)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath?.();
+    ctx.moveTo?.(x0 + nx * (halfW * 0.62), y0 + ny * (halfW * 0.62));
+    ctx.quadraticCurveTo?.(mx + nx * (halfW * 0.62), my + ny * (halfW * 0.62), x1 + nx * (halfW * 0.62), y1 + ny * (halfW * 0.62));
+    ctx.stroke?.();
+    ctx.restore?.();
+  }
+
   function drawInsightEye(ctx, cx, cy, rx, ry, irisColor, glowColor, dilateMix, gazeX, gazeY, rimStroke) {
     if (!ctx) return;
     ctx.save?.();
-    // Recessed socket shadow
-    ctx.fillStyle = 'rgba(4, 3, 10, 0.96)';
+    // Deep recessed anatomical orbital cavity shadow
+    ctx.fillStyle = 'rgba(3, 3, 9, 0.96)';
     ctx.beginPath?.();
-    ctx.ellipse?.(cx, cy, rx + 1.2, ry + 1.0, 0, 0, Math.PI * 2);
+    ctx.ellipse?.(cx, cy + 0.35, rx + 1.5, ry + 1.35, 0, 0, Math.PI * 2);
     ctx.fill?.();
 
-    // Soft internal sclera glow
+    // Corneal dome radial depth gradient
     if (isFn(ctx.createRadialGradient)) {
-      var eg = ctx.createRadialGradient(cx + gazeX * 0.35, cy + gazeY * 0.35, 0.2, cx, cy, rx * 1.15);
+      var eg = ctx.createRadialGradient(cx + gazeX * 0.45, cy + gazeY * 0.45, 0.2, cx, cy, rx * 1.12);
       eg.addColorStop(0, glowColor);
-      eg.addColorStop(0.55, irisColor);
-      eg.addColorStop(1, 'rgba(6, 5, 16, 0.92)');
+      eg.addColorStop(0.36, irisColor);
+      eg.addColorStop(0.82, 'rgba(14, 12, 34, 0.94)');
+      eg.addColorStop(1, 'rgba(4, 3, 12, 0.98)');
       ctx.fillStyle = eg;
     } else {
       ctx.fillStyle = irisColor;
@@ -2207,528 +2642,863 @@
     ctx.ellipse?.(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill?.();
 
-    // Vertical eldritch slit pupil with organic dilation
-    var slitHalfW = clamp(rx * lerp(0.14, 0.30, dilateMix), 0.55, rx * 0.45);
+    // Finely striated radial iris fibers (16 spokes inside corneal ellipse)
+    ctx.save?.();
+    if (isFn(ctx.clip)) {
+      ctx.beginPath?.();
+      ctx.ellipse?.(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.clip?.();
+    }
+    var px = cx + gazeX * 0.72;
+    var py = cy + gazeY * 0.72;
+    var fiberCount = rx >= 4.2 ? 18 : 12;
+    for (var fi = 0; fi < fiberCount; fi += 1) {
+      var ang = (fi / fiberCount) * Math.PI * 2;
+      ctx.strokeStyle = fi % 2 === 0 ? 'rgba(255, 255, 255, 0.22)' : 'rgba(6, 5, 16, 0.38)';
+      ctx.lineWidth = rx >= 4.2 ? 0.48 : 0.36;
+      ctx.beginPath?.();
+      ctx.moveTo?.(px + Math.cos(ang) * rx * 0.18, py + Math.sin(ang) * ry * 0.18);
+      ctx.lineTo?.(cx + Math.cos(ang) * rx * 0.96, cy + Math.sin(ang) * ry * 0.96);
+      ctx.stroke?.();
+    }
+
+    // Upper eyelid ambient occlusion shadow over top of wet cornea
+    ctx.fillStyle = 'rgba(4, 3, 12, 0.36)';
+    ctx.beginPath?.();
+    ctx.ellipse?.(cx, cy - ry * 0.72, rx * 1.05, ry * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    // Vertical eldritch slit pupil with subtle luminous inner rim
+    var slitHalfW = clamp(rx * lerp(0.13, 0.28, dilateMix), 0.45, rx * 0.44);
     var slitHalfH = ry * lerp(0.74, 0.88, dilateMix);
-    var px = cx + gazeX;
-    var py = cy + gazeY;
-    ctx.fillStyle = '#040308';
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 0.65;
+    ctx.fillStyle = '#030207';
     ctx.beginPath?.();
     ctx.moveTo?.(px, py - slitHalfH);
     ctx.quadraticCurveTo?.(px + slitHalfW * 1.45, py, px, py + slitHalfH);
     ctx.quadraticCurveTo?.(px - slitHalfW * 1.45, py, px, py - slitHalfH);
     ctx.closePath?.();
     ctx.fill?.();
+    ctx.stroke?.();
 
-    // Specular pinpoint catchlight
-    ctx.fillStyle = 'rgba(248, 250, 255, 0.88)';
+    // Curved wet corneal crescent specular reflection + tiny opposite refraction glint
+    ctx.strokeStyle = 'rgba(248, 252, 255, 0.86)';
+    ctx.lineWidth = Math.max(0.55, rx * 0.14);
+    ctx.lineCap = 'round';
     ctx.beginPath?.();
-    ctx.arc?.(cx - rx * 0.30, cy - ry * 0.30, Math.max(0.55, rx * 0.17), 0, Math.PI * 2);
-    ctx.fill?.();
+    ctx.ellipse?.(cx, cy, rx * 0.68, ry * 0.64, -0.18, Math.PI * 1.06, Math.PI * 1.48);
+    ctx.stroke?.();
 
-    // Socket bezel rim
+    ctx.fillStyle = 'rgba(220, 240, 255, 0.58)';
+    ctx.beginPath?.();
+    ctx.arc?.(cx + rx * 0.34, cy + ry * 0.28, Math.max(0.38, rx * 0.09), 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.restore?.();
+
+    // Carved orbital socket bezel rim
     if (rimStroke) {
       ctx.strokeStyle = rimStroke;
-      ctx.lineWidth = 0.95;
+      ctx.lineWidth = 0.9;
       ctx.beginPath?.();
-      ctx.ellipse?.(cx, cy, rx + 0.5, ry + 0.4, 0, 0, Math.PI * 2);
+      ctx.ellipse?.(cx, cy, rx + 0.55, ry + 0.45, 0, 0, Math.PI * 2);
       ctx.stroke?.();
     }
     ctx.restore?.();
   }
 
-  function drawBeastCornerClasp(ctx, cx, cy, sx, sy, slim, emberMix, oxbloodIntensity) {
+  function drawBeastCornerClasp(ctx, cx, cy, sx, sy, slim, emberMix, oxbloodIntensity, patterns) {
     if (!ctx) return;
     var sc = slim ? 0.72 : 1.0;
+    var ironPat = patterns ? patterns.charredIron : null;
+    var bonePat = patterns ? patterns.boneGrain : null;
     ctx.save?.();
     ctx.translate?.(cx, cy);
     ctx.scale?.(sx * sc, sy * sc);
 
-    // Contact shadow under bone-antler clasp
-    ctx.fillStyle = 'rgba(4, 2, 2, 0.76)';
+    // 1. Forged darkened-iron notched hunter corner brace + cast contact shadow
+    ctx.fillStyle = 'rgba(3, 2, 2, 0.78)';
     ctx.beginPath?.();
-    ctx.moveTo?.(-7, -7);
-    ctx.lineTo?.(22, -6);
-    ctx.lineTo?.(16, 2);
-    ctx.lineTo?.(4, 4);
-    ctx.lineTo?.(2, 14);
-    ctx.lineTo?.(-6, 20);
+    ctx.moveTo?.(-6.5, -6.5);
+    ctx.lineTo?.(22.5, -5.5);
+    ctx.lineTo?.(17.5, 2.5);
+    ctx.lineTo?.(4.5, 3.8);
+    ctx.lineTo?.(3.2, 16.5);
+    ctx.lineTo?.(-6.0, 21.5);
     ctx.closePath?.();
     ctx.fill?.();
 
-    // Curved bleached bone antler tine flaring outward
-    var antlerGrad = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(-8, -8, 18, -14)
-      : null;
-    if (antlerGrad) {
-      antlerGrad.addColorStop(0, '#4a3a2d');
-      antlerGrad.addColorStop(0.45, '#b8a48a');
-      antlerGrad.addColorStop(0.85, '#e2d6c2');
-      antlerGrad.addColorStop(1, '#9c8870');
+    function traceIronBrace() {
+      ctx.beginPath?.();
+      ctx.moveTo?.(-5.5, -5.5);
+      ctx.lineTo?.(20.5, -5.2);
+      ctx.lineTo?.(17.8, -1.2);
+      ctx.lineTo?.(13.8, -1.8);
+      ctx.lineTo?.(11.4, 2.0);
+      ctx.lineTo?.(2.4, 2.0);
+      ctx.lineTo?.(2.4, 10.6);
+      ctx.lineTo?.(-1.8, 12.8);
+      ctx.lineTo?.(-1.0, 16.6);
+      ctx.lineTo?.(-5.2, 19.2);
+      ctx.closePath?.();
     }
-    ctx.fillStyle = antlerGrad || '#b8a48a';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-4, -3);
-    ctx.quadraticCurveTo?.(-11, -11, -17, -14);
-    ctx.quadraticCurveTo?.(-9, -6, -6, -1);
-    ctx.quadraticCurveTo?.(-12, -3, -15, -7);
-    ctx.quadraticCurveTo?.(-9, 1, -4, 3);
-    ctx.closePath?.();
-    ctx.fill?.();
-    ctx.strokeStyle = 'rgba(28, 18, 14, 0.85)';
-    ctx.lineWidth = 0.7;
-    ctx.stroke?.();
-
-    // Serrated charred-iron hunter-trap bracket plate
     var plateGrad = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(-5, -5, 16, 16)
+      ? ctx.createLinearGradient(-6, -6, 18, 18)
       : null;
     if (plateGrad) {
-      plateGrad.addColorStop(0, '#332825');
-      plateGrad.addColorStop(0.5, '#1b1413');
-      plateGrad.addColorStop(1, '#090606');
+      plateGrad.addColorStop(0, '#362925');
+      plateGrad.addColorStop(0.5, '#191312');
+      plateGrad.addColorStop(1, '#080606');
     }
     ctx.fillStyle = plateGrad || '#1e1615';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-5, -5);
-    ctx.lineTo?.(18, -5);
-    ctx.lineTo?.(15, -1);
-    ctx.lineTo?.(11, -2);
-    ctx.lineTo?.(9, 2);
-    ctx.lineTo?.(2, 2);
-    ctx.lineTo?.(2, 9);
-    ctx.lineTo?.(-2, 11);
-    ctx.lineTo?.(-1, 15);
-    ctx.lineTo?.(-5, 17);
-    ctx.closePath?.();
+    traceIronBrace();
     ctx.fill?.();
-    ctx.strokeStyle = 'rgba(184, 166, 142, 0.45)';
-    ctx.lineWidth = 0.75;
+    if (ironPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.44;
+      ctx.fillStyle = ironPat;
+      traceIronBrace();
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = 'rgba(184, 166, 142, 0.46)';
+    ctx.lineWidth = 0.78;
+    traceIronBrace();
     ctx.stroke?.();
 
-    // Frayed dark-crimson blood-soaked hunting bandage wrapping corner joint
-    ctx.fillStyle = 'rgba(92, 16, 18, 0.94)';
+    // 2. Sculpted organic C2 curved beast antler & serrated secondary fang
+    drawTaperedBoneHorn(
+      ctx,
+      { x: -1.5, y: -1.5 },
+      { x: -11.5, y: -6.0 },
+      { x: -18.5, y: -16.5 },
+      3.1,
+      2.0,
+      0.38,
+      bonePat,
+      2,
+      { x: 0.9, y: 1.2 }
+    );
+    drawTaperedBoneHorn(
+      ctx,
+      { x: -4.2, y: 1.2 },
+      { x: -11.5, y: -0.5 },
+      { x: -15.8, y: -6.8 },
+      2.1,
+      1.3,
+      0.32,
+      bonePat,
+      1,
+      { x: 0.7, y: 1.0 }
+    );
+    // Secondary serrated fang hooking outer horizontal arm
+    drawTaperedBoneHorn(
+      ctx,
+      { x: 10.5, y: -4.0 },
+      { x: 13.8, y: -7.5 },
+      { x: 17.5, y: -9.8 },
+      1.9,
+      1.1,
+      0.30,
+      bonePat,
+      1,
+      { x: 0.6, y: 1.0 }
+    );
+
+    // 3. Overlapping frayed aged-linen Healing Church bandages soaked dark oxblood along hems
+    drawFrayedBandageStrip(ctx, -4.6, 4.2, 4.8, -4.6, 2.35, 0.88);
+    drawFrayedBandageStrip(ctx, -2.0, 6.8, 7.2, -1.8, 1.95, 0.96);
+
+    // 4. Forged iron rivets + dark recessed fissure ember glint beneath iron collar
+    drawIronRivet(ctx, 14.2, -3.2, 1.35, '#b8a68e', '#483a34', '#120c0b');
+    drawIronRivet(ctx, -3.2, 13.4, 1.35, '#b8a68e', '#483a34', '#120c0b');
+    drawIronRivet(ctx, 0.2, 0.2, 1.45, '#9c8870', '#382c26', '#0c0808');
+    var emA = 0.28 + 0.32 * clamp(emberMix || 0.5, 0, 1);
+    ctx.strokeStyle = 'rgba(234, 88, 12, ' + emA.toFixed(2) + ')';
+    ctx.lineWidth = 0.72;
     ctx.beginPath?.();
-    ctx.moveTo?.(-4.2, 2.8);
-    ctx.lineTo?.(3.2, -4.4);
-    ctx.lineTo?.(6.6, -2.0);
-    ctx.lineTo?.(-1.8, 6.2);
-    ctx.closePath?.();
-    ctx.fill?.();
-    ctx.strokeStyle = 'rgba(34, 5, 7, 0.90)';
-    ctx.lineWidth = 0.65;
+    ctx.arc?.(0.2, 0.2, 1.85, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke?.();
-    // Second cross-band wrap
-    ctx.fillStyle = 'rgba(66, 10, 12, 0.92)';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-2.4, 5.2);
-    ctx.lineTo?.(5.2, -2.4);
-    ctx.lineTo?.(7.4, -0.4);
-    ctx.lineTo?.(-0.4, 7.2);
-    ctx.closePath?.();
-    ctx.fill?.();
 
-    // Smoldering ember rivet & blood sheen
-    var emA = 0.48 + 0.45 * clamp(emberMix || 0.5, 0, 1);
-    ctx.fillStyle = 'rgba(249, 115, 22, ' + emA.toFixed(2) + ')';
-    ctx.beginPath?.();
-    ctx.arc?.(-0.8, -0.8, 1.45, 0, Math.PI * 2);
-    ctx.fill?.();
-
-    // Clinging Beer-Lambert arterial blood bead on bottom/outer fang
+    // 5. Realistic Beer-Lambert dark arterial oxblood bead clinging beneath outer corner fang
     if (oxbloodIntensity > 0) {
-      ctx.fillStyle = 'rgba(46, 5, 8, 0.94)';
-      ctx.beginPath?.();
-      ctx.arc?.(11, -3.2, 1.35, 0, Math.PI * 2);
-      ctx.fill?.();
-      ctx.fillStyle = 'rgba(220, 180, 175, 0.45)';
-      ctx.beginPath?.();
-      ctx.arc?.(10.6, -3.6, 0.42, 0, Math.PI * 2);
-      ctx.fill?.();
+      drawMeniscusBloodDrop(ctx, 13.6, -0.5, 4.6, 1.85, 0.85, 1.5, 1.35, 3.3);
     }
 
     ctx.restore?.();
   }
 
-  function drawOuterGodCornerRing(ctx, cx, cy, sx, sy, slim, orbitAng, dilateMix, gazeX, gazeY) {
+  function drawOuterGodCornerRing(ctx, cx, cy, sx, sy, slim, orbitAng, dilateMix, gazeX, gazeY, patterns) {
     if (!ctx) return;
     var sc = slim ? 0.74 : 1.0;
+    var silPat = patterns ? patterns.tarnishedSilver : null;
+    var nebPat = patterns ? patterns.nebulaGrain : null;
     ctx.save?.();
     ctx.translate?.(cx, cy);
     ctx.scale?.(sc, sc);
 
-    var rOuter = 11.2;
-    var rInner = 6.8;
+    var rOuter = 12.2;
+    var rInner = 7.4;
 
-    // Grounded indigo eclipse shadow
-    ctx.fillStyle = 'rgba(5, 4, 18, 0.78)';
+    // 1. Pierced Gothic Astral Clocktower bracket mount hugging corner
+    ctx.save?.();
+    ctx.scale?.(sx, sy);
+    ctx.fillStyle = 'rgba(4, 3, 14, 0.82)';
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, rOuter + 1.8, 0, Math.PI * 2);
+    ctx.moveTo?.(-5, -5);
+    ctx.lineTo?.(22, -4);
+    ctx.lineTo?.(16, 3);
+    ctx.lineTo?.(3, 3);
+    ctx.lineTo?.(3, 16);
+    ctx.lineTo?.(-4, 21);
+    ctx.closePath?.();
     ctx.fill?.();
 
-    // Outer tarnished astral-silver ring
+    var mountGrad = isFn(ctx.createLinearGradient)
+      ? ctx.createLinearGradient(-4, -4, 18, 18)
+      : null;
+    if (mountGrad) {
+      mountGrad.addColorStop(0, '#cbd5e1');
+      mountGrad.addColorStop(0.45, '#475569');
+      mountGrad.addColorStop(1, '#111428');
+    }
+    ctx.fillStyle = mountGrad || '#334155';
+    ctx.beginPath?.();
+    ctx.moveTo?.(-4, -4);
+    ctx.lineTo?.(20, -4);
+    ctx.quadraticCurveTo?.(15, 0, 14, 2.2);
+    ctx.lineTo?.(2.2, 2.2);
+    ctx.lineTo?.(2.2, 14);
+    ctx.quadraticCurveTo?.(0, 15, -4, 20);
+    ctx.closePath?.();
+    ctx.fill?.();
+    if (silPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.38;
+      ctx.fillStyle = silPat;
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.64)';
+    ctx.lineWidth = 0.72;
+    ctx.stroke?.();
+    drawIronRivet(ctx, 15.2, -2.0, 1.05, '#f1f5f9', '#64748b', '#0f172a');
+    drawIronRivet(ctx, -2.0, 15.2, 1.05, '#f1f5f9', '#64748b', '#0f172a');
+    ctx.restore?.();
+
+    // 2. Deep midnight-nebula backing disc
+    ctx.fillStyle = '#070615';
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, rOuter + 1.4, 0, Math.PI * 2);
+    ctx.fill?.();
+    if (nebPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = nebPat;
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+
+    // 3. Graduated tarnished Astral Clocktower silver bezel with 24 fine celestial degree ticks
     var silverG = isFn(ctx.createLinearGradient)
       ? ctx.createLinearGradient(-rOuter, -rOuter, rOuter, rOuter)
       : null;
     if (silverG) {
-      silverG.addColorStop(0, '#e2e8f0');
-      silverG.addColorStop(0.45, '#94a3b8');
-      silverG.addColorStop(0.8, '#334155');
-      silverG.addColorStop(1, '#cbd5e1');
+      silverG.addColorStop(0, '#cbd5e1');
+      silverG.addColorStop(0.35, '#7c8ba1');
+      silverG.addColorStop(0.75, '#2b344b');
+      silverG.addColorStop(1, '#94a3b8');
     }
-    ctx.strokeStyle = silverG || '#94a3b8';
-    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = silverG || '#7c8ba1';
+    ctx.lineWidth = 1.9;
     ctx.beginPath?.();
     ctx.arc?.(0, 0, rOuter, 0, Math.PI * 2);
     ctx.stroke?.();
 
-    // Orbiting lunar-eclipse filaments & moon pips
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.56)';
+    ctx.lineWidth = 0.52;
+    for (var tk = 0; tk < 24; tk += 1) {
+      var ta = (tk / 24) * Math.PI * 2;
+      var innerTick = tk % 6 === 0 ? rOuter - 2.4 : tk % 3 === 0 ? rOuter - 1.7 : rOuter - 1.1;
+      ctx.beginPath?.();
+      ctx.moveTo?.(Math.cos(ta) * innerTick, Math.sin(ta) * innerTick);
+      ctx.lineTo?.(Math.cos(ta) * (rOuter + 0.6), Math.sin(ta) * (rOuter + 0.6));
+      ctx.stroke?.();
+    }
+
+    // 4. Counter-rotating crescent astrolabe blades & razor-thin clock needles
+    var dir = sx * sy > 0 ? 1 : -1;
     ctx.save?.();
-    ctx.rotate?.(orbitAng * (sx * sy > 0 ? 1 : -1));
-    ctx.strokeStyle = 'rgba(165, 180, 252, 0.78)';
-    ctx.lineWidth = 1.05;
+    ctx.rotate?.(orbitAng * dir);
+    ctx.strokeStyle = 'rgba(165, 180, 252, 0.84)';
+    ctx.lineWidth = 0.95;
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, rOuter + 2.4, -0.5, 1.35);
+    ctx.arc?.(0, 0, rOuter + 2.3, -0.45, 1.15);
     ctx.stroke?.();
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, rOuter + 2.4, Math.PI - 0.5, Math.PI + 1.35);
+    ctx.arc?.(0, 0, rOuter + 2.3, Math.PI - 0.45, Math.PI + 1.15);
     ctx.stroke?.();
+    // Cardinal moonlet diamond & clock hand
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath?.();
-    ctx.arc?.(rOuter + 2.4, 0, 1.35, 0, Math.PI * 2);
+    ctx.moveTo?.(rOuter + 3.6, 0);
+    ctx.lineTo?.(rOuter + 1.6, -1.2);
+    ctx.lineTo?.(rOuter + 0.4, 0);
+    ctx.lineTo?.(rOuter + 1.6, 1.2);
+    ctx.closePath?.();
     ctx.fill?.();
-    ctx.fillStyle = '#67e8f9';
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.78)';
+    ctx.lineWidth = 0.75;
     ctx.beginPath?.();
-    ctx.arc?.(-(rOuter + 2.4), 0, 1.1, 0, Math.PI * 2);
-    ctx.fill?.();
+    ctx.moveTo?.(-(rInner + 0.6), 0);
+    ctx.lineTo?.(-(rOuter + 1.4), 0);
+    ctx.stroke?.();
     ctx.restore?.();
 
-    // Inner clockwork crescent prongs
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
-    ctx.lineWidth = 1.1;
+    // Inner counter-rotating clockwork ring
+    ctx.save?.();
+    ctx.rotate?.(-orbitAng * 1.35 * dir);
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.62)';
+    ctx.lineWidth = 0.85;
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, rInner + 1.5, 0, Math.PI * 2);
+    ctx.arc?.(0, 0, rInner + 1.4, 0.25, Math.PI * 1.45);
     ctx.stroke?.();
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.58)';
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, rInner + 1.4, Math.PI * 1.55, Math.PI * 1.95);
+    ctx.stroke?.();
+    ctx.restore?.();
 
-    // Recessed silver socket + dilating/gazing pale-silver Insight Eye
+    // 5. Photorealistic glossy wet Cosmic Insight Eye
     drawInsightEye(
       ctx,
       0,
       0,
-      5.4,
-      4.1,
-      '#818cf8',
-      '#e2e8f0',
+      5.6,
+      4.2,
+      '#6366f1',
+      '#a5f3fc',
       dilateMix,
       gazeX,
       gazeY,
-      'rgba(226, 232, 240, 0.72)'
+      'rgba(226, 232, 240, 0.78)'
     );
 
     ctx.restore?.();
   }
 
-  function drawGreatOneCornerCrown(ctx, cx, cy, sx, sy, slim, eyePulse, gazeX, gazeY) {
+  function drawGreatOneCornerCrown(ctx, cx, cy, sx, sy, slim, eyePulse, gazeX, gazeY, patterns) {
     if (!ctx) return;
-    var sc = slim ? 0.74 : 1.0;
+    var sc = slim ? 0.72 : 1.0;
+    var coralPat = patterns ? patterns.calcifiedCoral : null;
     ctx.save?.();
     ctx.translate?.(cx, cy);
     ctx.scale?.(sx * sc, sy * sc);
 
-    // Abyssal shadow behind calcified shell crown
-    ctx.fillStyle = 'rgba(3, 10, 12, 0.76)';
+    // 1. Deep abyssal contact shadow beneath calcified coral-bone clasp
+    ctx.fillStyle = 'rgba(3, 10, 12, 0.78)';
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, 11.5, 0, Math.PI * 2);
+    ctx.moveTo?.(-7, -7);
+    ctx.quadraticCurveTo?.(6, -12, 18, -3);
+    ctx.quadraticCurveTo?.(11, 2, 7, 5);
+    ctx.quadraticCurveTo?.(2, 10, -4, 18);
+    ctx.quadraticCurveTo?.(-12, 6, -7, -7);
+    ctx.closePath?.();
     ctx.fill?.();
 
-    // Calcified pale-ivory sea-chitin nautilus crown ribs
+    // 2. Sculpted ancient calcified pale-ivory bone/coral chitin clasp
+    function traceChitinClasp() {
+      ctx.beginPath?.();
+      ctx.moveTo?.(-6.2, -6.2);
+      ctx.quadraticCurveTo?.(4, -11.5, 16.5, -4.2);
+      ctx.lineTo?.(12.2, -0.5);
+      ctx.quadraticCurveTo?.(7.2, 0.6, 5.2, 3.2);
+      ctx.quadraticCurveTo?.(1.6, 7.6, -4.0, 15.8);
+      ctx.quadraticCurveTo?.(-11.4, 4.5, -6.2, -6.2);
+      ctx.closePath?.();
+    }
     var ivoryG = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(-10, -10, 12, 12)
+      ? ctx.createLinearGradient(-10, -10, 14, 14)
       : null;
     if (ivoryG) {
       ivoryG.addColorStop(0, '#efe8d6');
-      ivoryG.addColorStop(0.5, '#b8ad94');
-      ivoryG.addColorStop(1, '#4a4338');
+      ivoryG.addColorStop(0.45, '#b2a68d');
+      ivoryG.addColorStop(0.82, '#655c4b');
+      ivoryG.addColorStop(1, '#332e25');
     }
     ctx.fillStyle = ivoryG || '#d6ceba';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-7, -7);
-    ctx.quadraticCurveTo?.(4, -12, 16, -4);
-    ctx.quadraticCurveTo?.(8, 0, 6, 3);
-    ctx.quadraticCurveTo?.(2, 8, -4, 15);
-    ctx.quadraticCurveTo?.(-12, 4, -7, -7);
-    ctx.closePath?.();
+    traceChitinClasp();
     ctx.fill?.();
-    ctx.strokeStyle = 'rgba(40, 34, 28, 0.85)';
-    ctx.lineWidth = 0.85;
+    if (coralPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = coralPat;
+      traceChitinClasp();
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = 'rgba(30, 26, 20, 0.90)';
+    ctx.lineWidth = 0.8;
+    traceChitinClasp();
     ctx.stroke?.();
 
-    // Bioluminescent abyssal-teal crevice rim
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.56)';
-    ctx.lineWidth = 0.85;
+    // Carved fossilized bone-coral ridges & wet coastal catchlight
+    ctx.strokeStyle = 'rgba(244, 238, 224, 0.45)';
+    ctx.lineWidth = 0.65;
     ctx.beginPath?.();
-    ctx.moveTo?.(-3, -6);
-    ctx.quadraticCurveTo?.(5, -8, 12, -3);
+    ctx.moveTo?.(-4.2, -5.2);
+    ctx.quadraticCurveTo?.(4.5, -8.5, 13.5, -3.5);
+    ctx.moveTo?.(-5.2, -3.0);
+    ctx.quadraticCurveTo?.(-6.5, 4.5, -3.5, 12.6);
     ctx.stroke?.();
 
-    // Recessed glowing golden-amber 99-Insight Frenzy Eye
+    // Micro-barnacle encrustations along coral clasp rim
+    var barnacles = [
+      { x: 9.2, y: -5.4, r: 1.4 },
+      { x: 12.2, y: -3.2, r: 1.1 },
+      { x: -5.2, y: 8.6, r: 1.3 },
+    ];
+    for (var bi = 0; bi < barnacles.length; bi += 1) {
+      var bn = barnacles[bi];
+      ctx.fillStyle = '#bfb49b';
+      ctx.beginPath?.();
+      ctx.arc?.(bn.x, bn.y, bn.r, 0, Math.PI * 2);
+      ctx.fill?.();
+      ctx.fillStyle = '#181410';
+      ctx.beginPath?.();
+      ctx.arc?.(bn.x, bn.y, bn.r * 0.44, 0, Math.PI * 2);
+      ctx.fill?.();
+    }
+
+    // 3. Asymmetric cluster of deeply-recessed wet 99-Insight amber eyes nestled inside shadowed bone crevices
     drawInsightEye(
       ctx,
-      0.5,
-      0.5,
-      4.5,
-      3.5,
-      '#d97706',
-      '#fef08a',
+      -0.6,
+      -0.4,
+      2.7,
+      2.0,
+      '#92400e',
+      '#fcd34d',
       eyePulse,
-      gazeX * 0.5,
-      gazeY * 0.5,
-      'rgba(245, 196, 81, 0.82)'
+      gazeX * 0.45,
+      gazeY * 0.45,
+      'rgba(32, 26, 18, 0.94)'
     );
+    drawInsightEye(
+      ctx,
+      4.6,
+      -2.6,
+      1.65,
+      1.25,
+      '#78350f',
+      '#fbbf24',
+      eyePulse,
+      gazeX * 0.35,
+      gazeY * 0.35,
+      'rgba(28, 22, 16, 0.92)'
+    );
+    if (!slim) {
+      drawInsightEye(
+        ctx,
+        -2.8,
+        4.2,
+        1.5,
+        1.15,
+        '#78350f',
+        '#fbbf24',
+        eyePulse,
+        gazeX * 0.35,
+        gazeY * 0.35,
+        'rgba(28, 22, 16, 0.92)'
+      );
+    }
 
     ctx.restore?.();
   }
 
-  function drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, embers, outSnapshots) {
+  function drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, embers, outSnapshots, patterns) {
     var midX = fx + fw * 0.5;
     var midY = fy + fh * 0.5;
     var fMix = sim.focusMix;
     var sMix = sim.streamMix;
     var emberPulse = 0.5 + 0.5 * Math.sin(sim.furnacePulsePhase);
-    var emberGlow = clamp(blendStateVal(0.46, 0.72, 0.96, fMix, sMix) * (0.76 + 0.24 * emberPulse), 0.25, 1.0);
+    var emberGlow = clamp(blendStateVal(0.46, 0.74, 0.96, fMix, sMix) * (0.76 + 0.24 * emberPulse), 0.25, 1.0);
+    var ironPat = patterns ? patterns.charredIron : null;
+    var bonePat = patterns ? patterns.boneGrain : null;
 
-    // 1. Evenodd perimeter clip: strictly inside SAFE_MARGIN and zero composer interior occlusion
+    ctx.save?.();
+    // Hard outer safety clip: 0 pixels in outer 18px border
+    ctx.beginPath?.();
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    if (isFn(ctx.clip)) ctx.clip();
+
+    // 1. Evenodd perimeter clip: zero composer interior occlusion
     ctx.save?.();
     ctx.beginPath?.();
     ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
     traceRoundedRect(ctx, fx + 3, fy + 3, Math.max(8, fw - 6), Math.max(8, fh - 6), 12);
     if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-    // Tight perimeter contact shadow (0..5px outside rails)
-    ctx.strokeStyle = 'rgba(4, 2, 2, 0.78)';
-    ctx.lineWidth = 7.5;
+    // Tight perimeter contact shadow
+    ctx.strokeStyle = 'rgba(4, 2, 2, 0.84)';
+    ctx.lineWidth = 8.2;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 1, fy - 1, fw + 2, fh + 2, 14.5);
+    traceRoundedRect(ctx, fx - 1.2, fy - 1.2, fw + 2.4, fh + 2.4, 14.5);
     ctx.stroke?.();
 
-    // Heavy charred blackened-iron hunting chassis
+    // Heavy hammered charred-iron chassis + pattern texture
     var ironG = isFn(ctx.createLinearGradient)
       ? ctx.createLinearGradient(fx, fy, fx + fw, fy + fh)
       : null;
     if (ironG) {
-      ironG.addColorStop(0, fsObj.ironPrimary || '#261e1c');
+      ironG.addColorStop(0, fsObj.ironPrimary || '#28201d');
       ironG.addColorStop(0.5, fsObj.ironSecondary || '#15100f');
       ironG.addColorStop(1, fsObj.ironDark || '#090606');
     }
     ctx.strokeStyle = ironG || '#1e1615';
-    ctx.lineWidth = 4.6;
+    ctx.lineWidth = 5.2;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx - 0.8, fy - 0.8, fw + 1.6, fh + 1.6, 14.5);
     ctx.stroke?.();
+    if (ironPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = ironPat;
+      ctx.lineWidth = 5.0;
+      ctx.stroke?.();
+      ctx.restore?.();
+    }
 
-    // Smoldering Old Yharnam ember under-seam & forged bone-iron inner bevel
-    ctx.strokeStyle = 'rgba(217, 56, 30, ' + (0.28 + 0.34 * emberGlow).toFixed(3) + ')';
+    // Smoldering Old Yharnam furnace ember inner crack + aged-bone outer forged bevel
+    ctx.strokeStyle = 'rgba(217, 56, 30, ' + (0.28 + 0.36 * emberGlow).toFixed(3) + ')';
     ctx.lineWidth = 1.15;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx + 1.2, fy + 1.2, fw - 2.4, fh - 2.4, 13);
+    traceRoundedRect(ctx, fx + 1.3, fy + 1.3, fw - 2.6, fh - 2.6, 13);
     ctx.stroke?.();
-    ctx.strokeStyle = 'rgba(184, 166, 142, 0.36)';
+    ctx.strokeStyle = 'rgba(202, 184, 160, 0.34)';
     ctx.lineWidth = 0.85;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 2.4, fy - 2.4, fw + 4.8, fh + 4.8, 15.5);
+    traceRoundedRect(ctx, fx - 2.8, fy - 2.8, fw + 5.6, fh + 5.6, 15.8);
     ctx.stroke?.();
 
-    // Forged hunter-trap notch teeth along top & outer bottom rails (bottom center stays <= 5px!)
-    var crestClear = 34;
-    ctx.fillStyle = '#2a211e';
-    ctx.strokeStyle = 'rgba(184, 166, 142, 0.42)';
-    ctx.lineWidth = 0.65;
-    for (var tx = fx + 34; tx < fx + fw - 34; tx += 22) {
+    // Sculpted asymmetric Saw-Cleaver forged blade teeth along top rail + riveted cleats on outer bottom rail
+    var crestClear = 44;
+    for (var tx = fx + 36; tx < fx + fw - 36; tx += 28) {
       if (Math.abs(tx - midX) < crestClear) continue;
+      ctx.save?.();
+      ctx.fillStyle = '#29201d';
       ctx.beginPath?.();
-      ctx.moveTo?.(tx - 3.5, fy - 2.2);
-      ctx.lineTo?.(tx, fy - 6.2);
-      ctx.lineTo?.(tx + 3.5, fy - 2.2);
+      ctx.moveTo?.(tx - 5.2, fy - 2.2);
+      ctx.quadraticCurveTo?.(tx - 1.8, fy - 6.8, tx + 2.6, fy - 7.8);
+      ctx.lineTo?.(tx + 4.4, fy - 2.2);
       ctx.closePath?.();
       ctx.fill?.();
+      ctx.strokeStyle = 'rgba(210, 194, 174, 0.56)';
+      ctx.lineWidth = 0.72;
+      ctx.beginPath?.();
+      ctx.moveTo?.(tx + 2.6, fy - 7.8);
+      ctx.lineTo?.(tx + 4.4, fy - 2.2);
       ctx.stroke?.();
+      drawIronRivet(ctx, tx - 0.6, fy - 3.6, 0.85, '#c4b098', '#483a34', '#100b0a');
+      ctx.restore?.();
     }
-    for (var bx = fx + 32; bx < fx + fw - 32; bx += 26) {
-      if (Math.abs(bx - midX) < fw * 0.28) continue; // keep bottom center sleek <= 6px!
+    for (var bx = fx + 34; bx < fx + fw - 34; bx += 28) {
+      if (Math.abs(bx - midX) < fw * 0.28) continue; // Keep bottom center sleek <= 5.5px
+      ctx.save?.();
+      ctx.fillStyle = '#241b19';
       ctx.beginPath?.();
-      ctx.moveTo?.(bx - 3.2, fy + fh + 2.2);
-      ctx.lineTo?.(bx, fy + fh + 5.8);
-      ctx.lineTo?.(bx + 3.2, fy + fh + 2.2);
+      ctx.moveTo?.(bx - 4.4, fy + fh + 2.2);
+      ctx.lineTo?.(bx + 1.2, fy + fh + 6.4);
+      ctx.lineTo?.(bx + 4.2, fy + fh + 2.2);
       ctx.closePath?.();
       ctx.fill?.();
+      ctx.strokeStyle = 'rgba(184, 166, 142, 0.42)';
+      ctx.lineWidth = 0.65;
       ctx.stroke?.();
+      ctx.restore?.();
     }
 
-    // Claw-gouged charred-iron flank pilasters with smoldering ember cracks + short hunter chains
-    var flankTop = fy + 22;
-    var flankBot = fy + fh - 22;
-    if (flankBot > flankTop + 12) {
+    // Frayed Healing Church bandage straps wrapped around top rail shoulders
+    drawFrayedBandageStrip(ctx, fx + 54, fy - 4.5, fx + 64, fy + 2.6, 2.4, 0.85);
+    drawFrayedBandageStrip(ctx, fx + 62, fy - 4.5, fx + 71, fy + 2.6, 1.9, 0.92);
+    drawFrayedBandageStrip(ctx, fx + fw - 54, fy - 4.5, fx + fw - 64, fy + 2.6, 2.4, 0.85);
+    drawFrayedBandageStrip(ctx, fx + fw - 62, fy - 4.5, fx + fw - 71, fy + 2.6, 1.9, 0.92);
+
+    // Charred wrought-iron Gothic fence pilasters + branching furnace ember cracks + 3D forged chains
+    var flankTop = fy + 21;
+    var flankBot = fy + fh - 21;
+    if (flankBot > flankTop + 14) {
       for (var side = -1; side <= 1; side += 2) {
-        var px = side < 0 ? fx - 12.5 : fx + fw + 1.5;
+        var px = side < 0 ? fx - 14.0 : fx + fw + 2.0;
+        var pw = 12;
         var pGrad = isFn(ctx.createLinearGradient)
-          ? ctx.createLinearGradient(px, flankTop, px + 11, flankBot)
+          ? ctx.createLinearGradient(px, flankTop, px + pw, flankBot)
           : null;
         if (pGrad) {
-          pGrad.addColorStop(0, '#2a201d');
-          pGrad.addColorStop(0.5, '#140e0d');
-          pGrad.addColorStop(1, '#261b18');
+          pGrad.addColorStop(0, '#2e2320');
+          pGrad.addColorStop(0.5, '#130e0d');
+          pGrad.addColorStop(1, '#261c19');
         }
         ctx.fillStyle = pGrad || '#1c1514';
         ctx.beginPath?.();
-        traceRoundedRect(ctx, px, flankTop, 11, flankBot - flankTop, 3);
+        ctx.moveTo?.(px + pw * 0.5, flankTop - 6.5);
+        ctx.lineTo?.(px + pw, flankTop + 2);
+        ctx.lineTo?.(px + pw, flankBot - 2);
+        ctx.lineTo?.(px + pw * 0.5, flankBot + 6.5);
+        ctx.lineTo?.(px, flankBot - 2);
+        ctx.lineTo?.(px, flankTop + 2);
+        ctx.closePath?.();
         ctx.fill?.();
-        ctx.strokeStyle = 'rgba(184, 166, 142, 0.36)';
-        ctx.lineWidth = 0.8;
-        ctx.stroke?.();
-
-        // Jagged glowing Old Yharnam ember cracks inside pilaster
-        ctx.strokeStyle = 'rgba(249, 115, 22, ' + (0.55 + 0.42 * emberGlow).toFixed(2) + ')';
-        ctx.lineWidth = 1.15;
-        ctx.beginPath?.();
-        ctx.moveTo?.(px + 2, flankTop + 8);
-        ctx.lineTo?.(px + 6.5, flankTop + 15);
-        ctx.lineTo?.(px + 3.5, midY);
-        ctx.lineTo?.(px + 8.5, flankBot - 14);
-        ctx.lineTo?.(px + 4, flankBot - 6);
-        ctx.stroke?.();
-
-        // Short riveted dark-iron hunter-chain links gripping outer flank
-        var chainX = side < 0 ? fx - 16.5 : fx + fw + 16.5;
-        var linkCount = Math.max(3, Math.min(5, Math.floor((flankBot - flankTop) / 14)));
-        for (var li = 0; li < linkCount; li += 1) {
-          var ly = lerp(flankTop + 8, flankBot - 8, linkCount === 1 ? 0.5 : li / (linkCount - 1));
+        if (ironPat) {
           ctx.save?.();
-          ctx.translate?.(chainX, ly);
-          ctx.strokeStyle = '#090606';
-          ctx.lineWidth = 3.2;
-          ctx.beginPath?.();
-          if (li % 2 === 0) ctx.ellipse?.(0, 0, 2.8, 5.2, 0, 0, Math.PI * 2);
-          else ctx.ellipse?.(0, 0, 1.5, 4.8, 0, 0, Math.PI * 2);
-          ctx.stroke?.();
-          ctx.strokeStyle = '#5a4a42';
-          ctx.lineWidth = 1.3;
-          ctx.stroke?.();
+          ctx.globalAlpha = 0.46;
+          ctx.fillStyle = ironPat;
+          ctx.fill?.();
           ctx.restore?.();
+        }
+        ctx.strokeStyle = 'rgba(184, 166, 142, 0.42)';
+        ctx.lineWidth = 0.82;
+        ctx.stroke?.();
+
+        // Branching Old Yharnam furnace-orange ember fissures (heat glow -> hot inner filament)
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(185, 34, 14, ' + (0.38 + 0.34 * emberGlow).toFixed(2) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath?.();
+        ctx.moveTo?.(px + 3, flankTop + 7);
+        ctx.lineTo?.(px + 7.8, flankTop + 15);
+        ctx.lineTo?.(px + 3.8, midY);
+        ctx.lineTo?.(px + 8.6, flankBot - 15);
+        ctx.lineTo?.(px + 4.2, flankBot - 6);
+        ctx.stroke?.();
+
+        ctx.strokeStyle = 'rgba(255, 112, 36, ' + (0.62 + 0.36 * emberGlow).toFixed(2) + ')';
+        ctx.lineWidth = 1.15;
+        ctx.stroke?.();
+        ctx.strokeStyle = 'rgba(255, 210, 128, ' + (0.44 + 0.44 * emberGlow).toFixed(2) + ')';
+        ctx.lineWidth = 0.52;
+        ctx.stroke?.();
+
+        // 3D cylindrical twisted forged-iron hunter chain links gripping outer flank
+        var chainX = side < 0 ? fx - 21.5 : fx + fw + 21.5;
+        var linkCount = Math.max(3, Math.min(6, Math.floor((flankBot - flankTop) / 11.5)));
+        for (var li = 0; li < linkCount; li += 1) {
+          var ly = lerp(flankTop + 6, flankBot - 6, linkCount === 1 ? 0.5 : li / (linkCount - 1));
+          drawForgedChainLink3D(ctx, chainX, ly, side * 0.08, 3.3, 5.6, 2.2, li % 2 === 0, emberGlow);
         }
       }
     }
     ctx.restore?.();
 
-    // 2. Four Sculpted Bone-Antler & Claw Corner Clasps + Blood-Soaked Bandages
-    drawBeastCornerClasp(ctx, fx + 2, fy + 2, 1, 1, false, emberGlow, 1);
-    drawBeastCornerClasp(ctx, fx + fw - 2, fy + 2, -1, 1, false, emberGlow, 1);
-    drawBeastCornerClasp(ctx, fx + 2, fy + fh - 2, 1, -1, false, emberGlow, 1);
-    drawBeastCornerClasp(ctx, fx + fw - 2, fy + fh - 2, -1, -1, false, emberGlow, 1);
+    // 2. Four Sculpted Curved Bone-Antler, Saw-Fang & Bandage Corner Clasps
+    drawBeastCornerClasp(ctx, fx + 2, fy + 2, 1, 1, false, emberGlow, 0, patterns);
+    drawBeastCornerClasp(ctx, fx + fw - 2, fy + 2, -1, 1, false, emberGlow, 0, patterns);
+    drawBeastCornerClasp(ctx, fx + 2, fy + fh - 2, 1, -1, false, emberGlow, 1, patterns);
+    drawBeastCornerClasp(ctx, fx + fw - 2, fy + fh - 2, -1, -1, false, emberGlow, 1, patterns);
 
-    // 3. Top-Center Sculpted Beasthood Antlered Skull Crest (~60px wide at midX, fy - 2)
+    // 3. Top-Center Sculpted Cleric Beast Antlered Skull & Blood-Moon Relic (~80px wide at midX, fy - 3)
     ctx.save?.();
-    ctx.translate?.(midX, fy - 2);
-    // Antlered skull shadow
-    ctx.fillStyle = 'rgba(4, 2, 2, 0.82)';
     ctx.beginPath?.();
-    ctx.ellipse?.(0, 0, 18, 11, 0, 0, Math.PI * 2);
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    traceRoundedRect(ctx, fx + 5, fy + 11.5, Math.max(8, fw - 10), Math.max(8, fh - 18), 10);
+    if (isFn(ctx.clip)) ctx.clip('evenodd');
+    ctx.translate?.(midX, fy - 3);
+
+    // Contact shadow behind crest
+    ctx.fillStyle = 'rgba(4, 2, 2, 0.84)';
+    ctx.beginPath?.();
+    ctx.ellipse?.(0, 0, 22, 13, 0, 0, Math.PI * 2);
     ctx.fill?.();
 
-    // Branching dark-bone antlers sweeping left & right (within SAFE_INSET: top <= -14)
-    for (var aSide = -1; aSide <= 1; aSide += 2) {
+    // Torn dark-crimson & aged-linen relic ribbons sweeping behind skull gorget
+    for (var rSide = -1; rSide <= 1; rSide += 2) {
       ctx.save?.();
-      ctx.scale?.(aSide, 1);
-      ctx.strokeStyle = '#2d221b';
-      ctx.lineWidth = 3.4;
-      ctx.lineCap = 'round';
+      ctx.scale?.(rSide, 1);
+      ctx.fillStyle = 'rgba(72, 10, 14, 0.92)';
       ctx.beginPath?.();
-      ctx.moveTo?.(5, -4);
-      ctx.quadraticCurveTo?.(16, -9, 27, -14);
-      ctx.moveTo?.(14, -9);
-      ctx.lineTo?.(19, -15);
-      ctx.moveTo?.(21, -11);
-      ctx.lineTo?.(28, -9);
-      ctx.stroke?.();
-
-      ctx.strokeStyle = '#cfc0a8';
-      ctx.lineWidth = 1.7;
+      ctx.moveTo?.(9, -1);
+      ctx.quadraticCurveTo?.(22, -6, 33, -1);
+      ctx.lineTo?.(28, 3.5);
+      ctx.quadraticCurveTo?.(18, 2, 8, 5);
+      ctx.closePath?.();
+      ctx.fill?.();
+      ctx.strokeStyle = 'rgba(28, 5, 7, 0.90)';
+      ctx.lineWidth = 0.65;
       ctx.stroke?.();
       ctx.restore?.();
     }
 
-    // Dark forged-iron shield mount behind skull
-    ctx.fillStyle = '#140e0d';
-    ctx.strokeStyle = '#7a6a56';
-    ctx.lineWidth = 1.1;
+    // Asymmetrically branching striated dark-bone antlers (~80px total width, top <= -22px -> safe!)
+    for (var aSide = -1; aSide <= 1; aSide += 2) {
+      ctx.save?.();
+      ctx.scale?.(aSide, 1);
+      var asym = aSide < 0 ? 1.0 : 0.94;
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 5.5, y: -5.5 },
+        { x: 19, y: -12.5 * asym },
+        { x: 39, y: -19.5 * asym },
+        2.9,
+        1.9,
+        0.38,
+        bonePat,
+        2,
+        { x: 0.8, y: 1.4 }
+      );
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 14.5, y: -10.5 * asym },
+        { x: 19.5, y: -16.5 },
+        { x: 24.5, y: -22.5 * asym },
+        1.9,
+        1.1,
+        0.30,
+        bonePat,
+        1,
+        { x: 0.6, y: 1.1 }
+      );
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 24.5, y: -14.2 * asym },
+        { x: 30.5, y: -13.0 },
+        { x: 35.5, y: -9.8 },
+        1.6,
+        0.9,
+        0.28,
+        bonePat,
+        1,
+        { x: 0.5, y: 1.0 }
+      );
+      ctx.restore?.();
+    }
+
+    // Forged spiked iron shield gorget + crossed mini hunter cleaver-blades behind skull
+    for (var cb = -1; cb <= 1; cb += 2) {
+      ctx.save?.();
+      ctx.scale?.(cb, 1);
+      ctx.fillStyle = '#251d1a';
+      ctx.beginPath?.();
+      ctx.moveTo?.(6, 7);
+      ctx.lineTo?.(21, -7.5);
+      ctx.quadraticCurveTo?.(23.5, -5.0, 20.5, -1.5);
+      ctx.lineTo?.(9, 8.5);
+      ctx.closePath?.();
+      ctx.fill?.();
+      ctx.strokeStyle = 'rgba(184, 166, 142, 0.48)';
+      ctx.lineWidth = 0.65;
+      ctx.stroke?.();
+      ctx.restore?.();
+    }
+    ctx.fillStyle = '#150f0e';
     ctx.beginPath?.();
-    ctx.moveTo?.(0, -11);
-    ctx.lineTo?.(12, -5);
-    ctx.lineTo?.(9, 7);
-    ctx.lineTo?.(0, 11);
-    ctx.lineTo?.(-9, 7);
-    ctx.lineTo?.(-12, -5);
+    ctx.moveTo?.(0, -13.5);
+    ctx.lineTo?.(14.5, -6.5);
+    ctx.lineTo?.(11.5, 7.5);
+    ctx.lineTo?.(0, 12.5);
+    ctx.lineTo?.(-11.5, 7.5);
+    ctx.lineTo?.(-14.5, -6.5);
     ctx.closePath?.();
     ctx.fill?.();
+    if (ironPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = ironPat;
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = '#8b7964';
+    ctx.lineWidth = 1.05;
     ctx.stroke?.();
+    drawIronRivet(ctx, -10.5, -4.5, 0.95, '#c4b098', '#483a34', '#100b0a');
+    drawIronRivet(ctx, 10.5, -4.5, 0.95, '#c4b098', '#483a34', '#100b0a');
 
-    // Gaunt wolf-beast skull relief with recessed nasal cleft & bone fangs
+    // Anatomical gaunt wolf-beast skull (sculpted brow, cheekbones, vomer nasal cleft & curved bone fangs)
     var skullG = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(0, -9, 0, 9)
+      ? ctx.createLinearGradient(-8, -11, 8, 11)
       : null;
     if (skullG) {
-      skullG.addColorStop(0, '#e8dcc8');
-      skullG.addColorStop(0.55, '#b8a68e');
-      skullG.addColorStop(1, '#5e4f3f');
+      skullG.addColorStop(0, '#eee2ce');
+      skullG.addColorStop(0.5, '#b6a389');
+      skullG.addColorStop(1, '#584838');
     }
     ctx.fillStyle = skullG || '#cfc0a8';
     ctx.beginPath?.();
-    ctx.moveTo?.(0, -8.8);
-    ctx.lineTo?.(7.8, -3.4);
-    ctx.lineTo?.(5.4, 2.8);
-    ctx.lineTo?.(3.4, 8.6);
-    ctx.lineTo?.(1.5, 6.6);
-    ctx.lineTo?.(0, 9.4);
-    ctx.lineTo?.(-1.5, 6.6);
-    ctx.lineTo?.(-3.4, 8.6);
-    ctx.lineTo?.(-5.4, 2.8);
-    ctx.lineTo?.(-7.8, -3.4);
+    ctx.moveTo?.(0, -10.8);
+    ctx.quadraticCurveTo?.(7.2, -9.2, 9.4, -3.6);
+    ctx.lineTo?.(6.6, 2.2);
+    ctx.lineTo?.(4.5, 9.2);
+    ctx.lineTo?.(2.4, 6.2);
+    ctx.lineTo?.(0, 10.6);
+    ctx.lineTo?.(-2.4, 6.2);
+    ctx.lineTo?.(-4.5, 9.2);
+    ctx.lineTo?.(-6.6, 2.2);
+    ctx.lineTo?.(-9.4, -3.6);
+    ctx.quadraticCurveTo?.(-7.2, -9.2, 0, -10.8);
     ctx.closePath?.();
     ctx.fill?.();
+    if (bonePat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = bonePat;
+      ctx.fill?.();
+      ctx.restore?.();
+    }
     ctx.strokeStyle = '#241a14';
     ctx.lineWidth = 0.85;
     ctx.stroke?.();
 
-    // Recessed nasal cavity & brow furrow
-    ctx.fillStyle = '#18100d';
+    // Cheekbone & brow relief lines + sagittal suture
+    ctx.strokeStyle = 'rgba(42, 28, 20, 0.72)';
+    ctx.lineWidth = 0.65;
     ctx.beginPath?.();
-    ctx.moveTo?.(0, 1.4);
-    ctx.lineTo?.(1.5, 4.4);
-    ctx.lineTo?.(0, 5.2);
-    ctx.lineTo?.(-1.5, 4.4);
-    ctx.closePath?.();
-    ctx.fill?.();
-    ctx.strokeStyle = 'rgba(42, 28, 22, 0.72)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath?.();
-    ctx.moveTo?.(-4.8, -4.4);
-    ctx.lineTo?.(0, -2.2);
-    ctx.lineTo?.(4.8, -4.4);
+    ctx.moveTo?.(0, -10.2);
+    ctx.lineTo?.(0, -3.4);
+    ctx.moveTo?.(-6.4, -5.2);
+    ctx.quadraticCurveTo?.(-3.2, -3.2, 0, -2.5);
+    ctx.quadraticCurveTo?.(3.2, -3.2, 6.4, -5.2);
+    ctx.moveTo?.(-7.6, -1.0);
+    ctx.quadraticCurveTo?.(-4.2, 1.4, -2.8, 4.2);
+    ctx.moveTo?.(7.6, -1.0);
+    ctx.quadraticCurveTo?.(4.2, 1.4, 2.8, 4.2);
     ctx.stroke?.();
 
-    // Smoldering Blood-Moon crimson eyes inside skull sockets
-    ctx.fillStyle = 'rgba(217, 56, 30, ' + (0.65 + 0.35 * emberGlow).toFixed(2) + ')';
+    // Recessed nasal cavity with central vomer septum
+    ctx.fillStyle = '#140c0a';
     ctx.beginPath?.();
-    ctx.ellipse?.(-3.0, -1.2, 1.8, 1.1, -0.25, 0, Math.PI * 2);
-    ctx.ellipse?.(3.0, -1.2, 1.8, 1.1, 0.25, 0, Math.PI * 2);
+    ctx.moveTo?.(0, 1.2);
+    ctx.lineTo?.(1.9, 5.0);
+    ctx.lineTo?.(0, 5.8);
+    ctx.lineTo?.(-1.9, 5.0);
+    ctx.closePath?.();
     ctx.fill?.();
-    ctx.fillStyle = '#ffd699';
+    ctx.strokeStyle = '#786654';
+    ctx.lineWidth = 0.5;
     ctx.beginPath?.();
-    ctx.arc?.(-2.9, -1.2, 0.72, 0, Math.PI * 2);
-    ctx.arc?.(2.9, -1.2, 0.72, 0, Math.PI * 2);
+    ctx.moveTo?.(0, 1.6);
+    ctx.lineTo?.(0, 5.5);
+    ctx.stroke?.();
+
+    // Deep sunken orbits holding smoldering Blood-Moon crimson coals
+    ctx.fillStyle = '#0d0606';
+    ctx.beginPath?.();
+    ctx.ellipse?.(-3.6, -1.6, 2.3, 1.35, -0.28, 0, Math.PI * 2);
+    ctx.ellipse?.(3.6, -1.6, 2.3, 1.35, 0.28, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    ctx.fillStyle = 'rgba(217, 56, 30, ' + (0.68 + 0.32 * emberGlow).toFixed(2) + ')';
+    ctx.beginPath?.();
+    ctx.ellipse?.(-3.5, -1.5, 1.55, 0.92, -0.28, 0, Math.PI * 2);
+    ctx.ellipse?.(3.5, -1.5, 1.55, 0.92, 0.28, 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.fillStyle = '#ffd89a';
+    ctx.beginPath?.();
+    ctx.arc?.(-3.4, -1.5, 0.62, 0, Math.PI * 2);
+    ctx.arc?.(3.4, -1.5, 0.62, 0, Math.PI * 2);
     ctx.fill?.();
     ctx.restore?.();
 
-    // 4. Rising Old Yharnam ash embers & glowing fire-sparks (C1 continuous)
+    // 4. Rising Old Yharnam ash cinders & glowing ember sparks (C1 continuous)
     var safeMinX = SAFE_MARGIN + 4;
     var safeMaxX = Math.max(safeMinX + 4, boxW - SAFE_MARGIN - 4);
     var safeMinY = SAFE_MARGIN + 4;
@@ -2736,34 +3506,52 @@
     for (var ei = 0; ei < embers.length; ei += 1) {
       var ep = embers[ei];
       var prog = (ep.t + sim.emberClock * ep.speed) % 1;
-      var baseX = ep.side < 0 ? fx - 8 - ep.tone * 14 : fx + fw + 8 + ep.tone * 14;
+      var baseX = ep.side < 0 ? fx - 10 - ep.tone * 16 : fx + fw + 10 + ep.tone * 16;
       var ex = clampInsideCanvas(baseX + Math.sin(sim.cinderSwayPhase + ep.phase) * ep.drift, safeMinX, safeMaxX);
-      var ey = clampInsideCanvas(lerp(fy + fh + 4, fy - 12, prog), safeMinY, safeMaxY);
+      var ey = clampInsideCanvas(lerp(fy + fh + 4, fy - 14, prog), safeMinY, safeMaxY);
       var fade = Math.sin(prog * Math.PI);
-      var alpha = clamp((0.35 + 0.55 * emberGlow) * fade, 0, 0.92);
+      var alpha = clamp((0.35 + 0.58 * emberGlow) * fade, 0, 0.94);
       if (alpha > 0.03) {
-        ctx.fillStyle = ep.tone > 0.45
+        ctx.fillStyle = ep.tone > 0.42
           ? 'rgba(249, 115, 22, ' + alpha.toFixed(3) + ')'
           : 'rgba(217, 56, 30, ' + alpha.toFixed(3) + ')';
         ctx.beginPath?.();
         ctx.arc?.(ex, ey, ep.size, 0, Math.PI * 2);
         ctx.fill?.();
+        if (ep.tone > 0.65) {
+          ctx.fillStyle = 'rgba(255, 220, 150, ' + (alpha * 0.72).toFixed(3) + ')';
+          ctx.beginPath?.();
+          ctx.arc?.(ex, ey, ep.size * 0.45, 0, Math.PI * 2);
+          ctx.fill?.();
+        }
       }
       if (outSnapshots && ei < 6) {
         outSnapshots.push({ id: ep.id, x: Number(ex.toFixed(2)), y: Number(ey.toFixed(2)) });
       }
     }
+
+    ctx.restore?.();
   }
 
-  function drawOuterGodsCosmosFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, stars, outSnapshots) {
+  function drawOuterGodsCosmosFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, stars, outSnapshots, patterns, pointerOffset) {
     var midX = fx + fw * 0.5;
     var midY = fy + fh * 0.5;
     var fMix = sim.focusMix;
     var sMix = sim.streamMix;
     var dilateMix = 0.5 + 0.5 * Math.sin(sim.eyeDilationPhase);
-    var gazeX = Math.cos(sim.gazeDriftPhase) * 1.15;
-    var gazeY = Math.sin(sim.gazeDriftPhase * 0.85) * 0.72;
+    var ptrGx = pointerOffset ? pointerOffset.x : 0;
+    var ptrGy = pointerOffset ? pointerOffset.y : 0;
+    var gazeX = clamp(Math.cos(sim.gazeDriftPhase) * 0.95 + ptrGx * 0.65, -1.6, 1.6);
+    var gazeY = clamp(Math.sin(sim.gazeDriftPhase * 0.85) * 0.58 + ptrGy * 0.45, -1.1, 1.1);
     var astroGlow = clamp(blendStateVal(0.48, 0.76, 0.96, fMix, sMix), 0.25, 1.0);
+    var silPat = patterns ? patterns.tarnishedSilver : null;
+    var nebPat = patterns ? patterns.nebulaGrain : null;
+
+    ctx.save?.();
+    // Hard outer safety clip: 0 pixels in outer 18px border
+    ctx.beginPath?.();
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    if (isFn(ctx.clip)) ctx.clip();
 
     // 1. Evenodd perimeter clip inside SAFE_MARGIN with zero interior occlusion
     ctx.save?.();
@@ -2773,13 +3561,13 @@
     if (isFn(ctx.clip)) ctx.clip('evenodd');
 
     // Midnight-indigo contact shadow
-    ctx.strokeStyle = 'rgba(5, 4, 18, 0.78)';
-    ctx.lineWidth = 7.0;
+    ctx.strokeStyle = 'rgba(4, 3, 16, 0.84)';
+    ctx.lineWidth = 7.6;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 1, fy - 1, fw + 2, fh + 2, 14.5);
+    traceRoundedRect(ctx, fx - 1.2, fy - 1.2, fw + 2.4, fh + 2.4, 14.5);
     ctx.stroke?.();
 
-    // Starfield-obsidian inner chassis & tarnished astral-silver double rail
+    // Starfield-obsidian inner chassis + tarnished antique-silver pattern
     var obsG = isFn(ctx.createLinearGradient)
       ? ctx.createLinearGradient(fx, fy, fx + fw, fy + fh)
       : null;
@@ -2789,130 +3577,337 @@
       obsG.addColorStop(1, fsObj.ironDark || '#080714');
     }
     ctx.strokeStyle = obsG || '#16142c';
-    ctx.lineWidth = 4.4;
+    ctx.lineWidth = 5.0;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx - 0.8, fy - 0.8, fw + 1.6, fh + 1.6, 14.5);
     ctx.stroke?.();
+    if (silPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.34;
+      ctx.strokeStyle = silPat;
+      ctx.lineWidth = 4.6;
+      ctx.stroke?.();
+      ctx.restore?.();
+    }
 
+    // Outer stepped antique-silver trim + silky gliding moonlight sheen
+    var gleamU = (sim.orbitPhase * 0.14) % 1;
+    var gLo = clamp(gleamU - 0.14, 0.02, 0.96);
+    var gHi = clamp(gleamU + 0.14, gLo + 0.02, 0.98);
     var silG = isFn(ctx.createLinearGradient)
       ? ctx.createLinearGradient(fx, fy, fx + fw, fy)
       : null;
     if (silG) {
-      silG.addColorStop(0, '#64748b');
-      silG.addColorStop(0.28, '#cbd5e1');
-      silG.addColorStop(0.5, '#e2e8f0');
-      silG.addColorStop(0.72, '#a5b4fc');
-      silG.addColorStop(1, '#64748b');
+      silG.addColorStop(0, '#475569');
+      silG.addColorStop(gLo, '#94a3b8');
+      silG.addColorStop(clamp(gleamU, 0.03, 0.97), '#f8fafc');
+      silG.addColorStop(gHi, '#a5b4fc');
+      silG.addColorStop(1, '#475569');
     }
     ctx.strokeStyle = silG || '#b8c4d9';
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.35;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 2.3, fy - 2.3, fw + 4.6, fh + 4.6, 15.5);
+    traceRoundedRect(ctx, fx - 2.6, fy - 2.6, fw + 5.2, fh + 5.2, 15.8);
     ctx.stroke?.();
 
-    // Celestial degree markings along top & bottom rails
-    ctx.strokeStyle = 'rgba(165, 180, 252, ' + (0.28 + 0.25 * astroGlow).toFixed(2) + ')';
-    ctx.lineWidth = 0.75;
-    for (var dx = fx + 28; dx < fx + fw - 28; dx += 14) {
-      if (Math.abs(dx - midX) < 38) continue;
-      var tickH = (Math.round(dx) % 28 === 0) ? 3.5 : 2.0;
+    // Inner obsidian hairline bevel
+    ctx.strokeStyle = 'rgba(129, 140, 248, ' + (0.28 + 0.24 * astroGlow).toFixed(2) + ')';
+    ctx.lineWidth = 0.78;
+    ctx.beginPath?.();
+    traceRoundedRect(ctx, fx + 1.4, fy + 1.4, fw - 2.8, fh - 2.8, 13);
+    ctx.stroke?.();
+
+    // Engraved astronomical degree graduations & waxing/waning lunar phase pips along top & bottom rails
+    ctx.strokeStyle = 'rgba(184, 196, 224, ' + (0.34 + 0.28 * astroGlow).toFixed(2) + ')';
+    ctx.lineWidth = 0.65;
+    var tickIdx = 0;
+    for (var dx = fx + 30; dx < fx + fw - 30; dx += 11) {
+      tickIdx += 1;
+      if (Math.abs(dx - midX) < 46) continue;
+      var isMajor = tickIdx % 4 === 0;
+      var tickH = isMajor ? 4.2 : 2.0;
       ctx.beginPath?.();
-      ctx.moveTo?.(dx, fy - 2.5);
-      ctx.lineTo?.(dx, fy - 2.5 - tickH);
+      ctx.moveTo?.(dx, fy - 2.6);
+      ctx.lineTo?.(dx, fy - 2.6 - tickH);
       ctx.stroke?.();
-      if (Math.abs(dx - midX) > fw * 0.24) {
+      if (isMajor && tickIdx % 8 === 0) {
+        ctx.fillStyle = '#e2e8f0';
         ctx.beginPath?.();
-        ctx.moveTo?.(dx, fy + fh + 2.5);
-        ctx.lineTo?.(dx, fy + fh + 2.5 + tickH);
+        ctx.arc?.(dx, fy - 8.2, 1.35, 0, Math.PI * 2);
+        ctx.fill?.();
+        ctx.fillStyle = '#09081a';
+        ctx.beginPath?.();
+        ctx.arc?.(dx + (dx < midX ? 0.55 : -0.55), fy - 8.2, 1.05, 0, Math.PI * 2);
+        ctx.fill?.();
+      }
+      if (Math.abs(dx - midX) > fw * 0.25) {
+        ctx.beginPath?.();
+        ctx.moveTo?.(dx, fy + fh + 2.6);
+        ctx.lineTo?.(dx, fy + fh + 2.6 + (isMajor ? 3.4 : 1.8));
         ctx.stroke?.();
       }
     }
 
-    // Slender silver-obsidian cathedral buttress ribs inlaid with faceted starlight lenses
-    var ribTop = fy + 22;
-    var ribBot = fy + fh - 22;
-    if (ribBot > ribTop + 12) {
+    // Left & Right Flanks: Gothic Astral Clocktower Stained-Glass Pilasters (lancet cutouts + nebula starfield + faceted crystal)
+    var ribTop = fy + 20;
+    var ribBot = fy + fh - 20;
+    if (ribBot > ribTop + 14) {
       for (var side = -1; side <= 1; side += 2) {
-        var rx = side < 0 ? fx - 11.5 : fx + fw + 1.5;
-        ctx.fillStyle = '#13122b';
-        ctx.strokeStyle = 'rgba(203, 213, 225, 0.56)';
-        ctx.lineWidth = 0.9;
+        var rx = side < 0 ? fx - 14.5 : fx + fw + 2.5;
+        var rw = 12;
+        var pilG = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(rx, ribTop, rx + rw, ribBot) : null;
+        if (pilG) {
+          pilG.addColorStop(0, '#94a3b8');
+          pilG.addColorStop(0.35, '#1e223d');
+          pilG.addColorStop(0.7, '#334155');
+          pilG.addColorStop(1, '#111328');
+        }
+        ctx.fillStyle = pilG || '#1b1d36';
         ctx.beginPath?.();
-        traceRoundedRect(ctx, rx, ribTop, 10, ribBot - ribTop, 4.5);
-        ctx.fill?.();
-        ctx.stroke?.();
-
-        // Faceted starlight lens inset at flank midpoint
-        var lx = rx + 5;
-        ctx.fillStyle = 'rgba(103, 232, 249, ' + (0.45 + 0.45 * astroGlow).toFixed(2) + ')';
-        ctx.beginPath?.();
-        ctx.moveTo?.(lx, midY - 7);
-        ctx.lineTo?.(lx + 3.2, midY);
-        ctx.lineTo?.(lx, midY + 7);
-        ctx.lineTo?.(lx - 3.2, midY);
+        ctx.moveTo?.(rx + rw * 0.5, ribTop - 5.5);
+        ctx.lineTo?.(rx + rw, ribTop + 3.5);
+        ctx.lineTo?.(rx + rw, ribBot - 3.5);
+        ctx.lineTo?.(rx + rw * 0.5, ribBot + 5.5);
+        ctx.lineTo?.(rx, ribBot - 3.5);
+        ctx.lineTo?.(rx, ribTop + 3.5);
         ctx.closePath?.();
         ctx.fill?.();
-        ctx.strokeStyle = '#e2e8f0';
+        if (silPat) {
+          ctx.save?.();
+          ctx.globalAlpha = 0.36;
+          ctx.fillStyle = silPat;
+          ctx.fill?.();
+          ctx.restore?.();
+        }
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke?.();
+
+        // Pointed Gothic lancet window opening revealing swirling nebula starfield
+        var winX = rx + 2.4;
+        var winW = rw - 4.8;
+        ctx.fillStyle = '#060514';
+        ctx.beginPath?.();
+        ctx.moveTo?.(winX + winW * 0.5, ribTop + 3.5);
+        ctx.quadraticCurveTo?.(winX + winW, ribTop + 8, winX + winW, ribTop + 13);
+        ctx.lineTo?.(winX + winW, ribBot - 13);
+        ctx.quadraticCurveTo?.(winX + winW, ribBot - 8, winX + winW * 0.5, ribBot - 3.5);
+        ctx.quadraticCurveTo?.(winX, ribBot - 8, winX, ribBot - 13);
+        ctx.lineTo?.(winX, ribTop + 13);
+        ctx.quadraticCurveTo?.(winX, ribTop + 8, winX + winW * 0.5, ribTop + 3.5);
+        ctx.closePath?.();
+        ctx.fill?.();
+        if (nebPat) {
+          ctx.save?.();
+          ctx.globalAlpha = 0.78;
+          ctx.fillStyle = nebPat;
+          ctx.fill?.();
+          ctx.restore?.();
+        }
+        ctx.strokeStyle = 'rgba(165, 180, 252, 0.55)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke?.();
+
+        // Faceted lunar-silver crystal boss at midpoint
+        var lx = rx + rw * 0.5;
+        var cg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(lx - 4, midY - 8, lx + 4, midY + 8) : null;
+        if (cg) {
+          cg.addColorStop(0, '#e0f2fe');
+          cg.addColorStop(0.45, 'rgba(103, 232, 249, ' + (0.55 + 0.35 * astroGlow).toFixed(2) + ')');
+          cg.addColorStop(1, '#4f46e5');
+        }
+        ctx.fillStyle = cg || '#67e8f9';
+        ctx.beginPath?.();
+        ctx.moveTo?.(lx, midY - 7.8);
+        ctx.lineTo?.(lx + 3.6, midY);
+        ctx.lineTo?.(lx, midY + 7.8);
+        ctx.lineTo?.(lx - 3.6, midY);
+        ctx.closePath?.();
+        ctx.fill?.();
+        ctx.strokeStyle = '#f8fafc';
         ctx.lineWidth = 0.65;
+        ctx.stroke?.();
+        ctx.beginPath?.();
+        ctx.moveTo?.(lx, midY - 7.8);
+        ctx.lineTo?.(lx, midY + 7.8);
+        ctx.moveTo?.(lx - 3.6, midY);
+        ctx.lineTo?.(lx + 3.6, midY);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 0.45;
         ctx.stroke?.();
       }
     }
     ctx.restore?.();
 
-    // 2. Four Orbiting Silver Lunar-Eclipse & Dilating Insight Eye Corner Rings
-    drawOuterGodCornerRing(ctx, fx + 2, fy + 2, 1, 1, false, sim.orbitPhase, dilateMix, gazeX, gazeY);
-    drawOuterGodCornerRing(ctx, fx + fw - 2, fy + 2, -1, 1, false, sim.orbitPhase + 0.8, dilateMix, gazeX, gazeY);
-    drawOuterGodCornerRing(ctx, fx + 2, fy + fh - 3, 1, -1, false, sim.orbitPhase + 1.6, dilateMix, gazeX, gazeY);
-    drawOuterGodCornerRing(ctx, fx + fw - 2, fy + fh - 3, -1, -1, false, sim.orbitPhase + 2.4, dilateMix, gazeX, gazeY);
+    // 2. Four Pierced Astral Clocktower Astrolabe Reliquary Corners with Wet Insight Eyes
+    drawOuterGodCornerRing(ctx, fx + 2, fy + 2, 1, 1, false, sim.orbitPhase, dilateMix, gazeX, gazeY, patterns);
+    drawOuterGodCornerRing(ctx, fx + fw - 2, fy + 2, -1, 1, false, sim.orbitPhase + 0.8, dilateMix, gazeX, gazeY, patterns);
+    drawOuterGodCornerRing(ctx, fx + 2, fy + fh - 3, 1, -1, false, sim.orbitPhase + 1.6, dilateMix, gazeX, gazeY, patterns);
+    drawOuterGodCornerRing(ctx, fx + fw - 2, fy + fh - 3, -1, -1, false, sim.orbitPhase + 2.4, dilateMix, gazeX, gazeY, patterns);
 
-    // 3. Top-Center Paleblood Lunar Eclipse & Astral Eye Crest (~68px wide at midX, fy - 2)
+    // 3. Top-Center Grand Paleblood Eclipsed Moon & Astral Clocktower Corona (~88px wide at midX, fy - 4)
     ctx.save?.();
-    ctx.translate?.(midX, fy - 2);
-    // Sweeping tarnished-silver Astral Clocktower compass prongs
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1.6;
     ctx.beginPath?.();
-    ctx.moveTo?.(-33, 1);
-    ctx.quadraticCurveTo?.(-18, -7, -12, -11);
-    ctx.moveTo?.(33, 1);
-    ctx.quadraticCurveTo?.(18, -7, 12, -11);
-    ctx.stroke?.();
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    traceRoundedRect(ctx, fx + 5, fy + 11.5, Math.max(8, fw - 10), Math.max(8, fh - 18), 10);
+    if (isFn(ctx.clip)) ctx.clip('evenodd');
+    ctx.translate?.(midX, fy - 4);
 
-    // Outer pale-silver lunar halo & orbiting arc
+    // Blazing subtle eclipse corona halo (clipped strictly outside composer text interior)
+    if (isFn(ctx.createRadialGradient)) {
+      var corG = ctx.createRadialGradient(0, 0, 7, 0, 0, 20);
+      corG.addColorStop(0, 'rgba(226, 232, 240, ' + (0.28 + 0.20 * astroGlow).toFixed(2) + ')');
+      corG.addColorStop(0.55, 'rgba(129, 140, 248, ' + (0.16 + 0.14 * astroGlow).toFixed(2) + ')');
+      corG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = corG;
+      ctx.beginPath?.();
+      ctx.arc?.(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill?.();
+    }
+
+    // Pierced Gothic Astral Clocktower filigree wings spanning +-44px (= 88px total!)
+    for (var wSide = -1; wSide <= 1; wSide += 2) {
+      ctx.save?.();
+      ctx.scale?.(wSide, 1);
+      var wg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(11, -10, 44, 4) : null;
+      if (wg) {
+        wg.addColorStop(0, '#cbd5e1');
+        wg.addColorStop(0.55, '#7c8ba1');
+        wg.addColorStop(1, '#334155');
+      }
+      ctx.fillStyle = 'rgba(12, 11, 28, 0.86)';
+      ctx.strokeStyle = wg || '#94a3b8';
+      ctx.lineWidth = 1.55;
+      ctx.lineCap = 'round';
+      ctx.beginPath?.();
+      ctx.moveTo?.(11, -4.5);
+      ctx.quadraticCurveTo?.(26, -15.5, 44, -1.5);
+      ctx.quadraticCurveTo?.(31, -3.5, 14, 3.0);
+      ctx.closePath?.();
+      ctx.fill?.();
+      ctx.stroke?.();
+
+      // Pierced Gothic lancet tracery & spire needles
+      ctx.strokeStyle = 'rgba(165, 180, 252, 0.72)';
+      ctx.lineWidth = 0.78;
+      ctx.beginPath?.();
+      ctx.moveTo?.(14, -1.5);
+      ctx.quadraticCurveTo?.(25, -8.5, 36, -1.5);
+      ctx.moveTo?.(21, -9.8);
+      ctx.lineTo?.(23.5, -14.8);
+      ctx.moveTo?.(29, -8.0);
+      ctx.lineTo?.(32.5, -11.8);
+      ctx.stroke?.();
+      // Tiny silver trefoil eye inside wing arch
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.58)';
+      ctx.beginPath?.();
+      ctx.arc?.(22.5, -4.6, 1.15, 0, Math.PI * 2);
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+
+    // Fine Lady Maria Astral Clocktower hour & minute clock hands rotating slowly behind eclipse rim
+    for (var hand = 0; hand < 2; hand += 1) {
+      ctx.save?.();
+      ctx.rotate?.(hand === 0 ? sim.orbitPhase * 0.25 - 0.85 : sim.orbitPhase * 1.15 + 1.1);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.lineWidth = hand === 0 ? 1.15 : 0.78;
+      ctx.beginPath?.();
+      ctx.moveTo?.(0, 0);
+      ctx.lineTo?.(0, hand === 0 ? -15.6 : -18.2);
+      ctx.stroke?.();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath?.();
+      ctx.moveTo?.(0, hand === 0 ? -17.2 : -19.8);
+      ctx.lineTo?.(1.3, hand === 0 ? -14.0 : -16.8);
+      ctx.lineTo?.(-1.3, hand === 0 ? -14.0 : -16.8);
+      ctx.closePath?.();
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+
+    // Tilted fine celestial orbit ring + 2 orbiting moonlet nodes
     ctx.save?.();
-    ctx.rotate?.(sim.orbitPhase * 0.55);
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-    ctx.lineWidth = 1.1;
+    ctx.rotate?.(-0.22);
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.54)';
+    ctx.lineWidth = 0.75;
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, 14.5, -0.6, 2.2);
+    ctx.ellipse?.(0, 0, 29, 7.2, 0, 0, Math.PI * 2);
     ctx.stroke?.();
+    var mAng = sim.orbitPhase * 0.9;
+    ctx.fillStyle = '#e0f2fe';
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, 14.5, Math.PI - 0.6, Math.PI + 2.2);
-    ctx.stroke?.();
+    ctx.arc?.(Math.cos(mAng) * 29, Math.sin(mAng) * 7.2, 1.45, 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath?.();
+    ctx.arc?.(Math.cos(mAng + Math.PI) * 29, Math.sin(mAng + Math.PI) * 7.2, 1.15, 0, Math.PI * 2);
+    ctx.fill?.();
     ctx.restore?.();
 
-    // Eclipsed moon disc
-    ctx.fillStyle = '#080714';
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1.45;
+    // Counter-rotating Astral Clocktower dial halo & razor-thin clock hands
+    ctx.save?.();
+    ctx.rotate?.(sim.orbitPhase * 0.45);
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.80)';
+    ctx.lineWidth = 1.05;
     ctx.beginPath?.();
-    ctx.arc?.(0, 0, 11.2, 0, Math.PI * 2);
+    ctx.arc?.(0, 0, 14.2, -0.5, 2.0);
+    ctx.stroke?.();
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, 14.2, Math.PI - 0.5, Math.PI + 2.0);
+    ctx.stroke?.();
+    for (var ct = 0; ct < 12; ct += 1) {
+      var ca = (ct / 12) * Math.PI * 2;
+      ctx.strokeStyle = ct % 3 === 0 ? '#f8fafc' : 'rgba(165, 180, 252, 0.65)';
+      ctx.lineWidth = ct % 3 === 0 ? 0.9 : 0.5;
+      ctx.beginPath?.();
+      ctx.moveTo?.(Math.cos(ca) * 12.2, Math.sin(ca) * 12.2);
+      ctx.lineTo?.(Math.cos(ca) * 14.8, Math.sin(ca) * 14.8);
+      ctx.stroke?.();
+    }
+    ctx.restore?.();
+
+    // Clocktower pointed Gothic crown pinnacle above moon
+    ctx.fillStyle = '#1b1d36';
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath?.();
+    ctx.moveTo?.(0, -19.8);
+    ctx.lineTo?.(4.2, -11.5);
+    ctx.lineTo?.(-4.2, -11.5);
+    ctx.closePath?.();
     ctx.fill?.();
     ctx.stroke?.();
 
-    // Luminous central vertical-slit Cosmic Eye
+    // Photorealistic shaded Paleblood Eclipsed Moon disc + razor-crisp corona rim
+    ctx.fillStyle = '#070615';
+    ctx.beginPath?.();
+    ctx.arc?.(0, 0, 11.2, 0, Math.PI * 2);
+    ctx.fill?.();
+    if (nebPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = nebPat;
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 1.45;
+    ctx.stroke?.();
+
+    // Serene luminous vertical cosmic slit-eye gazing from eclipse core
     drawInsightEye(
       ctx,
       0,
       0,
-      7.4,
-      5.2,
-      '#818cf8',
+      8.0,
+      5.5,
+      '#6366f1',
       '#67e8f9',
       dilateMix,
       gazeX,
       gazeY,
-      'rgba(226, 232, 240, 0.85)'
+      'rgba(241, 245, 249, 0.88)'
     );
     ctx.restore?.();
 
@@ -2930,15 +3925,15 @@
       var sy = fy;
       if (dist < fw) {
         sx = fx + dist;
-        sy = fy - 4;
+        sy = fy - 5;
       } else if (dist < fw + fh) {
-        sx = fx + fw + 6;
+        sx = fx + fw + 8;
         sy = fy + (dist - fw);
       } else if (dist < fw * 2 + fh) {
         sx = fx + fw - (dist - (fw + fh));
         sy = fy + fh + 4;
       } else {
-        sx = fx - 6;
+        sx = fx - 8;
         sy = fy + fh - (dist - (fw * 2 + fh));
       }
       sx = clampInsideCanvas(sx + Math.sin(sim.orbitPhase + sp.phase) * sp.drift, safeMinX, safeMaxX);
@@ -2950,65 +3945,108 @@
         outSnapshots.push({ id: sp.id, x: Number(sx.toFixed(2)), y: Number(sy.toFixed(2)) });
       }
     }
+
+    ctx.restore?.();
   }
 
   function createAbyssalTentacleSpecs() {
     return [
-      { id: 'GO_TL', side: -1, baseRadius: 5.8, tipRadius: 0.55, phase: 0.4, hasSuckers: true },
-      { id: 'GO_BL', side: -1, baseRadius: 4.8, tipRadius: 0.52, phase: 2.1, hasSuckers: true },
-      { id: 'GO_TR', side: 1, baseRadius: 5.8, tipRadius: 0.55, phase: 3.7, hasSuckers: true },
-      { id: 'GO_BR', side: 1, baseRadius: 4.8, tipRadius: 0.52, phase: 5.1, hasSuckers: true },
+      { id: 'GO_L1', side: -1, baseRadius: 5.8, tipRadius: 0.52, phase: 0.35, hasSuckers: true },
+      { id: 'GO_L2', side: -1, baseRadius: 3.8, tipRadius: 0.46, phase: 2.15, hasSuckers: true },
+      { id: 'GO_L3', side: -1, baseRadius: 3.2, tipRadius: 0.46, phase: 4.10, hasSuckers: false },
+      { id: 'GO_R1', side: 1, baseRadius: 5.8, tipRadius: 0.52, phase: 1.35, hasSuckers: true },
+      { id: 'GO_R2', side: 1, baseRadius: 3.8, tipRadius: 0.46, phase: 3.25, hasSuckers: true },
+      { id: 'GO_R3', side: 1, baseRadius: 3.2, tipRadius: 0.46, phase: 5.15, hasSuckers: false },
     ];
   }
 
   function getAbyssalWaypoints(spec, fx, fy, fw, fh) {
-    if (spec.id === 'GO_TL') {
+    // All waypoints keep bottom center [fx + fw * 0.24 .. fx + fw * 0.76] completely clear (<= 7px overhang)
+    // and weave smoothly through Pass 1 (under) & Pass 2 (over) at z === 0 outside the rail.
+    if (spec.id === 'GO_L1') {
       return [
-        { x: fx + 12, y: fy + 16, z: -1, amp: 0.05 },
-        { x: fx - 14, y: fy + 10, z: 0.0, amp: 0.28 },
-        { x: fx - 24, y: fy + 26, z: -0.4, amp: 0.54 },
-        { x: fx - 28, y: fy + 4, z: 0.2, amp: 0.78 },
-        { x: fx + 6, y: fy - 11, z: 1.0, amp: 0.48 },
-        { x: fx + 44, y: fy - 13, z: 0.4, amp: 0.92 },
+        { x: fx + 34, y: fy + fh - 7.5, z: -1, amp: 0.05 },
+        { x: fx + 15, y: fy + fh + 6.5, z: -0.5, amp: 0.25 },
+        { x: fx - 12, y: fy + fh + 5.0, z: 0.0, amp: 0.34 },
+        { x: fx - 2.2, y: fy + fh - 5.0, z: 1.0, amp: 0.14 },
+        { x: fx - 13.5, y: fy + fh * 0.66, z: 0.0, amp: 0.36 },
+        { x: fx - 17.5, y: fy + fh * 0.40, z: -0.7, amp: 0.52 },
+        { x: fx - 11.5, y: fy + fh * 0.15, z: 0.0, amp: 0.30 },
+        { x: fx + 2.5, y: fy + 1.5, z: 1.0, amp: 0.16 },
+        { x: fx + 34, y: fy - 1.5, z: 0.8, amp: 0.36 },
+        { x: fx + 68, y: fy - 9.5, z: 0.3, amp: 0.78 },
       ];
     }
-    if (spec.id === 'GO_BL') {
+    if (spec.id === 'GO_L2') {
       return [
-        { x: fx + 14, y: fy + fh - 16, z: -1, amp: 0.05 },
-        { x: fx - 15, y: fy + fh - 8, z: 0.0, amp: 0.28 },
-        { x: fx - 28, y: fy + fh - 22, z: 0.4, amp: 0.56 },
-        { x: fx - 22, y: fy + fh + 4, z: 0.8, amp: 0.78 },
-        { x: fx + 28, y: fy + fh + 6, z: 0.2, amp: 0.92 },
+        { x: fx + 16, y: fy + fh * 0.20, z: -1, amp: 0.06 },
+        { x: fx - 13.0, y: fy + fh * 0.34, z: 0.0, amp: 0.34 },
+        { x: fx - 1.2, y: fy + fh * 0.52, z: 1.0, amp: 0.14 },
+        { x: fx - 15.5, y: fy + fh * 0.72, z: 0.0, amp: 0.42 },
+        { x: fx - 24.0, y: fy + fh * 0.88, z: -0.4, amp: 0.66 },
+        { x: fx - 9.0, y: fy + fh + 7.5, z: 0.2, amp: 0.86 },
       ];
     }
-    if (spec.id === 'GO_TR') {
+    if (spec.id === 'GO_L3') {
       return [
-        { x: fx + fw - 12, y: fy + 16, z: -1, amp: 0.05 },
-        { x: fx + fw + 14, y: fy + 10, z: 0.0, amp: 0.28 },
-        { x: fx + fw + 24, y: fy + 26, z: -0.4, amp: 0.54 },
-        { x: fx + fw + 28, y: fy + 4, z: 0.2, amp: 0.78 },
-        { x: fx + fw - 6, y: fy - 11, z: 1.0, amp: 0.48 },
-        { x: fx + fw - 44, y: fy - 13, z: 0.4, amp: 0.92 },
+        { x: fx + fw * 0.10, y: fy + fh - 6.0, z: -1, amp: 0.05 },
+        { x: fx + fw * 0.125, y: fy + fh + 6.4, z: 0.0, amp: 0.26 },
+        { x: fx + fw * 0.15, y: fy + fh - 0.5, z: 1.0, amp: 0.14 },
+        { x: fx + fw * 0.175, y: fy + fh + 5.8, z: 0.4, amp: 0.52 },
+        { x: fx + fw * 0.205, y: fy + fh + 7.6, z: 0.2, amp: 0.78 },
+      ];
+    }
+    if (spec.id === 'GO_R1') {
+      return [
+        { x: fx + fw - 56, y: fy + 9.0, z: -1, amp: 0.05 },
+        { x: fx + fw - 36, y: fy - 8.5, z: 0.0, amp: 0.28 },
+        { x: fx + fw - 18, y: fy - 2.2, z: 1.0, amp: 0.16 },
+        { x: fx + fw - 2.0, y: fy + 3.0, z: 1.0, amp: 0.14 },
+        { x: fx + fw + 13.0, y: fy + fh * 0.30, z: 0.0, amp: 0.34 },
+        { x: fx + fw + 17.0, y: fy + fh * 0.56, z: -0.7, amp: 0.52 },
+        { x: fx + fw + 11.5, y: fy + fh * 0.82, z: 0.0, amp: 0.30 },
+        { x: fx + fw - 2.2, y: fy + fh - 2.2, z: 1.0, amp: 0.14 },
+        { x: fx + fw - 24.0, y: fy + fh + 6.5, z: 0.5, amp: 0.48 },
+        { x: fx + fw - 54.0, y: fy + fh + 8.0, z: 0.2, amp: 0.78 },
+      ];
+    }
+    if (spec.id === 'GO_R2') {
+      return [
+        { x: fx + fw - 16, y: fy + fh * 0.80, z: -1, amp: 0.06 },
+        { x: fx + fw + 13.0, y: fy + fh * 0.66, z: 0.0, amp: 0.34 },
+        { x: fx + fw + 1.2, y: fy + fh * 0.48, z: 1.0, amp: 0.14 },
+        { x: fx + fw + 15.5, y: fy + fh * 0.28, z: 0.0, amp: 0.42 },
+        { x: fx + fw + 24.0, y: fy + fh * 0.12, z: -0.4, amp: 0.66 },
+        { x: fx + fw + 8.0, y: fy - 8.5, z: 0.2, amp: 0.86 },
       ];
     }
     return [
-      { x: fx + fw - 14, y: fy + fh - 16, z: -1, amp: 0.05 },
-      { x: fx + fw + 15, y: fy + fh - 8, z: 0.0, amp: 0.28 },
-      { x: fx + fw + 28, y: fy + fh - 22, z: 0.4, amp: 0.56 },
-      { x: fx + fw + 22, y: fy + fh + 4, z: 0.8, amp: 0.78 },
-      { x: fx + fw - 28, y: fy + fh + 6, z: 0.2, amp: 0.92 },
+      { x: fx + fw * 0.90, y: fy + fh - 6.0, z: -1, amp: 0.05 },
+      { x: fx + fw * 0.875, y: fy + fh + 6.4, z: 0.0, amp: 0.26 },
+      { x: fx + fw * 0.85, y: fy + fh - 0.5, z: 1.0, amp: 0.14 },
+      { x: fx + fw * 0.825, y: fy + fh + 5.8, z: 0.4, amp: 0.52 },
+      { x: fx + fw * 0.795, y: fy + fh + 7.6, z: 0.2, amp: 0.78 },
     ];
   }
 
-  function drawGreatOnesAbyssalFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, skinPattern, abyssalSpecs, spores, outSnapshots) {
+  function drawGreatOnesAbyssalFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, patterns, abyssalSpecs, spores, outSnapshots, reactById) {
     var midX = fx + fw * 0.5;
     var midY = fy + fh * 0.5;
     var fMix = sim.focusMix;
     var sMix = sim.streamMix;
     var eyePulse = 0.5 + 0.5 * Math.sin(sim.eyeDilationPhase);
-    var gazeX = Math.cos(sim.gazeDriftPhase) * 0.9;
-    var gazeY = Math.sin(sim.gazeDriftPhase * 0.8) * 0.55;
+    var gazeX = Math.cos(sim.gazeDriftPhase) * 0.85;
+    var gazeY = Math.sin(sim.gazeDriftPhase * 0.8) * 0.50;
     var bioGlow = clamp(blendStateVal(0.48, 0.74, 0.96, fMix, sMix), 0.25, 1.0);
+    var abyssalPat = patterns ? patterns.abyssalSkin : null;
+    var coralPat = patterns ? patterns.calcifiedCoral : null;
+    var bonePat = patterns ? patterns.boneGrain : null;
+
+    ctx.save?.();
+    // Hard outer safety clip: 0 pixels in outer 18px border
+    ctx.beginPath?.();
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    if (isFn(ctx.clip)) ctx.clip();
 
     // Precompute abyssal tentacle geometries using sim.abyssalWavePhase
     var abSim = {
@@ -3025,7 +4063,8 @@
     for (var ti = 0; ti < abyssalSpecs.length; ti += 1) {
       var sp = abyssalSpecs[ti];
       var wps = getAbyssalWaypoints(sp, fx, fy, fw, fh);
-      var gm = sampleSplineGeometry(wps, sp, boxW, boxH, abSim, false, false, SAFE_INSET, null, 1);
+      var react = reactById ? reactById[sp.id] || null : null;
+      var gm = sampleSplineGeometry(wps, sp, boxW, boxH, abSim, false, false, SAFE_INSET, react, 1);
       geoms.push(gm);
       if (outSnapshots) {
         outSnapshots.push({
@@ -3036,7 +4075,7 @@
       }
     }
 
-    // 1. Pass 1: Under-composer abyssal tentacles + sculpted calcified pale-ivory chitin rails
+    // 1. Pass 1: Under-composer abyssal tentacles + weathered calcified bone-coral rails & Chalice pilasters
     ctx.save?.();
     ctx.beginPath?.();
     ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
@@ -3047,15 +4086,15 @@
       var gm1 = geoms[g1];
       for (var s1 = 0; s1 < gm1.spans.length; s1 += 1) {
         if (gm1.spans[s1].pass !== 1) continue;
-        drawTentacleSpan(ctx, gm1, gm1.spans[s1].kStart, gm1.spans[s1].kEnd, 1, fx, fy, fw, fh, boxW, boxH, false, false, skinPattern, 14, ABYSSAL_TENTACLE_PALETTE);
+        drawTentacleSpan(ctx, gm1, gm1.spans[s1].kStart, gm1.spans[s1].kEnd, 1, fx, fy, fw, fh, boxW, boxH, false, false, abyssalPat, 14, ABYSSAL_TENTACLE_PALETTE);
       }
     }
 
-    // Deep-sea shadow & calcified pale-ivory bone-chitin rails
-    ctx.strokeStyle = 'rgba(2, 10, 12, 0.78)';
-    ctx.lineWidth = 7.2;
+    // Deep abyssal contact shadow & weathered calcified pale-ivory bone-bronze rails
+    ctx.strokeStyle = 'rgba(2, 10, 12, 0.84)';
+    ctx.lineWidth = 7.8;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 1, fy - 1, fw + 2, fh + 2, 14.5);
+    traceRoundedRect(ctx, fx - 1.2, fy - 1.2, fw + 2.4, fh + 2.4, 14.5);
     ctx.stroke?.();
 
     var boneG = isFn(ctx.createLinearGradient)
@@ -3063,137 +4102,268 @@
       : null;
     if (boneG) {
       boneG.addColorStop(0, fsObj.trimPrimary || '#d6ceba');
-      boneG.addColorStop(0.35, fsObj.trimSecondary || '#9a8f78');
+      boneG.addColorStop(0.35, fsObj.trimSecondary || '#8f846d');
       boneG.addColorStop(0.7, fsObj.trimHighlight || '#efe8d6');
       boneG.addColorStop(1, fsObj.trimDark || '#4a4338');
     }
     ctx.strokeStyle = boneG || '#d6ceba';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 4.2;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx - 0.8, fy - 0.8, fw + 1.6, fh + 1.6, 14.5);
     ctx.stroke?.();
+    if (coralPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.36;
+      ctx.strokeStyle = coralPat;
+      ctx.lineWidth = 4.0;
+      ctx.stroke?.();
+      ctx.restore?.();
+    }
 
-    // Inner bioluminescent sea-teal Caryll / Milkweed rune seam
-    ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.34 + 0.36 * bioGlow).toFixed(2) + ')';
-    ctx.lineWidth = 1.1;
+    // Bioluminescent sea-teal under-seam glow & weathered Chalice frieze segments
+    ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.30 + 0.34 * bioGlow).toFixed(2) + ')';
+    ctx.lineWidth = 1.05;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx + 1.2, fy + 1.2, fw - 2.4, fh - 2.4, 13);
+    traceRoundedRect(ctx, fx + 1.3, fy + 1.3, fw - 2.6, fh - 2.6, 13);
     ctx.stroke?.();
 
-    // Engraved glowing Caryll / Milkweed rune segments along top & bottom rails
-    ctx.strokeStyle = 'rgba(94, 234, 212, ' + (0.42 + 0.38 * bioGlow).toFixed(2) + ')';
-    ctx.lineWidth = 0.95;
-    for (var rx = fx + 36; rx < fx + fw - 36; rx += 32) {
-      if (Math.abs(rx - midX) < 38) continue;
+    ctx.strokeStyle = 'rgba(239, 232, 214, 0.42)';
+    ctx.lineWidth = 0.75;
+    for (var rx = fx + 36; rx < fx + fw - 36; rx += 26) {
+      if (Math.abs(rx - midX) < 44) continue;
+      ctx.fillStyle = '#52493b';
       ctx.beginPath?.();
-      ctx.moveTo?.(rx - 5, fy - 1.2);
-      ctx.lineTo?.(rx, fy - 4.2);
-      ctx.lineTo?.(rx + 5, fy - 1.2);
+      ctx.moveTo?.(rx - 4.5, fy - 1.5);
+      ctx.lineTo?.(rx - 2.2, fy - 4.6);
+      ctx.lineTo?.(rx + 2.2, fy - 4.6);
+      ctx.lineTo?.(rx + 4.5, fy - 1.5);
+      ctx.closePath?.();
+      ctx.fill?.();
       ctx.stroke?.();
       if (Math.abs(rx - midX) > fw * 0.25) {
         ctx.beginPath?.();
-        ctx.moveTo?.(rx - 4, fy + fh + 1.2);
-        ctx.lineTo?.(rx, fy + fh + 4.0);
-        ctx.lineTo?.(rx + 4, fy + fh + 1.2);
+        ctx.moveTo?.(rx - 3.6, fy + fh + 1.5);
+        ctx.lineTo?.(rx, fy + fh + 4.2);
+        ctx.lineTo?.(rx + 3.6, fy + fh + 1.5);
+        ctx.closePath?.();
+        ctx.fill?.();
         ctx.stroke?.();
       }
     }
 
-    // Antique Chalice-Dungeon weathered bone-stone side pilasters
-    var pilTop = fy + 22;
-    var pilBot = fy + fh - 22;
-    if (pilBot > pilTop + 12) {
+    // Eroded Chalice-Dungeon stone & calcified bone side pilasters with carved Deep-Sea Caryll rune slits
+    var pilTop = fy + 21;
+    var pilBot = fy + fh - 21;
+    if (pilBot > pilTop + 14) {
       for (var side = -1; side <= 1; side += 2) {
-        var px = side < 0 ? fx - 12 : fx + fw + 2;
-        ctx.fillStyle = '#3b352c';
-        ctx.strokeStyle = '#d6ceba';
-        ctx.lineWidth = 0.9;
+        var px = side < 0 ? fx - 14.5 : fx + fw + 2.5;
+        var pw = 12;
+        var pilG = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(px, pilTop, px + pw, pilBot) : null;
+        if (pilG) {
+          pilG.addColorStop(0, '#6e6554');
+          pilG.addColorStop(0.5, '#3b352c');
+          pilG.addColorStop(1, '#26211a');
+        }
+        ctx.fillStyle = pilG || '#3b352c';
         ctx.beginPath?.();
-        traceRoundedRect(ctx, px, pilTop, 10, pilBot - pilTop, 3);
+        ctx.moveTo?.(px + pw * 0.5, pilTop - 5);
+        ctx.lineTo?.(px + pw, pilTop + 3);
+        ctx.lineTo?.(px + pw - 0.8, midY);
+        ctx.lineTo?.(px + pw, pilBot - 3);
+        ctx.lineTo?.(px + pw * 0.5, pilBot + 5);
+        ctx.lineTo?.(px, pilBot - 3);
+        ctx.lineTo?.(px + 0.8, midY);
+        ctx.lineTo?.(px, pilTop + 3);
+        ctx.closePath?.();
         ctx.fill?.();
+        if (coralPat) {
+          ctx.save?.();
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = coralPat;
+          ctx.fill?.();
+          ctx.restore?.();
+        }
+        ctx.strokeStyle = '#c4ba9e';
+        ctx.lineWidth = 0.85;
         ctx.stroke?.();
 
-        ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.45 + 0.40 * bioGlow).toFixed(2) + ')';
-        ctx.lineWidth = 0.85;
+        // Carved bioluminescent Deep Sea / Milkweed Caryll rune glyph
+        var rcx = px + pw * 0.5;
+        ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.50 + 0.40 * bioGlow).toFixed(2) + ')';
+        ctx.lineWidth = 0.95;
+        ctx.lineCap = 'round';
         ctx.beginPath?.();
-        ctx.moveTo?.(px + 5, pilTop + 6);
-        ctx.lineTo?.(px + 5, pilBot - 6);
+        ctx.moveTo?.(rcx, pilTop + 6);
+        ctx.lineTo?.(rcx, pilBot - 6);
+        ctx.moveTo?.(rcx - 2.6, midY - 7);
+        ctx.quadraticCurveTo?.(rcx, midY - 3, rcx + 2.6, midY - 7);
+        ctx.moveTo?.(rcx - 2.8, midY + 1);
+        ctx.lineTo?.(rcx + 2.8, midY + 1);
+        ctx.moveTo?.(rcx - 2.2, midY + 6.5);
+        ctx.quadraticCurveTo?.(rcx, midY + 3, rcx + 2.2, midY + 6.5);
         ctx.stroke?.();
       }
     }
     ctx.restore?.();
 
-    // 2. Pass 2: Over-wrapping pearlescent abyssal-teal & bruised-lavender Great One tentacles
+    // 2. Pass 2: Over-wrapping bruised-lavender & abyssal-teal Great One tentacles with sucker cups
     for (var g2 = 0; g2 < geoms.length; g2 += 1) {
       var gm2 = geoms[g2];
       for (var s2 = 0; s2 < gm2.spans.length; s2 += 1) {
         if (gm2.spans[s2].pass !== 2) continue;
-        drawTentacleSpan(ctx, gm2, gm2.spans[s2].kStart, gm2.spans[s2].kEnd, 2, fx, fy, fw, fh, boxW, boxH, false, false, skinPattern, 14, ABYSSAL_TENTACLE_PALETTE);
+        drawTentacleSpan(ctx, gm2, gm2.spans[s2].kStart, gm2.spans[s2].kEnd, 2, fx, fy, fw, fh, boxW, boxH, false, false, abyssalPat, 14, ABYSSAL_TENTACLE_PALETTE);
       }
     }
 
-    // 3. Four Calcified Pale-Ivory Sea-Chitin Corner Crowns with 99-Insight Golden Eyes
-    drawGreatOneCornerCrown(ctx, fx + 2, fy + 2, 1, 1, false, eyePulse, gazeX, gazeY);
-    drawGreatOneCornerCrown(ctx, fx + fw - 2, fy + 2, -1, 1, false, eyePulse, gazeX, gazeY);
-    drawGreatOneCornerCrown(ctx, fx + 2, fy + fh - 2, 1, -1, false, eyePulse, gazeX, gazeY);
-    drawGreatOneCornerCrown(ctx, fx + fw - 2, fy + fh - 2, -1, -1, false, eyePulse, gazeX, gazeY);
+    // 3. Four Calcified Pitted Coral-Bone Corner Clasps with Recessed Micro-Insight Eye Clusters
+    drawGreatOneCornerCrown(ctx, fx + 2, fy + 2, 1, 1, false, eyePulse, gazeX, gazeY, patterns);
+    drawGreatOneCornerCrown(ctx, fx + fw - 2, fy + 2, -1, 1, false, eyePulse, gazeX, gazeY, patterns);
+    drawGreatOneCornerCrown(ctx, fx + 2, fy + fh - 2, 1, -1, false, eyePulse, gazeX, gazeY, patterns);
+    drawGreatOneCornerCrown(ctx, fx + fw - 2, fy + fh - 2, -1, -1, false, eyePulse, gazeX, gazeY, patterns);
 
-    // 4. Top-Center Great One Wisdom / Milkweed-Sea Crest (~64px wide at midX, fy - 2)
+    // 4. Top-Center Majestic Bifurcated Ebrietas Calcified Bone-Fan & Abyssal Eye Cluster (~82px wide at midX, fy - 4)
     ctx.save?.();
-    ctx.translate?.(midX, fy - 2);
-    // Delicate curled bioluminescent teal phantasm fronds
+    ctx.beginPath?.();
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    traceRoundedRect(ctx, fx + 5, fy + 11.5, Math.max(8, fw - 10), Math.max(8, fh - 18), 10);
+    if (isFn(ctx.clip)) ctx.clip('evenodd');
+    ctx.translate?.(midX, fy - 4);
+
+    // Undulating translucent bioluminescent sea-phantasm tendrils flanking bone fan
     for (var fSide = -1; fSide <= 1; fSide += 2) {
       ctx.save?.();
       ctx.scale?.(fSide, 1);
-      ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.62 + 0.32 * bioGlow).toFixed(2) + ')';
+      var sway = Math.sin(sim.abyssalWavePhase + fSide) * 2.1;
+      ctx.strokeStyle = 'rgba(45, 212, 191, ' + (0.56 + 0.34 * bioGlow).toFixed(2) + ')';
       ctx.lineWidth = 1.65;
       ctx.lineCap = 'round';
       ctx.beginPath?.();
-      ctx.moveTo?.(11, -2);
-      ctx.quadraticCurveTo?.(22, -9, 30, -3);
-      ctx.quadraticCurveTo?.(27, 4, 21, 2);
+      ctx.moveTo?.(14, 1);
+      ctx.quadraticCurveTo?.(26, -6 + sway, 38, -2 + sway * 0.8);
+      ctx.quadraticCurveTo?.(34, 4 + sway * 0.5, 25, 3);
+      ctx.stroke?.();
+      ctx.strokeStyle = 'rgba(192, 252, 244, ' + (0.36 + 0.25 * bioGlow).toFixed(2) + ')';
+      ctx.lineWidth = 0.65;
       ctx.stroke?.();
       ctx.restore?.();
     }
 
-    // Bifurcated pale-ivory abyssal shell crown
+    // Contact shadow behind Ebrietas bone-fan
+    ctx.fillStyle = 'rgba(3, 10, 12, 0.84)';
+    ctx.beginPath?.();
+    ctx.ellipse?.(0, -1, 28, 14, 0, 0, Math.PI * 2);
+    ctx.fill?.();
+
+    // Sweeping bifurcated Ebrietas calcified coral-bone cranial fan (-41 .. +41 = 82px wide)
+    for (var bSide = -1; bSide <= 1; bSide += 2) {
+      ctx.save?.();
+      ctx.scale?.(bSide, 1);
+      var asym = bSide < 0 ? 1.0 : 0.94;
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 4, y: -3 },
+        { x: 18, y: -19.5 * asym },
+        { x: 40.5, y: -11.5 * asym },
+        4.4,
+        3.0,
+        0.50,
+        coralPat || bonePat,
+        2,
+        { x: 0.9, y: 1.4 }
+      );
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 5, y: -1 },
+        { x: 17, y: -13.0 * asym },
+        { x: 35.5, y: -4.2 * asym },
+        3.3,
+        2.1,
+        0.46,
+        coralPat || bonePat,
+        1,
+        { x: 0.7, y: 1.1 }
+      );
+      drawTaperedBoneHorn(
+        ctx,
+        { x: 7, y: 1.5 },
+        { x: 16, y: -6.5 * asym },
+        { x: 28, y: 0.5 },
+        2.4,
+        1.5,
+        0.42,
+        coralPat || bonePat,
+        1,
+        { x: 0.6, y: 0.9 }
+      );
+      ctx.restore?.();
+    }
+
+    // Central carved calcified bone collar framing deeply sunken wet obsidian-teal abyssal cavity
+    function traceEbrietasCore() {
+      ctx.beginPath?.();
+      ctx.moveTo?.(0, -14.2);
+      ctx.quadraticCurveTo?.(12.2, -13.0, 16.0, -3.2);
+      ctx.quadraticCurveTo?.(13.0, 7.2, 0, 11.4);
+      ctx.quadraticCurveTo?.(-13.0, 7.2, -16.0, -3.2);
+      ctx.quadraticCurveTo?.(-12.2, -13.0, 0, -14.2);
+      ctx.closePath?.();
+    }
     var crownG = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(0, -14, 0, 10)
+      ? ctx.createLinearGradient(-14, -14, 14, 12)
       : null;
     if (crownG) {
       crownG.addColorStop(0, '#efe8d6');
-      crownG.addColorStop(0.55, '#b8ad94');
-      crownG.addColorStop(1, '#4a4338');
+      crownG.addColorStop(0.5, '#a89c82');
+      crownG.addColorStop(1, '#3d372c');
     }
     ctx.fillStyle = crownG || '#d6ceba';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-15, -6);
-    ctx.quadraticCurveTo?.(-11, -15, -3, -11);
-    ctx.lineTo?.(0, -7);
-    ctx.lineTo?.(3, -11);
-    ctx.quadraticCurveTo?.(11, -15, 15, -6);
-    ctx.quadraticCurveTo?.(12, 7, 0, 11);
-    ctx.quadraticCurveTo?.(-12, 7, -15, -6);
-    ctx.closePath?.();
+    traceEbrietasCore();
     ctx.fill?.();
-    ctx.strokeStyle = '#26211c';
-    ctx.lineWidth = 1.0;
+    if (coralPat) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = coralPat;
+      traceEbrietasCore();
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+    ctx.strokeStyle = '#241f18';
+    ctx.lineWidth = 0.95;
+    traceEbrietasCore();
     ctx.stroke?.();
 
-    // Luminous deep-teal & golden 99-Insight Third Eye
+    // Deeply sunken irregular wet obsidian-teal cranial cavity + organic eye cluster
+    ctx.fillStyle = '#051014';
+    ctx.beginPath?.();
+    ctx.moveTo?.(-1.5, -7.8);
+    ctx.quadraticCurveTo?.(9.5, -7.5, 11.2, -1.2);
+    ctx.quadraticCurveTo?.(9.2, 6.2, 0.5, 7.2);
+    ctx.quadraticCurveTo?.(-9.4, 6.4, -11.2, -0.8);
+    ctx.quadraticCurveTo?.(-9.6, -7.2, -1.5, -7.8);
+    ctx.closePath?.();
+    ctx.fill?.();
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.36)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke?.();
+
+    // Asymmetric cluster of 99-Insight amber-gold eyes nestled inside shadowed cavity folds
     drawInsightEye(
       ctx,
-      0,
-      -0.5,
-      6.4,
-      4.6,
-      '#2dd4bf',
-      '#f5c451',
+      -0.8,
+      -0.4,
+      5.0,
+      3.5,
+      '#b45309',
+      '#fde68a',
       eyePulse,
       gazeX,
       gazeY,
-      'rgba(245, 196, 81, 0.88)'
+      'rgba(36, 30, 22, 0.94)'
     );
+    drawInsightEye(ctx, -7.2, -1.6, 2.0, 1.5, '#92400e', '#fbbf24', eyePulse, gazeX * 0.6, gazeY * 0.6, 'rgba(30, 24, 18, 0.92)');
+    drawInsightEye(ctx, 6.4, -2.4, 1.85, 1.4, '#92400e', '#fbbf24', eyePulse, gazeX * 0.6, gazeY * 0.6, 'rgba(30, 24, 18, 0.92)');
+    drawInsightEye(ctx, 5.2, 2.8, 2.15, 1.6, '#b45309', '#fcd34d', eyePulse, gazeX * 0.5, gazeY * 0.5, 'rgba(30, 24, 18, 0.92)');
+    drawInsightEye(ctx, -4.4, 3.8, 1.55, 1.2, '#78350f', '#fbbf24', eyePulse, gazeX * 0.5, gazeY * 0.5, 'rgba(30, 24, 18, 0.92)');
     ctx.restore?.();
 
     // 5. Drifting bioluminescent sea-teal & pale-gold Phantasm spores (C1 continuous)
@@ -3234,6 +4404,8 @@
         outSnapshots.push({ id: spP.id, x: Number(sx.toFixed(2)), y: Number(sy.toFixed(2)) });
       }
     }
+
+    ctx.restore?.();
   }
 
   function createComposerAltarController(options) {
@@ -3297,6 +4469,7 @@
     var canvasEl = null;
     var ctx = null;
     var skinPattern = null;
+    var materialPatterns = null;
     var skinPatternAttempted = false;
     var svgEl = null;
     var anchorEl = null;
@@ -3366,6 +4539,7 @@
         canvasEl.setAttribute('aria-hidden', 'true');
         ctx = isFn(canvasEl.getContext) ? canvasEl.getContext('2d') : null;
         skinPattern = null;
+        materialPatterns = null;
         skinPatternAttempted = false;
 
         rootEl.appendChild(svgEl);
@@ -3603,7 +4777,7 @@
           svgEl.appendChild(gCorner);
         }
 
-        // Top-Center Recessed Dark Forged-Iron Caryll Hunter's Mark Crest
+        // Top-Center Recessed Dark Forged-Iron Caryll Hunter's Mark Crest (HD high-relief bevel + arterial ruby filigree)
         var crestY = fy - 1;
         var gCrest = createSvgNode(doc, 'g', {
           class: 'orca-bb-altar-crest',
@@ -3611,16 +4785,36 @@
         });
         gCrest.appendChild(
           createSvgNode(doc, 'path', {
+            class: 'orca-bb-altar-spire',
+            d:
+              'M ' + (midX - 24) + ' ' + (crestY + 0.5) +
+              ' L ' + (midX - 18) + ' ' + (crestY - 4.5) +
+              ' L ' + (midX - 12) + ' ' + (crestY - 2.5) +
+              ' L ' + (midX - 12) + ' ' + (crestY + 4.5) +
+              ' L ' + (midX - 21) + ' ' + (crestY + 3.5) +
+              ' Z ' +
+              'M ' + (midX + 24) + ' ' + (crestY + 0.5) +
+              ' L ' + (midX + 18) + ' ' + (crestY - 4.5) +
+              ' L ' + (midX + 12) + ' ' + (crestY - 2.5) +
+              ' L ' + (midX + 12) + ' ' + (crestY + 4.5) +
+              ' L ' + (midX + 21) + ' ' + (crestY + 3.5) +
+              ' Z',
+            fill: 'url(#orca-bb-iron-grad)',
+            stroke: 'url(#orca-bb-bronze-vert)',
+          })
+        );
+        gCrest.appendChild(
+          createSvgNode(doc, 'path', {
             class: 'orca-bb-altar-crest-plate',
             d:
-              'M ' + midX + ' ' + (crestY - 13.5) +
-              ' L ' + (midX + 12) + ' ' + (crestY - 6) +
-              ' L ' + (midX + 15) + ' ' + (crestY + 1) +
-              ' L ' + (midX + 8.5) + ' ' + (crestY + 8.5) +
-              ' L ' + midX + ' ' + (crestY + 12) +
-              ' L ' + (midX - 8.5) + ' ' + (crestY + 8.5) +
-              ' L ' + (midX - 15) + ' ' + (crestY + 1) +
-              ' L ' + (midX - 12) + ' ' + (crestY - 6) +
+              'M ' + midX + ' ' + (crestY - 15.5) +
+              ' L ' + (midX + 13.5) + ' ' + (crestY - 7) +
+              ' L ' + (midX + 16.8) + ' ' + (crestY + 1) +
+              ' L ' + (midX + 9.5) + ' ' + (crestY + 9.5) +
+              ' L ' + midX + ' ' + (crestY + 13.5) +
+              ' L ' + (midX - 9.5) + ' ' + (crestY + 9.5) +
+              ' L ' + (midX - 16.8) + ' ' + (crestY + 1) +
+              ' L ' + (midX - 13.5) + ' ' + (crestY - 7) +
               ' Z',
             fill: 'url(#orca-bb-crest-plate-grad)',
             stroke: 'url(#orca-bb-bronze-vert)',
@@ -3630,22 +4824,52 @@
           createSvgNode(doc, 'path', {
             class: 'orca-bb-altar-crest-bezel',
             d:
-              'M ' + midX + ' ' + (crestY - 10.5) +
-              ' L ' + (midX + 9.5) + ' ' + (crestY - 4.5) +
-              ' L ' + (midX + 11.5) + ' ' + (crestY + 0.5) +
-              ' L ' + midX + ' ' + (crestY + 9.2) +
-              ' L ' + (midX - 11.5) + ' ' + (crestY + 0.5) +
-              ' L ' + (midX - 9.5) + ' ' + (crestY - 4.5) +
+              'M ' + midX + ' ' + (crestY - 11.8) +
+              ' L ' + (midX + 10.6) + ' ' + (crestY - 5.2) +
+              ' L ' + (midX + 12.6) + ' ' + (crestY + 0.6) +
+              ' L ' + midX + ' ' + (crestY + 10.2) +
+              ' L ' + (midX - 12.6) + ' ' + (crestY + 0.6) +
+              ' L ' + (midX - 10.6) + ' ' + (crestY - 5.2) +
               ' Z',
             fill: '#0A080C',
-            stroke: 'rgba(182, 192, 208, 0.24)',
+            stroke: 'rgba(202, 212, 226, 0.30)',
+          })
+        );
+        gCrest.appendChild(
+          createSvgNode(doc, 'path', {
+            class: 'orca-bb-altar-filigree',
+            d:
+              'M ' + (midX - 9.2) + ' ' + (crestY + 0.5) +
+              ' Q ' + (midX - 6.8) + ' ' + (crestY - 3.6) + ', ' + (midX - 4.4) + ' ' + (crestY - 2.4) +
+              ' M ' + (midX + 9.2) + ' ' + (crestY + 0.5) +
+              ' Q ' + (midX + 6.8) + ' ' + (crestY - 3.6) + ', ' + (midX + 4.4) + ' ' + (crestY - 2.4) +
+              ' M ' + (midX - 20) + ' ' + (crestY + 0.4) + ' L ' + (midX - 15) + ' ' + (crestY + 0.4) +
+              ' M ' + (midX + 15) + ' ' + (crestY + 0.4) + ' L ' + (midX + 20) + ' ' + (crestY + 0.4),
+            fill: 'none',
+            stroke: '#8F1926',
+          })
+        );
+        gCrest.appendChild(
+          createSvgNode(doc, 'circle', {
+            class: 'orca-bb-altar-gem',
+            cx: midX - 19,
+            cy: crestY + 0.4,
+            r: 1.25,
+          })
+        );
+        gCrest.appendChild(
+          createSvgNode(doc, 'circle', {
+            class: 'orca-bb-altar-gem',
+            cx: midX + 19,
+            cy: crestY + 0.4,
+            r: 1.25,
           })
         );
         var runeD =
-          'M ' + midX + ' ' + (crestY - 8) + ' L ' + midX + ' ' + (crestY + 6.5) +
-          ' M ' + (midX - 5.5) + ' ' + (crestY - 6) + ' L ' + midX + ' ' + (crestY - 1.5) + ' L ' + (midX + 5.5) + ' ' + (crestY - 6) +
-          ' M ' + (midX - 4.6) + ' ' + (crestY - 0.2) + ' L ' + (midX + 4.6) + ' ' + (crestY - 0.2) +
-          ' M ' + (midX - 3.8) + ' ' + (crestY + 2.2) + ' L ' + midX + ' ' + (crestY + 6.2) + ' L ' + (midX + 3.8) + ' ' + (crestY + 2.2);
+          'M ' + midX + ' ' + (crestY - 8.5) + ' L ' + midX + ' ' + (crestY + 7.0) +
+          ' M ' + (midX - 5.8) + ' ' + (crestY - 6.2) + ' L ' + midX + ' ' + (crestY - 1.5) + ' L ' + (midX + 5.8) + ' ' + (crestY - 6.2) +
+          ' M ' + (midX - 4.8) + ' ' + (crestY - 0.2) + ' L ' + (midX + 4.8) + ' ' + (crestY - 0.2) +
+          ' M ' + (midX - 4.0) + ' ' + (crestY + 2.4) + ' L ' + midX + ' ' + (crestY + 6.6) + ' L ' + (midX + 4.0) + ' ' + (crestY + 2.4);
         gCrest.appendChild(
           createSvgNode(doc, 'path', {
             class: 'orca-bb-altar-rune-recess',
@@ -3682,8 +4906,9 @@
       var kStrength = expSmoothFactor(dtSec, 4.5);
       var kPos = expSmoothFactor(dtSec, 5.0);
 
-      for (var ti = 0; ti < tentacles.length; ti += 1) {
-        var tSpec = tentacles[ti];
+      var activeList = frameArch === 'great-ones-abyssal-frame' ? abyssalTentacles : tentacles;
+      for (var ti = 0; ti < activeList.length; ti += 1) {
+        var tSpec = activeList[ti];
         var cachedReact = tentacleReactCache[tSpec.id] || {
           strength: 0,
           uNearest: 0.7,
@@ -3693,15 +4918,17 @@
         var targetU = cachedReact.uNearest;
         var targetSign = cachedReact.dirSign;
         if (pointerFresh && fw > 0 && fh > 0) {
-          var bp = getTentacleBlueprint(tSpec, fx, fy, fw, fh, sim.focusMix);
-          if (bp.waypoints.length > 1) {
+          var wps = frameArch === 'great-ones-abyssal-frame'
+            ? getAbyssalWaypoints(tSpec, fx, fy, fw, fh)
+            : getTentacleBlueprint(tSpec, fx, fy, fw, fh, sim.focusMix).waypoints;
+          if (wps.length > 1) {
             var bestDist = 1e9;
-            for (var wi = 1; wi < bp.waypoints.length; wi += 1) {
-              var wp = bp.waypoints[wi];
+            for (var wi = 1; wi < wps.length; wi += 1) {
+              var wp = wps[wi];
               var dist = Math.hypot(localPtrX - wp.x, localPtrY - wp.y);
               if (dist < bestDist) {
                 bestDist = dist;
-                targetU = wi / (bp.waypoints.length - 1);
+                targetU = wi / (wps.length - 1);
                 targetSign = (localPtrX - wp.x) * tSpec.side >= 0 ? -tSpec.side : tSpec.side;
               }
             }
@@ -3720,6 +4947,14 @@
         cachedReact.strength += (targetStrength - cachedReact.strength) * kStrength;
         tentacleReactCache[tSpec.id] = cachedReact;
       }
+      var gazeTargetX = 0;
+      var gazeTargetY = 0;
+      if (pointerFresh && fw > 0 && fh > 0) {
+        gazeTargetX = clamp((localPtrX - (fx + fw * 0.5)) / Math.max(120, fw * 0.5), -1, 1);
+        gazeTargetY = clamp((localPtrY - fy) / Math.max(80, fh), -1, 1);
+      }
+      pointerState.gazeX = (pointerState.gazeX || 0) + (gazeTargetX - (pointerState.gazeX || 0)) * kStrength;
+      pointerState.gazeY = (pointerState.gazeY || 0) + (gazeTargetY - (pointerState.gazeY || 0)) * kStrength;
     }
 
     function stepSim(dtSec) {
@@ -3746,10 +4981,11 @@
 
       if (!skinPatternAttempted) {
         skinPatternAttempted = true;
-        skinPattern = buildSkinGrainPattern(doc, ctx);
+        materialPatterns = buildMaterialPatterns(doc, ctx);
+        skinPattern = materialPatterns ? materialPatterns.skinGrain : buildSkinGrainPattern(doc, ctx);
       }
 
-      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
+      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 2, 3);
       var isStream = altarState === 'streaming';
       var isFocus = altarState === 'focus';
       if (!sim.initialized && sim.tSec === 0) {
@@ -3774,7 +5010,7 @@
 
         if (frameArch === 'beasts-scourge-frame') {
           var beastParticles = [];
-          drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, beastEmbers, beastParticles);
+          drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, beastEmbers, beastParticles, materialPatterns);
           lastMotionSnapshot = {
             tips: [],
             rivulets: [],
@@ -3790,7 +5026,10 @@
 
         if (frameArch === 'outer-gods-cosmos-frame') {
           var starParticles = [];
-          drawOuterGodsCosmosFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, cosmicStars, starParticles);
+          drawOuterGodsCosmosFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, cosmicStars, starParticles, materialPatterns, {
+            x: pointerState.gazeX || 0,
+            y: pointerState.gazeY || 0,
+          });
           lastMotionSnapshot = {
             tips: [],
             rivulets: [],
@@ -3808,7 +5047,7 @@
 
         if (frameArch === 'great-ones-abyssal-frame') {
           var abyssalSnaps = [];
-          drawGreatOnesAbyssalFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, skinPattern, abyssalTentacles, abyssalSpores, abyssalSnaps);
+          drawGreatOnesAbyssalFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, materialPatterns, abyssalTentacles, abyssalSpores, abyssalSnaps, tentacleReactCache);
           lastMotionSnapshot = {
             tips: abyssalSnaps.filter(function (x) { return x.id.indexOf('GO_') === 0; }),
             rivulets: [],
@@ -4081,7 +5320,7 @@
       var rt = Math.round(r.top);
       var boxW = rw + PAD_X * 2;
       var boxH = rh + PAD_TOP + PAD_BOTTOM;
-      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
+      var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 2, 3);
       var sizeSig = boxW + ':' + boxH + ':' + dpr;
       var sizeChanged = sizeSig !== lastSizeSig;
 
@@ -4313,6 +5552,7 @@
       canvasEl = null;
       ctx = null;
       skinPattern = null;
+      materialPatterns = null;
       svgEl = null;
       anchorEl = null;
       curVisible = false;
@@ -4342,6 +5582,7 @@
     traceRoundedRect: traceRoundedRect,
     createMulberry32: createMulberry32,
     buildSkinGrainPattern: buildSkinGrainPattern,
+    buildMaterialPatterns: buildMaterialPatterns,
     evalCentripetalCatmullRom: evalCentripetalCatmullRom,
     buildDynamicSpans: buildDynamicSpans,
     sampleSplineGeometry: sampleSplineGeometry,
