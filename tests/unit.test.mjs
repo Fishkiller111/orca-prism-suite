@@ -11623,3 +11623,20 @@ test('chaos-daemons Four-Gods gradientPalette, backdropPalette, swatches & click
     for (const id of trackedTimers) globalThis.clearTimeout(id);
   }
 });
+
+test('orca-prism.css prevents gradient headings from leaking transparent -webkit-text-fill-color into code, pre, kbd, samp, mark, or links', () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+
+  for (const snippet of [
+    'html[data-orca-prism="on"] [data-native-chat-root] .chat-heading :not(pre) > code',
+    'html[data-orca-prism="on"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply, .chat-heading) :is(a, a *)',
+    'html[data-orca-prism="on"] [data-native-chat-root] :is(.chat-heading, .native-chat-markdown :is(h1, h2, h3, h4, h5, h6), .assistant-reply :is(h1, h2, h3, h4, h5, h6)) :is(kbd, samp)',
+    '[data-native-chat-code-block] *',
+    '-webkit-text-fill-color: currentColor !important;',
+    'html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"][data-orca-prism-subtheme="chaos-daemons"] [data-native-chat-root] [data-native-chat-code-block] pre',
+    'html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"][data-orca-prism-subtheme="chaos-daemons"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply, .chat-heading) :not(pre) > code',
+    '-webkit-background-clip: padding-box, border-box !important;',
+  ]) {
+    assert.ok(css.includes(snippet), `src/orca-prism.css missing code-text-visibility safeguard: ${snippet}`);
+  }
+});

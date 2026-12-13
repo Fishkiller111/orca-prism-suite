@@ -7045,6 +7045,204 @@ async function main() {
     const restoredHeadingBg = await monitorSession.evaluate(`getComputedStyle(document.querySelector('#reply-box .native-chat-markdown h3')).backgroundImage`);
     assert.equal(restoredHeadingBg, whTypoReports['chaos-daemons'].headingBgImage, 'restoring chaos-daemons must restore Four-Gods heading gradient');
 
+    // 7a-quinquies. Regression test: Chaos Undivided heading inline code, links, kbd/samp & fenced Shiki code block visibility (Item 196)
+    await monitorSession.evaluate(`(() => {
+      window.getSelection?.()?.removeAllRanges?.();
+      const md = document.querySelector('#reply-box .native-chat-markdown');
+      if (!md) return;
+      const box = document.createElement('div');
+      box.id = 'chaos-code-visibility-audit';
+      box.style.marginTop = '10px';
+      box.innerHTML = [
+        '<h3 id="audit-h3-main">2. <code class="bg-accent">/etc/geekee/api.env</code> (仅 API 进程读取，参考 <a href="#api-env">api.env.example</a>)</h3>',
+        '<h3 id="audit-h3-nested"><a href="#link-code"><code>linked-code-in-h3</code></a> · <strong><code>bold-code-in-h3</code></strong> · <kbd>Cmd+K</kbd> · <samp>OK</samp></h3>',
+        '<table><thead><tr><th>变量名</th><th>必填</th><th>说明</th></tr></thead><tbody>',
+        '<tr><td><code class="bg-accent">HTTP_ADDR</code> / <code class="bg-accent">METRICS_ADDR</code></td><td>是</td><td>默认 <code class="bg-accent">127.0.0.1:8080</code></td></tr>',
+        '<tr><td><code class="bg-accent">JWT_SECRET</code></td><td>是</td><td>≥32 位独立随机密钥 (<code class="bg-accent">openssl rand -hex 32</code>)</td></tr>',
+        '</tbody></table>',
+        '<div data-native-chat-code-block="1" id="chaos-fenced-code-audit" style="margin-top:8px"><div class="code-hdr">ts · shiki-tokens</div><pre data-native-chat-code-content="true"><code><span class="shiki-kw" style="color:#93c5fd">const</span> x = 42; <span class="shiki-ret" style="color:#f472b6">return</span> x;</code></pre></div>',
+        '<pre id="chaos-plain-pre-audit" style="margin-top:8px"><code>plain fenced pre block</code></pre>',
+      ].join('');
+      md.appendChild(box);
+      const savedScrolls = [];
+      let cur = box.parentElement;
+      while (cur) {
+        savedScrolls.push([cur, cur.scrollTop, cur.scrollLeft]);
+        cur = cur.parentElement;
+      }
+      window.__auditSavedScrolls = { winX: window.scrollX, winY: window.scrollY, els: savedScrolls };
+      box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    })()`);
+    await sleep(180);
+
+    const parseRgbaString = (raw) => {
+      const m = String(raw || '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/i);
+      if (!m) return null;
+      return {
+        r: Number(m[1]),
+        g: Number(m[2]),
+        b: Number(m[3]),
+        a: m[4] === undefined ? 1 : Number(m[4]),
+      };
+    };
+    const relativeLuminance = ({ r, g, b }) => {
+      const lin = (c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const contrastRatio = (fg, bg) => {
+      const l1 = relativeLuminance(fg);
+      const l2 = relativeLuminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    const probeCodeVisibility = async () => monitorSession.evaluate(`(() => {
+      const pick = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return {
+          color: cs.color,
+          fill: cs.webkitTextFillColor,
+          bgColor: cs.backgroundColor,
+          bgClip: cs.backgroundClip,
+          webkitBgClip: cs.webkitBackgroundClip,
+          rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+        };
+      };
+      return {
+        theme: document.documentElement.getAttribute('data-orca-prism-theme'),
+        sub: document.documentElement.getAttribute('data-orca-prism-subtheme'),
+        h3: pick('#audit-h3-main'),
+        h3Code: pick('#audit-h3-main code'),
+        h3Link: pick('#audit-h3-main a'),
+        h3LinkCode: pick('#audit-h3-nested a code'),
+        h3StrongCode: pick('#audit-h3-nested strong code'),
+        h3Kbd: pick('#audit-h3-nested kbd'),
+        h3Samp: pick('#audit-h3-nested samp'),
+        tdCode: pick('#chaos-code-visibility-audit td code'),
+        fencedWrap: pick('#chaos-fenced-code-audit'),
+        fencedCode: pick('#chaos-fenced-code-audit pre code'),
+        fencedSpanKw: pick('#chaos-fenced-code-audit pre code span.shiki-kw'),
+        fencedSpanRet: pick('#chaos-fenced-code-audit pre code span.shiki-ret'),
+        plainPre: pick('#chaos-plain-pre-audit'),
+        plainPreCode: pick('#chaos-plain-pre-audit code'),
+        boxRect: (() => {
+          const r = document.getElementById('chaos-code-visibility-audit')?.getBoundingClientRect();
+          return r ? { x: Math.max(0, Math.floor(r.left - 16)), y: Math.max(0, Math.floor(r.top - 12)), width: Math.min(window.innerWidth, Math.ceil(r.width + 32)), height: Math.min(window.innerHeight, Math.ceil(r.height + 24)), scale: 1 } : null;
+        })(),
+      };
+    })()`);
+
+    const chaosVis = await probeCodeVisibility();
+    assert.equal(chaosVis.theme, 'warhammer-chaos');
+    assert.equal(chaosVis.sub, 'chaos-daemons');
+    assert.equal(chaosVis.h3.bgClip, 'text', 'chaos-daemons h3 heading text must keep gradient background-clip: text');
+    for (const [label, node] of [
+      ['h3Code', chaosVis.h3Code],
+      ['h3Link', chaosVis.h3Link],
+      ['h3LinkCode', chaosVis.h3LinkCode],
+      ['h3StrongCode', chaosVis.h3StrongCode],
+      ['h3Kbd', chaosVis.h3Kbd],
+      ['h3Samp', chaosVis.h3Samp],
+      ['tdCode', chaosVis.tdCode],
+      ['fencedCode', chaosVis.fencedCode],
+      ['fencedSpanKw', chaosVis.fencedSpanKw],
+      ['fencedSpanRet', chaosVis.fencedSpanRet],
+      ['plainPreCode', chaosVis.plainPreCode],
+    ]) {
+      assert.ok(node, `${label} must exist in audit fixture`);
+      const fillRgba = parseRgbaString(node.fill);
+      const colorRgba = parseRgbaString(node.color);
+      assert.ok(fillRgba && fillRgba.a > 0.85, `${label} webkitTextFillColor must be opaque, got ${node.fill}`);
+      assert.ok(colorRgba && colorRgba.a > 0.85, `${label} color must be opaque, got ${node.color}`);
+      assert.ok(relativeLuminance(fillRgba) > 0.25, `${label} must have bright legible luminance, got ${node.fill}`);
+    }
+    assert.ok(
+      contrastRatio(parseRgbaString(chaosVis.h3Code.fill), { r: 24, g: 18, b: 36, a: 1 }) >= 7,
+      'chaos-daemons h3 inline code must achieve >= 7:1 contrast against pill background'
+    );
+    assert.notEqual(chaosVis.h3Code.bgClip, 'text', 'h3 code pill must not use background-clip: text');
+    assert.notEqual(chaosVis.h3Code.webkitBgClip, 'text', 'h3 code pill must not use -webkit-background-clip: text');
+    assert.equal(chaosVis.fencedSpanKw.fill, 'rgb(147, 197, 253)', 'Shiki span #93c5fd color must survive -webkit-text-fill-color reset');
+    assert.equal(chaosVis.fencedSpanRet.fill, 'rgb(244, 114, 182)', 'Shiki span #f472b6 color must survive -webkit-text-fill-color reset');
+    assert.ok(
+      contrastRatio(parseRgbaString(chaosVis.fencedCode.fill), { r: 10, g: 7, b: 16, a: 1 }) >= 7,
+      'chaos-daemons fenced code text must achieve >= 7:1 contrast against code block background'
+    );
+    assert.ok(
+      contrastRatio(parseRgbaString(chaosVis.plainPreCode.fill), parseRgbaString(chaosVis.plainPre.bgColor)) >= 7,
+      'chaos-daemons standalone pre code text must achieve >= 7:1 contrast'
+    );
+
+    assert.ok(chaosVis.boxRect && chaosVis.boxRect.width > 100 && chaosVis.boxRect.height > 80, 'audit box clip rect must be visible');
+    const chaosCodeShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: chaosVis.boxRect }, 8000);
+    const chaosCodePng = Buffer.from(chaosCodeShot.data, 'base64');
+    fs.writeFileSync('/tmp/fix-chaos-code-visibility.png', chaosCodePng);
+    console.log('[smoke] Saved Chaos Undivided code visibility verification screenshot to /tmp/fix-chaos-code-visibility.png');
+
+    // Pixel-level verification: confirm h3 code pill actually renders bright glyph pixels even when unselected
+    const decodedAuditPng = decodePngRgba(chaosCodePng);
+    const scaleX = decodedAuditPng.width / chaosVis.boxRect.width;
+    const scaleY = decodedAuditPng.height / chaosVis.boxRect.height;
+    const pillX0 = Math.max(0, Math.floor((chaosVis.h3Code.rect.x - chaosVis.boxRect.x + 4) * scaleX));
+    const pillX1 = Math.min(decodedAuditPng.width - 1, Math.ceil((chaosVis.h3Code.rect.x - chaosVis.boxRect.x + chaosVis.h3Code.rect.w - 4) * scaleX));
+    const pillY0 = Math.max(0, Math.floor((chaosVis.h3Code.rect.y - chaosVis.boxRect.y + 3) * scaleY));
+    const pillY1 = Math.min(decodedAuditPng.height - 1, Math.ceil((chaosVis.h3Code.rect.y - chaosVis.boxRect.y + chaosVis.h3Code.rect.h - 3) * scaleY));
+    let brightGlyphPixels = 0;
+    for (let y = pillY0; y <= pillY1; y++) {
+      for (let x = pillX0; x <= pillX1; x++) {
+        const idx = (y * decodedAuditPng.width + x) * 4;
+        const luma = (0.2126 * decodedAuditPng.rgba[idx] + 0.7152 * decodedAuditPng.rgba[idx + 1] + 0.0722 * decodedAuditPng.rgba[idx + 2]) / 255;
+        if (luma > 0.50) brightGlyphPixels += 1;
+      }
+    }
+    assert.ok(brightGlyphPixels >= 20, `h3 code pill must paint legible unselected text pixels inside bounding box (got ${brightGlyphPixels})`);
+
+    // Cross-theme code visibility regression sweep (all 6 Warhammer subthemes, all 4 Bloodborne subthemes, cyberpunk-2077, obsidian)
+    const sweepMatrix = [
+      ...['chaos-daemons', 'khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes'].map((sub) => ({ theme: 'warhammer-chaos', sub })),
+      ...['yharnam-paleblood', 'beasts-scourge', 'outer-gods', 'great-ones'].map((sub) => ({ theme: 'bloodborne', sub })),
+      { theme: 'cyberpunk-2077', sub: null },
+      { theme: 'obsidian', sub: null },
+    ];
+    for (const target of sweepMatrix) {
+      await monitorSession.evaluate(`(() => {
+        window.__orcaPrism?.applyTheme?.(${JSON.stringify(target.theme)});
+        if (${JSON.stringify(target.sub)}) window.__orcaPrism?.applySubtheme?.(${JSON.stringify(target.sub)});
+      })()`);
+      await sleep(80);
+      const vis = await probeCodeVisibility();
+      for (const [k, node] of [['h3Code', vis.h3Code], ['h3LinkCode', vis.h3LinkCode], ['tdCode', vis.tdCode], ['fencedCode', vis.fencedCode], ['fencedSpanKw', vis.fencedSpanKw], ['plainPreCode', vis.plainPreCode]]) {
+        const fillRgba = parseRgbaString(node?.fill);
+        const colorRgba = parseRgbaString(node?.color);
+        assert.ok(fillRgba && fillRgba.a > 0.85, `${target.theme}:${target.sub || '-'} ${k} fill must stay opaque, got ${node?.fill}`);
+        assert.ok(colorRgba && colorRgba.a > 0.85, `${target.theme}:${target.sub || '-'} ${k} color must stay opaque, got ${node?.color}`);
+      }
+      assert.equal(vis.fencedSpanKw.fill, 'rgb(147, 197, 253)', `${target.theme}:${target.sub || '-'} must preserve Shiki span color`);
+    }
+
+    // Cleanup audit fixture and restore scroll offsets, bloodborne:yharnam-paleblood & warhammer-chaos:chaos-daemons
+    await monitorSession.evaluate(`(() => {
+      document.getElementById('chaos-code-visibility-audit')?.remove();
+      if (window.__auditSavedScrolls) {
+        for (const [el, top, left] of window.__auditSavedScrolls.els) {
+          el.scrollTop = top;
+          el.scrollLeft = left;
+        }
+        window.scrollTo(window.__auditSavedScrolls.winX, window.__auditSavedScrolls.winY);
+        delete window.__auditSavedScrolls;
+      }
+      window.__orcaPrism?.applyTheme?.('bloodborne');
+      window.__orcaPrism?.applySubtheme?.('yharnam-paleblood');
+      window.__orcaPrism?.applyTheme?.('warhammer-chaos');
+      window.__orcaPrism?.applySubtheme?.('chaos-daemons');
+    })()`);
+    await sleep(160);
+
     // 7a-bis. Real CDP Mouse Drag-and-Drop & Piggyback Stacking across ALL non-obsidian themes!
     async function performRealMouseDrag(fromX, fromY, toX, toY, steps = 8) {
       await monitorSession.send('Input.dispatchMouseEvent', {
