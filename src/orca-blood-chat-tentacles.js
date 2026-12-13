@@ -654,7 +654,9 @@
 
           if (frameArch === 'beasts-scourge-frame') {
             var emberMix = 0.5 + 0.5 * Math.sin(sim.furnacePulsePhase + seed.phase);
-            // Perimeter charred-iron bevel & bone-antler corner brackets + smoldering ember sparks (ZERO tentacles)
+            var furSw = (sim.furSwayPhase || 0) + seed.phase;
+            var sc = target.slim ? 0.68 : 0.92;
+            // Torn beast-iron perimeter + swaying matted fur tufts + claw-rake gouges strictly outside interior
             ctx.save?.();
             if (isFn(ctx.clip)) {
               ctx.beginPath?.();
@@ -662,36 +664,83 @@
               P.traceRoundedRect(ctx, r.left + 1.5, r.top + 1.5, Math.max(4, r.width - 3), Math.max(4, r.height - 3), target.radius);
               ctx.clip('evenodd');
             }
-            ctx.strokeStyle = '#181211';
-            ctx.lineWidth = 2.6;
+            if (isFn(P.drawBeastFurCluster)) {
+              P.drawBeastFurCluster(ctx, r.left - 1, r.top + 6, target.slim ? 10 : 14, 9, Math.PI * 1.08, 1.45, 9 * sc, 18 * sc, furSw, Math.round(seed.phase * 100) + 11, 0.96);
+              P.drawBeastFurCluster(ctx, r.left + r.width + 1, r.top + r.height - 6, target.slim ? 10 : 14, 9, 0.08, 1.45, 9 * sc, 18 * sc, furSw + 0.8, Math.round(seed.phase * 100) + 29, 0.96);
+              if (r.height >= 38) {
+                P.drawBeastFurCluster(ctx, r.left - 1, r.top + r.height * 0.52, 8, 11, Math.PI * 0.92, 1.0, 8 * sc, 15 * sc, furSw + 1.5, Math.round(seed.phase * 100) + 47, 0.92);
+                P.drawBeastFurCluster(ctx, r.left + r.width + 1, r.top + r.height * 0.44, 8, 11, 0.12, 1.0, 8 * sc, 15 * sc, furSw + 2.1, Math.round(seed.phase * 100) + 61, 0.92);
+              }
+            }
+            ctx.strokeStyle = '#18100f';
+            ctx.lineWidth = 2.8;
             ctx.beginPath?.();
             P.traceRoundedRect(ctx, r.left - 0.6, r.top - 0.6, r.width + 1.2, r.height + 1.2, target.radius + 0.6);
             ctx.stroke?.();
-            ctx.strokeStyle = 'rgba(217, 56, 30, ' + (0.28 + 0.28 * emberMix).toFixed(2) + ')';
-            ctx.lineWidth = 1.05;
+            ctx.strokeStyle = 'rgba(156, 22, 16, ' + (0.26 + 0.24 * emberMix).toFixed(2) + ')';
+            ctx.lineWidth = 0.95;
             ctx.beginPath?.();
             P.traceRoundedRect(ctx, r.left - 0.2, r.top - 0.2, r.width + 0.4, r.height + 0.4, target.radius + 0.2);
             ctx.stroke?.();
+            if (isFn(P.drawBeastRakeScars) && r.width >= 90) {
+              P.drawBeastRakeScars(ctx, r.left + r.width - 28, r.top - 0.4, -0.36, 0.68, 0.82);
+            }
             ctx.restore?.();
 
-            if (isFn(P.drawBeastCornerClasp)) {
-              P.drawBeastCornerClasp(ctx, r.left + 1.5, r.top + 1.5, 1, 1, target.slim, emberMix, 0, materialPatterns);
-              P.drawBeastCornerClasp(ctx, r.left + r.width - 1.5, r.top + r.height - 1.5, -1, -1, target.slim, emberMix, 1, materialPatterns);
+            // Sculpted blood-stained beast claws gripping TL & BR corners (bevel-only clip so text is 100% untouched)
+            ctx.save?.();
+            if (isFn(ctx.clip)) {
+              ctx.beginPath?.();
+              ctx.rect?.(clip.left, clip.top, clip.width, clip.height);
+              P.traceRoundedRect(ctx, r.left + 2.5, r.top + 2.5, Math.max(4, r.width - 5), Math.max(4, r.height - 5), Math.max(2, target.radius - 1));
+              ctx.clip('evenodd');
             }
-            // Tiny dark arterial clinging bead on bottom-right corner
-            var bx = clamp(r.left + r.width - 13, clip.left + 3, clip.right - 3);
-            var by = clamp(r.top + r.height + 1.2, clip.top + 3, clip.bottom - 6);
-            P.drawMeniscusBloodDrop(ctx, bx, by, by + 4.4, 1.9, 1.0, by + 1.8, 1.35, by + 3.2);
-            totalDrops += 1;
-            // Subtle rising ember sparks near corners
-            for (var ei = 0; ei < 3; ei += 1) {
-              var ep = (seed.rivPhase + sim.emberClock * 0.22 + ei * 0.33) % 1;
-              var ex = clamp(ei === 0 ? r.left - 3 + Math.sin(sim.tSec + ei) * 2.5 : r.left + r.width + 2 + Math.cos(sim.tSec + ei) * 2.5, clip.left + 3, clip.right - 3);
-              var ey = clamp((ei === 0 ? r.top + 10 : r.top + r.height - 2) - ep * 14, clip.top + 3, clip.bottom - 3);
-              var ea = Math.sin(clamp(ep, 0, 1) * Math.PI) * 0.78;
+            if (isFn(P.drawBeastCornerClasp)) {
+              P.drawBeastCornerClasp(ctx, r.left + 1.2, r.top + 1.2, 1, 1, target.slim, emberMix, 0, materialPatterns, furSw);
+              P.drawBeastCornerClasp(ctx, r.left + r.width - 1.2, r.top + r.height - 1.2, -1, -1, target.slim, emberMix, 0, materialPatterns, furSw + 0.9);
+            }
+            ctx.restore?.();
+
+            // 1-2 slow-swelling & gently detaching Beer-Lambert arterial blood droplets on outer corner claw tips
+            var dripClock = sim.bloodDripClock !== undefined ? sim.bloodDripClock : sim.tSec * 0.9;
+            if (isFn(P.drawBeastDripCycle)) {
+              var hasLeftSpace = r.left - 14 * sc >= clip.left + 4;
+              var tlDropX = hasLeftSpace
+                ? r.left + 1.2 - 19.0 * sc
+                : clamp(r.left + 8 * sc, clip.left + 4, clip.right - 4);
+              var tlDropY = hasLeftSpace
+                ? clamp(r.top + 1.2 + 15.0 * sc, clip.top + 4, clip.bottom - 6)
+                : clamp(r.top + 1.2, clip.top + 4, clip.bottom - 6);
+              var tlMaxFall = hasLeftSpace ? Math.min(26, Math.max(6, clip.bottom - tlDropY - 4)) : 10;
+              var tlProg = (seed.dropPhase + dripClock * 0.145) % 1;
+              var tlSnap = { id: target.kind + '_' + ti + '_tl', x: 0, y: 0, p: 0 };
+              P.drawBeastDripCycle(ctx, tlDropX, tlDropY, target.slim ? 2.1 : 2.6, tlMaxFall, tlProg, vw, vh, 4, tlSnap);
+              dropPositions.push(tlSnap);
+              totalDrops += 1;
+
+              var hasRightSpace = r.left + r.width + 14 * sc <= clip.right - 4;
+              var brDropX = hasRightSpace
+                ? r.left + r.width - 1.2 + 19.0 * sc
+                : clamp(r.left + r.width - 10 * sc, clip.left + 4, clip.right - 4);
+              var brDropY = hasRightSpace
+                ? clamp(r.top + r.height - 1.2 - 15.0 * sc, clip.top + 4, clip.bottom - 6)
+                : clamp(r.top + r.height + 1.2, clip.top + 4, clip.bottom - 6);
+              var brMaxFall = Math.min(22, Math.max(6, clip.bottom - brDropY - 4));
+              var brProg = (seed.dropPhase + 0.44 + dripClock * 0.165) % 1;
+              var brSnap = { id: target.kind + '_' + ti + '_br', x: 0, y: 0, p: 0 };
+              P.drawBeastDripCycle(ctx, brDropX, brDropY, target.slim ? 2.0 : 2.5, brMaxFall, brProg, vw, vh, 4, brSnap);
+              dropPositions.push(brSnap);
+              totalDrops += 1;
+            }
+            // Restrained outer ash sparks
+            for (var ei = 0; ei < 2; ei += 1) {
+              var ep = (seed.rivPhase + sim.emberClock * 0.22 + ei * 0.48) % 1;
+              var ex = clamp(ei === 0 ? r.left - 4 + Math.sin(sim.tSec + ei) * 2.0 : r.left + r.width + 4 + Math.cos(sim.tSec + ei) * 2.0, clip.left + 3, clip.right - 3);
+              var ey = clamp((ei === 0 ? r.top + 12 : r.top + r.height - 4) - ep * 12, clip.top + 3, clip.bottom - 3);
+              var ea = Math.sin(clamp(ep, 0, 1) * Math.PI) * 0.56;
               ctx.fillStyle = ei % 2 === 0 ? 'rgba(249, 115, 22, ' + ea.toFixed(2) + ')' : 'rgba(217, 56, 30, ' + ea.toFixed(2) + ')';
               ctx.beginPath?.();
-              ctx.arc?.(ex, ey, 1.05, 0, Math.PI * 2);
+              ctx.arc?.(ex, ey, 0.9, 0, Math.PI * 2);
               ctx.fill?.();
             }
             continue;

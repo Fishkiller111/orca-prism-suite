@@ -108,6 +108,9 @@
       starlightClock: 0,
       sporeClock: 0,
       abyssalWavePhase: 0,
+      furSwayPhase: 0,
+      furBreezePhase: 0,
+      bloodDripClock: 0,
     };
   }
 
@@ -155,6 +158,9 @@
       sim.starlightClock += step * blendStateVal(0.46, 0.68, 1.05, f, s);
       sim.sporeClock += step * blendStateVal(0.38, 0.56, 0.88, f, s);
       sim.abyssalWavePhase += step * blendStateVal(1.15, 1.55, 2.25, f, s);
+      sim.furSwayPhase += step * blendStateVal(1.35, 1.85, 2.75, f, s);
+      sim.furBreezePhase += step * blendStateVal(0.55, 0.78, 1.15, f, s);
+      sim.bloodDripClock += step * blendStateVal(0.85, 1.02, 1.28, f, s);
     }
   }
 
@@ -2707,122 +2713,592 @@
     ctx.restore?.();
   }
 
-  function drawBeastCornerClasp(ctx, cx, cy, sx, sy, slim, emberMix, oxbloodIntensity, patterns) {
+  function createBeastFurStrands(seedNum) {
+    var rand = createMulberry32(seedNum || 0x42454153);
+    var strands = [];
+    // Layer 0: deep dark undercoat clumps (~72); Layer 1: mid-pelage wolf-umber/ash locks (~96); Layer 2: silver-ash guard hairs & blood-clotted tips (~60)
+    function pushStrand(zone, u, layer, len, baseW, baseAng, curl, tone, bloodClot, swayAmp) {
+      strands.push({
+        id: 'fur_' + strands.length,
+        zone: zone,
+        u: u,
+        layer: layer,
+        len: len,
+        baseW: baseW,
+        baseAng: baseAng,
+        curl: curl,
+        tone: tone,
+        bloodClot: bloodClot,
+        swayAmp: swayAmp,
+        freq: 0.78 + rand() * 0.68,
+        phase: rand() * Math.PI * 2,
+        zoneSeed: rand() * Math.PI * 2,
+      });
+    }
+
+    // 1. Four Corner Feral Pelt Clusters (30 strands per corner = 120)
+    var corners = ['TL', 'TR', 'BL', 'BR'];
+    for (var ci = 0; ci < corners.length; ci += 1) {
+      var cz = corners[ci];
+      var isTop = cz[0] === 'T';
+      var isLeft = cz[1] === 'L';
+      for (var k = 0; k < 30; k += 1) {
+        var layer = k < 9 ? 0 : k < 21 ? 1 : 2;
+        var frac = k / 29;
+        // Fan outward along outer flank & corner; bottom corners stay compact vertically to clear status bar
+        var sx = isLeft ? -1 : 1;
+        var sy = isTop ? -1 : 1;
+        var spreadAng = lerp(-0.22, 1.52, frac) + (rand() - 0.5) * 0.24;
+        var dx = sx * Math.cos(spreadAng);
+        var dy = sy * Math.sin(spreadAng);
+        if (!isTop) {
+          // Pull bottom-corner fur more outward along the flank and slightly downward-outward rather than straight down over status text
+          dy = dy * 0.42 + 0.32;
+          dx = dx * 1.24;
+        }
+        var ang = Math.atan2(dy, dx);
+        var maxL = !isTop ? (layer === 0 ? 28 : layer === 1 ? 34 : 27) : (layer === 0 ? 30 : layer === 1 ? 36 : 29);
+        var len = lerp(14, maxL, rand());
+        var baseW = layer === 0 ? lerp(2.6, 4.2, rand()) : layer === 1 ? lerp(1.4, 2.5, rand()) : lerp(0.7, 1.25, rand());
+        var curl = (rand() - 0.5) * 0.56 + (isLeft ? 0.16 : -0.16);
+        var bloodClot = rand() < 0.48 ? 0.56 + rand() * 0.44 : rand() * 0.35;
+        pushStrand(cz, frac, layer, len, baseW, ang, curl, rand(), bloodClot, lerp(1.6, 3.4, rand()));
+      }
+    }
+
+    // 2. Left & Right Cascading Flank Pelts (42 strands per side = 84)
+    for (var sideIdx = 0; sideIdx < 2; sideIdx += 1) {
+      var fZone = sideIdx === 0 ? 'L_FLANK' : 'R_FLANK';
+      var sSign = sideIdx === 0 ? -1 : 1;
+      for (var fi = 0; fi < 42; fi += 1) {
+        var flayer = fi < 12 ? 0 : fi < 29 ? 1 : 2;
+        var fu = lerp(0.06, 0.94, fi / 41) + (rand() - 0.5) * 0.04;
+        // Ragged wild angle sweeping outward & downward like Cleric Beast shoulder mane
+        var outBias = lerp(0.68, 1.38, rand());
+        var downBias = lerp(0.32, 1.12, rand());
+        var fang = Math.atan2(downBias, sSign * outBias);
+        var flen = flayer === 0 ? lerp(20, 34, rand()) : flayer === 1 ? lerp(22, 40, rand()) : lerp(17, 31, rand());
+        var fwBase = flayer === 0 ? lerp(2.8, 4.4, rand()) : flayer === 1 ? lerp(1.45, 2.55, rand()) : lerp(0.7, 1.3, rand());
+        var fcurl = sSign * lerp(0.10, 0.44, rand()) + (rand() - 0.5) * 0.28;
+        var fblood = rand() < 0.52 ? 0.58 + rand() * 0.42 : rand() * 0.38;
+        pushStrand(fZone, clamp(fu, 0.04, 0.96), flayer, flen, fwBase, fang, fcurl, rand(), fblood, lerp(1.8, 3.8, rand()));
+      }
+    }
+
+    // 3. Top & Bottom Outer Torn Pelt Tufts (36 top, 28 bottom = 64)
+    for (var ti = 0; ti < 36; ti += 1) {
+      var tlayer = ti < 10 ? 0 : ti < 25 ? 1 : 2;
+      var tu = lerp(0.05, 0.95, ti / 35);
+      var nearCenter = Math.abs(tu - 0.5) < 0.13;
+      var tlen = nearCenter ? lerp(6.5, 10.5, rand()) : lerp(11.0, 19.5, rand());
+      var tang = -Math.PI * 0.5 + (tu < 0.5 ? -0.58 : 0.58) + (rand() - 0.5) * 0.55;
+      var tw = tlayer === 0 ? lerp(2.2, 3.4, rand()) : tlayer === 1 ? lerp(1.15, 2.0, rand()) : lerp(0.65, 1.15, rand());
+      pushStrand('TOP', tu, tlayer, tlen, tw, tang, (rand() - 0.5) * 0.52, rand(), rand() < 0.32 ? 0.66 : 0.22, lerp(1.1, 2.4, rand()));
+    }
+    for (var bi = 0; bi < 28; bi += 1) {
+      var blayer = bi < 8 ? 0 : bi < 20 ? 1 : 2;
+      var bu = lerp(0.05, 0.95, bi / 27);
+      // Keep middle 68% very sleek (<= 7.5px overhang) so bottom status text is never touched
+      var inCenter = Math.abs(bu - 0.5) < 0.34;
+      var blen = inCenter ? lerp(4.8, 7.2, rand()) : lerp(8.5, 14.0, rand());
+      var bang = Math.PI * 0.5 + (bu < 0.5 ? -0.68 : 0.68) + (rand() - 0.5) * 0.45;
+      var bw = blayer === 0 ? lerp(1.9, 2.9, rand()) : blayer === 1 ? lerp(1.0, 1.75, rand()) : lerp(0.55, 0.95, rand());
+      pushStrand('BOT', bu, blayer, blen, bw, bang, (rand() - 0.5) * 0.38, rand(), rand() < 0.45 ? 0.74 : 0.26, lerp(0.85, 1.8, rand()));
+    }
+
+    // Sort by layer once so draw loop runs strictly back-to-front (0 -> 1 -> 2)
+    strands.sort(function (a, b) {
+      return a.layer - b.layer;
+    });
+    return strands;
+  }
+
+  function createBeastDripEmitters(seedNum) {
+    var rand = createMulberry32(seedNum || 0x44524950);
+    // 14 staggered physical blood drip emitters anchored to blood-stained corner claws and outer flank blood-matted fur tips
+    var defs = [
+      // Left outer flank & top-left splayed claws (open space x < fx - 8, long gravity fall!)
+      { id: 'BD_TL_claw1', kind: 'TL_CLAW', offX: -20.5, offY: 6.5, maxR: 3.75, fallDist: 78, speed: 0.142 },
+      { id: 'BD_TL_claw2', kind: 'TL_CLAW', offX: -12.0, offY: 13.5, maxR: 3.35, fallDist: 64, speed: 0.168 },
+      { id: 'BD_L_fur1', kind: 'L_FLANK', u: 0.28, offX: -28.0, offY: 16.0, maxR: 3.55, fallDist: 62, speed: 0.128 },
+      { id: 'BD_L_fur2', kind: 'L_FLANK', u: 0.50, offX: -32.0, offY: 17.5, maxR: 3.90, fallDist: 52, speed: 0.154 },
+      { id: 'BD_L_fur3', kind: 'L_FLANK', u: 0.72, offX: -25.5, offY: 14.0, maxR: 3.25, fallDist: 36, speed: 0.182 },
+      { id: 'BD_BL_claw1', kind: 'BL_CLAW', offX: -21.0, offY: 1.5, maxR: 3.45, fallDist: 19, speed: 0.136 },
+      { id: 'BD_BL_fur1', kind: 'BL_CLAW', offX: -12.5, offY: 5.5, maxR: 3.05, fallDist: 16, speed: 0.192 },
+
+      // Right outer flank & top-right splayed claws (open space x > fx + fw + 8, long gravity fall!)
+      { id: 'BD_TR_claw1', kind: 'TR_CLAW', offX: 21.5, offY: 7.0, maxR: 3.80, fallDist: 82, speed: 0.148 },
+      { id: 'BD_TR_claw2', kind: 'TR_CLAW', offX: 12.5, offY: 14.0, maxR: 3.30, fallDist: 66, speed: 0.174 },
+      { id: 'BD_R_fur1', kind: 'R_FLANK', u: 0.26, offX: 28.5, offY: 16.5, maxR: 3.60, fallDist: 64, speed: 0.132 },
+      { id: 'BD_R_fur2', kind: 'R_FLANK', u: 0.48, offX: 32.5, offY: 18.0, maxR: 3.95, fallDist: 54, speed: 0.158 },
+      { id: 'BD_R_fur3', kind: 'R_FLANK', u: 0.70, offX: 26.0, offY: 14.5, maxR: 3.30, fallDist: 38, speed: 0.186 },
+      { id: 'BD_BR_claw1', kind: 'BR_CLAW', offX: 21.5, offY: 2.0, maxR: 3.50, fallDist: 19, speed: 0.140 },
+      { id: 'BD_BR_fur1', kind: 'BR_CLAW', offX: 13.0, offY: 5.8, maxR: 3.10, fallDist: 16, speed: 0.196 },
+    ];
+    for (var i = 0; i < defs.length; i += 1) {
+      defs[i].phaseOffset = (i / defs.length + rand() * 0.08) % 1;
+      defs[i].swayPhase = rand() * Math.PI * 2;
+    }
+    return defs;
+  }
+
+  function pickFurColor(layer, tone, bloodClot) {
+    if (layer === 0) {
+      return tone < 0.45 ? '#160f0d' : tone < 0.8 ? '#231815' : '#2f211c';
+    }
+    if (layer === 1) {
+      if (bloodClot > 0.60) {
+        return tone < 0.5 ? '#420a0d' : '#5e0c12';
+      }
+      return tone < 0.34 ? '#3d2e28' : tone < 0.68 ? '#554138' : '#6c5347';
+    }
+    if (bloodClot > 0.64) {
+      return tone < 0.5 ? '#680810' : '#850c15';
+    }
+    return tone < 0.45 ? '#8c7a6c' : tone < 0.82 ? '#a99787' : '#c4b2a1';
+  }
+
+  function drawTaperedFurLock(ctx, ax, ay, cx, cy, tx, ty, wBase, fillStyle, alpha, bloodGlaze) {
     if (!ctx) return;
-    var sc = slim ? 0.72 : 1.0;
-    var ironPat = patterns ? patterns.charredIron : null;
+    var dx = tx - ax;
+    var dy = ty - ay;
+    var len = Math.hypot(dx, dy) || 1;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var wMid = wBase * 0.46;
+
+    ctx.save?.();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath?.();
+    ctx.moveTo?.(ax + nx * wBase, ay + ny * wBase);
+    ctx.quadraticCurveTo?.(cx + nx * wMid, cy + ny * wMid, tx, ty);
+    ctx.quadraticCurveTo?.(cx - nx * wMid, cy - ny * wMid, ax - nx * wBase, ay - ny * wBase);
+    ctx.closePath?.();
+    ctx.fill?.();
+
+    if (bloodGlaze > 0.54) {
+      var mx = 0.25 * ax + 0.5 * cx + 0.25 * tx;
+      var my = 0.25 * ay + 0.5 * cy + 0.25 * ty;
+      var tipCtrlX = lerp(cx, tx, 0.55);
+      var tipCtrlY = lerp(cy, ty, 0.55);
+      ctx.globalAlpha = clamp(alpha * 0.92, 0, 0.96);
+      ctx.fillStyle = bloodGlaze > 0.76 ? '#9e0e19' : '#56050b';
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx + nx * wMid, my + ny * wMid);
+      ctx.quadraticCurveTo?.(tipCtrlX + nx * (wMid * 0.45), tipCtrlY + ny * (wMid * 0.45), tx, ty);
+      ctx.quadraticCurveTo?.(tipCtrlX - nx * (wMid * 0.45), tipCtrlY - ny * (wMid * 0.45), mx - nx * wMid, my - ny * wMid);
+      ctx.closePath?.();
+      ctx.fill?.();
+
+      if (wBase >= 0.85 && bloodGlaze > 0.68) {
+        ctx.strokeStyle = 'rgba(255, 222, 224, 0.58)';
+        ctx.lineWidth = 0.56;
+        ctx.lineCap = 'round';
+        ctx.beginPath?.();
+        ctx.moveTo?.(lerp(mx, tx, 0.16) + nx * (wMid * 0.28), lerp(my, ty, 0.16) + ny * (wMid * 0.28));
+        ctx.lineTo?.(lerp(mx, tx, 0.74) + nx * (wMid * 0.12), lerp(my, ty, 0.74) + ny * (wMid * 0.12));
+        ctx.stroke?.();
+      }
+    }
+    ctx.restore?.();
+  }
+
+  function drawBeastFurCluster(ctx, cx, cy, count, radiusSpread, baseAng, spreadAng, minLen, maxLen, swayPhase, seedVal, alphaScale) {
+    if (!ctx || count <= 0) return;
+    var rand = createMulberry32(seedVal || 0x465552);
+    var aSc = alphaScale !== undefined ? alphaScale : 1;
+    for (var i = 0; i < count; i += 1) {
+      var layer = i < count * 0.34 ? 0 : i < count * 0.74 ? 1 : 2;
+      var frac = count > 1 ? i / (count - 1) : 0.5;
+      var ang = baseAng + (frac - 0.5) * spreadAng + (rand() - 0.5) * 0.24;
+      var off = (rand() - 0.5) * radiusSpread;
+      var ax = cx + Math.cos(ang + Math.PI * 0.5) * off;
+      var ay = cy + Math.sin(ang + Math.PI * 0.5) * off;
+      var len = lerp(minLen, maxLen, rand());
+      var freq = 0.8 + rand() * 0.65;
+      var ph = rand() * Math.PI * 2;
+      var sway = (Math.sin(swayPhase * freq + ph) * 0.7 + Math.sin(swayPhase * freq * 1.6 + ph * 1.3) * 0.3) * 1.65;
+      var nx = -Math.sin(ang);
+      var ny = Math.cos(ang);
+      var tx = ax + Math.cos(ang) * len + nx * sway;
+      var ty = ay + Math.sin(ang) * len + ny * sway;
+      var curl = (rand() - 0.5) * len * 0.28;
+      var cpx = lerp(ax, tx, 0.52) + nx * (curl + sway * 0.45);
+      var cpy = lerp(ay, ty, 0.52) + ny * (curl + sway * 0.45);
+      var wBase = layer === 0 ? lerp(1.7, 2.7, rand()) : layer === 1 ? lerp(0.95, 1.7, rand()) : lerp(0.45, 0.9, rand());
+      var bloodClot = rand() < 0.46 ? 0.58 + rand() * 0.42 : 0.2;
+      var tone = rand();
+      var col = pickFurColor(layer, tone, bloodClot);
+      var al = (layer === 0 ? 0.90 : layer === 1 ? 0.94 : 0.84) * aSc;
+      drawTaperedFurLock(ctx, ax, ay, cpx, cpy, tx, ty, wBase, col, al, layer >= 1 ? bloodClot : 0);
+    }
+  }
+
+  function drawBeastTalon(ctx, p0, cp, p1, wBase, wMid, bloodCover, bonePattern, shadowOff) {
+    if (!ctx) return;
+    var steps = 14;
+    var sx = [];
+    var sy = [];
+    var lx = [];
+    var ly = [];
+    var rx = [];
+    var ry = [];
+    var hx = [];
+    var hy = [];
+    for (var i = 0; i <= steps; i += 1) {
+      var t = i / steps;
+      var omt = 1 - t;
+      var x = omt * omt * p0.x + 2 * omt * t * cp.x + t * t * p1.x;
+      var y = omt * omt * p0.y + 2 * omt * t * cp.y + t * t * p1.y;
+      var tx = 2 * omt * (cp.x - p0.x) + 2 * t * (p1.x - cp.x);
+      var ty = 2 * omt * (cp.y - p0.y) + 2 * t * (p1.y - cp.y);
+      var d = Math.hypot(tx, ty) || 1;
+      var nx = -ty / d;
+      var ny = tx / d;
+      var w = t < 0.42 ? lerp(wBase, wMid, t / 0.42) : lerp(wMid, 0.22, (t - 0.42) / 0.58);
+      sx.push(x);
+      sy.push(y);
+      lx.push(x + nx * w);
+      ly.push(y + ny * w);
+      rx.push(x - nx * w);
+      ry.push(y - ny * w);
+      var litSign = (nx * -0.55 + ny * -0.85) >= 0 ? 1 : -1;
+      hx.push(x + nx * litSign * w * 0.54);
+      hy.push(y + ny * litSign * w * 0.54);
+    }
+
+    function traceTalon(ox, oy, kFrom) {
+      var k0 = kFrom || 0;
+      ctx.beginPath?.();
+      ctx.moveTo?.(lx[k0] + ox, ly[k0] + oy);
+      for (var a = k0 + 1; a <= steps; a += 1) ctx.lineTo?.(lx[a] + ox, ly[a] + oy);
+      ctx.lineTo?.(p1.x + ox, p1.y + oy);
+      for (var b = steps; b >= k0; b -= 1) ctx.lineTo?.(rx[b] + ox, ry[b] + oy);
+      ctx.closePath?.();
+    }
+
+    // 1. Cast contact shadow underneath claw
+    var shX = shadowOff ? shadowOff.x : 1.0;
+    var shY = shadowOff ? shadowOff.y : 1.8;
+    ctx.fillStyle = 'rgba(3, 1, 2, 0.80)';
+    traceTalon(shX, shY, 0);
+    ctx.fill?.();
+
+    // 2. Knotted dark keratin root -> striated weathered bone-ivory shaft -> dark razor tip
+    var bg = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y) : null;
+    if (bg) {
+      bg.addColorStop(0, '#1a1312');
+      bg.addColorStop(0.24, '#473931');
+      bg.addColorStop(0.62, '#9a8774');
+      bg.addColorStop(0.84, '#6e584d');
+      bg.addColorStop(1, '#1d1010');
+    }
+    ctx.fillStyle = bg || '#786658';
+    traceTalon(0, 0, 0);
+    ctx.fill?.();
+
+    if (bonePattern) {
+      ctx.save?.();
+      ctx.globalAlpha = 0.30;
+      ctx.fillStyle = bonePattern;
+      traceTalon(0, 0, 0);
+      ctx.fill?.();
+      ctx.restore?.();
+    }
+
+    // 3. Longitudinal keratin stress grooves & dorsal specular ridge
+    ctx.strokeStyle = 'rgba(26, 17, 14, 0.62)';
+    ctx.lineWidth = 0.55;
+    ctx.beginPath?.();
+    for (var k = 1; k < steps - 1; k += 1) {
+      var gx = lerp(sx[k], lx[k], 0.35);
+      var gy = lerp(sy[k], ly[k], 0.35);
+      if (k === 1) ctx.moveTo?.(gx, gy);
+      else ctx.lineTo?.(gx, gy);
+    }
+    ctx.stroke?.();
+
+    ctx.strokeStyle = 'rgba(244, 232, 212, 0.56)';
+    ctx.lineWidth = 0.68;
+    ctx.lineCap = 'round';
+    ctx.beginPath?.();
+    ctx.moveTo?.(hx[1], hy[1]);
+    for (var h = 2; h <= steps - 2; h += 1) ctx.lineTo?.(hx[h], hy[h]);
+    ctx.stroke?.();
+
+    // 4. Wet glistening Beer-Lambert arterial oxblood coating the hooked tip & cutting edge
+    var bCov = clamp(bloodCover !== undefined ? bloodCover : 0.58, 0, 0.92);
+    if (bCov > 0.05) {
+      var kBlood = clamp(Math.floor((1 - bCov) * steps), 2, steps - 2);
+      // Translucent capillary bleed glaze
+      ctx.fillStyle = 'rgba(154, 12, 22, 0.64)';
+      traceTalon(0, 0, Math.max(1, kBlood - 1));
+      ctx.fill?.();
+
+      // Rich arterial oxblood coat
+      var bGrad = isFn(ctx.createLinearGradient)
+        ? ctx.createLinearGradient(sx[kBlood], sy[kBlood], p1.x, p1.y)
+        : null;
+      if (bGrad) {
+        bGrad.addColorStop(0, 'rgba(92, 6, 12, 0.74)');
+        bGrad.addColorStop(0.45, 'rgba(148, 12, 22, 0.95)');
+        bGrad.addColorStop(1, 'rgba(46, 3, 6, 0.98)');
+      }
+      ctx.fillStyle = bGrad || 'rgba(104, 8, 14, 0.92)';
+      traceTalon(0, 0, kBlood);
+      ctx.fill?.();
+
+      // Razor-crisp wet blood meniscus specular curve near tip
+      var kSpec0 = Math.min(steps - 2, kBlood + 1);
+      ctx.strokeStyle = 'rgba(255, 228, 228, 0.74)';
+      ctx.lineWidth = 0.74;
+      ctx.beginPath?.();
+      ctx.moveTo?.(hx[kSpec0], hy[kSpec0]);
+      for (var hs = kSpec0 + 1; hs <= steps - 1; hs += 1) ctx.lineTo?.(hx[hs], hy[hs]);
+      ctx.stroke?.();
+    }
+
+    ctx.strokeStyle = 'rgba(14, 8, 8, 0.90)';
+    ctx.lineWidth = 0.72;
+    traceTalon(0, 0, 0);
+    ctx.stroke?.();
+  }
+
+  function drawBeastDripCycle(ctx, anchorX, anchorY, maxR, targetFallDist, cycleProg, boxW, boxH, safeInset, outPos) {
+    if (!ctx) return;
+    var p = ((cycleProg % 1) + 1) % 1;
+    var inset = safeInset !== undefined ? safeInset : 22;
+    var minX = inset;
+    var maxX = Math.max(minX + 4, boxW - inset);
+    var minY = inset;
+    var maxY = Math.max(minY + 4, boxH - inset);
+    var ax = clampInsideCanvas(anchorX, minX, maxX);
+    var ay = clampInsideCanvas(anchorY, minY, maxY);
+
+    // 1. Always render wet glistening clinging sheen / residual bead at tip so transitions are 100% C1 seamless
+    var tipBeadR;
+    var tipStretch;
+    if (p < 0.16) {
+      // Wet creep along tip
+      var u0 = smoothstep(p / 0.16);
+      tipBeadR = lerp(1.05, 1.45, u0);
+      tipStretch = lerp(2.5, 3.4, u0);
+    } else if (p < 0.68) {
+      // Gradual meniscus swell before critical pinch-off
+      var u1 = smoothstep((p - 0.16) / 0.52);
+      tipBeadR = lerp(1.45, maxR, u1);
+      tipStretch = lerp(3.4, maxR * 2.45, Math.pow(u1, 1.12));
+    } else {
+      // Post-pinch residual bead slowly refills cleanly back to 1.05px at p=1.0
+      var u2 = (p - 0.68) / 0.32;
+      tipBeadR = lerp(maxR * 0.36, 1.05, smoothstep(clamp(u2, 0, 1)));
+      tipStretch = lerp(2.9, 2.5, smoothstep(clamp(u2, 0, 1)));
+    }
+
+    var bulbY = clampInsideCanvas(ay + tipStretch - tipBeadR * 0.75, minY, maxY);
+    var tipY = clampInsideCanvas(ay + tipStretch, minY, maxY);
+    var waistY = lerp(ay, bulbY, 0.48);
+    var rootHalf = clamp(tipBeadR * 0.76, 0.75, 2.4);
+    var waistHalf = p >= 0.16 && p < 0.68
+      ? lerp(rootHalf * 0.76, 0.45, smoothstep((p - 0.16) / 0.52))
+      : rootHalf * 0.70;
+
+    drawMeniscusBloodDrop(ctx, ax, ay, tipY, rootHalf, waistHalf, waistY, tipBeadR, bulbY);
+
+    // Rich arterial Beer-Lambert caustic & fresh ruby rim on swelling bead so blood reads unmistakably
+    var swellC = p >= 0.16 && p < 0.68 ? 0.55 + 0.45 * smoothstep((p - 0.16) / 0.45) : 0.48;
+    ctx.fillStyle = 'rgba(138, 12, 22, ' + (0.58 * swellC).toFixed(2) + ')';
+    ctx.beginPath?.();
+    ctx.arc?.(ax, bulbY + tipBeadR * 0.16, Math.max(0.7, tipBeadR * 0.78), 0, Math.PI * 2);
+    ctx.fill?.();
+    ctx.strokeStyle = 'rgba(218, 28, 42, ' + (0.82 * swellC).toFixed(2) + ')';
+    ctx.lineWidth = 0.85;
+    ctx.lineCap = 'round';
+    ctx.beginPath?.();
+    ctx.arc?.(ax, bulbY + tipBeadR * 0.12, Math.max(0.65, tipBeadR * 0.76), Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke?.();
+    ctx.strokeStyle = 'rgba(255, 228, 228, ' + (0.76 * swellC).toFixed(2) + ')';
+    ctx.lineWidth = 0.72;
+    ctx.beginPath?.();
+    ctx.arc?.(ax, bulbY, Math.max(0.65, tipBeadR * 0.58), Math.PI * 1.05, Math.PI * 1.48);
+    ctx.stroke?.();
+
+    var reportX = ax;
+    var reportY = tipY;
+
+    // 2. Pinch-off & Gravity Fall (0.68 -> 0.96) strictly inside safe margin (fade out cleanly by maxY)
+    if (p >= 0.68 && p < 0.96) {
+      var fallFrac = (p - 0.68) / 0.28;
+      var availFall = Math.max(0, Math.min(targetFallDist, maxY - ay - 3));
+      if (availFall >= 5) {
+        var alpha = fallFrac < 0.60 ? 0.98 : clamp(1 - smoothstep((fallFrac - 0.60) / 0.40), 0, 1);
+        if (alpha > 0.025) {
+          var gravT = fallFrac * fallFrac;
+          var dropY = clampInsideCanvas(ay + tipStretch * 0.85 + gravT * availFall, minY, maxY);
+          var stretch = 1 + 0.52 * fallFrac;
+          var rad = maxR * lerp(0.92, 0.54, fallFrac);
+
+          // Thin capillary thread snapping cleanly right after detach
+          if (fallFrac < 0.24) {
+            var filA = alpha * (1 - fallFrac / 0.24) * 0.86;
+            ctx.strokeStyle = 'rgba(138, 12, 22, ' + filA.toFixed(2) + ')';
+            ctx.lineWidth = lerp(0.95, 0.38, fallFrac / 0.24);
+            ctx.lineCap = 'round';
+            ctx.beginPath?.();
+            ctx.moveTo?.(ax, tipY);
+            ctx.lineTo?.(ax, clampInsideCanvas(dropY - rad * 0.65, minY, maxY));
+            ctx.stroke?.();
+          }
+
+          // Translucent arterial ruby outer halo
+          ctx.fillStyle = 'rgba(168, 14, 26, ' + (0.68 * alpha).toFixed(2) + ')';
+          ctx.beginPath?.();
+          ctx.moveTo?.(ax, clampInsideCanvas(dropY - rad * (1.35 + stretch * 0.50), minY, maxY));
+          ctx.quadraticCurveTo?.(clampInsideCanvas(ax + rad * 1.22, minX, maxX), dropY, ax, clampInsideCanvas(dropY + rad * stretch, minY, maxY));
+          ctx.quadraticCurveTo?.(clampInsideCanvas(ax - rad * 1.22, minX, maxX), dropY, ax, clampInsideCanvas(dropY - rad * (1.35 + stretch * 0.50), minY, maxY));
+          ctx.closePath?.();
+          ctx.fill?.();
+
+          // Deep arterial crimson body + dark oxblood core + bright ruby lower caustic + crisp white-rose catchlight
+          ctx.fillStyle = 'rgba(116, 8, 16, ' + (0.94 * alpha).toFixed(2) + ')';
+          ctx.beginPath?.();
+          ctx.ellipse?.(ax, dropY + rad * 0.08, rad * 0.88, rad * stretch * 0.90, 0, 0, Math.PI * 2);
+          ctx.fill?.();
+
+          ctx.fillStyle = 'rgba(34, 2, 5, ' + (0.92 * alpha).toFixed(2) + ')';
+          ctx.beginPath?.();
+          ctx.ellipse?.(ax, dropY + rad * 0.02, rad * 0.54, rad * stretch * 0.56, 0, 0, Math.PI * 2);
+          ctx.fill?.();
+
+          ctx.strokeStyle = 'rgba(222, 30, 44, ' + (0.86 * alpha).toFixed(2) + ')';
+          ctx.lineWidth = 0.82;
+          ctx.beginPath?.();
+          ctx.arc?.(ax, dropY + rad * 0.16, Math.max(0.55, rad * 0.72), Math.PI * 0.18, Math.PI * 0.82);
+          ctx.stroke?.();
+
+          ctx.strokeStyle = 'rgba(255, 228, 228, ' + (0.82 * alpha).toFixed(2) + ')';
+          ctx.lineWidth = 0.78;
+          ctx.beginPath?.();
+          ctx.arc?.(ax, dropY, Math.max(0.55, rad * 0.60), Math.PI * 1.05, Math.PI * 1.48);
+          ctx.stroke?.();
+
+          reportY = dropY;
+        }
+      }
+    }
+
+    if (outPos) {
+      outPos.x = Number(reportX.toFixed(2));
+      outPos.y = Number(reportY.toFixed(2));
+      outPos.p = Number(p.toFixed(4));
+    }
+  }
+
+  function drawBeastRakeScars(ctx, x, y, angle, scale, intensity) {
+    if (!ctx) return;
+    ctx.save?.();
+    ctx.translate?.(x, y);
+    ctx.rotate?.(angle);
+    ctx.scale?.(scale, scale);
+    ctx.lineCap = 'round';
+    var offsets = [-3.6, 0, 3.6];
+    var lengths = [12, 16, 11];
+    for (var i = 0; i < 3; i += 1) {
+      var ox = offsets[i];
+      var len = lengths[i];
+      // Recessed black gouge
+      ctx.strokeStyle = 'rgba(5, 2, 2, 0.92)';
+      ctx.lineWidth = 1.65;
+      ctx.beginPath?.();
+      ctx.moveTo?.(-len * 0.5, ox);
+      ctx.quadraticCurveTo?.(0, ox - 0.9, len * 0.5, ox + 0.5);
+      ctx.stroke?.();
+
+      // Arterial blood pooled inside slash
+      ctx.strokeStyle = 'rgba(104, 10, 16, ' + clamp(0.72 * intensity, 0.35, 0.88).toFixed(2) + ')';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath?.();
+      ctx.moveTo?.(-len * 0.38, ox);
+      ctx.quadraticCurveTo?.(0, ox - 0.7, len * 0.38, ox + 0.35);
+      ctx.stroke?.();
+
+      // Torn bevel catchlight
+      ctx.strokeStyle = 'rgba(202, 184, 160, 0.34)';
+      ctx.lineWidth = 0.45;
+      ctx.beginPath?.();
+      ctx.moveTo?.(-len * 0.42, ox + 0.95);
+      ctx.lineTo?.(len * 0.42, ox + 1.25);
+      ctx.stroke?.();
+    }
+    ctx.restore?.();
+  }
+
+  function drawBeastCornerClasp(ctx, cx, cy, sx, sy, slim, emberMix, oxbloodIntensity, patterns, swayPhase) {
+    if (!ctx) return;
+    var sc = slim ? 0.68 : 1.0;
     var bonePat = patterns ? patterns.boneGrain : null;
+    var sw = swayPhase || 0;
     ctx.save?.();
     ctx.translate?.(cx, cy);
     ctx.scale?.(sx * sc, sy * sc);
 
-    // 1. Forged darkened-iron notched hunter corner brace + cast contact shadow
-    ctx.fillStyle = 'rgba(3, 2, 2, 0.78)';
-    ctx.beginPath?.();
-    ctx.moveTo?.(-6.5, -6.5);
-    ctx.lineTo?.(22.5, -5.5);
-    ctx.lineTo?.(17.5, 2.5);
-    ctx.lineTo?.(4.5, 3.8);
-    ctx.lineTo?.(3.2, 16.5);
-    ctx.lineTo?.(-6.0, 21.5);
-    ctx.closePath?.();
-    ctx.fill?.();
+    // Compact matted knuckle fur mantle behind claw roots
+    drawBeastFurCluster(ctx, -2, -2, slim ? 10 : 14, 7, Math.PI * 1.25, 1.85, slim ? 8 : 11, slim ? 14 : 19, sw, (sx > 0 ? 17 : 53) + (sy > 0 ? 7 : 31), 0.95);
 
-    function traceIronBrace() {
-      ctx.beginPath?.();
-      ctx.moveTo?.(-5.5, -5.5);
-      ctx.lineTo?.(20.5, -5.2);
-      ctx.lineTo?.(17.8, -1.2);
-      ctx.lineTo?.(13.8, -1.8);
-      ctx.lineTo?.(11.4, 2.0);
-      ctx.lineTo?.(2.4, 2.0);
-      ctx.lineTo?.(2.4, 10.6);
-      ctx.lineTo?.(-1.8, 12.8);
-      ctx.lineTo?.(-1.0, 16.6);
-      ctx.lineTo?.(-5.2, 19.2);
-      ctx.closePath?.();
-    }
-    var plateGrad = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(-6, -6, 18, 18)
-      : null;
-    if (plateGrad) {
-      plateGrad.addColorStop(0, '#362925');
-      plateGrad.addColorStop(0.5, '#191312');
-      plateGrad.addColorStop(1, '#080606');
-    }
-    ctx.fillStyle = plateGrad || '#1e1615';
-    traceIronBrace();
-    ctx.fill?.();
-    if (ironPat) {
-      ctx.save?.();
-      ctx.globalAlpha = 0.44;
-      ctx.fillStyle = ironPat;
-      traceIronBrace();
-      ctx.fill?.();
-      ctx.restore?.();
-    }
-    ctx.strokeStyle = 'rgba(184, 166, 142, 0.46)';
-    ctx.lineWidth = 0.78;
-    traceIronBrace();
-    ctx.stroke?.();
-
-    // 2. Sculpted organic C2 curved beast antler & serrated secondary fang
-    drawTaperedBoneHorn(
+    // 3 asymmetrical curved blood-stained razor talons gripping over the corner bevel
+    // Primary inner biting talon (hooks cleanly onto outer corner bevel <= 3.2px inside)
+    drawBeastTalon(
       ctx,
-      { x: -1.5, y: -1.5 },
-      { x: -11.5, y: -6.0 },
-      { x: -18.5, y: -16.5 },
+      { x: -11.5, y: -4.5 },
+      { x: -1.5, y: -6.5 },
+      { x: 3.2, y: 2.2 },
       3.1,
-      2.0,
-      0.38,
-      bonePat,
-      2,
-      { x: 0.9, y: 1.2 }
-    );
-    drawTaperedBoneHorn(
-      ctx,
-      { x: -4.2, y: 1.2 },
-      { x: -11.5, y: -0.5 },
-      { x: -15.8, y: -6.8 },
-      2.1,
-      1.3,
-      0.32,
-      bonePat,
-      1,
-      { x: 0.7, y: 1.0 }
-    );
-    // Secondary serrated fang hooking outer horizontal arm
-    drawTaperedBoneHorn(
-      ctx,
-      { x: 10.5, y: -4.0 },
-      { x: 13.8, y: -7.5 },
-      { x: 17.5, y: -9.8 },
       1.9,
-      1.1,
-      0.30,
+      0.66,
       bonePat,
-      1,
-      { x: 0.6, y: 1.0 }
+      { x: 0.9, y: 1.4 }
     );
+    // Secondary corner-wrapping talon
+    drawBeastTalon(
+      ctx,
+      { x: -5.5, y: -11.0 },
+      { x: 3.5, y: -7.5 },
+      { x: 9.8, y: 0.4 },
+      2.6,
+      1.5,
+      0.58,
+      bonePat,
+      { x: 0.8, y: 1.2 }
+    );
+    // Outer splayed talon (serves as natural blood-drip tip along outer flank)
+    drawBeastTalon(
+      ctx,
+      { x: -10.5, y: 2.0 },
+      { x: -16.5, y: 6.5 },
+      { x: -19.5, y: 15.0 },
+      2.7,
+      1.6,
+      0.70,
+      bonePat,
+      { x: 0.9, y: 1.3 }
+    );
+    if (!slim) {
+      drawBeastTalon(
+        ctx,
+        { x: -4.0, y: -12.0 },
+        { x: -11.0, y: -16.5 },
+        { x: -17.0, y: -14.0 },
+        2.1,
+        1.25,
+        0.54,
+        bonePat,
+        { x: 0.7, y: 1.1 }
+      );
+    }
 
-    // 3. Overlapping frayed aged-linen Healing Church bandages soaked dark oxblood along hems
-    drawFrayedBandageStrip(ctx, -4.6, 4.2, 4.8, -4.6, 2.35, 0.88);
-    drawFrayedBandageStrip(ctx, -2.0, 6.8, 7.2, -1.8, 1.95, 0.96);
-
-    // 4. Forged iron rivets + dark recessed fissure ember glint beneath iron collar
-    drawIronRivet(ctx, 14.2, -3.2, 1.35, '#b8a68e', '#483a34', '#120c0b');
-    drawIronRivet(ctx, -3.2, 13.4, 1.35, '#b8a68e', '#483a34', '#120c0b');
-    drawIronRivet(ctx, 0.2, 0.2, 1.45, '#9c8870', '#382c26', '#0c0808');
-    var emA = 0.28 + 0.32 * clamp(emberMix || 0.5, 0, 1);
-    ctx.strokeStyle = 'rgba(234, 88, 12, ' + emA.toFixed(2) + ')';
-    ctx.lineWidth = 0.72;
-    ctx.beginPath?.();
-    ctx.arc?.(0.2, 0.2, 1.85, Math.PI * 0.15, Math.PI * 0.85);
-    ctx.stroke?.();
-
-    // 5. Realistic Beer-Lambert dark arterial oxblood bead clinging beneath outer corner fang
-    if (oxbloodIntensity > 0) {
-      drawMeniscusBloodDrop(ctx, 13.6, -0.5, 4.6, 1.85, 0.85, 1.5, 1.35, 3.3);
+    if (oxbloodIntensity > 0 && slim) {
+      drawMeniscusBloodDrop(ctx, -19.0, 14.5, 19.2, 1.5, 0.75, 16.4, 1.2, 17.8);
     }
 
     ctx.restore?.();
@@ -3116,7 +3592,7 @@
     ctx.restore?.();
   }
 
-  function drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, embers, outSnapshots, patterns) {
+  function drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, embers, outSnapshots, patterns, furStrands, dripEmitters, pointerState, outTips, outDrops) {
     var midX = fx + fw * 0.5;
     var midY = fy + fh * 0.5;
     var fMix = sim.focusMix;
@@ -3125,6 +3601,84 @@
     var emberGlow = clamp(blendStateVal(0.46, 0.74, 0.96, fMix, sMix) * (0.76 + 0.24 * emberPulse), 0.25, 1.0);
     var ironPat = patterns ? patterns.charredIron : null;
     var bonePat = patterns ? patterns.boneGrain : null;
+    var swayAmpScale = 1 + 0.28 * fMix + 0.55 * sMix;
+    var ptrStr = pointerState && pointerState.beastStrength ? pointerState.beastStrength : 0;
+    var ptrX = pointerState && Number.isFinite(pointerState.beastLocalX) ? pointerState.beastLocalX : -9999;
+    var ptrY = pointerState && Number.isFinite(pointerState.beastLocalY) ? pointerState.beastLocalY : -9999;
+
+    function resolveStrandAnchor(st) {
+      var ax = fx;
+      var ay = fy;
+      if (st.zone === 'TL') {
+        ax = fx + 2 + st.u * 8 - 3;
+        ay = fy + 2 + (1 - st.u) * 8 - 3;
+      } else if (st.zone === 'TR') {
+        ax = fx + fw - 2 - st.u * 8 + 3;
+        ay = fy + 2 + (1 - st.u) * 8 - 3;
+      } else if (st.zone === 'BL') {
+        ax = fx + 2 + st.u * 7 - 3;
+        ay = fy + fh - 2 - (1 - st.u) * 7 + 2;
+      } else if (st.zone === 'BR') {
+        ax = fx + fw - 2 - st.u * 7 + 3;
+        ay = fy + fh - 2 - (1 - st.u) * 7 + 2;
+      } else if (st.zone === 'L_FLANK') {
+        ax = fx - 1.5;
+        ay = fy + st.u * fh;
+      } else if (st.zone === 'R_FLANK') {
+        ax = fx + fw + 1.5;
+        ay = fy + st.u * fh;
+      } else if (st.zone === 'TOP') {
+        ax = fx + st.u * fw;
+        ay = fy - 1.2;
+      } else {
+        ax = fx + st.u * fw;
+        ay = fy + fh + 1.2;
+      }
+      return { x: ax, y: ay };
+    }
+
+    function evalFurStrandTip(st, ax, ay) {
+      var breeze = Math.sin(sim.furBreezePhase + st.u * 4.2 + st.zoneSeed) * 0.55;
+      var w1 = Math.sin(sim.furSwayPhase * st.freq + st.phase);
+      var w2 = Math.sin(sim.furSwayPhase * st.freq * 1.67 + st.phase * 1.38) * 0.42;
+      var sway = (w1 * 0.72 + w2 + breeze) * st.swayAmp * swayAmpScale;
+
+      var nx = -Math.sin(st.baseAng);
+      var ny = Math.cos(st.baseAng);
+      var bristleX = 0;
+      var bristleY = 0;
+      if (ptrStr > 0.004) {
+        var pdx = ax - ptrX;
+        var pdy = ay - ptrY;
+        var pdist = Math.hypot(pdx, pdy);
+        if (pdist < 68) {
+          var pFall = smoothstep(1 - pdist / 68) * ptrStr * (2.6 + 0.55 * Math.sin(sim.twitchPhase + st.phase));
+          var pLen = pdist || 1;
+          bristleX = (pdx / pLen) * pFall;
+          bristleY = (pdy / pLen) * pFall;
+        }
+      }
+
+      var tx = ax + Math.cos(st.baseAng) * st.len + nx * sway + bristleX;
+      var ty = ay + Math.sin(st.baseAng) * st.len + ny * sway + bristleY;
+      // Strict clearance: keep bottom center fur <= fy + fh + 8.5px, top center <= fy - 10px, and inside SAFE_MARGIN
+      if (st.zone === 'BOT' && Math.abs(ax - midX) < fw * 0.34) {
+        ty = Math.min(ty, fy + fh + 8.0);
+      }
+      if (st.zone === 'BL' || st.zone === 'BR') {
+        if (ax > fx - 8 && ax < fx + fw + 8) {
+          ty = Math.min(ty, fy + fh + 8.0);
+        }
+      }
+      if (st.zone === 'TOP' && Math.abs(ax - midX) < 58) {
+        ty = Math.max(ty, fy - 9.0);
+      }
+      tx = clampInsideCanvas(tx, SAFE_MARGIN + 2, boxW - SAFE_MARGIN - 2);
+      ty = clampInsideCanvas(ty, SAFE_MARGIN + 2, boxH - SAFE_MARGIN - 2);
+      var cpx = lerp(ax, tx, 0.52) + nx * (st.curl * st.len * 0.68 + sway * 0.48);
+      var cpy = lerp(ay, ty, 0.52) + ny * (st.curl * st.len * 0.68 + sway * 0.48);
+      return { tx: tx, ty: ty, cpx: cpx, cpy: cpy };
+    }
 
     ctx.save?.();
     // Hard outer safety clip: 0 pixels in outer 18px border
@@ -3132,30 +3686,42 @@
     ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
     if (isFn(ctx.clip)) ctx.clip();
 
-    // 1. Evenodd perimeter clip: zero composer interior occlusion
+    // 1. Evenodd perimeter clip: strictly <= 3.5px bevel overlap, zero composer interior occlusion
     ctx.save?.();
     ctx.beginPath?.();
     ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
-    traceRoundedRect(ctx, fx + 3, fy + 3, Math.max(8, fw - 6), Math.max(8, fh - 6), 12);
+    traceRoundedRect(ctx, fx + 3.2, fy + 3.2, Math.max(8, fw - 6.4), Math.max(8, fh - 6.4), 12);
     if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-    // Tight perimeter contact shadow
-    ctx.strokeStyle = 'rgba(4, 2, 2, 0.84)';
-    ctx.lineWidth = 8.2;
+    // Deep dark contact shadow around torn pelt & chassis
+    ctx.strokeStyle = 'rgba(3, 1, 1, 0.86)';
+    ctx.lineWidth = 10.5;
     ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 1.2, fy - 1.2, fw + 2.4, fh + 2.4, 14.5);
+    traceRoundedRect(ctx, fx - 1.5, fy - 1.5, fw + 3.0, fh + 3.0, 14.5);
     ctx.stroke?.();
 
-    // Heavy hammered charred-iron chassis + pattern texture
+    // Stratum 0: Deep charcoal-soot & shadow-umber undercoat fur clumps
+    var strands = furStrands || [];
+    var sIdx = 0;
+    for (; sIdx < strands.length && strands[sIdx].layer === 0; sIdx += 1) {
+      var st0 = strands[sIdx];
+      var a0 = resolveStrandAnchor(st0);
+      var g0 = evalFurStrandTip(st0, a0.x, a0.y);
+      // Soft dark cast fur shadow
+      drawTaperedFurLock(ctx, a0.x + 1.0, a0.y + 1.5, g0.cpx + 1.0, g0.cpy + 1.5, g0.tx + 1.0, g0.ty + 1.5, st0.baseW * 1.15, 'rgba(3, 1, 1, 0.56)', 0.56, 0);
+      drawTaperedFurLock(ctx, a0.x, a0.y, g0.cpx, g0.cpy, g0.tx, g0.ty, st0.baseW, pickFurColor(0, st0.tone, st0.bloodClot), 0.94, 0);
+    }
+
+    // Torn & scarred dark beast-iron inner chassis
     var ironG = isFn(ctx.createLinearGradient)
       ? ctx.createLinearGradient(fx, fy, fx + fw, fy + fh)
       : null;
     if (ironG) {
-      ironG.addColorStop(0, fsObj.ironPrimary || '#28201d');
-      ironG.addColorStop(0.5, fsObj.ironSecondary || '#15100f');
-      ironG.addColorStop(1, fsObj.ironDark || '#090606');
+      ironG.addColorStop(0, fsObj.ironPrimary || '#241a18');
+      ironG.addColorStop(0.5, fsObj.ironSecondary || '#140f0e');
+      ironG.addColorStop(1, fsObj.ironDark || '#080505');
     }
-    ctx.strokeStyle = ironG || '#1e1615';
+    ctx.strokeStyle = ironG || '#1a1211';
     ctx.lineWidth = 5.2;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx - 0.8, fy - 0.8, fw + 1.6, fh + 1.6, 14.5);
@@ -3164,366 +3730,249 @@
       ctx.save?.();
       ctx.globalAlpha = 0.42;
       ctx.strokeStyle = ironPat;
-      ctx.lineWidth = 5.0;
+      ctx.lineWidth = 4.8;
       ctx.stroke?.();
       ctx.restore?.();
     }
 
-    // Smoldering Old Yharnam furnace ember inner crack + aged-bone outer forged bevel
-    ctx.strokeStyle = 'rgba(217, 56, 30, ' + (0.28 + 0.36 * emberGlow).toFixed(3) + ')';
-    ctx.lineWidth = 1.15;
+    // Subtle dark arterial & Old Yharnam ember vein inside inner scratch seam (no neon)
+    ctx.strokeStyle = 'rgba(156, 22, 16, ' + (0.28 + 0.30 * emberGlow).toFixed(3) + ')';
+    ctx.lineWidth = 1.05;
     ctx.beginPath?.();
     traceRoundedRect(ctx, fx + 1.3, fy + 1.3, fw - 2.6, fh - 2.6, 13);
     ctx.stroke?.();
-    ctx.strokeStyle = 'rgba(202, 184, 160, 0.34)';
-    ctx.lineWidth = 0.85;
-    ctx.beginPath?.();
-    traceRoundedRect(ctx, fx - 2.8, fy - 2.8, fw + 5.6, fh + 5.6, 15.8);
-    ctx.stroke?.();
 
-    // Sculpted asymmetric Saw-Cleaver forged blade teeth along top rail + riveted cleats on outer bottom rail
-    var crestClear = 44;
-    for (var tx = fx + 36; tx < fx + fw - 36; tx += 28) {
-      if (Math.abs(tx - midX) < crestClear) continue;
-      ctx.save?.();
-      ctx.fillStyle = '#29201d';
-      ctx.beginPath?.();
-      ctx.moveTo?.(tx - 5.2, fy - 2.2);
-      ctx.quadraticCurveTo?.(tx - 1.8, fy - 6.8, tx + 2.6, fy - 7.8);
-      ctx.lineTo?.(tx + 4.4, fy - 2.2);
-      ctx.closePath?.();
-      ctx.fill?.();
-      ctx.strokeStyle = 'rgba(210, 194, 174, 0.56)';
-      ctx.lineWidth = 0.72;
-      ctx.beginPath?.();
-      ctx.moveTo?.(tx + 2.6, fy - 7.8);
-      ctx.lineTo?.(tx + 4.4, fy - 2.2);
-      ctx.stroke?.();
-      drawIronRivet(ctx, tx - 0.6, fy - 3.6, 0.85, '#c4b098', '#483a34', '#100b0a');
-      ctx.restore?.();
-    }
-    for (var bx = fx + 34; bx < fx + fw - 34; bx += 28) {
-      if (Math.abs(bx - midX) < fw * 0.28) continue; // Keep bottom center sleek <= 5.5px
-      ctx.save?.();
-      ctx.fillStyle = '#241b19';
-      ctx.beginPath?.();
-      ctx.moveTo?.(bx - 4.4, fy + fh + 2.2);
-      ctx.lineTo?.(bx + 1.2, fy + fh + 6.4);
-      ctx.lineTo?.(bx + 4.2, fy + fh + 2.2);
-      ctx.closePath?.();
-      ctx.fill?.();
-      ctx.strokeStyle = 'rgba(184, 166, 142, 0.42)';
-      ctx.lineWidth = 0.65;
-      ctx.stroke?.();
-      ctx.restore?.();
-    }
+    // Asymmetric triple parallel beast claw-rake gouges scarred across rails
+    drawBeastRakeScars(ctx, fx + Math.min(92, fw * 0.19), fy - 0.5, 0.42, 0.92, 0.85 + 0.2 * emberGlow);
+    drawBeastRakeScars(ctx, fx + fw - Math.min(102, fw * 0.21), fy - 0.4, -0.38, 0.92, 0.85 + 0.2 * emberGlow);
+    drawBeastRakeScars(ctx, fx + Math.min(82, fw * 0.17), fy + fh + 0.4, -0.36, 0.82, 0.82);
+    drawBeastRakeScars(ctx, fx + fw - Math.min(88, fw * 0.18), fy + fh + 0.4, 0.40, 0.82, 0.82);
 
-    // Frayed Healing Church bandage straps wrapped around top rail shoulders
-    drawFrayedBandageStrip(ctx, fx + 54, fy - 4.5, fx + 64, fy + 2.6, 2.4, 0.85);
-    drawFrayedBandageStrip(ctx, fx + 62, fy - 4.5, fx + 71, fy + 2.6, 1.9, 0.92);
-    drawFrayedBandageStrip(ctx, fx + fw - 54, fy - 4.5, fx + fw - 64, fy + 2.6, 2.4, 0.85);
-    drawFrayedBandageStrip(ctx, fx + fw - 62, fy - 4.5, fx + fw - 71, fy + 2.6, 1.9, 0.92);
+    // Arterial seepage patches tucked directly beneath the 4 corner claw grip points
+    paintOxbloodSeepagePatch(ctx, fx + 8.5, fy + 2.2, 16.0, 5.2, [1.1, 0.84, 1.12, 0.88, 1.16, 0.82], 0.98, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw - 8.5, fy + 2.2, 15.5, 5.0, [0.88, 1.14, 0.84, 1.10, 0.92, 1.16], 0.98, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + 8.0, fy + fh - 1.6, 14.5, 4.8, [0.86, 1.16, 0.92, 1.12, 0.84, 1.08], 0.96, boxW, boxH);
+    paintOxbloodSeepagePatch(ctx, fx + fw - 8.0, fy + fh - 1.6, 14.5, 4.8, [1.10, 0.84, 1.14, 0.88, 1.08, 0.86], 0.96, boxW, boxH);
 
-    // Charred wrought-iron Gothic fence pilasters + branching furnace ember cracks + 3D forged chains
-    var flankTop = fy + 21;
-    var flankBot = fy + fh - 21;
-    if (flankBot > flankTop + 14) {
-      for (var side = -1; side <= 1; side += 2) {
-        var px = side < 0 ? fx - 14.0 : fx + fw + 2.0;
-        var pw = 12;
-        var pGrad = isFn(ctx.createLinearGradient)
-          ? ctx.createLinearGradient(px, flankTop, px + pw, flankBot)
-          : null;
-        if (pGrad) {
-          pGrad.addColorStop(0, '#2e2320');
-          pGrad.addColorStop(0.5, '#130e0d');
-          pGrad.addColorStop(1, '#261c19');
-        }
-        ctx.fillStyle = pGrad || '#1c1514';
-        ctx.beginPath?.();
-        ctx.moveTo?.(px + pw * 0.5, flankTop - 6.5);
-        ctx.lineTo?.(px + pw, flankTop + 2);
-        ctx.lineTo?.(px + pw, flankBot - 2);
-        ctx.lineTo?.(px + pw * 0.5, flankBot + 6.5);
-        ctx.lineTo?.(px, flankBot - 2);
-        ctx.lineTo?.(px, flankTop + 2);
-        ctx.closePath?.();
-        ctx.fill?.();
-        if (ironPat) {
-          ctx.save?.();
-          ctx.globalAlpha = 0.46;
-          ctx.fillStyle = ironPat;
-          ctx.fill?.();
-          ctx.restore?.();
-        }
-        ctx.strokeStyle = 'rgba(184, 166, 142, 0.42)';
-        ctx.lineWidth = 0.82;
-        ctx.stroke?.();
-
-        // Branching Old Yharnam furnace-orange ember fissures (heat glow -> hot inner filament)
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(185, 34, 14, ' + (0.38 + 0.34 * emberGlow).toFixed(2) + ')';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath?.();
-        ctx.moveTo?.(px + 3, flankTop + 7);
-        ctx.lineTo?.(px + 7.8, flankTop + 15);
-        ctx.lineTo?.(px + 3.8, midY);
-        ctx.lineTo?.(px + 8.6, flankBot - 15);
-        ctx.lineTo?.(px + 4.2, flankBot - 6);
-        ctx.stroke?.();
-
-        ctx.strokeStyle = 'rgba(255, 112, 36, ' + (0.62 + 0.36 * emberGlow).toFixed(2) + ')';
-        ctx.lineWidth = 1.15;
-        ctx.stroke?.();
-        ctx.strokeStyle = 'rgba(255, 210, 128, ' + (0.44 + 0.44 * emberGlow).toFixed(2) + ')';
-        ctx.lineWidth = 0.52;
-        ctx.stroke?.();
-
-        // 3D cylindrical twisted forged-iron hunter chain links gripping outer flank
-        var chainX = side < 0 ? fx - 21.5 : fx + fw + 21.5;
-        var linkCount = Math.max(3, Math.min(6, Math.floor((flankBot - flankTop) / 11.5)));
-        for (var li = 0; li < linkCount; li += 1) {
-          var ly = lerp(flankTop + 6, flankBot - 6, linkCount === 1 ? 0.5 : li / (linkCount - 1));
-          drawForgedChainLink3D(ctx, chainX, ly, side * 0.08, 3.3, 5.6, 2.2, li % 2 === 0, emberGlow);
-        }
+    // Stratum 1 & 2: Mid-pelage wolf-brown/ash locks + silver-ash guard hairs + glossy wet blood-matted tips
+    var tipSampleCount = 0;
+    for (; sIdx < strands.length; sIdx += 1) {
+      var st = strands[sIdx];
+      var anc = resolveStrandAnchor(st);
+      var gm = evalFurStrandTip(st, anc.x, anc.y);
+      var col = pickFurColor(st.layer, st.tone, st.bloodClot);
+      var al = st.layer === 1 ? 0.95 : 0.86;
+      drawTaperedFurLock(ctx, anc.x, anc.y, gm.cpx, gm.cpy, gm.tx, gm.ty, st.baseW, col, al, st.bloodClot);
+      if (outTips && st.layer === 1 && (sIdx % 11 === 0) && tipSampleCount < 8) {
+        outTips.push({ id: st.id, x: Number(gm.tx.toFixed(2)), y: Number(gm.ty.toFixed(2)) });
+        tipSampleCount += 1;
       }
     }
     ctx.restore?.();
 
-    // 2. Four Sculpted Curved Bone-Antler, Saw-Fang & Bandage Corner Clasps
-    drawBeastCornerClasp(ctx, fx + 2, fy + 2, 1, 1, false, emberGlow, 0, patterns);
-    drawBeastCornerClasp(ctx, fx + fw - 2, fy + 2, -1, 1, false, emberGlow, 0, patterns);
-    drawBeastCornerClasp(ctx, fx + 2, fy + fh - 2, 1, -1, false, emberGlow, 1, patterns);
-    drawBeastCornerClasp(ctx, fx + fw - 2, fy + fh - 2, -1, -1, false, emberGlow, 1, patterns);
-
-    // 3. Top-Center Sculpted Cleric Beast Antlered Skull & Blood-Moon Relic (~80px wide at midX, fy - 3)
+    // 2. Four Savage Blood-Stained Gripping Beast Claw Paws (3-4 curved talons per corner biting onto bevel!)
+    var clawClipTop = Math.max(8, fh - 6.4);
     ctx.save?.();
     ctx.beginPath?.();
     ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
-    traceRoundedRect(ctx, fx + 5, fy + 11.5, Math.max(8, fw - 10), Math.max(8, fh - 18), 10);
+    traceRoundedRect(ctx, fx + 3.4, fy + 3.4, Math.max(8, fw - 6.8), clawClipTop, 11.5);
     if (isFn(ctx.clip)) ctx.clip('evenodd');
-    ctx.translate?.(midX, fy - 3);
 
-    // Contact shadow behind crest
-    ctx.fillStyle = 'rgba(4, 2, 2, 0.84)';
+    // Top-Left Beast Paw (claws gripping violently over corner + splayed outer drip talons)
+    drawBeastFurCluster(ctx, fx - 5, fy + 1, 16, 10, Math.PI * 1.18, 1.75, 11, 20, sim.furSwayPhase, 101, 0.96);
+    drawBeastTalon(ctx, { x: fx - 14, y: fy - 6 }, { x: fx - 2, y: fy - 11 }, { x: fx + 4.5, y: fy + 2.6 }, 3.4, 2.0, 0.72, bonePat, { x: 1.0, y: 1.6 });
+    drawBeastTalon(ctx, { x: fx - 6, y: fy - 13 }, { x: fx + 6, y: fy - 10 }, { x: fx + 13.5, y: fy + 1.6 }, 2.9, 1.7, 0.64, bonePat, { x: 0.9, y: 1.4 });
+    drawBeastTalon(ctx, { x: fx - 13, y: fy + 1 }, { x: fx - 19, y: fy + 5 }, { x: fx - 20.5, y: fy + 16.5 }, 3.1, 1.8, 0.76, bonePat, { x: 1.0, y: 1.5 });
+    drawBeastTalon(ctx, { x: fx - 9, y: fy + 8 }, { x: fx - 11, y: fy + 12 }, { x: fx - 12.0, y: fy + 19.5 }, 2.5, 1.45, 0.74, bonePat, { x: 0.8, y: 1.2 });
+
+    // Top-Right Beast Paw (asymmetric mirror gripping over corner + splayed outer drip talons)
+    drawBeastFurCluster(ctx, fx + fw + 5, fy + 1, 16, 10, -Math.PI * 0.18, 1.75, 11, 20, sim.furSwayPhase + 0.7, 202, 0.96);
+    drawBeastTalon(ctx, { x: fx + fw + 14, y: fy - 6 }, { x: fx + fw + 2, y: fy - 11 }, { x: fx + fw - 4.5, y: fy + 2.8 }, 3.4, 2.0, 0.72, bonePat, { x: -1.0, y: 1.6 });
+    drawBeastTalon(ctx, { x: fx + fw + 6, y: fy - 13 }, { x: fx + fw - 6, y: fy - 10 }, { x: fx + fw - 13.5, y: fy + 1.5 }, 2.9, 1.7, 0.64, bonePat, { x: -0.9, y: 1.4 });
+    drawBeastTalon(ctx, { x: fx + fw + 13, y: fy + 1 }, { x: fx + fw + 20, y: fy + 5 }, { x: fx + fw + 21.5, y: fy + 17.0 }, 3.1, 1.8, 0.76, bonePat, { x: -1.0, y: 1.5 });
+    drawBeastTalon(ctx, { x: fx + fw + 9, y: fy + 8 }, { x: fx + fw + 11.5, y: fy + 12 }, { x: fx + fw + 12.5, y: fy + 20.0 }, 2.5, 1.45, 0.74, bonePat, { x: -0.8, y: 1.2 });
+
+    // Bottom-Left Beast Paw (compact vertically near composer bottom, outer splayed talons in open left margin)
+    drawBeastFurCluster(ctx, fx - 5, fy + fh - 2, 14, 9, Math.PI * 0.88, 1.5, 10, 18, sim.furSwayPhase + 1.4, 303, 0.95);
+    drawBeastTalon(ctx, { x: fx - 14, y: fy + fh + 2 }, { x: fx - 2, y: fy + fh + 6.5 }, { x: fx + 4.8, y: fy + fh - 2.4 }, 3.2, 1.9, 0.70, bonePat, { x: 1.0, y: 1.3 });
+    drawBeastTalon(ctx, { x: fx - 6, y: fy + fh + 7.5 }, { x: fx + 4, y: fy + fh + 7.5 }, { x: fx + 12.0, y: fy + fh - 1.2 }, 2.7, 1.55, 0.62, bonePat, { x: 0.8, y: 1.1 });
+    drawBeastTalon(ctx, { x: fx - 12, y: fy + fh - 5 }, { x: fx - 19, y: fy + fh - 1 }, { x: fx - 21.0, y: fy + fh + 6.5 }, 2.9, 1.65, 0.78, bonePat, { x: 1.0, y: 1.4 });
+    drawBeastTalon(ctx, { x: fx - 8, y: fy + fh - 1 }, { x: fx - 11.5, y: fy + fh + 4 }, { x: fx - 12.5, y: fy + fh + 9.5 }, 2.4, 1.4, 0.74, bonePat, { x: 0.8, y: 1.2 });
+
+    // Bottom-Right Beast Paw
+    drawBeastFurCluster(ctx, fx + fw + 5, fy + fh - 2, 14, 9, Math.PI * 0.12, 1.5, 10, 18, sim.furSwayPhase + 2.1, 404, 0.95);
+    drawBeastTalon(ctx, { x: fx + fw + 14, y: fy + fh + 2 }, { x: fx + fw + 2, y: fy + fh + 6.5 }, { x: fx + fw - 4.8, y: fy + fh - 2.4 }, 3.2, 1.9, 0.70, bonePat, { x: -1.0, y: 1.3 });
+    drawBeastTalon(ctx, { x: fx + fw + 6, y: fy + fh + 7.5 }, { x: fx + fw - 4, y: fy + fh + 7.5 }, { x: fx + fw - 12.0, y: fy + fh - 1.2 }, 2.7, 1.55, 0.62, bonePat, { x: -0.8, y: 1.1 });
+    drawBeastTalon(ctx, { x: fx + fw + 12, y: fy + fh - 5 }, { x: fx + fw + 19.5, y: fy + fh - 1 }, { x: fx + fw + 21.5, y: fy + fh + 7.0 }, 2.9, 1.65, 0.78, bonePat, { x: -1.0, y: 1.4 });
+    drawBeastTalon(ctx, { x: fx + fw + 8, y: fy + fh - 1 }, { x: fx + fw + 12.0, y: fy + fh + 4 }, { x: fx + fw + 13.0, y: fy + fh + 9.8 }, 2.4, 1.4, 0.74, bonePat, { x: -0.8, y: 1.2 });
+
+    // Mid-Flank lateral gripping beast claws emerging from thick side pelts
+    if (fh >= 56) {
+      drawBeastTalon(ctx, { x: fx - 14, y: midY - 6 }, { x: fx - 4, y: midY - 4 }, { x: fx + 2.4, y: midY + 1.5 }, 2.7, 1.55, 0.68, bonePat, { x: 0.8, y: 1.3 });
+      drawBeastTalon(ctx, { x: fx - 13, y: midY + 4 }, { x: fx - 4, y: midY + 7 }, { x: fx + 2.0, y: midY + 11.5 }, 2.3, 1.35, 0.65, bonePat, { x: 0.8, y: 1.3 });
+      drawBeastTalon(ctx, { x: fx + fw + 14, y: midY - 8 }, { x: fx + fw + 4, y: midY - 6 }, { x: fx + fw - 2.4, y: midY - 0.5 }, 2.7, 1.55, 0.68, bonePat, { x: -0.8, y: 1.3 });
+      drawBeastTalon(ctx, { x: fx + fw + 13, y: midY + 2 }, { x: fx + fw + 4, y: midY + 5 }, { x: fx + fw - 2.0, y: midY + 9.5 }, 2.3, 1.35, 0.65, bonePat, { x: -0.8, y: 1.3 });
+    }
+    ctx.restore?.();
+
+    // 3. Low-Profile Snarling Beast-Fang & Crossed-Claw Top-Center Clasp (<= 13.5px rise above fy to clear floating pill!)
+    ctx.save?.();
     ctx.beginPath?.();
-    ctx.ellipse?.(0, 0, 22, 13, 0, 0, Math.PI * 2);
+    ctx.rect?.(SAFE_MARGIN, SAFE_MARGIN, boxW - SAFE_MARGIN * 2, boxH - SAFE_MARGIN * 2);
+    traceRoundedRect(ctx, fx + 5, fy + 4.2, Math.max(8, fw - 10), Math.max(8, fh - 10), 10);
+    if (isFn(ctx.clip)) ctx.clip('evenodd');
+    ctx.translate?.(midX, fy - 1);
+
+    // Compact contact shadow & fierce shaggy fur collar hugging top rail (y >= -12)
+    ctx.fillStyle = 'rgba(3, 1, 1, 0.86)';
+    ctx.beginPath?.();
+    ctx.ellipse?.(0, -1, 36, 10.5, 0, 0, Math.PI * 2);
     ctx.fill?.();
+    drawBeastFurCluster(ctx, -20, -2, 11, 7, Math.PI * 1.06, 1.05, 9, 17, sim.furSwayPhase + 0.4, 505, 0.96);
+    drawBeastFurCluster(ctx, 20, -2, 11, 7, -Math.PI * 0.06, 1.05, 9, 17, sim.furSwayPhase + 1.1, 506, 0.96);
 
-    // Torn dark-crimson & aged-linen relic ribbons sweeping behind skull gorget
-    for (var rSide = -1; rSide <= 1; rSide += 2) {
+    // Flanking low-profile crossed savage talons gripping horizontally along top rail (rise <= 11.5px)
+    for (var cSide = -1; cSide <= 1; cSide += 2) {
       ctx.save?.();
-      ctx.scale?.(rSide, 1);
-      ctx.fillStyle = 'rgba(72, 10, 14, 0.92)';
-      ctx.beginPath?.();
-      ctx.moveTo?.(9, -1);
-      ctx.quadraticCurveTo?.(22, -6, 33, -1);
-      ctx.lineTo?.(28, 3.5);
-      ctx.quadraticCurveTo?.(18, 2, 8, 5);
-      ctx.closePath?.();
-      ctx.fill?.();
-      ctx.strokeStyle = 'rgba(28, 5, 7, 0.90)';
-      ctx.lineWidth = 0.65;
-      ctx.stroke?.();
+      ctx.scale?.(cSide, 1);
+      drawBeastTalon(ctx, { x: 12, y: -4.5 }, { x: 26, y: -10.5 }, { x: 38, y: -1.5 }, 2.7, 1.55, 0.64, bonePat, { x: 0.7, y: 1.2 });
+      drawBeastTalon(ctx, { x: 14, y: -1.2 }, { x: 24, y: -5.2 }, { x: 31, y: 2.4 }, 2.1, 1.2, 0.68, bonePat, { x: 0.6, y: 1.0 });
       ctx.restore?.();
     }
 
-    // Asymmetrically branching striated dark-bone antlers (~80px total width, top <= -22px -> safe!)
-    for (var aSide = -1; aSide <= 1; aSide += 2) {
-      ctx.save?.();
-      ctx.scale?.(aSide, 1);
-      var asym = aSide < 0 ? 1.0 : 0.94;
-      drawTaperedBoneHorn(
-        ctx,
-        { x: 5.5, y: -5.5 },
-        { x: 19, y: -12.5 * asym },
-        { x: 39, y: -19.5 * asym },
-        2.9,
-        1.9,
-        0.38,
-        bonePat,
-        2,
-        { x: 0.8, y: 1.4 }
-      );
-      drawTaperedBoneHorn(
-        ctx,
-        { x: 14.5, y: -10.5 * asym },
-        { x: 19.5, y: -16.5 },
-        { x: 24.5, y: -22.5 * asym },
-        1.9,
-        1.1,
-        0.30,
-        bonePat,
-        1,
-        { x: 0.6, y: 1.1 }
-      );
-      drawTaperedBoneHorn(
-        ctx,
-        { x: 24.5, y: -14.2 * asym },
-        { x: 30.5, y: -13.0 },
-        { x: 35.5, y: -9.8 },
-        1.6,
-        0.9,
-        0.28,
-        bonePat,
-        1,
-        { x: 0.5, y: 1.0 }
-      );
-      ctx.restore?.();
+    // Compact fierce gaunt wolf-beast cranial brow & snarling jaw (top <= -12.0px -> total rise <= 13px above fy!)
+    var jawG = isFn(ctx.createLinearGradient) ? ctx.createLinearGradient(-15, -12, 15, 6) : null;
+    if (jawG) {
+      jawG.addColorStop(0, '#ddd0bc');
+      jawG.addColorStop(0.55, '#8c7a66');
+      jawG.addColorStop(1, '#3b2e26');
     }
-
-    // Forged spiked iron shield gorget + crossed mini hunter cleaver-blades behind skull
-    for (var cb = -1; cb <= 1; cb += 2) {
-      ctx.save?.();
-      ctx.scale?.(cb, 1);
-      ctx.fillStyle = '#251d1a';
-      ctx.beginPath?.();
-      ctx.moveTo?.(6, 7);
-      ctx.lineTo?.(21, -7.5);
-      ctx.quadraticCurveTo?.(23.5, -5.0, 20.5, -1.5);
-      ctx.lineTo?.(9, 8.5);
-      ctx.closePath?.();
-      ctx.fill?.();
-      ctx.strokeStyle = 'rgba(184, 166, 142, 0.48)';
-      ctx.lineWidth = 0.65;
-      ctx.stroke?.();
-      ctx.restore?.();
-    }
-    ctx.fillStyle = '#150f0e';
+    ctx.fillStyle = jawG || '#9d8c78';
     ctx.beginPath?.();
-    ctx.moveTo?.(0, -13.5);
-    ctx.lineTo?.(14.5, -6.5);
-    ctx.lineTo?.(11.5, 7.5);
-    ctx.lineTo?.(0, 12.5);
-    ctx.lineTo?.(-11.5, 7.5);
-    ctx.lineTo?.(-14.5, -6.5);
-    ctx.closePath?.();
-    ctx.fill?.();
-    if (ironPat) {
-      ctx.save?.();
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = ironPat;
-      ctx.fill?.();
-      ctx.restore?.();
-    }
-    ctx.strokeStyle = '#8b7964';
-    ctx.lineWidth = 1.05;
-    ctx.stroke?.();
-    drawIronRivet(ctx, -10.5, -4.5, 0.95, '#c4b098', '#483a34', '#100b0a');
-    drawIronRivet(ctx, 10.5, -4.5, 0.95, '#c4b098', '#483a34', '#100b0a');
-
-    // Anatomical gaunt wolf-beast skull (sculpted brow, cheekbones, vomer nasal cleft & curved bone fangs)
-    var skullG = isFn(ctx.createLinearGradient)
-      ? ctx.createLinearGradient(-8, -11, 8, 11)
-      : null;
-    if (skullG) {
-      skullG.addColorStop(0, '#eee2ce');
-      skullG.addColorStop(0.5, '#b6a389');
-      skullG.addColorStop(1, '#584838');
-    }
-    ctx.fillStyle = skullG || '#cfc0a8';
-    ctx.beginPath?.();
-    ctx.moveTo?.(0, -10.8);
-    ctx.quadraticCurveTo?.(7.2, -9.2, 9.4, -3.6);
-    ctx.lineTo?.(6.6, 2.2);
-    ctx.lineTo?.(4.5, 9.2);
-    ctx.lineTo?.(2.4, 6.2);
-    ctx.lineTo?.(0, 10.6);
-    ctx.lineTo?.(-2.4, 6.2);
-    ctx.lineTo?.(-4.5, 9.2);
-    ctx.lineTo?.(-6.6, 2.2);
-    ctx.lineTo?.(-9.4, -3.6);
-    ctx.quadraticCurveTo?.(-7.2, -9.2, 0, -10.8);
+    ctx.moveTo?.(0, -12.2);
+    ctx.quadraticCurveTo?.(4.5, -9.2, 16.2, -10.2);
+    ctx.quadraticCurveTo?.(16.6, -5.2, 14.2, -2.0);
+    ctx.lineTo?.(11.2, 2.4);
+    ctx.lineTo?.(7.2, 4.6);
+    ctx.lineTo?.(3.0, 1.6);
+    ctx.lineTo?.(0, 4.4);
+    ctx.lineTo?.(-3.0, 1.6);
+    ctx.lineTo?.(-7.2, 4.6);
+    ctx.lineTo?.(-11.2, 2.4);
+    ctx.lineTo?.(-14.2, -2.0);
+    ctx.quadraticCurveTo?.(-16.6, -5.2, -16.2, -10.2);
+    ctx.quadraticCurveTo?.(-4.5, -9.2, 0, -12.2);
     ctx.closePath?.();
     ctx.fill?.();
     if (bonePat) {
       ctx.save?.();
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.36;
       ctx.fillStyle = bonePat;
       ctx.fill?.();
       ctx.restore?.();
     }
-    ctx.strokeStyle = '#241a14';
+    ctx.strokeStyle = '#1b120e';
     ctx.lineWidth = 0.85;
     ctx.stroke?.();
 
-    // Cheekbone & brow relief lines + sagittal suture
-    ctx.strokeStyle = 'rgba(42, 28, 20, 0.72)';
-    ctx.lineWidth = 0.65;
+    // Jagged brow ridges & cranial fracture suture
+    ctx.strokeStyle = 'rgba(28, 16, 12, 0.82)';
+    ctx.lineWidth = 0.72;
     ctx.beginPath?.();
-    ctx.moveTo?.(0, -10.2);
-    ctx.lineTo?.(0, -3.4);
-    ctx.moveTo?.(-6.4, -5.2);
-    ctx.quadraticCurveTo?.(-3.2, -3.2, 0, -2.5);
-    ctx.quadraticCurveTo?.(3.2, -3.2, 6.4, -5.2);
-    ctx.moveTo?.(-7.6, -1.0);
-    ctx.quadraticCurveTo?.(-4.2, 1.4, -2.8, 4.2);
-    ctx.moveTo?.(7.6, -1.0);
-    ctx.quadraticCurveTo?.(4.2, 1.4, 2.8, 4.2);
+    ctx.moveTo?.(0, -11.5);
+    ctx.lineTo?.(0, -4.5);
+    ctx.moveTo?.(-12.5, -8.2);
+    ctx.lineTo?.(-3.2, -3.5);
+    ctx.moveTo?.(12.5, -8.2);
+    ctx.lineTo?.(3.2, -3.5);
     ctx.stroke?.();
 
-    // Recessed nasal cavity with central vomer septum
-    ctx.fillStyle = '#140c0a';
+    // 4 curved blood-tipped ivory canine fangs bared downward over the top bevel
+    drawBeastTalon(ctx, { x: -8.8, y: 0.2 }, { x: -9.4, y: 3.4 }, { x: -7.4, y: 5.5 }, 1.65, 0.95, 0.56, bonePat, { x: 0.4, y: 0.7 });
+    drawBeastTalon(ctx, { x: 8.8, y: 0.2 }, { x: 9.4, y: 3.4 }, { x: 7.4, y: 5.5 }, 1.65, 0.95, 0.56, bonePat, { x: -0.4, y: 0.7 });
+    drawBeastTalon(ctx, { x: -3.6, y: 0.8 }, { x: -3.8, y: 3.0 }, { x: -2.8, y: 4.8 }, 1.15, 0.65, 0.48, bonePat, { x: 0.3, y: 0.6 });
+    drawBeastTalon(ctx, { x: 3.6, y: 0.8 }, { x: 3.8, y: 3.0 }, { x: 2.8, y: 4.8 }, 1.15, 0.65, 0.48, bonePat, { x: -0.3, y: 0.6 });
+
+    // Recessed nasal cleft & fierce narrow smoldering Blood-Moon eyes
+    ctx.fillStyle = '#120807';
     ctx.beginPath?.();
-    ctx.moveTo?.(0, 1.2);
-    ctx.lineTo?.(1.9, 5.0);
-    ctx.lineTo?.(0, 5.8);
-    ctx.lineTo?.(-1.9, 5.0);
+    ctx.moveTo?.(0, -3.5);
+    ctx.lineTo?.(2.2, 0.5);
+    ctx.lineTo?.(0, 1.5);
+    ctx.lineTo?.(-2.2, 0.5);
     ctx.closePath?.();
     ctx.fill?.();
-    ctx.strokeStyle = '#786654';
-    ctx.lineWidth = 0.5;
-    ctx.beginPath?.();
-    ctx.moveTo?.(0, 1.6);
-    ctx.lineTo?.(0, 5.5);
-    ctx.stroke?.();
 
-    // Deep sunken orbits holding smoldering Blood-Moon crimson coals
-    ctx.fillStyle = '#0d0606';
+    ctx.fillStyle = '#0c0505';
     ctx.beginPath?.();
-    ctx.ellipse?.(-3.6, -1.6, 2.3, 1.35, -0.28, 0, Math.PI * 2);
-    ctx.ellipse?.(3.6, -1.6, 2.3, 1.35, 0.28, 0, Math.PI * 2);
+    ctx.ellipse?.(-5.6, -5.2, 3.4, 1.25, -0.34, 0, Math.PI * 2);
+    ctx.ellipse?.(5.6, -5.2, 3.4, 1.25, 0.34, 0, Math.PI * 2);
     ctx.fill?.();
 
-    ctx.fillStyle = 'rgba(217, 56, 30, ' + (0.68 + 0.32 * emberGlow).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(217, 56, 30, ' + (0.72 + 0.28 * emberGlow).toFixed(2) + ')';
     ctx.beginPath?.();
-    ctx.ellipse?.(-3.5, -1.5, 1.55, 0.92, -0.28, 0, Math.PI * 2);
-    ctx.ellipse?.(3.5, -1.5, 1.55, 0.92, 0.28, 0, Math.PI * 2);
+    ctx.ellipse?.(-5.5, -5.2, 2.2, 0.82, -0.34, 0, Math.PI * 2);
+    ctx.ellipse?.(5.5, -5.2, 2.2, 0.82, 0.34, 0, Math.PI * 2);
     ctx.fill?.();
     ctx.fillStyle = '#ffd89a';
     ctx.beginPath?.();
-    ctx.arc?.(-3.4, -1.5, 0.62, 0, Math.PI * 2);
-    ctx.arc?.(3.4, -1.5, 0.62, 0, Math.PI * 2);
+    ctx.arc?.(-5.2, -5.2, 0.58, 0, Math.PI * 2);
+    ctx.arc?.(5.2, -5.2, 0.58, 0, Math.PI * 2);
     ctx.fill?.();
     ctx.restore?.();
 
-    // 4. Rising Old Yharnam ash cinders & glowing ember sparks (C1 continuous)
+    // 4. Gradual Physical Fresh Blood Seepage & Gravity Dripping (14 Staggered Emitters, fading cleanly >= 22px inside canvas!)
+    var emitters = dripEmitters || [];
+    for (var di = 0; di < emitters.length; di += 1) {
+      var em = emitters[di];
+      var dx = fx;
+      var dy = fy;
+      if (em.kind === 'TL_CLAW') {
+        dx = fx + em.offX;
+        dy = fy + em.offY;
+      } else if (em.kind === 'TR_CLAW') {
+        dx = fx + fw + em.offX;
+        dy = fy + em.offY;
+      } else if (em.kind === 'BL_CLAW') {
+        dx = fx + em.offX;
+        dy = fy + fh + em.offY;
+      } else if (em.kind === 'BR_CLAW') {
+        dx = fx + fw + em.offX;
+        dy = fy + fh + em.offY;
+      } else if (em.kind === 'L_FLANK') {
+        dx = fx + em.offX + Math.sin(sim.furSwayPhase + em.swayPhase) * 0.85;
+        dy = fy + fh * em.u + em.offY;
+      } else if (em.kind === 'R_FLANK') {
+        dx = fx + fw + em.offX + Math.sin(sim.furSwayPhase + em.swayPhase) * 0.85;
+        dy = fy + fh * em.u + em.offY;
+      }
+      var cyc = (em.phaseOffset + sim.bloodDripClock * em.speed) % 1;
+      var dSnap = outDrops && di < 8 ? { id: em.id, x: 0, y: 0, p: 0 } : null;
+      drawBeastDripCycle(ctx, dx, dy, em.maxR, em.fallDist, cyc, boxW, boxH, 22, dSnap);
+      if (dSnap && outDrops) outDrops.push(dSnap);
+    }
+
+    // 5. Restrained Old Yharnam ash cinders drifting along outer flanks (<= 8 subtle sparks, C1 continuous)
     var safeMinX = SAFE_MARGIN + 4;
     var safeMaxX = Math.max(safeMinX + 4, boxW - SAFE_MARGIN - 4);
     var safeMinY = SAFE_MARGIN + 4;
     var safeMaxY = Math.max(safeMinY + 4, boxH - SAFE_MARGIN - 4);
-    for (var ei = 0; ei < embers.length; ei += 1) {
+    var emberLimit = Math.min(8, embers.length);
+    for (var ei = 0; ei < emberLimit; ei += 1) {
       var ep = embers[ei];
       var prog = (ep.t + sim.emberClock * ep.speed) % 1;
-      var baseX = ep.side < 0 ? fx - 10 - ep.tone * 16 : fx + fw + 10 + ep.tone * 16;
+      var baseX = ep.side < 0 ? fx - 14 - ep.tone * 18 : fx + fw + 14 + ep.tone * 18;
       var ex = clampInsideCanvas(baseX + Math.sin(sim.cinderSwayPhase + ep.phase) * ep.drift, safeMinX, safeMaxX);
-      var ey = clampInsideCanvas(lerp(fy + fh + 4, fy - 14, prog), safeMinY, safeMaxY);
+      var ey = clampInsideCanvas(lerp(fy + fh + 2, fy - 12, prog), safeMinY, safeMaxY);
       var fade = Math.sin(prog * Math.PI);
-      var alpha = clamp((0.35 + 0.58 * emberGlow) * fade, 0, 0.94);
+      var alpha = clamp((0.24 + 0.42 * emberGlow) * fade, 0, 0.72);
       if (alpha > 0.03) {
-        ctx.fillStyle = ep.tone > 0.42
+        ctx.fillStyle = ep.tone > 0.48
           ? 'rgba(249, 115, 22, ' + alpha.toFixed(3) + ')'
           : 'rgba(217, 56, 30, ' + alpha.toFixed(3) + ')';
         ctx.beginPath?.();
-        ctx.arc?.(ex, ey, ep.size, 0, Math.PI * 2);
+        ctx.arc?.(ex, ey, ep.size * 0.85, 0, Math.PI * 2);
         ctx.fill?.();
-        if (ep.tone > 0.65) {
-          ctx.fillStyle = 'rgba(255, 220, 150, ' + (alpha * 0.72).toFixed(3) + ')';
-          ctx.beginPath?.();
-          ctx.arc?.(ex, ey, ep.size * 0.45, 0, Math.PI * 2);
-          ctx.fill?.();
-        }
       }
       if (outSnapshots && ei < 6) {
         outSnapshots.push({ id: ep.id, x: Number(ex.toFixed(2)), y: Number(ey.toFixed(2)) });
@@ -4492,6 +4941,8 @@
     }
     var cinders = createCinders();
     var beastEmbers = createFactionParticles(0x7a120d, 14, 'ember');
+    var beastFurStrands = createBeastFurStrands(0x42454153);
+    var beastDripEmitters = createBeastDripEmitters(0x44524950);
     var cosmicStars = createFactionParticles(0x3b318a, 14, 'star');
     var abyssalSpores = createFactionParticles(0x1d4f56, 14, 'spore');
     var abyssalTentacles = createAbyssalTentacleSpecs();
@@ -4955,6 +5406,25 @@
       }
       pointerState.gazeX = (pointerState.gazeX || 0) + (gazeTargetX - (pointerState.gazeX || 0)) * kStrength;
       pointerState.gazeY = (pointerState.gazeY || 0) + (gazeTargetY - (pointerState.gazeY || 0)) * kStrength;
+
+      var beastTargetStr = 0;
+      if (pointerFresh && fw > 0 && fh > 0) {
+        var nearLeft = Math.abs(localPtrX - fx);
+        var nearRight = Math.abs(localPtrX - (fx + fw));
+        var nearTop = Math.abs(localPtrY - fy);
+        var nearBot = Math.abs(localPtrY - (fy + fh));
+        var edgeDist = Math.min(nearLeft, nearRight, nearTop, nearBot);
+        if (edgeDist < 68 && localPtrX >= fx - 60 && localPtrX <= fx + fw + 60 && localPtrY >= fy - 40 && localPtrY <= fy + fh + 40) {
+          beastTargetStr = smoothstep(1 - edgeDist / 68);
+        }
+        pointerState.beastLocalX = pointerState.beastLocalX !== undefined
+          ? pointerState.beastLocalX + (localPtrX - pointerState.beastLocalX) * kPos
+          : localPtrX;
+        pointerState.beastLocalY = pointerState.beastLocalY !== undefined
+          ? pointerState.beastLocalY + (localPtrY - pointerState.beastLocalY) * kPos
+          : localPtrY;
+      }
+      pointerState.beastStrength = (pointerState.beastStrength || 0) + (beastTargetStr - (pointerState.beastStrength || 0)) * kStrength;
     }
 
     function stepSim(dtSec) {
@@ -5010,14 +5480,19 @@
 
         if (frameArch === 'beasts-scourge-frame') {
           var beastParticles = [];
-          drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, beastEmbers, beastParticles, materialPatterns);
+          var beastTips = [];
+          var beastDrops = [];
+          drawBeastsScourgeFrame(ctx, fx, fy, fw, fh, boxW, boxH, sim, fsObj, beastEmbers, beastParticles, materialPatterns, beastFurStrands, beastDripEmitters, pointerState, beastTips, beastDrops);
           lastMotionSnapshot = {
-            tips: [],
+            tips: beastTips,
             rivulets: [],
-            drops: [],
+            drops: beastDrops,
             particles: beastParticles,
             furnacePulsePhase: Number(sim.furnacePulsePhase.toFixed(4)),
             emberClock: Number(sim.emberClock.toFixed(4)),
+            furSwayPhase: Number(sim.furSwayPhase.toFixed(4)),
+            furBreezePhase: Number(sim.furBreezePhase.toFixed(4)),
+            bloodDripClock: Number(sim.bloodDripClock.toFixed(4)),
           };
           frameCount += 1;
           ctx.restore?.();
@@ -5500,9 +5975,17 @@
         targetFps: resolveTargetFps(performanceMode, motionLevel),
         tentacleCount: activeTentacleCount,
         coilingMode: COILING_MODE,
-        bloodDropCount: curVisible && frameArch === 'yharnam-blood-altar' ? bloodDrops.length : 0,
+        bloodDropCount: !curVisible
+          ? 0
+          : frameArch === 'yharnam-blood-altar'
+            ? bloodDrops.length
+            : frameArch === 'beasts-scourge-frame'
+              ? beastDripEmitters.length
+              : 0,
         tentacleBloodDropCount: curVisible && frameArch === 'yharnam-blood-altar' ? tentacleBloodDrops.length : 0,
         rivuletCount: curVisible && frameArch === 'yharnam-blood-altar' ? tentacleRivulets.length : 0,
+        furStrandCount: curVisible && frameArch === 'beasts-scourge-frame' ? beastFurStrands.length : 0,
+        beastClawCount: curVisible && frameArch === 'beasts-scourge-frame' ? 20 : 0,
         pointerActive: pointerState.active,
         chatOrnamentsReady: chatOrnamentsReady,
         frameArch: frameArch,
@@ -5596,6 +6079,11 @@
     ABYSSAL_TENTACLE_PALETTE: ABYSSAL_TENTACLE_PALETTE,
     resolveBloodFrameArch: resolveBloodFrameArch,
     drawBeastCornerClasp: drawBeastCornerClasp,
+    drawTaperedFurLock: drawTaperedFurLock,
+    drawBeastFurCluster: drawBeastFurCluster,
+    drawBeastTalon: drawBeastTalon,
+    drawBeastDripCycle: drawBeastDripCycle,
+    drawBeastRakeScars: drawBeastRakeScars,
     drawOuterGodCornerRing: drawOuterGodCornerRing,
     drawGreatOneCornerCrown: drawGreatOneCornerCrown,
     drawInsightEye: drawInsightEye,

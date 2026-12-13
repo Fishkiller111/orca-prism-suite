@@ -5105,6 +5105,10 @@ async function main() {
         frameArch: altarState?.frameArch || null,
         chatFrameArch: chatState?.frameArch || null,
         clickVariant: clickState?.clickVariant || null,
+        altarFurStrandCount: altarState?.furStrandCount || 0,
+        altarBeastClawCount: altarState?.beastClawCount || 0,
+        altarBloodDropCount: altarState?.bloodDropCount || 0,
+        chatBloodDropCount: chatState?.bloodDropCount || 0,
         altarOuterBorderNonZero,
         chatOutOfClipNonZero,
         chatInteriorOcclusionNonZero,
@@ -5387,6 +5391,169 @@ async function main() {
       };
       console.log(`[smoke] Saved Bloodborne 2x close-up to ${sp.closeupPath} & ${sp.hdPath}`);
       await captureSubthemeTypoReportAndShot(sp.id, sp.typoLabel, sp.typoPath, bbTypoReports, bbTypoCloseups);
+
+      if (sp.id === 'beasts-scourge') {
+        assert.ok(rep.altarFurStrandCount >= 200, `beasts-scourge must expose >= 200 fur strands, got ${rep.altarFurStrandCount}`);
+        assert.ok(rep.altarBeastClawCount >= 16, `beasts-scourge must expose >= 16 beast claws, got ${rep.altarBeastClawCount}`);
+        assert.ok(rep.altarBloodDropCount >= 12, `beasts-scourge must expose >= 12 blood drip emitters, got ${rep.altarBloodDropCount}`);
+        assert.ok(rep.chatBloodDropCount >= 2, `beasts-scourge chat cards must expose >= 2 blood drip emitters, got ${rep.chatBloodDropCount}`);
+
+        // Feral C1 click/focus/updateConfig continuity verification at t >= 50s + 3-frame motion proof + 2.5x crops
+        const feralGeo = await monitorSession.evaluate(`(() => {
+          const comp = document.querySelector('.native-chat-composer-card');
+          const chatCard = document.querySelector('.group\\\\/chat-card') || document.querySelector('[data-native-chat-message-author="user"] > div.bg-chat-user-surface');
+          const ed = document.getElementById('composer-editor');
+          const cr = comp?.getBoundingClientRect();
+          const chR = chatCard?.getBoundingClientRect();
+          const edR = ed?.getBoundingClientRect();
+          const fullTop = chR ? Math.max(0, Math.round(chR.top) - 24) : Math.max(0, Math.round(cr.top) - 190);
+          return {
+            compLeft: Math.round(cr.left),
+            compTop: Math.round(cr.top),
+            compW: Math.round(cr.width),
+            compH: Math.round(cr.height),
+            chatCardRect: chR ? { left: Math.round(chR.left), top: Math.round(chR.top), width: Math.round(chR.width), height: Math.round(chR.height) } : null,
+            edPt: edR ? { x: Math.round(edR.left + 20), y: Math.round(edR.top + 12) } : { x: Math.round(cr.left + 40), y: Math.round(cr.top + 24) },
+            fullClip: {
+              x: Math.max(0, Math.round(cr.left) - 84),
+              y: fullTop,
+              width: Math.min(window.innerWidth - Math.max(0, Math.round(cr.left) - 84), Math.round(cr.width) + 168),
+              height: Math.min(window.innerHeight - fullTop, Math.round(cr.bottom + 44) - fullTop),
+              scale: 2,
+            },
+          };
+        })()`);
+        const fullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: feralGeo.fullClip }, 8000);
+        fs.writeFileSync('/tmp/bb-beasts-feral-full.png', Buffer.from(fullShot.data, 'base64'));
+        console.log('[smoke] Saved /tmp/bb-beasts-feral-full.png');
+
+        // 3 time-separated frames (t = 0.0s, +1.8s, +3.6s) + C1 continuity check across real click at t >= 50s
+        await monitorSession.evaluate(`window.__orcaComposerAltar?.advanceTime?.(50000); window.__orcaBloodChatTentacles?.advanceTime?.(50000);`);
+        const c1Before = await monitorSession.evaluate(`window.__orcaComposerAltar?.getState?.()?.motionSnapshot || null`);
+        await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: feralGeo.edPt.x, y: feralGeo.edPt.y, button: 'left', clickCount: 1 }, 3000);
+        await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: feralGeo.edPt.x, y: feralGeo.edPt.y, button: 'left', clickCount: 1 }, 3000);
+        await monitorSession.evaluate(`window.__orcaPrism?.updateConfig?.({ theme: 'bloodborne', themeSubthemes: { bloodborne: 'beasts-scourge' } }); window.__orcaComposerAltar?.advanceTime?.(16.7);`);
+        const c1After = await monitorSession.evaluate(`window.__orcaComposerAltar?.getState?.()?.motionSnapshot || null`);
+        assert.ok(c1Before && c1After, 'beasts-scourge motionSnapshot must exist across click continuity');
+        for (const t0 of c1Before.tips || []) {
+          const t1 = (c1After.tips || []).find((x) => x.id === t0.id);
+          assert.ok(t1, `beasts-scourge missing fur tip ${t0.id}`);
+          assert.ok(Math.hypot(t1.x - t0.x, t1.y - t0.y) < 3.0, `beasts-scourge fur tip ${t0.id} jumped`);
+        }
+        for (const d0 of c1Before.drops || []) {
+          const d1 = (c1After.drops || []).find((x) => x.id === d0.id);
+          assert.ok(d1, `beasts-scourge missing blood drip ${d0.id}`);
+          const dp = (d1.p - d0.p + 1) % 1;
+          assert.ok(dp >= 0 && dp < 0.08, `beasts-scourge blood drip ${d0.id} phase jumped`);
+        }
+        for (const pk of ['furSwayPhase', 'furBreezePhase', 'bloodDripClock', 'furnacePulsePhase', 'emberClock']) {
+          const dPhase = c1After[pk] - c1Before[pk];
+          assert.ok(dPhase >= 0 && dPhase < 0.75, `beasts-scourge ${pk} jumped on click (${c1Before[pk]} -> ${c1After[pk]})`);
+        }
+
+        const motionFrames = [];
+        for (const [label, stepMs] of [['t = 0.0s', 0], ['t = +1.8s', 1800], ['t = +3.6s', 1800]]) {
+          if (stepMs > 0) {
+            await monitorSession.evaluate(`window.__orcaComposerAltar?.advanceTime?.(${stepMs}); window.__orcaBloodChatTentacles?.advanceTime?.(${stepMs});`);
+          }
+          const frameCheck = await inspectActiveBbSubtheme();
+          assert.equal(frameCheck.altarOuterBorderNonZero, 0, `beasts-scourge ${label} must keep outer17pxPainted === 0`);
+          const shot = await monitorSession.send('Page.captureScreenshot', { format: 'png', clip: fpInfo.clipBox }, 8000);
+          motionFrames.push({ label, b64: shot.data });
+        }
+
+        // Compose 2.5x feral detail crops (/tmp/bb-beasts-feral-crops.png) + 3-frame motion sheet (/tmp/bb-beasts-feral-motion-3frames.png)
+        const feralSheets = await monitorSession.send(
+          'Runtime.evaluate',
+          {
+            expression: `(async (fullB64, motionFrames, geo, clipBox) => {
+              const loadImg = (b64) => new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = 'data:image/png;base64,' + b64;
+              });
+              const fullIm = await loadImg(fullB64);
+              const fScaleX = fullIm.width / Math.max(1, geo.fullClip.width);
+              const fScaleY = fullIm.height / Math.max(1, geo.fullClip.height);
+              const cLeft = (geo.compLeft - geo.fullClip.x) * fScaleX;
+              const cTop = (geo.compTop - geo.fullClip.y) * fScaleY;
+              const cW = geo.compW * fScaleX;
+              const cH = geo.compH * fScaleY;
+              const chR = geo.chatCardRect;
+              const chatCrop = chR
+                ? { sx: (chR.left - geo.fullClip.x - 30) * fScaleX, sy: (chR.top - geo.fullClip.y - 24) * fScaleY, sw: 140 * fScaleX, sh: 110 * fScaleY }
+                : { sx: cLeft + cW - 72 * fScaleX, sy: cTop - 22 * fScaleY, sw: 118 * fScaleX, sh: (geo.compH + 44) * fScaleY };
+
+              const cropDefs = [
+                { title: 'Top-Left Corner: Claws & Blood Fur (2.8x)', sx: cLeft - 42 * fScaleX, sy: cTop - 32 * fScaleY, sw: 96 * fScaleX, sh: 82 * fScaleY },
+                { title: 'Left Flank: Swaying Fur & Drip Lanes (2.5x)', sx: cLeft - 48 * fScaleX, sy: cTop - 10 * fScaleY, sw: 92 * fScaleX, sh: (geo.compH + 48) * fScaleY },
+                { title: 'Top-Center Low-Profile Fang Clasp (2.8x)', sx: cLeft + cW * 0.5 - 56 * fScaleX, sy: cTop - 30 * fScaleY, sw: 112 * fScaleX, sh: 64 * fScaleY },
+                { title: 'Right Flank & Chat Card Claws/Fur (2.5x)', ...chatCrop },
+              ];
+              const pad = 18, labelH = 32, cw = 420, ch = 310;
+              const cv1 = document.createElement('canvas');
+              cv1.width = 2 * cw + 3 * pad;
+              cv1.height = 2 * (ch + labelH) + 3 * pad;
+              const x1 = cv1.getContext('2d');
+              x1.fillStyle = '#07070B';
+              x1.fillRect(0, 0, cv1.width, cv1.height);
+              x1.font = 'bold 18px -apple-system, BlinkMacSystemFont, sans-serif';
+              cropDefs.forEach((c, idx) => {
+                const col = idx % 2, row = Math.floor(idx / 2);
+                const dx = pad + col * (cw + pad), dy = pad + row * (ch + labelH + pad);
+                x1.fillStyle = '#F3EFE6';
+                x1.fillText(c.title, dx + 4, dy + 22);
+                x1.fillStyle = '#0B0B11';
+                x1.fillRect(dx, dy + labelH, cw, ch);
+                const sx = Math.max(0, Math.min(fullIm.width - 10, c.sx));
+                const sy = Math.max(0, Math.min(fullIm.height - 10, c.sy));
+                const sw = Math.min(fullIm.width - sx, c.sw);
+                const sh = Math.min(fullIm.height - sy, c.sh);
+                const fit = Math.min(cw / sw, ch / sh);
+                const dw = sw * fit, dh = sh * fit;
+                x1.drawImage(fullIm, sx, sy, sw, sh, dx + (cw - dw) * 0.5, dy + labelH + (ch - dh) * 0.5, dw, dh);
+              });
+
+              const mImgs = await Promise.all(motionFrames.map((m) => loadImg(m.b64)));
+              const mScaleX = mImgs[0].width / Math.max(1, clipBox.width);
+              const mScaleY = mImgs[0].height / Math.max(1, clipBox.height);
+              const mcLeft = (geo.compLeft - clipBox.x) * mScaleX;
+              const mcTop = (geo.compTop - clipBox.y) * mScaleY;
+              const mw = 320, mh = 420;
+              const cv2 = document.createElement('canvas');
+              cv2.width = 3 * mw + 4 * pad;
+              cv2.height = mh + labelH + 2 * pad;
+              const x2 = cv2.getContext('2d');
+              x2.fillStyle = '#07070B';
+              x2.fillRect(0, 0, cv2.width, cv2.height);
+              x2.font = 'bold 19px -apple-system, BlinkMacSystemFont, sans-serif';
+              mImgs.forEach((im, idx) => {
+                const dx = pad + idx * (mw + pad), dy = pad;
+                x2.fillStyle = '#F3EFE6';
+                x2.fillText('Left Flank Motion ' + motionFrames[idx].label, dx + 4, dy + 22);
+                x2.fillStyle = '#0B0B11';
+                x2.fillRect(dx, dy + labelH, mw, mh);
+                const sx = Math.max(0, mcLeft - 52 * mScaleX);
+                const sy = Math.max(0, mcTop - 22 * mScaleY);
+                const sw = Math.min(im.width - sx, 98 * mScaleX);
+                const sh = Math.min(im.height - sy, (geo.compH + 56) * mScaleY);
+                const fit = Math.min(mw / sw, mh / sh);
+                const dw = sw * fit, dh = sh * fit;
+                x2.drawImage(im, sx, sy, sw, sh, dx + (mw - dw) * 0.5, dy + labelH + (mh - dh) * 0.5, dw, dh);
+              });
+              return { cropsUrl: cv1.toDataURL('image/png'), motionUrl: cv2.toDataURL('image/png') };
+            })(${JSON.stringify(fullShot.data)}, ${JSON.stringify(motionFrames)}, ${JSON.stringify(feralGeo)}, ${JSON.stringify(fpInfo.clipBox)})`,
+            returnByValue: true,
+            awaitPromise: true,
+          },
+          12000
+        );
+        const fRes = feralSheets?.result?.value || {};
+        fs.writeFileSync('/tmp/bb-beasts-feral-crops.png', Buffer.from(String(fRes.cropsUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
+        fs.writeFileSync('/tmp/bb-beasts-feral-motion-3frames.png', Buffer.from(String(fRes.motionUrl || '').replace(/^data:image\/png;base64,/, ''), 'base64'));
+        console.log('[smoke] Saved /tmp/bb-beasts-feral-crops.png & /tmp/bb-beasts-feral-motion-3frames.png');
+      }
     }
 
     // Verify unmistakable architectural pixel & alpha-silhouette differentiation across all 4 Bloodborne sub-themes (6 pairs)
@@ -5593,6 +5760,13 @@ async function main() {
       delete window.__bbSavedScopePad;
     })()`);
     await sleep(450);
+    await monitorSession.evaluate(`(() => {
+      const link = document.querySelector('#reply-box .native-chat-markdown a');
+      if (link) {
+        link.getAnimations?.().forEach((anim) => anim.finish());
+      }
+      return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    })()`);
     const bbRestored = await monitorSession.evaluate(`(() => {
       const html = document.documentElement;
       const h3 = document.querySelector('#reply-box .native-chat-markdown h3');

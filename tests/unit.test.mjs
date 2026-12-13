@@ -11060,6 +11060,13 @@ test('bloodborne built-in 4 sub-themes resolve 18 alpha-transparent PNGs (zero w
       assert.ok(altarCtl);
       altarCtl.advanceTime(50000);
       const before = altarCtl.getState();
+      if (spec.id === 'beasts-scourge') {
+        assert.ok((before.furStrandCount || 0) >= 200, `beasts-scourge must expose >= 200 fur strands, got ${before.furStrandCount}`);
+        assert.ok((before.beastClawCount || 0) >= 16, `beasts-scourge must expose >= 16 beast claws, got ${before.beastClawCount}`);
+        assert.ok((before.bloodDropCount || 0) >= 12, `beasts-scourge must expose >= 12 blood drip emitters, got ${before.bloodDropCount}`);
+        assert.ok((before.motionSnapshot?.tips || []).length >= 6, 'beasts-scourge must expose >= 6 fur tip motion snapshots');
+        assert.ok((before.motionSnapshot?.drops || []).length >= 6, 'beasts-scourge must expose >= 6 blood drip motion snapshots');
+      }
       api.updateConfig({ theme: 'bloodborne', themeSubthemes: { bloodborne: spec.id } });
       altarCtl.setState({ streaming: true });
       altarCtl.advanceTime(16.7);
@@ -11072,13 +11079,19 @@ test('bloodborne built-in 4 sub-themes resolve 18 alpha-transparent PNGs (zero w
         const d = Math.hypot(t1.x - t0.x, t1.y - t0.y);
         assert.ok(d < 2.5, `${spec.frameArch} tip ${t0.id} jumped ${d.toFixed(3)}px >= 2.5px`);
       }
+      for (const d0 of before.motionSnapshot.drops || []) {
+        const d1 = (after.motionSnapshot.drops || []).find((x) => x.id === d0.id);
+        assert.ok(d1, `${spec.frameArch}: missing drop ${d0.id}`);
+        const dp = (d1.p - d0.p + 1) % 1;
+        assert.ok(dp >= 0 && dp < 0.08, `${spec.frameArch} drop ${d0.id} phase jumped (${d0.p} -> ${d1.p})`);
+      }
       for (const p0 of before.motionSnapshot.particles || []) {
         const p1 = (after.motionSnapshot.particles || []).find((x) => x.id === p0.id);
         assert.ok(p1, `${spec.frameArch}: missing particle ${p0.id}`);
         const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
         assert.ok(d < 3.5, `${spec.frameArch} particle ${p0.id} jumped ${d.toFixed(3)}px >= 3.5px`);
       }
-      for (const phaseKey of ['furnacePulsePhase', 'emberClock', 'orbitPhase', 'eyeDilationPhase', 'gazeDriftPhase', 'starlightClock', 'abyssalWavePhase', 'sporeClock']) {
+      for (const phaseKey of ['furnacePulsePhase', 'emberClock', 'furSwayPhase', 'furBreezePhase', 'bloodDripClock', 'orbitPhase', 'eyeDilationPhase', 'gazeDriftPhase', 'starlightClock', 'abyssalWavePhase', 'sporeClock']) {
         if (typeof before.motionSnapshot[phaseKey] === 'number' && typeof after.motionSnapshot[phaseKey] === 'number') {
           assert.ok(
             Math.abs(after.motionSnapshot[phaseKey] - before.motionSnapshot[phaseKey]) < 0.25,
