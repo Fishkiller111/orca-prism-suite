@@ -67,6 +67,12 @@ const SCREENSHOT_AGENT_PICKER_CYBERPUNK = process.env.ORCA_PRISM_SMOKE_AGENT_CYB
 const SCREENSHOT_AGENT_PICKER_BLOODBORNE = process.env.ORCA_PRISM_SMOKE_AGENT_BLOODBORNE || '/tmp/agent-picker-bloodborne-closeup.png';
 const SCREENSHOT_SUBTHEME_SETTINGS = process.env.ORCA_PRISM_SMOKE_SUBTHEME_SETTINGS || '/tmp/subtheme-settings-ui.png';
 const SCREENSHOT_SUBTHEME_COMPARE = process.env.ORCA_PRISM_SMOKE_SUBTHEME_COMPARE || '/tmp/subtheme-live-swap-compare.png';
+const SCREENSHOT_WH_SETTINGS_6PILLS = process.env.ORCA_PRISM_SMOKE_WH_SETTINGS_6PILLS || '/tmp/wh40k-subthemes-settings-6pills.png';
+const SCREENSHOT_WH_KHORNE = process.env.ORCA_PRISM_SMOKE_WH_KHORNE || '/tmp/wh40k-subtheme-khorne.png';
+const SCREENSHOT_WH_NURGLE = process.env.ORCA_PRISM_SMOKE_WH_NURGLE || '/tmp/wh40k-subtheme-nurgle.png';
+const SCREENSHOT_WH_TZEENTCH = process.env.ORCA_PRISM_SMOKE_WH_TZEENTCH || '/tmp/wh40k-subtheme-tzeentch.png';
+const SCREENSHOT_WH_SLAANESH = process.env.ORCA_PRISM_SMOKE_WH_SLAANESH || '/tmp/wh40k-subtheme-slaanesh.png';
+const SCREENSHOT_WH_IMPERIUM = process.env.ORCA_PRISM_SMOKE_WH_IMPERIUM || '/tmp/wh40k-subtheme-imperium.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -1652,99 +1658,7 @@ async function main() {
 
     const smokeIconsDir = path.join(tmpDir, 'icons');
     const smokeThemesDir = path.join(tmpDir, 'themes');
-    const smokeSubDir = path.join(smokeThemesDir, 'subthemes', 'warhammer-chaos');
-    fs.mkdirSync(smokeSubDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(smokeSubDir, 'space-marine.svg'),
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="cer" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#172554"/></linearGradient></defs><rect x="10" y="12" width="44" height="42" rx="9" fill="url(#cer)" stroke="#F6C945" stroke-width="3.5"/><path d="M12 24 H52 L46 34 H18 Z" fill="#1E3A8A" stroke="#F6C945" stroke-width="2"/><circle cx="25" cy="24" r="3.5" fill="#38BDF8"/><circle cx="39" cy="24" r="3.5" fill="#38BDF8"/><path d="M22 44 L32 37 L42 44 L39 48 H25 Z" fill="#F6C945"/></svg>',
-      'utf8'
-    );
-    fs.writeFileSync(
-      path.join(smokeSubDir, 'imperium-astartes.json'),
-      JSON.stringify(
-        {
-          id: 'imperium-astartes',
-          parentTheme: 'warhammer-chaos',
-          name: '帝国阿斯塔特',
-          nameEn: 'Imperium Astartes',
-          badge: '帝皇圣光',
-          badgeEn: 'Aquila',
-          description: 'Ultramarine ceramite, Imperial Aquila altar & gold trim',
-          descriptionEn: 'Ultramarine ceramite, Imperial Aquila altar & gold trim',
-          swatches: ['#1D4ED8', '#F6C945', '#38BDF8', '#FFF4C2'],
-          mascot: {
-            mode: 'sprite-pack',
-            format: 'frames',
-            pixelated: false,
-            actors: [
-              {
-                id: 'space-marine',
-                name: '星际战士',
-                nameEn: 'Space Marine',
-                pixelated: false,
-                width: 58,
-                height: 68,
-                states: {
-                  idle: { frames: ['./space-marine.svg'], fps: 2, width: 58, height: 68 },
-                  walk: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
-                  typing: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
-                  working: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
-                  poke: { frames: ['./space-marine.svg'], fps: 3, width: 58, height: 68 },
-                },
-              },
-            ],
-          },
-          frameStyle: {
-            emblem: 'aquila',
-            cornerStyle: 'imperial-laurel',
-            trimPrimary: '#F6C945',
-            trimSecondary: '#D9A72A',
-            trimHighlight: '#FFF4C2',
-            trimDark: '#4D380E',
-            ironPrimary: '#1E3A8A',
-            ironSecondary: '#172554',
-            ironDark: '#0B132B',
-            glowPrimary: '#38BDF8',
-            glowSecondary: '#F6C945',
-            coreHot: '#FFFFFF',
-            coreGlow: '#F6C945',
-            coreOuter: '#38BDF8',
-            runeColor: '#FFF4C2',
-            runeAccent: '#38BDF8',
-            wispColors: ['#38BDF8', '#F6C945', '#FFF4C2'],
-            emberColors: ['#F6C945', '#38BDF8', '#FFFFFF'],
-          },
-          buttonPalette: {
-            bg: 'rgba(23, 37, 84, 0.78)',
-            hoverBg: 'rgba(30, 58, 138, 0.92)',
-            activeBg: 'rgba(29, 78, 216, 0.96)',
-            border: 'rgba(246, 201, 69, 0.56)',
-            hoverBorder: 'rgba(255, 244, 194, 0.92)',
-            activeBorder: '#F6C945',
-            glow: 'rgba(56, 189, 248, 0.52)',
-            sheen: 'rgba(255, 244, 194, 0.28)',
-            accent: 'rgba(56, 189, 248, 0.34)',
-            text: '#F8FAFC',
-          },
-          clickPalette: {
-            primary: '#F6C945',
-            secondary: '#38BDF8',
-            tertiary: '#FFF4C2',
-            core: '#FFFFFF',
-            ash: '#1E3A8A',
-          },
-          accentOverrides: {
-            accent: '#F6C945',
-            accent2: '#38BDF8',
-            rim: 'rgba(56, 189, 248, 0.55)',
-            glow: 'rgba(246, 201, 69, 0.45)',
-          },
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    fs.mkdirSync(smokeThemesDir, { recursive: true });
     const smokeConfigPath = path.join(tmpDir, 'config.json');
     const smokeOrcaUserDir = path.join(tmpDir, 'orca-user-data');
     const smokeOrcaPortFile = path.join(smokeOrcaUserDir, 'DevToolsActivePort');
@@ -5158,7 +5072,7 @@ async function main() {
     await sleep(920);
     assert.equal(await monitorSession.evaluate(`window.__orcaChaosClickFx?.getState?.()?.active`), false);
 
-    // 7a-quater. Flagship Sub-Theme Live Hot-Swap + Settings Switcher Strip (warhammer-chaos: chaos-daemons <-> imperium-astartes)
+    // 7a-quater. Flagship 6 Sub-Themes Live Hot-Swap + Settings Switcher Strip (warhammer-chaos: chaos-daemons + khorne + nurgle + tzeentch + slaanesh + imperium-astartes)
     const motherVarsBeforeSubSwap = await monitorSession.evaluate(`(() => {
       const cs = getComputedStyle(document.documentElement);
       return {
@@ -5172,7 +5086,7 @@ async function main() {
     assert.equal(motherVarsBeforeSubSwap.activeSubthemeId, 'chaos-daemons');
 
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
-    await sleep(220);
+    await sleep(240);
 
     const subSettingsLayout = await monitorSession.evaluate(`(() => {
       const card = document.getElementById('orca-prism-settings-themes');
@@ -5189,7 +5103,7 @@ async function main() {
         visible: Boolean(box && !box.hidden && box.getAttribute('data-visible') === '1'),
         pillIds: pills.map((p) => p.getAttribute('data-subtheme-id')),
         activeIds: pills.filter((p) => p.getAttribute('data-active') === '1').map((p) => p.getAttribute('data-subtheme-id')),
-        sameNodesOnSync: pills[0] === pillsAfter[0] && pills[1] === pillsAfter[1],
+        sameNodesOnSync: pills.length === 6 && pills.every((p, idx) => p === pillsAfter[idx]),
         noClipInCard: Boolean(
           cardRect &&
           boxRect &&
@@ -5199,7 +5113,7 @@ async function main() {
           boxRect.right <= cardRect.right + 1 &&
           pills.every((p) => {
             const pr = p.getBoundingClientRect();
-            return pr.width > 40 && pr.left >= boxRect.left - 1 && pr.right <= boxRect.right + 1;
+            return pr.width > 40 && pr.left >= boxRect.left - 1 && pr.right <= boxRect.right + 1 && pr.bottom <= boxRect.bottom + 1;
           })
         ),
         pill1Center: pills[1]
@@ -5210,23 +5124,28 @@ async function main() {
           : null,
       };
     })()`);
-    console.log('[smoke] Settings Sub-Theme strip report:', JSON.stringify(subSettingsLayout));
+    console.log('[smoke] Settings Sub-Theme 6-pill strip report:', JSON.stringify(subSettingsLayout));
     assert.equal(subSettingsLayout.visible, true, '.orca-st-subtheme strip must render for warhammer-chaos');
-    assert.deepEqual(subSettingsLayout.pillIds, ['chaos-daemons', 'imperium-astartes']);
+    assert.deepEqual(
+      subSettingsLayout.pillIds,
+      ['chaos-daemons', 'khorne', 'nurgle', 'tzeentch', 'slaanesh', 'imperium-astartes']
+    );
     assert.deepEqual(subSettingsLayout.activeIds, ['chaos-daemons']);
-    assert.equal(subSettingsLayout.sameNodesOnSync, true, 'subtheme pills must preserve DOM identity across sync()');
-    assert.equal(subSettingsLayout.noClipInCard, true, '.orca-st-subtheme and pills must not clip inside settings card');
+    assert.equal(subSettingsLayout.sameNodesOnSync, true, 'all 6 subtheme pills must preserve DOM identity across sync()');
+    assert.equal(subSettingsLayout.noClipInCard, true, '.orca-st-subtheme and all 6 pills must not clip inside settings card');
 
     const subSettingsShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
-    fs.writeFileSync(SCREENSHOT_SUBTHEME_SETTINGS, Buffer.from(subSettingsShot.data, 'base64'));
-    console.log(`[smoke] Saved Settings Sub-Theme switcher screenshot to ${SCREENSHOT_SUBTHEME_SETTINGS}`);
+    const subSettingsBuf = Buffer.from(subSettingsShot.data, 'base64');
+    fs.writeFileSync(SCREENSHOT_SUBTHEME_SETTINGS, subSettingsBuf);
+    fs.writeFileSync(SCREENSHOT_WH_SETTINGS_6PILLS, subSettingsBuf);
+    console.log(`[smoke] Saved Settings 6-pill Sub-Theme switcher screenshot to ${SCREENSHOT_WH_SETTINGS_6PILLS}`);
 
-    // Real CDP click on imperium-astartes pill inside Settings
+    // Real CDP click on khorne pill inside Settings
     const preSubBridgeLen = bridgeEvents.length;
     await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: subSettingsLayout.pill1Center.cx, y: subSettingsLayout.pill1Center.cy, button: 'none' }, 3000);
     await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: subSettingsLayout.pill1Center.cx, y: subSettingsLayout.pill1Center.cy, button: 'left', clickCount: 1 }, 3000);
     await sleep(110);
-    const pillHeldSame = await monitorSession.evaluate(`window.__subPillBefore1 === document.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="imperium-astartes"]') && document.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="imperium-astartes"]')?.isConnected`);
+    const pillHeldSame = await monitorSession.evaluate(`window.__subPillBefore1 === document.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="khorne"]') && document.querySelector('#orca-prism-settings-themes button.orca-st-subtheme-pill[data-subtheme-id="khorne"]')?.isConnected`);
     assert.equal(pillHeldSame, true, 'subtheme pill DOM node must survive pointer hold');
     await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: subSettingsLayout.pill1Center.cx, y: subSettingsLayout.pill1Center.cy, button: 'left', clickCount: 1 }, 3000);
     await sleep(280);
@@ -5234,14 +5153,14 @@ async function main() {
 
     const subBridgeEvents = bridgeEvents.slice(preSubBridgeLen).filter((e) => e && e.type === 'set-theme-subtheme');
     assert.ok(
-      subBridgeEvents.some((e) => e.themeId === 'warhammer-chaos' && e.subthemeId === 'imperium-astartes'),
-      'clicking imperium-astartes pill must emit set-theme-subtheme over __orcaPrismBridge'
+      subBridgeEvents.some((e) => e.themeId === 'warhammer-chaos' && e.subthemeId === 'khorne'),
+      'clicking khorne pill must emit set-theme-subtheme over __orcaPrismBridge'
     );
 
     await monitorSession.evaluate(`window.__setSettingsOpen(false)`);
     await sleep(320);
 
-    const impReport = await monitorSession.evaluate(`(() => {
+    const inspectActiveWhSubtheme = async () => monitorSession.evaluate(`(() => {
       const html = document.documentElement;
       const cs = getComputedStyle(html);
       const altar = document.getElementById('orca-prism-chaos-altar');
@@ -5263,11 +5182,17 @@ async function main() {
         }
       }
       const stage = document.querySelector('.orca-prism-custom-mascot-stage');
-      const mascots = Array.from(stage?.querySelectorAll('.orca-custom-mascot-actor') || []).map((el) => ({
-        id: el.getAttribute('data-mascot-id'),
-        w: Math.round(el.getBoundingClientRect().width),
-        h: Math.round(el.getBoundingClientRect().height),
-      }));
+      const mascots = Array.from(stage?.querySelectorAll('.orca-custom-mascot-actor') || []).map((el) => {
+        const img = el.querySelector('img.orca-custom-mascot-sprite');
+        return {
+          id: el.getAttribute('data-mascot-id'),
+          w: Math.round(el.getBoundingClientRect().width),
+          h: Math.round(el.getBoundingClientRect().height),
+          imgLoaded: Boolean(img && img.complete && img.naturalWidth > 0),
+        };
+      });
+      const altarState = window.__orcaChaosWarpAltar?.getState?.() || null;
+      const clickState = window.__orcaChaosClickFx?.getState?.() || null;
       return {
         theme: window.__orcaPrism?.state?.activeThemeId || null,
         activeSubthemeId: window.__orcaPrism?.activeSubthemeId || null,
@@ -5278,30 +5203,105 @@ async function main() {
         bg1: cs.getPropertyValue('--op-bg-1').trim(),
         bg2: cs.getPropertyValue('--op-bg-2').trim(),
         text: cs.getPropertyValue('--op-text').trim(),
-        frameStyle: window.__orcaChaosWarpAltar?.getState?.()?.frameStyle || null,
+        frameStyle: altarState?.frameStyle || null,
+        paletteSummary: altarState?.paletteSummary || null,
+        clickSigil: clickState?.paletteResolved?.sigil || null,
         altarOuterBorderNonZero,
         mascots,
       };
     })()`);
-    console.log('[smoke] Imperium Astartes sub-theme live report:', JSON.stringify(impReport));
-    assert.equal(impReport.theme, 'warhammer-chaos');
-    assert.equal(impReport.activeSubthemeId, 'imperium-astartes');
-    assert.equal(impReport.rootSubAttr, 'imperium-astartes');
-    assert.equal(impReport.rootSubBtnAttr, '1');
-    assert.equal(impReport.subBtnBorderVar, 'rgba(246, 201, 69, 0.56)');
-    assert.equal(impReport.frameStyle?.emblem, 'aquila');
-    assert.equal(impReport.frameStyle?.cornerStyle, 'imperial-laurel');
-    assert.equal(impReport.altarOuterBorderNonZero, 0, 'sub-theme frame must preserve 0 outer 17px border pixels');
-    assert.deepEqual(impReport.mascots.map((m) => m.id), ['space-marine']);
-    assert.ok(impReport.mascots[0].w >= 30 && impReport.mascots[0].h >= 30);
-    // Mother layout & dark surface hierarchy INVARIANT
-    assert.equal(impReport.bg0, motherVarsBeforeSubSwap.bg0);
-    assert.equal(impReport.bg1, motherVarsBeforeSubSwap.bg1);
-    assert.equal(impReport.bg2, motherVarsBeforeSubSwap.bg2);
-    assert.equal(impReport.text, motherVarsBeforeSubSwap.text);
 
-    // Capture imperium-astartes full shot and compose crisp side-by-side comparison PNG
-    const impFullShot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+    const subthemeSmokeSpecs = [
+      {
+        id: 'khorne',
+        alreadyApplied: true,
+        sigil: 'khorne',
+        cornerMotif: 'khorne-serrated',
+        btnBorder: 'rgba(217, 152, 60, 0.56)',
+        actors: ['khorne-bloodletter', 'khorne-fleshhound', 'khorne-bloodthirster'],
+        screenshot: SCREENSHOT_WH_KHORNE,
+      },
+      {
+        id: 'nurgle',
+        sigil: 'nurgle',
+        cornerMotif: 'nurgle-patina',
+        btnBorder: 'rgba(156, 133, 70, 0.56)',
+        actors: ['nurgle-nurgling', 'nurgle-plaguebearer', 'nurgle-great-unclean'],
+        screenshot: SCREENSHOT_WH_NURGLE,
+      },
+      {
+        id: 'tzeentch',
+        sigil: 'tzeentch',
+        cornerMotif: 'tzeentch-filigree',
+        btnBorder: 'rgba(234, 179, 8, 0.52)',
+        actors: ['tzeentch-horror', 'tzeentch-flamer', 'tzeentch-lord-of-change'],
+        screenshot: SCREENSHOT_WH_TZEENTCH,
+      },
+      {
+        id: 'slaanesh',
+        sigil: 'slaanesh',
+        cornerMotif: 'slaanesh-blade',
+        btnBorder: 'rgba(226, 168, 188, 0.56)',
+        actors: ['slaanesh-daemonette', 'slaanesh-fiend', 'slaanesh-keeper'],
+        screenshot: SCREENSHOT_WH_SLAANESH,
+      },
+      {
+        id: 'imperium-astartes',
+        sigil: 'aquila',
+        cornerMotif: 'astartes-bastion',
+        btnBorder: 'rgba(236, 193, 100, 0.58)',
+        actors: ['astartes-intercessor', 'astartes-terminator', 'astartes-servo-skull', 'astartes-dreadnought'],
+        screenshot: SCREENSHOT_WH_IMPERIUM,
+      },
+    ];
+
+    let impFullShot = null;
+    for (const sp of subthemeSmokeSpecs) {
+      if (!sp.alreadyApplied) {
+        await monitorSession.evaluate(`window.__orcaPrism?.applySubtheme?.(${JSON.stringify(sp.id)})`);
+        await sleep(340);
+      }
+      // Advance simulation slightly & verify click burst renders faction sigil
+      await monitorSession.evaluate(`window.__orcaChaosWarpAltar?.advanceTime?.(480)`);
+      const rep = await inspectActiveWhSubtheme();
+      console.log(`[smoke] ${sp.id} live report:`, JSON.stringify(rep));
+      assert.equal(rep.theme, 'warhammer-chaos');
+      assert.equal(rep.activeSubthemeId, sp.id);
+      assert.equal(rep.rootSubAttr, sp.id);
+      assert.equal(rep.rootSubBtnAttr, '1');
+      assert.equal(rep.subBtnBorderVar, sp.btnBorder);
+      assert.equal(rep.paletteSummary?.sigil, sp.sigil);
+      assert.equal(rep.paletteSummary?.cornerMotif, sp.cornerMotif);
+      assert.equal(rep.clickSigil, sp.sigil);
+      assert.equal(rep.altarOuterBorderNonZero, 0, `${sp.id} must preserve 0 outer 17px border pixels`);
+      assert.deepEqual(rep.mascots.map((m) => m.id), sp.actors);
+      for (const m of rep.mascots) {
+        assert.equal(m.imgLoaded, true, `${sp.id} mascot ${m.id} must finish loading`);
+        assert.ok(m.w >= 30 && m.h >= 30, `${sp.id} mascot ${m.id} must have non-zero size`);
+      }
+      // Mother layout & dark surface hierarchy INVARIANT
+      assert.equal(rep.bg0, motherVarsBeforeSubSwap.bg0);
+      assert.equal(rep.bg1, motherVarsBeforeSubSwap.bg1);
+      assert.equal(rep.bg2, motherVarsBeforeSubSwap.bg2);
+      assert.equal(rep.text, motherVarsBeforeSubSwap.text);
+
+      // Fire real click burst & check non-zero canvas pixels, then let clear cleanly before screenshot
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 }, 3000);
+      await monitorSession.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: chatVoidLayout.voidX, y: chatVoidLayout.voidY, button: 'left', clickCount: 1 }, 3000);
+      await sleep(80);
+      const subClickActive = await monitorSession.evaluate(`window.__orcaChaosClickFx?.getState?.()?.active`);
+      assert.equal(subClickActive, true, `${sp.id} click burst must activate`);
+      await sleep(720);
+
+      const shot = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+      fs.writeFileSync(sp.screenshot, Buffer.from(shot.data, 'base64'));
+      console.log(`[smoke] Saved ${sp.id} screenshot to ${sp.screenshot}`);
+      if (sp.id === 'imperium-astartes') {
+        impFullShot = shot;
+      }
+    }
+
+    // Compose crisp side-by-side comparison PNG (chaos-daemons vs imperium-astartes)
     const compareEval = await monitorSession.send(
       'Runtime.evaluate',
       {
@@ -5325,9 +5325,9 @@ async function main() {
           ctx.fillRect(0, 0, cv.width, cv.height);
           ctx.fillStyle = '#F3EFE6';
           ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
-          ctx.fillText('Mother: warhammer-chaos  |  Sub-Theme: chaos-daemons (4 Daemons + Chaos Warp)', pad, pad + 26);
-          ctx.fillStyle = '#F6C945';
-          ctx.fillText('Mother: warhammer-chaos  |  Sub-Theme: imperium-astartes (Space Marine + Aquila Gold + Blue/Gold Buttons)', pad * 2 + panelW, pad + 26);
+          ctx.fillText('Mother: warhammer-chaos  |  Sub-Theme: chaos-daemons (4 Daemons + Chaos Star)', pad, pad + 26);
+          ctx.fillStyle = '#ECC164';
+          ctx.fillText('Mother: warhammer-chaos  |  Sub-Theme: imperium-astartes (4 Space Marines + Imperial Aquila)', pad * 2 + panelW, pad + 26);
           ctx.drawImage(leftImg, pad, pad + headerH, panelW, panelH);
           ctx.drawImage(rightImg, pad * 2 + panelW, pad + headerH, panelW, panelH);
           return cv.toDataURL('image/png');

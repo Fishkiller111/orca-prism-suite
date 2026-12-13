@@ -43,6 +43,8 @@ const ALLOWED_BUTTON_PALETTE_KEYS = new Set([
   'primaryShadow',
 ]);
 const ALLOWED_CLICK_PALETTE_KEYS = new Set([
+  'sigil',
+  'emblem',
   'primary',
   'secondary',
   'tertiary',
@@ -1560,6 +1562,9 @@ export function resolveActiveTheme(config = {}, opts = {}) {
       if (resolvedSubDeltas.length > 0) {
         motherThemesMap[motherClean.id] = deepClone(motherClean);
         motherThemesMap[motherClean.id].subthemes = deepClone(subSummaries);
+        if (withAssets.appIconPreview) {
+          motherThemesMap[motherClean.id].appIconPreview = withAssets.appIconPreview;
+        }
         subthemesByMother[motherClean.id] = resolvedSubDeltas;
       }
 

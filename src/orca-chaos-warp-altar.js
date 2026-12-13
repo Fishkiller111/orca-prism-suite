@@ -169,13 +169,17 @@
     var coreOuter = pickStr(['coreOuter', 'glowSecondary'], '#C81E2B');
     var runeColor = pickStr(['runeColor', 'glowPrimary', 'accentColor'], '#E879F9');
     var runeAccent = pickStr(['runeAccent', 'trimPrimary', 'metalColor'], '#E6B35C');
-    var emblem = pickStr(['emblem', 'sigil'], '8-pointed-star');
-    var cornerStyle = pickStr(['cornerStyle'], 'barbed-chaos');
+    var sigilRaw = pickStr(['sigil', 'emblem'], 'chaos-star');
+    var sigil = sigilRaw === '8-pointed-star' ? 'chaos-star' : sigilRaw;
+    var emblem = sigilRaw;
+    var cornerMotif = pickStr(['cornerMotif', 'cornerStyle'], 'barbed-chaos');
+    var cornerStyle = cornerMotif;
 
     var glowPrimaryRgb = parseCssColorToRgbTriplet(glowPrimary, '192, 38, 211');
     var glowSecondaryRgb = parseCssColorToRgbTriplet(glowSecondary, '200, 30, 43');
     var trimPrimaryRgb = parseCssColorToRgbTriplet(trimPrimary, '201, 150, 74');
     var trimHighlightRgb = parseCssColorToRgbTriplet(trimHighlight, '243, 208, 138');
+    var coreHotRgb = parseCssColorToRgbTriplet(coreHot, '255, 224, 250');
     var runeRgb = parseCssColorToRgbTriplet(runeColor, '232, 121, 249');
     var runeAccentRgb = parseCssColorToRgbTriplet(runeAccent, '230, 179, 92');
 
@@ -215,7 +219,9 @@
 
     return {
       variant: typeof variant === 'string' && variant.trim() ? variant.trim() : null,
+      sigil: sigil,
       emblem: emblem,
+      cornerMotif: cornerMotif,
       cornerStyle: cornerStyle,
       trimPrimary: trimPrimary,
       trimSecondary: trimSecondary,
@@ -231,6 +237,7 @@
       glowPrimaryRgb: glowPrimaryRgb,
       glowSecondaryRgb: glowSecondaryRgb,
       coreHot: coreHot,
+      coreHotRgb: coreHotRgb,
       coreGlow: coreGlow,
       coreOuter: coreOuter,
       runeRgb: runeRgb,
@@ -540,24 +547,181 @@
       spikeFill = sg;
     }
 
-    if (p.cornerStyle === 'imperial-laurel' || p.cornerStyle === 'chamfer') {
+    if (p.cornerMotif === 'astartes-bastion' || p.cornerMotif === 'imperial-laurel' || p.cornerMotif === 'chamfer') {
+      // Heroic bolted Ceramite & Imperial Auramite Gold armored bastion corner (ZERO Chaos spikes!)
       var px0 = -diagUy;
       var py0 = diagUx;
-      var tipLen = slim ? 7.5 : 10.5;
-      var wingW = slim ? 2.8 : 3.8;
-      var finX = diagBaseX + diagUx * tipLen;
-      var finY = diagBaseY + diagUy * tipLen;
+      var crestReach = slim ? 6.5 : 9.2;
+      var crestW = slim ? 3.2 : 4.6;
+      var finX = diagBaseX + diagUx * crestReach;
+      var finY = diagBaseY + diagUy * crestReach;
+      // Stepped Auramite gold corner bastion cap
       ctx.beginPath?.();
       ctx.moveTo?.(finX, finY);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.5 + px0 * wingW, diagBaseY + diagUy * 2.5 + py0 * wingW);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.2 + px0 * crestW, diagBaseY + diagUy * 2.2 + py0 * crestW);
+      ctx.lineTo?.(diagBaseX - sx * 0.8, diagBaseY - sy * 0.8);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.2 - px0 * crestW, diagBaseY + diagUy * 2.2 - py0 * crestW);
+      ctx.closePath?.();
+      ctx.fillStyle = spikeFill;
+      ctx.fill?.();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = spikeStroke;
+      ctx.stroke?.();
+
+      // Bolted heavy bastion armor flange & subtle purity seal on top-right / bottom-left altar corners
+      if (!slim) {
+        drawRivet(ctx, ox + sx * (armH * 0.82), oy + sy * 2.5, 1.2, intensity, p);
+        drawRivet(ctx, ox + sx * 2.5, oy + sy * (armV * 0.82), 1.2, intensity, p);
+        if (sx < 0 && sy > 0) {
+          // Top-right corner crimson wax Purity Seal + parchment ribbon
+          var sealX = ox + sx * (armH * 0.42);
+          var sealY = oy - 1.5;
+          ctx.beginPath?.();
+          ctx.moveTo?.(sealX - 1.6, sealY + 1.0);
+          ctx.lineTo?.(sealX - 3.6, sealY + 10.5);
+          ctx.lineTo?.(sealX - 0.8, sealY + 9.2);
+          ctx.lineTo?.(sealX + 1.8, sealY + 11.4);
+          ctx.lineTo?.(sealX + 1.6, sealY + 1.0);
+          ctx.closePath?.();
+          ctx.fillStyle = 'rgba(232, 220, 194, 0.88)';
+          ctx.fill?.();
+          ctx.beginPath?.();
+          ctx.arc?.(sealX, sealY, 3.0, 0, Math.PI * 2);
+          ctx.fillStyle = '#B91C1C';
+          ctx.fill?.();
+          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = '#FCA5A5';
+          ctx.stroke?.();
+        }
+      }
+    } else if (p.cornerMotif === 'khorne-serrated') {
+      // Aggressive jagged iron-brass serrated cleaver teeth + angular axe-spur
+      var kLen = slim ? 8.2 : 12.2;
+      var kHalf = slim ? 3.5 : 4.8;
+      var kTipX = diagBaseX + diagUx * kLen;
+      var kTipY = diagBaseY + diagUy * kLen;
+      var kPx = -diagUy;
+      var kPy = diagUx;
+      ctx.beginPath?.();
+      ctx.moveTo?.(kTipX, kTipY);
+      ctx.lineTo?.(diagBaseX + diagUx * (kLen * 0.45) + kPx * kHalf, diagBaseY + diagUy * (kLen * 0.45) + kPy * kHalf);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.0 + kPx * (kHalf * 0.55), diagBaseY + diagUy * 2.0 + kPy * (kHalf * 0.55));
       ctx.lineTo?.(diagBaseX, diagBaseY);
-      ctx.lineTo?.(diagBaseX + diagUx * 2.5 - px0 * wingW, diagBaseY + diagUy * 2.5 - py0 * wingW);
+      ctx.lineTo?.(diagBaseX + diagUx * 2.0 - kPx * (kHalf * 0.55), diagBaseY + diagUy * 2.0 - kPy * (kHalf * 0.55));
+      ctx.lineTo?.(diagBaseX + diagUx * (kLen * 0.45) - kPx * kHalf, diagBaseY + diagUy * (kLen * 0.45) - kPy * kHalf);
+      ctx.closePath?.();
+      ctx.fillStyle = spikeFill;
+      ctx.fill?.();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = spikeStroke;
+      ctx.stroke?.();
+      if (!slim) {
+        // Serrated saw-teeth along horizontal & vertical armor outer flange
+        for (var kt = 0; kt < 3; kt += 1) {
+          var kx = ox + sx * (11 + kt * 6.2);
+          ctx.beginPath?.();
+          ctx.moveTo?.(kx, oy);
+          ctx.lineTo?.(kx + sx * 2.4, oy - sy * 3.4);
+          ctx.lineTo?.(kx + sx * 4.6, oy);
+          ctx.closePath?.();
+          ctx.fillStyle = p.trimPrimary;
+          ctx.fill?.();
+        }
+      }
+    } else if (p.cornerMotif === 'nurgle-patina') {
+      // Weathered corroded patina bronze corner with organic notched plague-pits & tri-ring finial
+      var nTipX = diagBaseX + diagUx * (slim ? 6.8 : 9.6);
+      var nTipY = diagBaseY + diagUy * (slim ? 6.8 : 9.6);
+      ctx.beginPath?.();
+      ctx.moveTo?.(diagBaseX, diagBaseY);
+      ctx.lineTo?.(nTipX, nTipY);
+      ctx.lineWidth = slim ? 1.6 : 2.1;
+      ctx.strokeStyle = p.trimSecondary;
+      ctx.stroke?.();
+      ctx.beginPath?.();
+      ctx.arc?.(nTipX, nTipY, slim ? 2.2 : 3.0, 0, Math.PI * 2);
+      ctx.fillStyle = p.ironSecondary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.15;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+      if (!slim) {
+        // Corroded plague-blister spore pustules along flange
+        drawRivet(ctx, ox + sx * 12, oy - sy * 1.4, 1.6, intensity, p);
+        drawRivet(ctx, ox + sx * 20, oy - sy * 1.1, 1.35, intensity, p);
+      }
+    } else if (p.cornerMotif === 'tzeentch-filigree') {
+      // Ornate geometric gold-indigo stepped arcane filigree with twin needle-spire finials
+      var tLen = slim ? 9.5 : 13.5;
+      var tTipX = diagBaseX + diagUx * tLen;
+      var tTipY = diagBaseY + diagUy * tLen;
+      var tPx = -diagUy;
+      var tPy = diagUx;
+      ctx.beginPath?.();
+      ctx.moveTo?.(tTipX, tTipY);
+      ctx.lineTo?.(diagBaseX + diagUx * (tLen * 0.48) + tPx * 2.8, diagBaseY + diagUy * (tLen * 0.48) + tPy * 2.8);
+      ctx.lineTo?.(diagBaseX, diagBaseY);
+      ctx.lineTo?.(diagBaseX + diagUx * (tLen * 0.48) - tPx * 2.8, diagBaseY + diagUy * (tLen * 0.48) - tPy * 2.8);
       ctx.closePath?.();
       ctx.fillStyle = spikeFill;
       ctx.fill?.();
       ctx.lineWidth = 0.75;
       ctx.strokeStyle = spikeStroke;
       ctx.stroke?.();
+      if (!slim) {
+        // Geometric diamond rune inlay on horizontal arm
+        var dx0 = ox + sx * (armH + 6.5);
+        ctx.beginPath?.();
+        ctx.moveTo?.(dx0, oy);
+        ctx.lineTo?.(dx0 - sx * 3.5, oy - sy * 2.4);
+        ctx.lineTo?.(dx0 - sx * 7.0, oy);
+        ctx.lineTo?.(dx0 - sx * 3.5, oy + sy * 2.4);
+        ctx.closePath?.();
+        ctx.fillStyle = p.glowPrimary;
+        ctx.fill?.();
+        ctx.strokeStyle = p.trimHighlight;
+        ctx.lineWidth = 0.8;
+        ctx.stroke?.();
+      }
+    } else if (p.cornerMotif === 'slaanesh-blade') {
+      // Sleek curved rose-gold filigree corner blade with needle-crescent spur
+      var sLen = slim ? 9.0 : 13.0;
+      var sTipX = diagBaseX + diagUx * sLen;
+      var sTipY = diagBaseY + diagUy * sLen;
+      var sPx = -diagUy;
+      var sPy = diagUx;
+      ctx.beginPath?.();
+      ctx.moveTo?.(sTipX, sTipY);
+      ctx.quadraticCurveTo?.(
+        diagBaseX + diagUx * (sLen * 0.6) + sPx * 4.4,
+        diagBaseY + diagUy * (sLen * 0.6) + sPy * 4.4,
+        diagBaseX,
+        diagBaseY
+      );
+      ctx.quadraticCurveTo?.(
+        diagBaseX + diagUx * (sLen * 0.5) - sPx * 2.0,
+        diagBaseY + diagUy * (sLen * 0.5) - sPy * 2.0,
+        sTipX,
+        sTipY
+      );
+      ctx.fillStyle = spikeFill;
+      ctx.fill?.();
+      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = spikeStroke;
+      ctx.stroke?.();
+      if (!slim) {
+        var sbTipX = ox + sx * (armH + 8.5);
+        ctx.beginPath?.();
+        ctx.moveTo?.(ox + sx * (armH - 1), oy);
+        ctx.quadraticCurveTo?.(ox + sx * (armH + 4), oy - sy * 3.2, sbTipX, oy - sy * 0.6);
+        ctx.lineTo?.(ox + sx * (armH + 2), oy + sy * 1.4);
+        ctx.closePath?.();
+        ctx.fillStyle = p.trimPrimary;
+        ctx.fill?.();
+        ctx.strokeStyle = spikeStroke;
+        ctx.lineWidth = 0.7;
+        ctx.stroke?.();
+      }
     } else {
       ctx.beginPath?.();
       ctx.moveTo?.(diagBaseX, diagBaseY);
@@ -678,32 +842,234 @@
     ctx.strokeStyle = 'rgba(' + p.trimPrimaryRgb + ', 0.72)';
     ctx.stroke?.();
 
-    // 4. Emblem geometry
-    if (p.emblem === 'aquila') {
+    // 4. Emblem geometry (6 bespoke Warhammer 40K faction sigils)
+    if (p.sigil === 'aquila') {
+      // Sculpted Burnished Auramite Gold Double-Headed Imperial Aquila
       for (var side = -1; side <= 1; side += 2) {
+        // Upper primary wing + stepped pinion feathers
         ctx.beginPath?.();
-        ctx.moveTo?.(mx + side * 3.2, my);
-        ctx.lineTo?.(mx + side * 16.5, my - 5.2);
-        ctx.lineTo?.(mx + side * 14.5, my - 1.5);
-        ctx.lineTo?.(mx + side * 12.5, my + 2.0);
-        ctx.lineTo?.(mx + side * 4.5, my + 3.2);
+        ctx.moveTo?.(mx + side * 2.8, my - 2.0);
+        ctx.lineTo?.(mx + side * 17.5, my - 6.6);
+        ctx.lineTo?.(mx + side * 16.0, my - 3.6);
+        ctx.lineTo?.(mx + side * 14.8, my - 1.2);
+        ctx.lineTo?.(mx + side * 13.4, my + 1.2);
+        ctx.lineTo?.(mx + side * 11.4, my + 3.4);
+        ctx.lineTo?.(mx + side * 4.2, my + 4.2);
         ctx.closePath?.();
         ctx.fillStyle = p.trimPrimary;
         ctx.fill?.();
-        ctx.lineWidth = 0.7;
+        ctx.lineWidth = 0.85;
         ctx.strokeStyle = p.trimHighlight;
         ctx.stroke?.();
+
+        // Wing feather notch lines
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + side * 6.5, my - 0.5);
+        ctx.lineTo?.(mx + side * 14.5, my - 3.2);
+        ctx.moveTo?.(mx + side * 6.5, my + 1.5);
+        ctx.lineTo?.(mx + side * 12.6, my - 0.5);
+        ctx.lineWidth = 0.65;
+        ctx.strokeStyle = p.trimDark;
+        ctx.stroke?.();
+
+        // Twin eagle heads facing outward
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + side * 1.4, my - 3.0);
+        ctx.lineTo?.(mx + side * 3.8, my - 9.2);
+        ctx.lineTo?.(mx + side * 6.8, my - 8.2);
+        ctx.lineTo?.(mx + side * 5.2, my - 6.2);
+        ctx.lineTo?.(mx + side * 3.4, my - 2.4);
+        ctx.closePath?.();
+        ctx.fillStyle = p.trimHighlight;
+        ctx.fill?.();
+        ctx.lineWidth = 0.6;
+        ctx.strokeStyle = p.trimDark;
+        ctx.stroke?.();
+
+        // Eagle talon tail spurs below
+        ctx.beginPath?.();
+        ctx.moveTo?.(mx + side * 1.8, my + 4.0);
+        ctx.lineTo?.(mx + side * 6.0, my + 10.8);
+        ctx.lineTo?.(mx + side * 3.2, my + 11.5);
+        ctx.lineTo?.(mx + side * 1.2, my + 6.4);
+        ctx.closePath?.();
+        ctx.fillStyle = p.trimSecondary;
+        ctx.fill?.();
       }
+      // Central Auramite chest shield
       ctx.beginPath?.();
-      ctx.moveTo?.(mx, my - 13.5);
-      ctx.lineTo?.(mx + 3.2, my);
-      ctx.lineTo?.(mx, my + 12.5);
-      ctx.lineTo?.(mx - 3.2, my);
+      ctx.moveTo?.(mx, my - 8.2);
+      ctx.lineTo?.(mx + 4.0, my - 1.2);
+      ctx.lineTo?.(mx + 2.6, my + 7.2);
+      ctx.lineTo?.(mx, my + 10.6);
+      ctx.lineTo?.(mx - 2.6, my + 7.2);
+      ctx.lineTo?.(mx - 4.0, my - 1.2);
+      ctx.closePath?.();
+      ctx.fillStyle = p.ironPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+    } else if (p.sigil === 'khorne') {
+      // Forged Blood-Brass Mark of Khorne (angular horned skull-rune)
+      // Wide upturned brazen horns
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 12.6, my - 11.5);
+      ctx.lineTo?.(mx - 9.2, my - 12.8);
+      ctx.lineTo?.(mx - 5.2, my - 6.8);
+      ctx.lineTo?.(mx + 5.2, my - 6.8);
+      ctx.lineTo?.(mx + 9.2, my - 12.8);
+      ctx.lineTo?.(mx + 12.6, my - 11.5);
+      ctx.lineTo?.(mx + 8.6, my - 3.2);
+      ctx.lineTo?.(mx + 11.5, my + 1.8);
+      ctx.lineTo?.(mx + 5.8, my + 3.4);
+      ctx.lineTo?.(mx + 7.8, my + 10.5);
+      ctx.lineTo?.(mx + 2.5, my + 10.5);
+      ctx.lineTo?.(mx, my + 13.0);
+      ctx.lineTo?.(mx - 2.5, my + 10.5);
+      ctx.lineTo?.(mx - 7.8, my + 10.5);
+      ctx.lineTo?.(mx - 5.8, my + 3.4);
+      ctx.lineTo?.(mx - 11.5, my + 1.8);
+      ctx.lineTo?.(mx - 8.6, my - 3.2);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+
+      // Inner crimson angular rune brow & cross-notch
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 4.5, my - 4.0);
+      ctx.lineTo?.(mx + 4.5, my - 4.0);
+      ctx.lineTo?.(mx + 3.2, my + 5.8);
+      ctx.lineTo?.(mx - 3.2, my + 5.8);
+      ctx.closePath?.();
+      ctx.fillStyle = p.ironDark;
+      ctx.fill?.();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = p.glowPrimary;
+      ctx.stroke?.();
+    } else if (p.sigil === 'nurgle') {
+      // Oxidized Verdigris Bronze Tri-Circle Mark of Nurgle
+      var nPts = [
+        { x: mx, y: my - 5.4 },
+        { x: mx - 5.3, y: my + 4.1 },
+        { x: mx + 5.3, y: my + 4.1 },
+      ];
+      // Radiating tiny plague arrows between the 3 rings
+      for (var na = 0; na < 3; na += 1) {
+        var angN = -Math.PI / 2 + (na * Math.PI * 2) / 3 + Math.PI / 3;
+        var nux = Math.cos(angN);
+        var nuy = Math.sin(angN);
+        drawChaosArrowHead(
+          ctx,
+          mx + nux * 13.8,
+          my + nuy * 13.8,
+          nux,
+          nuy,
+          4.2,
+          2.2,
+          p.trimSecondary,
+          p.trimHighlight
+        );
+      }
+      for (var ni = 0; ni < 3; ni += 1) {
+        var nc = nPts[ni];
+        ctx.beginPath?.();
+        ctx.arc?.(nc.x, nc.y, 4.9, 0, Math.PI * 2);
+        ctx.fillStyle = p.ironSecondary;
+        ctx.fill?.();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = p.trimPrimary;
+        ctx.stroke?.();
+
+        ctx.beginPath?.();
+        ctx.arc?.(nc.x, nc.y, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + p.glowPrimaryRgb + ', 0.78)';
+        ctx.fill?.();
+      }
+    } else if (p.sigil === 'tzeentch') {
+      // Burnished Arcane Gold Eye & Crescent of Tzeentch
+      // Upturned mystic crescent horns
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my + 0.5, 11.8, Math.PI * 0.14, Math.PI * 0.86);
+      ctx.quadraticCurveTo?.(mx - 10.5, my - 4.0, mx - 10.2, my - 11.2);
+      ctx.quadraticCurveTo?.(mx - 6.5, my - 1.5, mx, my + 6.4);
+      ctx.quadraticCurveTo?.(mx + 6.5, my - 1.5, mx + 10.2, my - 11.2);
+      ctx.quadraticCurveTo?.(mx + 10.5, my - 4.0, mx + 10.8, my + 5.6);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+
+      // Top arcane crown spire
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx, my - 14.5);
+      ctx.lineTo?.(mx + 3.4, my - 7.8);
+      ctx.lineTo?.(mx, my - 5.5);
+      ctx.lineTo?.(mx - 3.4, my - 7.8);
       ctx.closePath?.();
       ctx.fillStyle = p.trimHighlight;
       ctx.fill?.();
-    } else if (p.emblem === 'hex' || p.emblem === 'rune') {
-      var sides = p.emblem === 'hex' ? 6 : 4;
+
+      // Central golden almond eye frame
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 7.6, my - 0.4);
+      ctx.quadraticCurveTo?.(mx, my - 6.8, mx + 7.6, my - 0.4);
+      ctx.quadraticCurveTo?.(mx, my + 6.0, mx - 7.6, my - 0.4);
+      ctx.closePath?.();
+      ctx.fillStyle = p.ironDark;
+      ctx.fill?.();
+      ctx.lineWidth = 1.35;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+    } else if (p.sigil === 'slaanesh') {
+      // Polished Rose-Gold Crescent-and-Spear Mark of Slaanesh
+      // Vertical spear shaft
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx, my - 14.5);
+      ctx.lineTo?.(mx + 2.4, my - 9.6);
+      ctx.lineTo?.(mx + 0.9, my - 9.6);
+      ctx.lineTo?.(mx + 0.9, my + 13.0);
+      ctx.lineTo?.(mx - 0.9, my + 13.0);
+      ctx.lineTo?.(mx - 0.9, my - 9.6);
+      ctx.lineTo?.(mx - 2.4, my - 9.6);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimHighlight;
+      ctx.fill?.();
+
+      // Upper halo circle on spear
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my - 5.8, 3.6, 0, Math.PI * 2);
+      ctx.lineWidth = 1.45;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+
+      // Horizontal lower cross-bar
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 6.2, my + 7.4);
+      ctx.lineTo?.(mx + 6.2, my + 7.4);
+      ctx.lineWidth = 1.65;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+
+      // Sweeping barbed crescent piercing across shaft
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx - 12.6, my - 4.2);
+      ctx.quadraticCurveTo?.(mx, my + 7.5, mx + 12.6, my - 4.2);
+      ctx.quadraticCurveTo?.(mx + 7.8, my + 3.2, mx, my + 3.4);
+      ctx.quadraticCurveTo?.(mx - 7.8, my + 3.2, mx - 12.6, my - 4.2);
+      ctx.closePath?.();
+      ctx.fillStyle = p.trimPrimary;
+      ctx.fill?.();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = p.trimHighlight;
+      ctx.stroke?.();
+    } else if (p.sigil === 'hex' || p.sigil === 'rune') {
+      var sides = p.sigil === 'hex' ? 6 : 4;
       ctx.beginPath?.();
       for (var hs = 0; hs < sides; hs += 1) {
         var ha = (hs * Math.PI * 2) / sides - Math.PI / 2;
@@ -750,34 +1116,59 @@
       }
     }
 
-    // 5. Inner ring & breathing core
-    ctx.beginPath?.();
-    ctx.arc?.(mx, my, 5.2, 0, Math.PI * 2);
-    ctx.fillStyle = p.ironSecondary;
-    ctx.fill?.();
-    ctx.lineWidth = 1.45;
-    ctx.strokeStyle = p.trimPrimary;
-    ctx.stroke?.();
-
-    var coreR = 3.7 + 0.5 * pulse;
-    if (isFn(ctx.createRadialGradient)) {
-      var cg = ctx.createRadialGradient(mx, my, 0.2, mx, my, coreR);
-      cg.addColorStop(0, p.coreHot);
-      cg.addColorStop(0.42, p.coreGlow);
-      cg.addColorStop(0.82, p.coreOuter);
-      cg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.4)');
-      ctx.fillStyle = cg;
+    // 5. Inner ring & breathing core (tailored for Tzeentch slit-eye vs circular core)
+    if (p.sigil === 'tzeentch') {
+      var eyeCoreR = 3.8 + 0.45 * pulse;
+      if (isFn(ctx.createRadialGradient)) {
+        var eg = ctx.createRadialGradient(mx, my - 0.4, 0.2, mx, my - 0.4, eyeCoreR);
+        eg.addColorStop(0, p.coreHot);
+        eg.addColorStop(0.55, p.coreGlow);
+        eg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.35)');
+        ctx.fillStyle = eg;
+      } else {
+        ctx.fillStyle = p.coreGlow;
+      }
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my - 0.4, eyeCoreR, 0, Math.PI * 2);
+      ctx.fill?.();
+      // Vertical arcane pupil slit
+      ctx.beginPath?.();
+      ctx.moveTo?.(mx, my - 4.0);
+      ctx.lineTo?.(mx + 0.9, my - 0.4);
+      ctx.lineTo?.(mx, my + 3.2);
+      ctx.lineTo?.(mx - 0.9, my - 0.4);
+      ctx.closePath?.();
+      ctx.fillStyle = p.ironDark;
+      ctx.fill?.();
     } else {
-      ctx.fillStyle = p.coreGlow;
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my, 5.0, 0, Math.PI * 2);
+      ctx.fillStyle = p.ironSecondary;
+      ctx.fill?.();
+      ctx.lineWidth = 1.35;
+      ctx.strokeStyle = p.trimPrimary;
+      ctx.stroke?.();
+
+      var coreR = 3.6 + 0.48 * pulse;
+      if (isFn(ctx.createRadialGradient)) {
+        var cg = ctx.createRadialGradient(mx, my, 0.2, mx, my, coreR);
+        cg.addColorStop(0, p.coreHot);
+        cg.addColorStop(0.42, p.coreGlow);
+        cg.addColorStop(0.82, p.coreOuter);
+        cg.addColorStop(1, 'rgba(' + p.glowSecondaryRgb + ', 0.4)');
+        ctx.fillStyle = cg;
+      } else {
+        ctx.fillStyle = p.coreGlow;
+      }
+      ctx.beginPath?.();
+      ctx.arc?.(mx, my, coreR, 0, Math.PI * 2);
+      ctx.fill?.();
     }
-    ctx.beginPath?.();
-    ctx.arc?.(mx, my, coreR, 0, Math.PI * 2);
-    ctx.fill?.();
     ctx.restore?.();
   }
 
   // Draw one organic Warp-Rift plasma wisp along a path & return sample anchor for motionSnapshot
-  function drawWarpWisp(ctx, pts, rgb, widthPx, alpha, phase, safeBounds) {
+  function drawWarpWisp(ctx, pts, rgb, widthPx, alpha, phase, safeBounds, hotRgb) {
     if (!pts || pts.length < 3) return null;
     ctx.save?.();
     ctx.lineCap = 'round';
@@ -810,7 +1201,7 @@
     // Pass 3: Specular hot filament core
     trace();
     ctx.lineWidth = Math.max(0.65, widthPx * 0.42);
-    ctx.strokeStyle = 'rgba(255, 224, 250, ' + (alpha * 0.62).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + (hotRgb || '255, 224, 250') + ', ' + (alpha * 0.62).toFixed(3) + ')';
     ctx.stroke?.();
     ctx.restore?.();
 
@@ -829,7 +1220,7 @@
   }
 
   // Draw jagged Warp-Storm lightning filament between two points
-  function drawWarpLightning(ctx, x0, y0, x1, y1, seedVal, alpha, rgb) {
+  function drawWarpLightning(ctx, x0, y0, x1, y1, seedVal, alpha, rgb, hotRgb) {
     if (alpha <= 0.02) return;
     ctx.save?.();
     var segs = 6;
@@ -858,7 +1249,7 @@
     ctx.stroke?.();
 
     ctx.lineWidth = 1.05;
-    ctx.strokeStyle = 'rgba(255, 232, 255, ' + clamp(alpha * 0.92, 0.08, 0.96).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(' + (hotRgb || '255, 232, 255') + ', ' + clamp(alpha * 0.92, 0.08, 0.96).toFixed(3) + ')';
     ctx.stroke?.();
     ctx.restore?.();
   }
@@ -1269,7 +1660,8 @@
             1.15,
             0.46 + 0.24 * Math.sin(pTL * 0.7),
             pTL,
-            clipBounds
+            clipBounds,
+            palette.coreHotRgb
           );
           if (wSnap0) {
             wSnap0.id = seed.id + ':W0';
@@ -1291,7 +1683,8 @@
             1.15,
             0.46 + 0.24 * Math.cos(pBR * 0.7),
             pBR,
-            clipBounds
+            clipBounds,
+            palette.coreHotRgb
           );
           if (wSnap1) {
             wSnap1.id = seed.id + ':W1';
@@ -1868,7 +2261,7 @@
           }
           var wAlpha = clamp(blendStateVal(0.42, 0.64, 0.88, fMix, sMix) + ptr * 0.14, 0.15, 0.95) * (0.76 + 0.24 * Math.sin(ph * 0.8));
           var wRgb = palette.wispRgbs[wi % palette.wispRgbs.length];
-          var wSnap = drawWarpWisp(ctx, pts, wRgb, 1.35 + sMix * 0.35, wAlpha, ph, safeBounds);
+          var wSnap = drawWarpWisp(ctx, pts, wRgb, 1.35 + sMix * 0.35, wAlpha, ph, safeBounds, palette.coreHotRgb);
           if (wSnap) {
             wSnap.id = ws.id;
             wispSnapshots.push(wSnap);
@@ -1917,7 +2310,8 @@
                 clamp(arc.y1, safeBounds.minY, safeBounds.maxY),
                 stepSeed,
                 sMix * flicker * 0.92,
-                arc.rgb
+                arc.rgb,
+                palette.coreHotRgb
               );
               lightningCount += 1;
             }
@@ -2264,7 +2658,9 @@
         frameVariant: palette.variant,
         frameStyle: rawFrameStyle ? { ...rawFrameStyle } : null,
         paletteSummary: {
+          sigil: palette.sigil,
           emblem: palette.emblem,
+          cornerMotif: palette.cornerMotif,
           cornerStyle: palette.cornerStyle,
           trimPrimary: palette.trimPrimary,
           glowPrimaryRgb: palette.glowPrimaryRgb,

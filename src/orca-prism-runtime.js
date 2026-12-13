@@ -2252,6 +2252,7 @@
                 activeSubthemeId: activeTheme.activeSubthemeId || null,
                 activeSubthemeName: activeTheme.activeSubthemeName || null,
                 activeSubthemeNameEn: activeTheme.activeSubthemeNameEn || null,
+                ...(activeTheme.appIconPreview ? { appIconPreview: activeTheme.appIconPreview } : {}),
               }
             : item
         );

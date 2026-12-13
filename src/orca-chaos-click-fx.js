@@ -83,6 +83,12 @@
   function resolveClickPalette(raw) {
     var cp = raw && typeof raw === 'object' ? raw : {};
     var arr = Array.isArray(cp.colors) ? cp.colors : [];
+    var sigilRaw = typeof cp.sigil === 'string' && cp.sigil.trim()
+      ? cp.sigil.trim()
+      : typeof cp.emblem === 'string' && cp.emblem.trim()
+        ? cp.emblem.trim()
+        : 'chaos-star';
+    var sigil = sigilRaw === '8-pointed-star' ? 'chaos-star' : sigilRaw;
     var primary = parseColorToRgbTriplet(cp.primary || cp.ray || arr[0], '230, 179, 92');
     var secondary = parseColorToRgbTriplet(cp.secondary || cp.arc || arr[1], '232, 121, 249');
     var tertiary = parseColorToRgbTriplet(cp.tertiary || cp.spark || arr[2], '220, 38, 38');
@@ -90,6 +96,7 @@
     var core = parseColorToRgbTriplet(cp.core, '255, 232, 255');
     var tip = parseColorToRgbTriplet(cp.rayTip || cp.primary || arr[0], '246, 215, 148');
     return {
+      sigil: sigil,
       primary: primary,
       secondary: secondary,
       tertiary: tertiary,
@@ -343,47 +350,195 @@
         ctx.fill();
       }
 
-      // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads
-      for (var k = 0; k < 8; k += 1) {
-        var ang = (k * Math.PI) / 4;
-        var ux = Math.cos(ang);
-        var uy = Math.sin(ang);
-        var px = -uy;
-        var py = ux;
-        var isCard = k % 2 === 0;
-        var rayR = isCard ? outerR : outerR * 0.78;
-        var arrowLen = isCard ? 5.2 : 4.0;
-        var barbW = isCard ? 2.8 : 2.1;
-
-        var sx = ux * (innerRingR * 0.85);
-        var sy = uy * (innerRingR * 0.85);
-        var tx = ux * rayR;
-        var ty = uy * rayR;
-
+      // Faction signature burst geometry
+      if (palette.sigil === 'khorne') {
+        // Molten crimson-brass horned Mark of Khorne & heavy cleave cross-arcs
+        var ks = outerR / 15;
         ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(tx - ux * 2.5, ty - uy * 2.5);
-        ctx.lineWidth = isCard ? 1.55 : 1.15;
-        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
+        ctx.moveTo(-11 * ks, -9 * ks);
+        ctx.lineTo(-7.5 * ks, -11 * ks);
+        ctx.lineTo(-4.2 * ks, -5 * ks);
+        ctx.lineTo(4.2 * ks, -5 * ks);
+        ctx.lineTo(7.5 * ks, -11 * ks);
+        ctx.lineTo(11 * ks, -9 * ks);
+        ctx.lineTo(6.5 * ks, -1.5 * ks);
+        ctx.lineTo(9.5 * ks, 2.5 * ks);
+        ctx.lineTo(4.5 * ks, 4 * ks);
+        ctx.lineTo(5.8 * ks, 9.5 * ks);
+        ctx.lineTo(0, 11.5 * ks);
+        ctx.lineTo(-5.8 * ks, 9.5 * ks);
+        ctx.lineTo(-4.5 * ks, 4 * ks);
+        ctx.lineTo(-9.5 * ks, 2.5 * ks);
+        ctx.lineTo(-6.5 * ks, -1.5 * ks);
+        ctx.closePath();
+        ctx.lineWidth = 1.65;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.95).toFixed(3) + ')';
         ctx.stroke();
 
-        // Barbed tip
+        // Diagonal crimson axe cleave shockwave
         ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx - ux * arrowLen + px * barbW, ty - uy * arrowLen + py * barbW);
-        ctx.lineTo(tx - ux * (arrowLen * 0.65), ty - uy * (arrowLen * 0.65));
-        ctx.lineTo(tx - ux * arrowLen - px * barbW, ty - uy * arrowLen - py * barbW);
+        ctx.arc(0, 0, outerR * 0.95, -0.75, 0.75);
+        ctx.strokeStyle = 'rgba(' + palette.tertiary + ', ' + (alpha * 0.85).toFixed(3) + ')';
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR * 0.95, Math.PI - 0.75, Math.PI + 0.75);
+        ctx.stroke();
+      } else if (palette.sigil === 'nurgle') {
+        // Verdigris-bronze interlocking tri-ring trefoil + spore ring burst
+        var nr = outerR * 0.34;
+        var nOff = outerR * 0.38;
+        var nCenters = [
+          { x: 0, y: -nOff * 0.95 },
+          { x: -nOff * 0.88, y: nOff * 0.65 },
+          { x: nOff * 0.88, y: nOff * 0.65 },
+        ];
+        for (var ni = 0; ni < 3; ni += 1) {
+          ctx.beginPath();
+          ctx.arc(nCenters[ni].x, nCenters[ni].y, nr, 0, Math.PI * 2);
+          ctx.lineWidth = 1.75;
+          ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.92).toFixed(3) + ')';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(nCenters[ni].x, nCenters[ni].y, nr * 0.36, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + palette.secondary + ', ' + (alpha * 0.82).toFixed(3) + ')';
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR * 0.92, 0, Math.PI * 2);
+        ctx.lineWidth = 1.05;
+        ctx.setLineDash([3.5, 3.5]);
+        ctx.strokeStyle = 'rgba(' + palette.tertiary + ', ' + (alpha * 0.72).toFixed(3) + ')';
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (palette.sigil === 'tzeentch') {
+        // Geometric cyan-gold arcane eye, diamond rune & crescent
+        var ts = outerR / 15;
+        ctx.beginPath();
+        ctx.moveTo(0, -13 * ts);
+        ctx.lineTo(11 * ts, 0);
+        ctx.lineTo(0, 13 * ts);
+        ctx.lineTo(-11 * ts, 0);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(' + palette.tip + ', ' + (alpha * 0.96).toFixed(3) + ')';
-        ctx.fill();
-      }
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.92).toFixed(3) + ')';
+        ctx.stroke();
 
-      // Inner Chaos ring
-      ctx.beginPath();
-      ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
-      ctx.lineWidth = 1.25;
-      ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.88).toFixed(3) + ')';
-      ctx.stroke();
+        // Eye slit & almond frame
+        ctx.beginPath();
+        ctx.moveTo(-9 * ts, 0);
+        ctx.quadraticCurveTo(0, -6.5 * ts, 9 * ts, 0);
+        ctx.quadraticCurveTo(0, 6.5 * ts, -9 * ts, 0);
+        ctx.closePath();
+        ctx.lineWidth = 1.45;
+        ctx.strokeStyle = 'rgba(' + palette.secondary + ', ' + (alpha * 0.95).toFixed(3) + ')';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5 * ts);
+        ctx.lineTo(1.3 * ts, 0);
+        ctx.lineTo(0, 4.5 * ts);
+        ctx.lineTo(-1.3 * ts, 0);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(' + palette.core + ', ' + (alpha * 0.95).toFixed(3) + ')';
+        ctx.fill();
+      } else if (palette.sigil === 'slaanesh') {
+        // Opalescent amethyst-rose crescent-and-spear + razor silver arcs
+        var ss = outerR / 15;
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * ss);
+        ctx.lineTo(0, 13 * ss);
+        ctx.moveTo(-6 * ss, 7 * ss);
+        ctx.lineTo(6 * ss, 7 * ss);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.95).toFixed(3) + ')';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, -5.5 * ss, 3.6 * ss, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-12.5 * ss, -4 * ss);
+        ctx.quadraticCurveTo(0, 7 * ss, 12.5 * ss, -4 * ss);
+        ctx.lineWidth = 1.85;
+        ctx.strokeStyle = 'rgba(' + palette.secondary + ', ' + (alpha * 0.95).toFixed(3) + ')';
+        ctx.stroke();
+      } else if (palette.sigil === 'aquila') {
+        // Heroic Auramite Gold & Ultramarine Azure Aquila + Bolter Starburst
+        var aq = outerR / 16;
+        for (var side = -1; side <= 1; side += 2) {
+          ctx.beginPath();
+          ctx.moveTo(side * 2.2 * aq, -1.5 * aq);
+          ctx.lineTo(side * 15.5 * aq, -5.8 * aq);
+          ctx.lineTo(side * 13.0 * aq, 0.5 * aq);
+          ctx.lineTo(side * 10.5 * aq, 3.5 * aq);
+          ctx.lineTo(side * 3.5 * aq, 3.2 * aq);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.78).toFixed(3) + ')';
+          ctx.fill();
+          ctx.lineWidth = 1.15;
+          ctx.strokeStyle = 'rgba(' + palette.tip + ', ' + (alpha * 0.96).toFixed(3) + ')';
+          ctx.stroke();
+        }
+        // Central heroic 4-point bolter starburst
+        for (var bk = 0; bk < 4; bk += 1) {
+          var bang = (bk * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(bang) * outerR * 0.92, Math.sin(bang) * outerR * 0.92);
+          ctx.lineWidth = 1.45;
+          ctx.strokeStyle = 'rgba(' + palette.secondary + ', ' + (alpha * 0.92).toFixed(3) + ')';
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, innerRingR * 0.85, 0, Math.PI * 2);
+        ctx.lineWidth = 1.35;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
+        ctx.stroke();
+      } else {
+        // Razor-etched 8-pointed Chaos Star rays + barbed arrow heads
+        for (var k = 0; k < 8; k += 1) {
+          var ang = (k * Math.PI) / 4;
+          var ux = Math.cos(ang);
+          var uy = Math.sin(ang);
+          var px = -uy;
+          var py = ux;
+          var isCard = k % 2 === 0;
+          var rayR = isCard ? outerR : outerR * 0.78;
+          var arrowLen = isCard ? 5.2 : 4.0;
+          var barbW = isCard ? 2.8 : 2.1;
+
+          var sx = ux * (innerRingR * 0.85);
+          var sy = uy * (innerRingR * 0.85);
+          var tx = ux * rayR;
+          var ty = uy * rayR;
+
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(tx - ux * 2.5, ty - uy * 2.5);
+          ctx.lineWidth = isCard ? 1.55 : 1.15;
+          ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.94).toFixed(3) + ')';
+          ctx.stroke();
+
+          // Barbed tip
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(tx - ux * arrowLen + px * barbW, ty - uy * arrowLen + py * barbW);
+          ctx.lineTo(tx - ux * (arrowLen * 0.65), ty - uy * (arrowLen * 0.65));
+          ctx.lineTo(tx - ux * arrowLen - px * barbW, ty - uy * arrowLen - py * barbW);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(' + palette.tip + ', ' + (alpha * 0.96).toFixed(3) + ')';
+          ctx.fill();
+        }
+
+        // Inner Chaos ring
+        ctx.beginPath();
+        ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(' + palette.primary + ', ' + (alpha * 0.88).toFixed(3) + ')';
+        ctx.stroke();
+      }
 
       ctx.restore();
     }
