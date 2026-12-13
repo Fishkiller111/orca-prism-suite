@@ -48,8 +48,8 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 | Theme ID | Name | Tier | Accent Palette | Mascot &amp; Tier | Exclusive FX Signature |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `warhammer-chaos` | **Warhammer 40K** (6 Faction Sub-Themes) | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 6 Faction Rosters (`chaos-daemons`, `khorne`, `nurgle`, `tzeentch`, `slaanesh`, `imperium-astartes`) (`sprite-pack` PNG) | **6 Bespoke Sculpted Faction Frames** (Chaos Undivided Altar, Khorne Brass Axes &amp; Chains, Nurgle Verdigris Blight-Vines, Tzeentch Rotating Astrolabes, Slaanesh Baroque Rose-Gold &amp; Gems, Imperium Cobalt Ceramite &amp; Purity Seals) + **8-Pointed Chaos Star / Faction Warp-Rift** Canvas 2D click VFX + `chaos-warp-forge` |
-| `bloodborne` | **Bloodborne** (4 Flagship Sub-Themes) | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 4 Sub-Theme Rosters (`yharnam-paleblood`, `beasts-scourge`, `outer-gods`, `great-ones`) (`sprite-pack` PNG) | **4 Bespoke Ultra-HD 2× Sculpted Frames** (Yharnam Forged-Iron Collar &amp; C² Oxblood Tentacles, Bone-Antler &amp; Bandage Chains, Astral Clocktower Astrolabes &amp; Insight Eyes, Abyssal Pearlescent Tentacles &amp; Coral-Bone Crowns) + **Blood-Rune / Beast-Claw / Call Beyond / Augur of Ebrietas** click VFX + `paleblood-hunt` |
+| `warhammer-chaos` | **Warhammer 40K** (6 Faction Sub-Themes) | **APEX (Flagship)** | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 6 Faction Rosters (`chaos-daemons`, `khorne`, `nurgle`, `tzeentch`, `slaanesh`, `imperium-astartes`) (`sprite-pack` PNG) | **6 Ultra-HD 2×–3× Sculpted Faction Frames** (12 procedural material textures; **Four-Gods Chaos Undivided** 4-corner altar, 4-quadrant 78px Chaos Star &amp; isolated global chromatic gradient, Khorne brass axes &amp; anatomical skulls, Nurgle 2-pass 80-station vines, Tzeentch astrolabes &amp; glossy Eye, Slaanesh rose-gold &amp; multi-faceted amethysts, Imperium 88px 3-tier Aquila &amp; crimped fibrous Purity Seals) + **Alternating 4-Gods / Warp-Rift** click VFX + `chaos-warp-forge` |
+| `bloodborne` | **Bloodborne** (4 Flagship Sub-Themes) | **APEX (Flagship)** | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 4 Sub-Theme Rosters (`yharnam-paleblood`, `beasts-scourge`, `outer-gods`, `great-ones`) (`sprite-pack` PNG) | **4 Bespoke Ultra-HD 2× Sculpted Frames** (Yharnam Forged-Iron Collar &amp; C² Oxblood Tentacles, 360° 3-stratum wolf fur with 4-corner + mid-rail blood-stained talons &amp; Beer-Lambert arterial drips, Astral Clocktower Astrolabes &amp; Insight Eyes, Abyssal Pearlescent Tentacles &amp; Coral-Bone Crowns) + **Blood-Rune / Beast-Claw / Call Beyond / Augur of Ebrietas** click VFX + `paleblood-hunt` |
 | `cyberpunk-2077` | **Cyberpunk 2077 · Edgerunners** | **APEX (Flagship)** | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` David Martinez × Lucy × Weak Kingsley × Talia Yang (`sprite-pack` PNG) | **Night City Militech Tactical HUD** with counter-interlaced S1 (Yellow/Cyan) × S2 (Neon Magenta/Crimson) dual-signal rails + **S1 // S2** bridge + **Diagonal Interlaced Chat Ornaments** + **Sandevistan Glitch** Canvas 2D click VFX + `cyber-glitch` chromatic hover/lock |
 | `obsidian` | **Obsidian Prism** | Standard | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` Pixel Crab (`pixel-rig`) | `prism-refraction` — crisp 300 Hz prism rim &amp; optical pointer sheen |
 | `vampire` | **Crimson Nocturne** | Standard | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` Vampire Count × Night Bat (`pixel-custom`) | `blood-moon` — crimson heartbeat glow &amp; gothic spotlight |
@@ -63,12 +63,12 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
     <td align="center" width="50%">
       <img src="docs/assets/themes/warhammer-chaos.png" alt="Warhammer 40K Chaos Daemons Flagship Theme" width="100%" />
       <br />
-      <strong>Flagship APEX — Warhammer 40K · Chaos Undivided</strong> — Eye-of-Terror warp-obsidian &amp; forged blackened daemon-iron chiaroscuro with tarnished <strong>Chaos Brass</strong> (<code>#C9964A</code>), <strong>Warpfire Magenta</strong> (<code>#C026D3</code>) &amp; <strong>Khorne Crimson</strong> (<code>#C81E2B</code>), sculpted <strong>Chaos Warp Altar</strong> with breathing <strong>8-Pointed Chaos Star</strong> medallion, living chat ornaments, and 4 L3 Daemon companions (plus 5 additional hot-swappable Warhammer 40K faction sub-themes)
+      <strong>Flagship APEX — Warhammer 40K · Four-Gods Chaos Undivided</strong> — Eye-of-Terror warp-obsidian chiaroscuro featuring all <strong>Four Chaos Gods at the 4 corners</strong> (Khorne TL, Nurgle BL, Tzeentch TR, Slaanesh BR), 4-quadrant 78px <strong>8-Pointed Chaos Star</strong>, matching 4-Gods chat card corners, isolated <strong>global Four-Gods chromatic gradient</strong> across aurora, headings, quotes, bubbles, cards, tabs, sidebar &amp; buttons, and 4 L3 Daemon companions (plus 5 mono-faction / Imperium sub-themes)
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/warhammer-fx.png" alt="Warhammer 40K Sculpted Warp Altar & 8-Pointed Star Click VFX" width="100%" />
+      <img src="docs/assets/details/warhammer-fx.png" alt="Warhammer 40K Four-Gods Chaos Undivided Altar & Alternating Click VFX" width="100%" />
       <br />
-      <strong>Flagship APEX: Sculpted Chaos Warp Altar &amp; Warp-Rift Click VFX</strong> — Sculpted obsidian-iron claws &amp; Chaos-brass brackets, breathing 8-pointed Chaos Star medallion, creeping Warp-Rift plasma wisps, rising molten embers, living chat ornaments, <code>chaos-warp-forge</code> metallic sheen, and 8-pointed Chaos Star Warp-Rift click VFX
+      <strong>Flagship APEX: Four-Gods Chaos Altar &amp; Alternating 4-Gods Click VFX</strong> — Ultra-HD 2×–3× sculpted frame built with 12 offscreen procedural material textures, 4-quadrant 78px 8-Pointed Chaos Star, Khorne/Nurgle/Tzeentch/Slaanesh corner hardware, matching 4-Gods chat card corners, isolated global Four-Gods chromatic gradient, <code>chaos-warp-forge</code> sheen, and alternating 4-Gods click burst VFX
     </td>
   </tr>
   <tr>
@@ -133,14 +133,14 @@ Every **Warhammer 40K** (6 factions) and **Bloodborne** (4 sub-themes) preset pr
   <img src="docs/assets/details/warhammer-subthemes.png" alt="Warhammer 40K — 6 Faction Sub-Themes, Bespoke Sculpted Frames & Per-Faction Typography" width="100%" />
 </p>
 
-| Warhammer Sub-Theme ID | Faction | Bespoke Sculpted Frame &amp; VFX Signature | Faction Mascot Roster (`L3`) |
+| Warhammer Sub-Theme ID | Faction | Ultra-HD 2×–3× Sculpted Frame (12 Procedural Textures) &amp; VFX Signature | Faction Mascot Roster (`L3`) |
 | :--- | :--- | :--- | :--- |
-| `chaos-daemons` | **Chaos Undivided** | Obsidian-iron claws, Chaos-brass trim, breathing 8-Pointed Chaos Star &amp; Warp-Rift click VFX | Bloodletter × Nurgling × Pink Horror × Daemonette |
-| `khorne` | **Khorne** | 45° serrated brass battle-axe corners, 3D iron chains, skull studs &amp; forge embers | Bloodletter × Flesh Hound × Bloodthirster |
-| `nurgle` | **Nurgle** | Corroded verdigris bronze, C² living blight-vines, Tri-Circle sigil &amp; toxic spores | Nurgling × Plaguebearer × Great Unclean One |
-| `tzeentch` | **Tzeentch** | Counter-rotating gold filigree astrolabes, iridescent crystal pillars &amp; All-Seeing Eye | Pink Horror × Flamer × Lord of Change |
-| `slaanesh` | **Slaanesh** | Baroque rose-gold thorny scrollwork, inlaid amethyst gemstones &amp; satin sheen | Daemonette × Fiend × Keeper of Secrets |
-| `imperium-astartes` | **Imperium · Space Marines** | Chamfered Ultramarine-cobalt &amp; gold ceramite armor plates, Gothic buttresses, wide Double-Headed Aquila, fluttering red-wax Purity Seals &amp; Imperial Aquila app icon | Intercessor × Terminator Captain × Servo-Skull × Redemptor Dreadnought |
+| `chaos-daemons` | **Chaos Undivided (Four-Gods)** | All **Four Chaos Gods at the 4 corners** (Khorne axe/skull/chain TL, Nurgle verdigris blight-vine BL, Tzeentch 24-tick astrolabe/prism TR, Slaanesh 3D rose-gold thorn/amethyst BR), 4-quadrant 78px Eight-Pointed Chaos Star, matching 4-Gods chat card corners, alternating 4-Gods click burst &amp; isolated **global Four-Gods chromatic gradient** across aurora, headings, quotes, bubbles, cards, tabs, sidebar &amp; buttons (zero bleed to mono-factions) | Bloodletter × Nurgling × Pink Horror × Daemonette |
+| `khorne` | **Khorne** | 45° serrated brass battle-axe corners, 3D iron chains, anatomical brass skulls &amp; forge embers | Bloodletter × Flesh Hound × Bloodthirster |
+| `nurgle` | **Nurgle** | Corroded verdigris bronze, 2-pass 80-station C² blight-vines, Tri-Circle sigil &amp; toxic spores | Nurgling × Plaguebearer × Great Unclean One |
+| `tzeentch` | **Tzeentch** | Counter-rotating 24-tick gold astrolabes, iridescent crystal pillars &amp; glossy Eye of Tzeentch | Pink Horror × Flamer × Lord of Change |
+| `slaanesh` | **Slaanesh** | Baroque rose-gold thorny scrollwork, multi-faceted amethyst gems &amp; satin sheen | Daemonette × Fiend × Keeper of Secrets |
+| `imperium-astartes` | **Imperium · Space Marines** | Chamfered Ultramarine-cobalt &amp; gold ceramite plates, Gothic buttresses, 88px 3-tier feathered Aquila, crimped red-wax fibrous Purity Seals &amp; Imperial Aquila app icon | Intercessor × Terminator Captain × Servo-Skull × Redemptor Dreadnought |
 
 <p align="center">
   <img src="docs/assets/details/bloodborne-subthemes.png" alt="Bloodborne — 4 Flagship Sub-Themes, Ultra-HD 2x Sculpted Frames & Sub-Theme Typography" width="100%" />
@@ -149,7 +149,7 @@ Every **Warhammer 40K** (6 factions) and **Bloodborne** (4 sub-themes) preset pr
 | Bloodborne Sub-Theme ID | Sub-Theme | Ultra-HD 2× Sculpted Frame &amp; VFX Signature | Sub-Theme Mascot Roster (`L3`) |
 | :--- | :--- | :--- | :--- |
 | `yharnam-paleblood` | **Yharnam Paleblood** *(default)* | Octagonal forged wrought-iron Hunter's Mark collar, obsidian-plum C² tentacles, Beer-Lambert oxblood seepage &amp; Blood-Rune Slash click VFX | Plain Doll × Great One × Dream Messenger × Yharnam Hunter |
-| `beasts-scourge` | **Scourge of Beasts** | Curved bone-antler clasps &amp; blood-stained linen bandages, 3D forged iron hunter chains, Old Yharnam ember fissures, anatomical antlered skull crest &amp; triple beast-claw arterial slash VFX | Cleric Beast × Vicar Amelia × Blood-Starved Beast |
+| `beasts-scourge` | **Scourge of Beasts** | Full-perimeter 360° 3-stratum C¹-swaying matted wolf fur around all 4 sides, gripping blood-stained curved talons at all 4 corners + top/bottom mid-rails, low-profile snarling jaw clasp clearing floating pills, staggered slow-dripping Beer-Lambert arterial blood droplets &amp; triple beast-claw arterial slash VFX | Cleric Beast × Vicar Amelia × Blood-Starved Beast |
 | `outer-gods` | **Outer Gods** | Astral Clocktower pierced silver astrolabe dials, photorealistic glossy corneal Insight Eyes, Gothic stained-glass starfield pilasters, Paleblood Lunar Eclipse orbit crest &amp; "A Call Beyond" cosmic starlight burst VFX | Moon Presence × Amygdala × Celestial Emissary |
 | `great-ones` | **Great Ones** | Two-pass depth-weaving 80-station pearlescent abyssal-teal &amp; lavender C² tentacles, calcified coral-bone crowns with recessed 99-Insight golden eyes, Caryll-rune stone pilasters, bifurcated Ebrietas bone-fan crest &amp; "Augur of Ebrietas" surge VFX | Ebrietas × Rom the Vacuous Spider × Orphan of Kos |
 

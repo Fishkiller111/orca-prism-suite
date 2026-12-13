@@ -48,8 +48,8 @@
 
 | 主题 ID | 主题名称 | 主色调板 | 萌宠与阶位 | 专属按钮交互光效（Button FX） |
 | :--- | :--- | :--- | :--- | :--- |
-| `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 6 大阵营子主题** (`Warhammer 40K`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 六阵营独立立绘矩阵（`chaos-daemons`、`khorne`、`nurgle`、`tzeentch`、`slaanesh`、`imperium-astartes`）（`sprite-pack` PNG） | `chaos-warp-forge` — **旗舰定制**：6 套独立雕刻祭坛/装甲外框（混沌未分黑铁八芒星、恐虐锯齿铜斧铁链、纳垢铜绿枯萎藤蔓、奸奇双旋星盘晶柱、色孽巴洛克玫瑰金宝石、帝皇钴蓝陶钢双头鹰与蜡封纯净印记）+ 八芒星/阵营亚空间裂隙点击特效（`chaos-warp-rift`）与动态气泡装饰 |
-| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒 · 4 大典藏子主题** (`Bloodborne`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 四大子主题独立立绘矩阵（`yharnam-paleblood`、`beasts-scourge`、`outer-gods`、`great-ones`）（`sprite-pack` PNG） | `paleblood-hunt` — **旗舰定制**：4 套超高清 2× 精雕外框（八角锻铁猎人印记领环与 C² 凝血触手、弯角骨棘与染血亚麻绷带铁链、星辰钟楼镂空银星盘与拟真角膜灵视之眼、双遍编织 80 节点珠光渊海触手与钙化珊瑚骨冠）+ 血符斩击 / 三连兽爪动脉血痕 / 彼岸呼唤星爆 / 伊碧塔丝先兆涌动点击特效与统一子主题文本同步 |
+| `warhammer-chaos` ⭐ **典藏 APEX** | **战锤 40K · 6 大阵营子主题** (`Warhammer 40K`) | `#C9964A` `#C026D3` `#C81E2B` `#130B15` | `L3` 六阵营独立立绘矩阵（`chaos-daemons`、`khorne`、`nurgle`、`tzeentch`、`slaanesh`、`imperium-astartes`）（`sprite-pack` PNG） | `chaos-warp-forge` — **旗舰定制**：6 套超高清 2×–3× 精雕阵营外框（内置 12 种离屏程序化材质纹理；**混沌未分四神合璧**四角雕饰、四象限 78px 八芒星与零串色全局四神光谱渐变，恐虐锯齿铜斧与解剖黄铜颅骨，纳垢双遍 80 节点蔓藤，奸奇星盘与高光全视之眼，色孽玫瑰金与多面紫水晶，帝皇 88px 三层羽翼双头鹰与压纹红蜡纤维纯净印记）+ **四神交替 / 亚空间裂隙**点击特效 |
+| `bloodborne` ⭐ **典藏 APEX** | **血源诅咒 · 4 大典藏子主题** (`Bloodborne`) | `#B81D2B` `#C4A470` `#C8D3E6` `#16141D` | `L3` 四大子主题独立立绘矩阵（`yharnam-paleblood`、`beasts-scourge`、`outer-gods`、`great-ones`）（`sprite-pack` PNG） | `paleblood-hunt` — **旗舰定制**：4 套超高清 2× 精雕外框（八角锻铁猎人印记领环与 C² 凝血触手、360° 三层 C¹ 摇曳狼毛配四角与上下中轨染血弯爪及慢滴动脉血珠、星辰钟楼银星盘与角膜灵视之眼、双遍编织 80 节点珠光渊海触手与珊瑚骨冠）+ 血符斩击 / 三连兽爪血痕 / 彼岸呼唤星爆 / 伊碧塔丝先兆点击特效 |
 | `cyberpunk-2077` ⭐ **典藏 APEX** | **赛博朋克 2077 · 边缘行者** (`Cyberpunk 2077 · Edgerunners`) | `#FCEE0A` `#00F0FF` `#FF1F7D` `#FF3B30` | `L3` 大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨 (`sprite-pack` PNG) | `cyber-glitch` — **旗舰定制**：S1（赛博黄/电光青）× S2（霓虹品红/警示猩红/暗夜紫）渐变式交错极光与双向交错战术 HUD 轨道、S1 // S2 双通道光桥、对角交错 2x 气泡/文件卡边角装饰、斯安威斯坦交错残影与切片点击特效（`sandevistan-glitch`） |
 | `obsidian` | **黑曜棱镜** (`Obsidian Prism`) | `#669DF6` `#9B72CB` `#EA4335` `#FBBC04` | `L1` 像素蟹 (`pixel-rig`) | `prism-refraction` — 300 Hz 棱镜折光描边与指针聚光 |
 | `vampire` | **暗夜吸血鬼** (`Crimson Nocturne`) | `#E11D48` `#9333EA` `#FB7185` `#FDE68A` | `L2` 吸血鬼伯爵 × 暗夜小蝙蝠 (`pixel-custom`) | `blood-moon` — 猩红血月心跳辉光与哥特边框 |
@@ -99,12 +99,12 @@
     <td align="center" width="50%">
       <img src="docs/assets/themes/warhammer-chaos.png" alt="战锤 40K 混沌未分典藏版主题" width="100%" />
       <br />
-      <strong>战锤 40K · 混沌未分 · 典藏 APEX (Chaos Undivided)</strong> — 恐惧之眼黑曜暗影与锻造恶魔黑铁基底，搭配氧化<strong>混沌黄铜</strong>（<code>#C9964A</code>）、亚空间<strong>灵能品红</strong>（<code>#C026D3</code>）与<strong>恐虐猩红</strong>（<code>#C81E2B</code>），配备黑铁利爪与呼吸<strong>混沌八芒星</strong>徽章的混沌祭坛、动态气泡装饰及 4 位 L3 恶魔立绘伴侣（另内置 5 套可热切换战锤阵营子主题）
+      <strong>战锤 40K · 混沌未分四神合璧 · 典藏 APEX (Four-Gods Chaos Undivided)</strong> — 恐惧之眼黑曜暗影基底，四角集结<strong>混沌四神</strong>（左上恐虐战斧颅骨锁链、左下纳垢铜绿枯萎藤蔓、右上奸奇 24 刻度星盘晶柱、右下色孽 3D 玫瑰金棘刺紫水晶），搭配四象限 78px <strong>混沌八芒星</strong>、四神四角卡片装饰、隔离于单神阵营的<strong>全局四神光谱渐变</strong>（极光/标题/引用/气泡/卡片/标签/侧栏/按钮）及 4 位 L3 恶魔伴侣（另内置 5 套单神/帝皇热切换子主题）
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/warhammer-fx.png" alt="战锤 40K 精雕混沌祭坛、八芒星裂隙点击特效与四位恶魔伴侣" width="100%" />
+      <img src="docs/assets/details/warhammer-fx.png" alt="战锤 40K 四神合璧混沌祭坛、四神交替裂隙点击特效与四位恶魔伴侣" width="100%" />
       <br />
-      <strong>战锤 40K · 典藏版专属特效（Chaos Warp Altar &amp; Warp-Rift FX）</strong> — 锻造黑铁利爪与铆接混沌黄铜角甲、顶部呼吸混沌八芒星徽章、游走亚空间等离子焰与熔火余烬、对话气泡/文件卡动态黄铜倒刺装饰、<code>chaos-warp-forge</code> 交互光效与八芒星亚空间裂隙点击特效（<code>chaos-warp-rift</code>）
+      <strong>战锤 40K · 四神合璧混沌祭坛与交替点击特效（Four-Gods Altar &amp; Click Burst）</strong> — 基于 12 种离屏程序化材质纹理打造的超高清 2×–3× 精雕外框、四象限 78px 混沌八芒星、四角混沌四神专属构件、四神对话卡片装饰、全局四神光谱渐变、<code>chaos-warp-forge</code> 光效与四神交替爆发点击特效
     </td>
   </tr>
   <tr>
@@ -133,14 +133,14 @@
   <img src="docs/assets/details/warhammer-subthemes.png" alt="战锤 40K — 六大阵营子主题、专属精雕外框与阵营文本配色展示" width="100%" />
 </p>
 
-| 战锤子主题 ID | 阵营名称 | 专属精雕外框与特效特征 | 阵营专属萌宠矩阵（`L3`） |
+| 战锤子主题 ID | 阵营名称 | 超高清 2×–3× 精雕外框（12 种程序化纹理）与特效特征 | 阵营专属萌宠矩阵（`L3`） |
 | :--- | :--- | :--- | :--- |
-| `chaos-daemons` | **混沌未分** (`Chaos Undivided`) | 黑铁利爪、混沌黄铜镶边、呼吸八芒星徽章与亚空间裂隙点击特效 | 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 |
-| `khorne` | **恐虐** (`Khorne`) | 45° 锯齿黄铜战斧角甲、3D 锻铁锁链、颅骨铆钉与熔炉余烬 | 放血鬼 × 恐虐猎犬 × 嗜血狂魔 |
-| `nurgle` | **纳垢** (`Nurgle`) | 锈蚀铜绿青铜、C² 动态枯萎蔓藤、三环疫印与漂浮孢子 | 纳垢灵 × 瘟疫使者 × 大不净者 |
-| `tzeentch` | **奸奇** (`Tzeentch`) | 反向双旋黄金花丝星盘、虹彩水晶立柱与全视之眼 | 粉红惧妖 × 奸奇烈焰魔 × 万变魔君 |
-| `slaanesh` | **色孽** (`Slaanesh`) | 巴洛克玫瑰金棘刺卷草、镶嵌紫水晶宝石与丝缎流光 | 色孽欲魔 × 色孽魔兽 × 守密者 |
-| `imperium-astartes` | **帝皇星际战士** (`Imperium Space Marines`) | 倒角极限战士钴蓝与黄金陶钢装甲、哥特扶壁、阔翼双头鹰徽、飘动红蜡纯净印记与帝国双头鹰图标 | 原铸星际战士 × 终结者连长 × 伺服颅骨 × 救赎者无畏 |
+| `chaos-daemons` | **混沌未分 · 四神合璧** (`Chaos Undivided`) | 四角集结**混沌四神**（左上恐虐战斧/颅骨/锁链、左下纳垢铜绿枯萎藤蔓、右上奸奇 24 刻度星盘晶柱、右下色孽 3D 玫瑰金棘刺紫水晶）、四象限 78px 混沌八芒星、四神对话卡片角饰、四神交替点击爆发与隔离于单神阵营的**全局四神光谱渐变**（覆盖极光、标题、引用、气泡、卡片、标签页、侧边栏与按钮） | 放血鬼 × 纳垢灵 × 粉红惧妖 × 色孽欲魔 |
+| `khorne` | **恐虐** (`Khorne`) | 45° 锯齿黄铜战斧角甲、3D 锻铁锁链、解剖级黄铜颅骨与熔炉余烬 | 放血鬼 × 恐虐猎犬 × 嗜血狂魔 |
+| `nurgle` | **纳垢** (`Nurgle`) | 锈蚀铜绿青铜、双遍 80 节点 C² 枯萎蔓藤、三环疫印与漂浮孢子 | 纳垢灵 × 瘟疫使者 × 大不净者 |
+| `tzeentch` | **奸奇** (`Tzeentch`) | 反向双旋 24 刻度黄金星盘、虹彩水晶立柱与高光全视之眼 | 粉红惧妖 × 奸奇烈焰魔 × 万变魔君 |
+| `slaanesh` | **色孽** (`Slaanesh`) | 巴洛克玫瑰金棘刺卷草、多面切工紫水晶宝石与丝缎流光 | 色孽欲魔 × 色孽魔兽 × 守密者 |
+| `imperium-astartes` | **帝皇星际战士** (`Imperium Space Marines`) | 倒角极限战士钴蓝与黄金陶钢装甲、哥特扶壁、88px 三层羽翼双头鹰徽、压纹红蜡纤维纯净印记与帝国双头鹰图标 | 原铸星际战士 × 终结者连长 × 伺服颅骨 × 救赎者无畏 |
 
 <p align="center">
   <img src="docs/assets/details/bloodborne-subthemes.png" alt="血源诅咒 — 四大典藏子主题、超高清 2x 精雕外框与子主题文本配色展示" width="100%" />
@@ -149,7 +149,7 @@
 | 血源子主题 ID | 子主题名称 | 超高清 2× 精雕外框与特效特征 | 子主题专属萌宠矩阵（`L3`） |
 | :--- | :--- | :--- | :--- |
 | `yharnam-paleblood` | **亚楠苍白之血**（默认） | 八角锻铁猎人印记领环、黑曜紫罗兰 C² 触手、Beer-Lambert 凝血渗出与锯肉刀血符斩击特效 | 梦境人偶 × 古神 × 信使提灯 × 亚楠猎人 |
-| `beasts-scourge` | **野兽瘟疫** (`Scourge of Beasts`) | 弯曲骨角扣甲与染血亚麻绷带、3D 锻铁猎人锁链、旧亚楠余烬裂隙、解剖级鹿角颅骨徽章与三连兽爪动脉血痕特效 | 圣职者野兽 × 阿梅利亚主教 × 渴血兽 |
+| `beasts-scourge` | **野兽瘟疫** (`Scourge of Beasts`) | 四周全周长 360° 三层 C¹ 摇曳缠结狼毛、四角及上下中轨抓握的染血弯爪、避让悬浮胶囊的低矮咆哮兽颚卡扣、错峰慢滴 Beer-Lambert 动脉血珠与三连兽爪动脉血痕特效 | 圣职者野兽 × 阿梅利亚主教 × 渴血兽 |
 | `outer-gods` | **外神降临** (`Outer Gods`) | 星辰钟楼镂空银制星盘表盘、拟真高光角膜灵视之眼、哥特星穹彩窗壁柱、苍白之血月蚀轨道徽章与「彼岸的呼唤」星光迸发特效 | 月神 × 亚米达拉 × 星界使者 |
 | `great-ones` | **古神低语** (`Great Ones`) | 双遍编织 80 节点珠光渊海青紫 C² 触手、嵌 99 灵视金瞳的钙化珊瑚骨冠、卡丽尔符文石柱、分叉伊碧塔丝骨扇徽章与「伊碧塔丝的先兆」涌动特效 | 宇宙之女伊碧塔丝 × 愚笨蜘蛛罗姆 × 科斯的孤儿 |
 
