@@ -473,7 +473,7 @@ function buildShowcaseFixtureHtml() {
             </div>
             <div data-worktree-card-surface>
               <div class="wt-name">main</div>
-              <div class="wt-sub">v1.6.2 • 14m ago</div>
+              <div class="wt-sub">v1.7.0 • 14m ago</div>
             </div>
           </div>
         </div>
@@ -606,7 +606,7 @@ function buildShowcaseFixtureHtml() {
     <footer data-orca-status-bar>
       <div class="status-left">
         <span>orca-prism-suite • feat/webgl2-aurora</span>
-        <span>v1.6.2</span>
+        <span>v1.7.0</span>
       </div>
       <div data-usage-area>
         <div data-usage-row>
@@ -964,15 +964,15 @@ async function main() {
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.6.2',
+        appVersion: '1.7.0',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.6.2',
-          latestVersion: '1.6.2',
+          currentVersion: '1.7.0',
+          latestVersion: '1.7.0',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.6.2',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.7.0',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
@@ -1613,14 +1613,14 @@ async function main() {
     });
     await session.evaluate(`document.getElementById('composer-editor')?.blur()`);
 
-    // 10. Detail 9 & 10: APEX Flagship Sub-Theme Galleries (Warhammer 40K 2x3 + Bloodborne 2x2)
+    // 10. Detail 9, 10 & 11: APEX Flagship Sub-Theme Galleries (Warhammer 40K 2x3 + Bloodborne 2x2 + Cyberpunk 2077 2x2)
     async function captureSubthemeGallery({
       motherId,
       panels,
       rows,
       title,
       subtitle,
-      tagText = 'ORCA PRISM v1.6.2 · APEX',
+      tagText = 'ORCA PRISM v1.7.0 · APEX',
       glowColors = ['rgba(201, 150, 74, 0.16)', 'rgba(192, 38, 211, 0.08)'],
       pillColors = {
         fill: 'rgba(201, 150, 74, 0.16)',
@@ -1736,7 +1736,7 @@ async function main() {
         ctx.fillStyle = '#9BA3B8';
         ctx.fillText(${JSON.stringify(subtitle)}, PAD_X, 56);
 
-        // Top right v1.6.2 APEX pill
+        // Top right v1.7.0 APEX pill
         const tagText = ${JSON.stringify(tagText)};
         ctx.font = '700 11px ' + FONT;
         const tagW = ctx.measureText(tagText).width + 24;
@@ -1943,7 +1943,53 @@ async function main() {
       outFilename: 'bloodborne-subthemes.png',
     });
 
-    console.log('[docs-shot] All 19 screenshots + close-ups captured cleanly.');
+    const CYBERPUNK_SUBTHEME_PANELS = [
+      {
+        id: 'night-city',
+        title: 'NIGHT CITY 2077',
+        badge: 'BASE GAME · DEFAULT',
+        swatches: ['#FCEE0A', '#FF003C', '#00F0FF'],
+        caption: 'Relic // 2077 Biochip HUD & Relic Glitch VFX · V × Johnny Silverhand × Judy × Adam Smasher',
+      },
+      {
+        id: 'edgerunners-1',
+        title: 'EDGERUNNERS S1',
+        badge: 'SANDEVISTAN',
+        swatches: ['#FCEE0A', '#00F0FF', '#39FF14'],
+        caption: 'Spinal Afterimage HUD & Sandevistan VFX · David × Lucy × Rebecca × Maine',
+      },
+      {
+        id: 'edgerunners-2',
+        title: 'EDGERUNNERS S2',
+        badge: 'NIGHT CITY LIVE',
+        swatches: ['#FF1F7D', '#FF3B30', '#A855F7'],
+        caption: '● REC Pirate-Broadcast Viewfinder & Shutter VFX · Weak × Talia × Holocam × Netrunner',
+      },
+      {
+        id: 'phantom-liberty',
+        title: 'PHANTOM LIBERTY',
+        badge: 'DOGTOWN · BLACKWALL',
+        swatches: ['#FF1744', '#F59E0B', '#94A3B8'],
+        caption: 'FIA Armored Blackwall HUD & Breach VFX · Songbird × Solomon Reed × Kurt Hansen × Chimera',
+      },
+    ];
+
+    await captureSubthemeGallery({
+      motherId: 'cyberpunk-2077',
+      panels: CYBERPUNK_SUBTHEME_PANELS,
+      rows: 2,
+      title: 'Cyberpunk 2077 — 4 Flagship Sub-Themes & Bespoke Night City HUD Frames',
+      subtitle: 'Hot-swappable under cyberpunk-2077:<subId> · Swaps HUD frame architecture, mascots, typography, button FX & click VFX',
+      glowColors: ['rgba(252, 238, 10, 0.15)', 'rgba(0, 240, 255, 0.10)'],
+      pillColors: {
+        fill: 'rgba(252, 238, 10, 0.15)',
+        stroke: 'rgba(0, 240, 255, 0.58)',
+        text: '#FCEE0A',
+      },
+      outFilename: 'cyberpunk-subthemes.png',
+    });
+
+    console.log('[docs-shot] All 20 screenshots + close-ups captured cleanly.');
   } catch (err) {
     console.error('[docs-shot] Error during capture:', err);
     throw err;

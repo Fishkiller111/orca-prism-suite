@@ -127,7 +127,7 @@
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博朋克 2077 边缘行者典藏版主题" width="100%" />
+      <img src="docs/assets/themes/cyberpunk-2077.png" alt="赛博朋克 2077 夜之城典藏版主题" width="100%" />
       <br />
       <strong>赛博朋克 2077 · 四大典藏子主题 · 典藏 APEX（默认：2077 夜之城本体）</strong> — 标志性 2077 游戏本体赛博黄（<code>#FCEE0A</code>）× 武侍猩红（<code>#FF003C</code>）× 全息青（<code>#00F0FF</code>）Relic 生物芯片 HUD 与 4 位 L3 伴侣（V × 强尼·银手 × 朱迪 × 亚当·重锤），另内置 3 套可热切换子主题：<strong>边缘行者 1</strong>、<strong>边缘行者 2</strong> 与 <strong>往日之影</strong>
     </td>
@@ -141,11 +141,11 @@
 
 ---
 
-## 典藏子主题体系 &amp; 统一文本配色同步（战锤 40K × 6 · 血源诅咒 × 4 · 赛博朋克 2077 × 4）
+## 典藏子主题体系 &amp; 统一文本配色同步（共 14 套内置子主题：战锤 40K × 6 · 血源诅咒 × 4 · 赛博朋克 2077 × 4）
 
 典藏 APEX 旗舰主题全面支持 **内置及外置即放即用（`themes/subthemes/<motherId>/*.json`）子主题机制**（通过 `mother:subId` 标识）。可在 **设置 → 外观 → 典藏子主题** 栏一键切换，或使用 CLI（`node bin/orca-prism.mjs theme set cyberpunk-2077:phantom-liberty`）。
 
-所有 **6 大战锤 40K 阵营**、**4 大血源诅咒子主题** 与 **4 大赛博朋克 2077 子主题** 均在完整保留母版熏黑布局的前提下，实现 **萌宠矩阵、超高清精雕外框、按钮调色板、点击特效、应用图标以及统一子主题文本与 UI 强调色** 的零残留原地热切换——动态同步 Markdown 标题、加粗强调、正文暖冷色温、行内代码胶囊、链接、引用块、用户气泡、改动文件卡、输入框光标/选区/占位符、激活标签页、侧边栏高亮及模型思考档位（`XHigh`）文字，同时严格保持深色对比度与零残留卸载。
+全部 **14 套内置典藏子主题**（**6 大战锤 40K 阵营**、**4 大血源诅咒子主题** 与 **4 大赛博朋克 2077 子主题**）均在完整保留母版熏黑布局的前提下，实现 **萌宠矩阵、超高清精雕外框、按钮调色板、点击特效、应用图标以及统一子主题文本与 UI 强调色** 的零残留原地热切换——动态同步 Markdown 标题、加粗强调、正文暖冷色温、行内代码胶囊、链接、引用块、用户气泡、改动文件卡、输入框光标/选区/占位符、激活标签页、侧边栏高亮及模型思考档位（`XHigh`）文字，同时严格保持深色对比度与零残留卸载。
 
 <p align="center">
   <img src="docs/assets/details/warhammer-subthemes.png" alt="战锤 40K — 六大阵营子主题、专属精雕外框与阵营文本配色展示" width="100%" />
@@ -171,6 +171,10 @@
 | `outer-gods` | **外神降临** (`Outer Gods`) | 星辰钟楼镂空银制星盘表盘、拟真高光角膜灵视之眼、哥特星穹彩窗壁柱、苍白之血月蚀轨道徽章与「彼岸的呼唤」星光迸发特效 | 月神 × 亚米达拉 × 星界使者 |
 | `great-ones` | **古神低语** (`Great Ones`) | 双遍编织 80 节点珠光渊海青紫 C² 触手、嵌 99 灵视金瞳的钙化珊瑚骨冠、卡丽尔符文石柱、分叉伊碧塔丝骨扇徽章与「伊碧塔丝的先兆」涌动特效 | 宇宙之女伊碧塔丝 × 愚笨蜘蛛罗姆 × 科斯的孤儿 |
 
+<p align="center">
+  <img src="docs/assets/details/cyberpunk-subthemes.png" alt="赛博朋克 2077 — 四大典藏子主题、2x 战术 HUD 外框与子主题文本配色展示" width="100%" />
+</p>
+
 | 赛博朋克 2077 子主题 ID | 子主题名称 | 超高清 2× 战术 HUD 外框与物理点击特效特征 | 子主题专属萌宠矩阵（`L3`） |
 | :--- | :--- | :--- | :--- |
 | `night-city` | **夜之城本体**（默认） | 经典 2077 本体配色（赛博黄 `#FCEE0A` × 武侍猩红 `#FF003C` × 全息青 `#00F0FF`）、45° 倒角装甲护翼配斜向警示刻纹、`RELIC // 2077` 生物芯片顶徽、Relic 故障六边形锁定点击特效与对应气泡/文件卡角饰 | V · 雇佣兵 × 强尼·银手 × 朱迪 × 亚当·重锤 |
@@ -190,9 +194,9 @@
       <strong>血源诅咒 · 典藏版专属特效（Yharnam Paleblood Flagship FX）</strong> — 锻铁与氧化古铜雅南哥特祭坛外框、6 条紧扣外框上下穿插缠绕的湿润古神触手与接缝渗血/缓滴动脉血珠、气泡与文件卡四角 2x 高清古神触手与凝血装饰、冷钢锯肉刀血符斩击（<code>blood-rune-slash</code>）、<code>paleblood-hunt</code> 交互光效与 4 位 L3 写实立绘伴侣
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/cyberpunk-fx.png" alt="赛博朋克 2077 边缘行者典藏版专属特效：夜之城战术 HUD、斯安威斯坦故障点击特效与四位伴侣" width="100%" />
+      <img src="docs/assets/details/cyberpunk-fx.png" alt="赛博朋克 2077 夜之城本体 Relic 生物芯片 HUD 与故障点击特效" width="100%" />
       <br />
-      <strong>赛博朋克 2077 · 边缘行者典藏版专属特效（Edgerunners S1 × S2 Flagship FX）</strong> — 双通道高精度夜之城战术 HUD 外框（左侧 S1 赛博黄/电光青 × 右侧 S2 霓虹品红/警示猩红及微齿刻度 + 上下反向交错光轨与 S1 // S2 双通道光桥）、气泡与文件卡对角交错 2x 边角装饰、S2 霓虹品红行内代码胶囊、斯安威斯坦 S1×S2 交错残影与全息切片点击特效（<code>sandevistan-glitch</code>）与 4 位 L3 立绘伴侣（大卫 × 露西 × 微克·金斯利 × 塔莉娅·杨）
+      <strong>赛博朋克 2077 · 夜之城 Relic HUD 与故障点击特效（Night City 2077 Flagship FX）</strong> — 2× 高精度 <code>RELIC // 2077</code> 生物芯片战术 HUD 外框（赛博黄 <code>#FCEE0A</code> × 武侍猩红 <code>#FF003C</code> × 全息青 <code>#00F0FF</code>、45° 倒角警示护翼与气泡/文件卡 Relic 角饰）、Relic 故障六边形锁定物理点击特效（<code>sandevistan-glitch</code>）与 4 位 L3 夜之城伴侣（V × 强尼·银手 × 朱迪 × 亚当·重锤），另可一键热切换 3 套子主题
     </td>
   </tr>
   <tr>
@@ -233,7 +237,7 @@
       <br />
       <strong>设置 → 外观面板（主题切换、典藏子主题与自动更新）</strong>
       <br />
-      <sub>零闪烁 3×3 主题切换卡片、典藏子主题切换条（支持战锤 40K 6 大阵营与血源诅咒 4 大子主题）、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
+      <sub>零闪烁 3×3 主题切换卡片、典藏子主题切换条（共 14 套内置子主题：战锤 40K 6 大阵营、血源诅咒 4 大子主题与赛博朋克 2077 4 大子主题）、一键 <strong>设为 Orca 图标</strong>、<strong>重开自动接管</strong> 开关，以及内置 SHA-256 版本检查与一键更新栏。</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="卡片内直选 Orca 应用图标" width="100%" />
@@ -398,7 +402,7 @@ Orca Prism Suite 怀着诚挚敬意致敬 **[RMvdesi](https://github.com/RMvdesi
 
 Orca Prism Suite 是面向 **macOS 与 Windows 版 Orca** 的独立 **GPL-3.0** 衍生与跨平台适配项目。在保留 [`vendor/obsidian-prism/`](vendor/obsidian-prism/) 核心引擎的基础上，本项目独立新增了：
 - 零外部依赖的 **Orca CDP 桥接层**（支持 `index.html`、`space.html`、`popout.html` 无损注入与零残留卸载）
-- **9 套内置深色主题**（三款典藏 APEX 旗舰领衔：**战锤 40K 六阵营子主题版** × **血源诅咒四大子主题版** × **赛博朋克 2077 · 边缘行者**），配备统一子主题文本配色同步与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题及子主题引擎**
+- **9 套内置深色主题**（三款典藏 APEX 旗舰领衔，共 **14 套内置子主题**：**战锤 40K 六阵营子主题版** × **血源诅咒四大子主题版** × **赛博朋克 2077 四大子主题版**），配备统一子主题文本配色同步与支持 SVG 安全清洗的 `L1` / `L2` / `L3` **自定义主题及子主题引擎**
 - **设置 → 外观面板**（支持零闪烁原地切换主题与**主题配套应用图标**导出）
 - **全主题通用萌宠拖拽与头顶叠罗汉**交互
 - **原生 macOS `.dmg` 与 Windows `.exe` 启动器及安装器**（终端用户零 Node.js 环境依赖）

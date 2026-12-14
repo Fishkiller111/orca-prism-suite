@@ -96,7 +96,7 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
       <strong>Flagship APEX — Bloodborne · Yharnam Paleblood</strong> — Midnight obsidian &amp; congealed arterial crimson chiaroscuro, octagonal wrought-iron Hunter's Mark collar &amp; C² oxblood tentacles, matching chat bubble/card corner ornaments, unified sub-theme typography, and 4 painted L3 companions (Plain Doll, Great One, Dream Messenger Lantern &amp; Yharnam Hunter — plus 3 additional hot-swappable Bloodborne sub-themes)
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/themes/cyberpunk-2077.png" alt="Cyberpunk 2077 Edgerunners Flagship Theme" width="100%" />
+      <img src="docs/assets/themes/cyberpunk-2077.png" alt="Cyberpunk 2077 Night City Flagship Theme" width="100%" />
       <br />
       <strong>Flagship APEX — Cyberpunk 2077 (4 Built-In Sub-Themes · Night City Default)</strong> — Iconic 2077 Base Game Cyber Yellow (<code>#FCEE0A</code>) × Samurai Crimson (<code>#FF003C</code>) × Holo-Cyan (<code>#00F0FF</code>) Relic Biochip HUD with V, Johnny Silverhand, Judy Alvarez &amp; Adam Smasher — plus 3 hot-swappable sub-themes: <strong>Edgerunners S1</strong>, <strong>Edgerunners S2</strong> &amp; <strong>Phantom Liberty</strong>
     </td>
@@ -141,11 +141,11 @@ All 9 built-in themes enforce the smoked-obsidian dark-mode invariant (`mode: "d
 
 ---
 
-## APEX Flagship Sub-Themes &amp; Unified Typography Sync (Warhammer 40K × 6 · Bloodborne × 4 · Cyberpunk 2077 × 4)
+## APEX Flagship Sub-Themes &amp; Unified Typography Sync (14 Built-In Sub-Themes: Warhammer 40K × 6 · Bloodborne × 4 · Cyberpunk 2077 × 4)
 
 Flagship APEX themes support **built-in and drop-in sub-themes** (`themes/subthemes/<motherId>/*.json`) addressed via `mother:subId`. Switch with one click under **Settings → Appearance → Flagship Sub-Themes** or via CLI (`node bin/orca-prism.mjs theme set cyberpunk-2077:phantom-liberty`).
 
-Every **Warhammer 40K** (6 factions), **Bloodborne** (4 sub-themes), and **Cyberpunk 2077** (4 sub-themes) preset preserves the mother layout while hot-swapping **mascots, ultra-HD sculpted frame architecture, button palette, click VFX, app icon, and unified sub-theme typography** — dynamically tinting markdown headings, bold emphasis, prose warmth, inline code pills, links, blockquotes, user bubbles, changed-file cards, composer caret/selection/placeholder, active tabs, sidebar highlights, and model effort (`XHigh`) labels while maintaining crisp dark-mode contrast and zero-residue teardown.
+All **14 built-in flagship sub-themes** across **Warhammer 40K** (6 factions), **Bloodborne** (4 sub-themes), and **Cyberpunk 2077** (4 sub-themes) preserve the mother layout while hot-swapping **mascots, ultra-HD sculpted frame architecture, button palette, click VFX, app icon, and unified sub-theme typography** — dynamically tinting markdown headings, bold emphasis, prose warmth, inline code pills, links, blockquotes, user bubbles, changed-file cards, composer caret/selection/placeholder, active tabs, sidebar highlights, and model effort (`XHigh`) labels while maintaining crisp dark-mode contrast and zero-residue teardown.
 
 <p align="center">
   <img src="docs/assets/details/warhammer-subthemes.png" alt="Warhammer 40K — 6 Faction Sub-Themes, Bespoke Sculpted Frames & Per-Faction Typography" width="100%" />
@@ -171,6 +171,10 @@ Every **Warhammer 40K** (6 factions), **Bloodborne** (4 sub-themes), and **Cyber
 | `outer-gods` | **Outer Gods** | Astral Clocktower pierced silver astrolabe dials, photorealistic glossy corneal Insight Eyes, Gothic stained-glass starfield pilasters, Paleblood Lunar Eclipse orbit crest &amp; "A Call Beyond" cosmic starlight burst VFX | Moon Presence × Amygdala × Celestial Emissary |
 | `great-ones` | **Great Ones** | Two-pass depth-weaving 80-station pearlescent abyssal-teal &amp; lavender C² tentacles, calcified coral-bone crowns with recessed 99-Insight golden eyes, Caryll-rune stone pilasters, bifurcated Ebrietas bone-fan crest &amp; "Augur of Ebrietas" surge VFX | Ebrietas × Rom the Vacuous Spider × Orphan of Kos |
 
+<p align="center">
+  <img src="docs/assets/details/cyberpunk-subthemes.png" alt="Cyberpunk 2077 — 4 Flagship Sub-Themes, Bespoke Night City HUD Frames &amp; Sub-Theme Typography" width="100%" />
+</p>
+
 | Cyberpunk 2077 Sub-Theme ID | Sub-Theme | 2× Tactical HUD Frame &amp; Canvas 2D Click VFX Signature | Sub-Theme Mascot Roster (`L3`) |
 | :--- | :--- | :--- | :--- |
 | `night-city` | **Night City 2077** *(default)* | Iconic 2077 Base Game palette (Cyber Yellow `#FCEE0A` × Samurai Crimson `#FF003C` × Holo-Cyan `#00F0FF`), 45°-chamfered armored Relic brackets with diagonal hazard chevrons, `RELIC // 2077` biochip notch, Relic Malfunction hex-lock click VFX &amp; Relic chat card ornaments | V (Mercenary) × Johnny Silverhand × Judy Alvarez × Adam Smasher |
@@ -192,11 +196,11 @@ Every **Warhammer 40K** (6 factions), **Bloodborne** (4 sub-themes), and **Cyber
       <sub>Hammered wrought-iron &amp; oxidized bronze frame with 6 coiling 3D wet-flesh Eldritch tentacles, dark oxblood seepage, matching 2x PNG bubble/card corner ornaments, recessed Caryll Rune crest, forged-steel Saw-Cleaver slash click VFX, and 4 L3 Yharnam companions.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/details/cyberpunk-fx.png" alt="Cyberpunk 2077 Edgerunners Night City HUD & Sandevistan Glitch Click VFX" width="100%" />
+      <img src="docs/assets/details/cyberpunk-fx.png" alt="Cyberpunk 2077 Night City Relic Biochip HUD & Relic Malfunction Click VFX" width="100%" />
       <br />
-      <strong>Flagship APEX: Night City Tactical HUD &amp; Sandevistan Glitch</strong>
+      <strong>Flagship APEX: Night City Relic HUD &amp; Relic Malfunction VFX</strong>
       <br />
-      <sub>Two-pass Canvas Militech/Edgerunners 1×2 HUD chassis with counter-interlaced S1 (Yellow/Cyan) &amp; S2 (Neon Magenta/Warning Crimson) dual-signal rails, twin-channel S1 // S2 bridge notch, 2x diagonal S1 ↔ S2 bubble/card corner ornaments, S2 magenta inline code pills, interlaced Sandevistan Glitch click VFX, and 4 L3 Edgerunners companions (David Martinez, Lucy, Weak Kingsley &amp; Talia Yang).</sub>
+      <sub>2× Canvas Night City <code>RELIC // 2077</code> Biochip HUD chassis in Cyber Yellow (<code>#FCEE0A</code>), Samurai Crimson (<code>#FF003C</code>), and Holo-Cyan (<code>#00F0FF</code>) with 45°-chamfered hazard brackets, Relic bubble/card corner ornaments, Relic Malfunction hex-lock Canvas 2D click VFX, and 4 L3 Night City companions (V, Johnny Silverhand, Judy Alvarez &amp; Adam Smasher) — plus 3 hot-swappable sub-themes.</sub>
     </td>
   </tr>
   <tr>
@@ -237,7 +241,7 @@ Every **Warhammer 40K** (6 factions), **Bloodborne** (4 sub-themes), and **Cyber
       <br />
       <strong>Settings → Appearance Hub (Theme Switcher, Sub-Themes &amp; Auto-Updater)</strong>
       <br />
-      <sub>Zero-flash 3×3 theme switching, Flagship Sub-Theme switcher strip (6 Warhammer 40K factions &amp; 4 Bloodborne presets), 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
+      <sub>Zero-flash 3×3 theme switching, Flagship Sub-Theme switcher strip (14 built-in sub-themes: 6 Warhammer 40K factions, 4 Bloodborne presets &amp; 4 Cyberpunk 2077 presets), 1-click <strong>Set as Orca Icon</strong>, cold-launch <strong>Auto-bridge</strong>, and built-in SHA-256 auto-update controls.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/details/icon-picker.png" alt="Direct In-Card App Icon Picker" width="100%" />
@@ -402,7 +406,7 @@ Orca Prism Suite is built with deep gratitude and respect for **[RMvdesi](https:
 
 Orca Prism Suite is an independent **GPL-3.0** derivative and cross-platform adaptation tailored for **Orca** on macOS and Windows. On top of the vendored core engines in [`vendor/obsidian-prism/`](vendor/obsidian-prism/), this repository adds:
 - A zero-dependency **Orca CDP bridge** (`index.html`, `space.html`, `popout.html`) with lossless runtime injection and teardown
-- **9 built-in dark themes** (led by 3 Flagship APEX editions: **Warhammer 40K** with 6 faction sub-themes, **Bloodborne** with 4 flagship sub-themes, and **Cyberpunk 2077 · Edgerunners**) with unified sub-theme typography sync and an extensible `L1` / `L2` / `L3` **custom theme &amp; sub-theme engine** with SVG sanitization
+- **9 built-in dark themes** (led by 3 Flagship APEX editions totaling **14 built-in sub-themes**: **Warhammer 40K** × 6 factions, **Bloodborne** × 4 sub-themes, and **Cyberpunk 2077** × 4 sub-themes) with unified sub-theme typography sync and an extensible `L1` / `L2` / `L3` **custom theme &amp; sub-theme engine** with SVG sanitization
 - **Settings → Appearance hub** with zero-flash theme switching and **theme-matched app logos**
 - **Universal drag-and-stack mascots** across all themes and custom species
 - **Native macOS `.dmg` &amp; Windows `.exe` launchers/installers** (zero Node.js prerequisite on end-user machines)

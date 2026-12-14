@@ -380,7 +380,7 @@
     const appVersion =
       typeof themePayload?.appVersion === 'string' && themePayload.appVersion.trim()
         ? themePayload.appVersion.trim()
-        : '1.6.2';
+        : '1.7.0';
     const themesDirDisplay =
       typeof themePayload?.themesDirDisplay === 'string' && themePayload.themesDirDisplay.trim()
         ? themePayload.themesDirDisplay.trim()
