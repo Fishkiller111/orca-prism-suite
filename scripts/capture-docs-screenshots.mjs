@@ -473,7 +473,7 @@ function buildShowcaseFixtureHtml() {
             </div>
             <div data-worktree-card-surface>
               <div class="wt-name">main</div>
-              <div class="wt-sub">v1.6.1 • 14m ago</div>
+              <div class="wt-sub">v1.6.2 • 14m ago</div>
             </div>
           </div>
         </div>
@@ -606,7 +606,7 @@ function buildShowcaseFixtureHtml() {
     <footer data-orca-status-bar>
       <div class="status-left">
         <span>orca-prism-suite • feat/webgl2-aurora</span>
-        <span>v1.6.1</span>
+        <span>v1.6.2</span>
       </div>
       <div data-usage-area>
         <div data-usage-row>
@@ -964,15 +964,15 @@ async function main() {
       {
         rootDir: REPO_ROOT,
         iconsDir,
-        appVersion: '1.6.1',
+        appVersion: '1.6.2',
         updateState: {
           schemaVersion: 1,
           status: 'up-to-date',
-          currentVersion: '1.6.1',
-          latestVersion: '1.6.1',
+          currentVersion: '1.6.2',
+          latestVersion: '1.6.2',
           hasUpdate: false,
           notes: '',
-          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.6.1',
+          releaseUrl: 'https://github.com/Fishkiller111/orca-prism-suite/releases/tag/v1.6.2',
           publishedAt: null,
           asset: null,
           checkedAt: new Date().toISOString(),
@@ -1620,7 +1620,7 @@ async function main() {
       rows,
       title,
       subtitle,
-      tagText = 'ORCA PRISM v1.6.1 · APEX',
+      tagText = 'ORCA PRISM v1.6.2 · APEX',
       glowColors = ['rgba(201, 150, 74, 0.16)', 'rgba(192, 38, 211, 0.08)'],
       pillColors = {
         fill: 'rgba(201, 150, 74, 0.16)',
@@ -1736,7 +1736,7 @@ async function main() {
         ctx.fillStyle = '#9BA3B8';
         ctx.fillText(${JSON.stringify(subtitle)}, PAD_X, 56);
 
-        // Top right v1.6.1 APEX pill
+        // Top right v1.6.2 APEX pill
         const tagText = ${JSON.stringify(tagText)};
         ctx.font = '700 11px ' + FONT;
         const tagW = ctx.measureText(tagText).width + 24;
