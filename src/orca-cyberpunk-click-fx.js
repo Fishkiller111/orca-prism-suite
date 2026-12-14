@@ -1,7 +1,11 @@
 /*
- * Orca Prism Suite — Flagship Cyberpunk Edgerunners Sandevistan Glitch Click VFX Engine
- * On-demand High-DPI Canvas 2D physical particle, chromatic afterimage reticle,
- * holographic scan-slice & Netrunner data-shard renderer.
+ * Orca Prism Suite — Flagship Cyberpunk 2077 4-Variant Canvas 2D Physical Click VFX Engine
+ * On-demand High-DPI Canvas 2D renderer supporting 4 distinct sub-theme burst signatures:
+ *   1. relic-malfunction       (night-city: Relic biochip hex-lock flash + Cyber Yellow/Crimson glitch shards)
+ *   2. sandevistan-afterimage  (edgerunners-1: 3-ghost offset Sandevistan afterimage rings + Trigger speed streaks)
+ *   3. broadcast-glitch-shutter(edgerunners-2: Camcorder 90° shutter crosshairs + RGB chromatic scan-slices)
+ *   4. blackwall-breach        (phantom-liberty: Blackwall jagged firewall shatter polygons + ruby data-cubes + FIA diamond lock)
+ *
  * Mounted ONLY when activeTheme.clickEffect === "sandevistan-glitch".
  * Zero idle CPU: starts requestAnimationFrame strictly on click burst and
  * clears canvas / cancels rAF immediately once all active bursts complete.
@@ -23,6 +27,33 @@
   var RENDER_MODE = 'canvas-physics';
   var MAX_CONCURRENT_BURSTS = 6;
   var MAX_TOTAL_PARTICLES = 240;
+
+  var VARIANT_PALETTES = {
+    'relic-malfunction': {
+      core: '255, 245, 157',
+      echoes: ['252, 238, 10', '255, 0, 60', '0, 240, 255'],
+      slices: ['252, 238, 10', '255, 0, 60', '0, 240, 255'],
+      shards: ['252, 238, 10', '255, 0, 60', '0, 240, 255', '255, 245, 157'],
+    },
+    'sandevistan-afterimage': {
+      core: '224, 255, 255',
+      echoes: ['252, 238, 10', '0, 240, 255', '57, 255, 20'],
+      slices: ['0, 240, 255', '252, 238, 10', '57, 255, 20'],
+      shards: ['252, 238, 10', '0, 240, 255', '57, 255, 20', '224, 255, 255'],
+    },
+    'broadcast-glitch-shutter': {
+      core: '255, 208, 230',
+      echoes: ['255, 31, 125', '255, 59, 48', '168, 85, 247'],
+      slices: ['255, 31, 125', '168, 85, 247', '255, 59, 48'],
+      shards: ['255, 31, 125', '255, 59, 48', '168, 85, 247', '255, 208, 230'],
+    },
+    'blackwall-breach': {
+      core: '253, 230, 138',
+      echoes: ['255, 23, 68', '245, 158, 11', '148, 163, 184'],
+      slices: ['255, 23, 68', '245, 158, 11', '148, 163, 184'],
+      shards: ['255, 23, 68', '245, 158, 11', '148, 163, 184', '253, 230, 138'],
+    },
+  };
 
   function isFn(v) {
     return typeof v === 'function';
@@ -52,6 +83,40 @@
     } catch {
       return undefined;
     }
+  }
+
+  function resolveClickVariant(clickPalette, explicitVariant) {
+    var raw =
+      (typeof explicitVariant === 'string' && explicitVariant.trim()) ||
+      (clickPalette && typeof clickPalette.clickVariant === 'string' && clickPalette.clickVariant.trim()) ||
+      (clickPalette && typeof clickPalette.variant === 'string' && clickPalette.variant.trim()) ||
+      'relic-malfunction';
+    if (VARIANT_PALETTES[raw]) return raw;
+    if (raw === 'edgerunners-1') return 'sandevistan-afterimage';
+    if (raw === 'edgerunners-2') return 'broadcast-glitch-shutter';
+    if (raw === 'phantom-liberty') return 'blackwall-breach';
+    return 'relic-malfunction';
+  }
+
+  function traceHexagon(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (var i = 0; i < 6; i += 1) {
+      var a = (i * Math.PI) / 3 - Math.PI / 6;
+      var px = cx + Math.cos(a) * r;
+      var py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function traceDiamond(ctx, cx, cy, r) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
   }
 
   function traceChamferedOctagon(ctx, cx, cy, r, cutFrac) {
@@ -98,6 +163,7 @@
     var lastBurstParticles = 0;
     var bursts = [];
     var clickPalette = opts.clickPalette && typeof opts.clickPalette === 'object' ? { ...opts.clickPalette } : null;
+    var clickVariant = resolveClickVariant(clickPalette, opts.clickVariant);
 
     function syncCanvasBacking() {
       if (!canvas || !doc) return;
@@ -129,6 +195,7 @@
         canvas = doc.createElement('canvas');
         canvas.id = CANVAS_ID;
         canvas.setAttribute('data-orca-prism-owned', '1');
+        canvas.setAttribute('data-click-variant', clickVariant);
         canvas.setAttribute('aria-hidden', 'true');
         if (canvas.style) {
           canvas.style.position = 'fixed';
@@ -190,7 +257,10 @@
     }
 
     function createReducedMotionBurst(x, y, now) {
+      var pal = VARIANT_PALETTES[clickVariant] || VARIANT_PALETTES['relic-malfunction'];
       return {
+        variant: clickVariant,
+        palette: pal,
         x: x,
         y: y,
         startTime: now,
@@ -203,8 +273,8 @@
         ringEndR: 32,
         ringAngle: 0.25,
         echoes: [
-          { rgb: '0, 240, 255', dx: -1.2, dy: 0, delay: 0, rot: 0 },
-          { rgb: '255, 31, 125', dx: 1.2, dy: 0, delay: 0, rot: Math.PI / 4 },
+          { rgb: pal.echoes[0], dx: -1.2, dy: 0, delay: 0, rot: 0 },
+          { rgb: pal.echoes[1], dx: 1.2, dy: 0, delay: 0, rot: Math.PI / 4 },
         ],
         slices: [],
         shards: [],
@@ -213,82 +283,87 @@
 
     function createPhysicalBurst(x, y, now) {
       clickSeq += 1;
+      var variant = clickVariant;
+      var pal = VARIANT_PALETTES[variant] || VARIANT_PALETTES['relic-malfunction'];
       var duration = 610 + Math.random() * 40;
       var baseRot = (clickSeq % 2 === 0 ? 0.14 : -0.14) + (Math.random() - 0.5) * 0.16;
 
-      // 4 Sandevistan chromatic afterimage reticle echoes weaving S1 (Yellow + Cyan) with counter-angled S2 (Neon Magenta + Warning Crimson)
-      var echoes = [
-        {
-          rgb: '252, 238, 10', // S1 Blaze Yellow
-          dx: -3.6 + (Math.random() - 0.5) * 1.4,
-          dy: -2.2 + (Math.random() - 0.5) * 1.2,
-          delay: 0,
-          rot: baseRot,
-        },
-        {
-          rgb: '0, 240, 255', // S1 Electric Cyan
-          dx: -0.8 + (Math.random() - 0.5) * 0.8,
-          dy: 0.6 + (Math.random() - 0.5) * 0.8,
-          delay: 18,
-          rot: baseRot + Math.PI / 4,
-        },
-        {
-          rgb: '255, 31, 125', // S2 Intense Neon Magenta (counter-angled)
-          dx: 3.4 + (Math.random() - 0.5) * 1.4,
-          dy: -1.6 + (Math.random() - 0.5) * 1.2,
-          delay: 34,
-          rot: baseRot - Math.PI / 8,
-        },
-        {
-          rgb: '255, 59, 48', // S2 Warning Crimson-Orange (counter-angled)
-          dx: 4.0 + (Math.random() - 0.5) * 1.4,
-          dy: 2.4 + (Math.random() - 0.5) * 1.2,
-          delay: 52,
-          rot: baseRot + (3 * Math.PI) / 8,
-        },
-      ];
+      var echoes;
+      if (variant === 'sandevistan-afterimage') {
+        // 3 ghost afterimages trailing along a speed vector (Yellow -> Cyan -> Lime)
+        var driftAng = baseRot + (clickSeq % 2 === 0 ? 0.25 : -0.35);
+        echoes = [
+          { rgb: pal.echoes[0], dx: Math.cos(driftAng) * -8, dy: Math.sin(driftAng) * -8, delay: 0, rot: baseRot },
+          { rgb: pal.echoes[1], dx: Math.cos(driftAng) * -1, dy: Math.sin(driftAng) * -1, delay: 24, rot: baseRot + 0.18 },
+          { rgb: pal.echoes[2], dx: Math.cos(driftAng) * 7, dy: Math.sin(driftAng) * 7, delay: 48, rot: baseRot + 0.36 },
+        ];
+      } else if (variant === 'broadcast-glitch-shutter') {
+        // 3 tight optical shutter echoes
+        echoes = [
+          { rgb: pal.echoes[0], dx: -2.0, dy: 0, delay: 0, rot: 0 },
+          { rgb: pal.echoes[1], dx: 2.2, dy: 0, delay: 20, rot: 0 },
+          { rgb: pal.echoes[2], dx: 0, dy: 1.5, delay: 40, rot: 0 },
+        ];
+      } else if (variant === 'blackwall-breach') {
+        // 3 jagged Blackwall containment lock layers
+        echoes = [
+          { rgb: pal.echoes[0], dx: -2.4, dy: -1.6, delay: 0, rot: baseRot },
+          { rgb: pal.echoes[1], dx: 0, dy: 0, delay: 22, rot: baseRot + Math.PI / 4 },
+          { rgb: pal.echoes[2], dx: 2.4, dy: 1.6, delay: 44, rot: baseRot - Math.PI / 6 },
+        ];
+      } else {
+        // relic-malfunction: Relic biochip offset hex lock
+        echoes = [
+          { rgb: pal.echoes[0], dx: -2.8, dy: -1.5, delay: 0, rot: baseRot },
+          { rgb: pal.echoes[1], dx: 2.8, dy: 1.4, delay: 24, rot: baseRot + 0.22 },
+          { rgb: pal.echoes[2], dx: 0.4, dy: -1.8, delay: 44, rot: baseRot - 0.18 },
+        ];
+      }
 
-      // 5-7 razor-thin (1-1.8px) horizontal holographic glitch scan-slices interlacing S1 & S2
       var slices = [];
-      var sliceCount = 5 + (clickSeq % 3); // 5, 6, or 7
-      var slicePalette = ['0, 240, 255', '255, 31, 125', '252, 238, 10', '255, 59, 48'];
+      var sliceCount = variant === 'broadcast-glitch-shutter' ? 8 : 5 + (clickSeq % 3);
       for (var s = 0; s < sliceCount; s += 1) {
         var frac = sliceCount > 1 ? s / (sliceCount - 1) - 0.5 : 0;
         slices.push({
-          dx: (Math.random() - 0.5) * 28,
-          dy: frac * 30 + (Math.random() - 0.5) * 5,
-          w: 24 + Math.random() * 46,
-          h: 1.0 + Math.random() * 0.8,
-          life: 110 + Math.random() * 35,
-          delay: s * 9,
-          rgb: slicePalette[s % slicePalette.length],
+          dx: (Math.random() - 0.5) * (variant === 'broadcast-glitch-shutter' ? 38 : 28),
+          dy: frac * 34 + (Math.random() - 0.5) * 5,
+          w: (variant === 'broadcast-glitch-shutter' ? 34 : 24) + Math.random() * 48,
+          h: 1.0 + Math.random() * 1.1,
+          life: 115 + Math.random() * 40,
+          delay: s * 8,
+          rgb: pal.slices[s % pal.slices.length],
         });
       }
 
-      // 22-27 ballistic Netrunner micro data-shards & sparks across S1 (Yellow/Cyan) & S2 (Magenta/Crimson)
       var shards = [];
-      var shardCount = 22 + (clickSeq % 6); // 22..27 shards
-      var palette = ['252, 238, 10', '0, 240, 255', '255, 31, 125', '255, 59, 48'];
+      var shardCount = 22 + (clickSeq % 5);
       for (var i = 0; i < shardCount; i += 1) {
-        var ang = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.32;
-        var speed = 2.1 + Math.random() * 4.5;
+        var ang = (i / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.30;
+        var speed = (variant === 'sandevistan-afterimage' ? 2.6 : 2.1) + Math.random() * 4.5;
         var startDist = 3 + Math.random() * 6;
-        var isRectShard = i % 3 !== 2;
+        var shapeKind = 'rect';
+        if (variant === 'blackwall-breach') shapeKind = i % 2 === 0 ? 'cube' : 'triangle';
+        else if (variant === 'sandevistan-afterimage') shapeKind = i % 4 === 3 ? 'dot' : 'streak';
+        else if (variant === 'broadcast-glitch-shutter') shapeKind = i % 3 === 2 ? 'cube' : 'rect';
+        else shapeKind = i % 3 === 2 ? 'dot' : 'rect';
+
         shards.push({
           x: x + Math.cos(ang) * startDist,
           y: y + Math.sin(ang) * startDist,
           vx: Math.cos(ang) * speed,
           vy: Math.sin(ang) * speed,
           drag: 0.885 - Math.random() * 0.025,
-          len: isRectShard ? 3.8 + Math.random() * 5.2 : 1.5 + Math.random() * 1.4,
-          thick: isRectShard ? 1.15 + Math.random() * 1.1 : 1.1 + Math.random() * 0.8,
-          isRect: isRectShard,
+          len: shapeKind === 'streak' ? 6.5 + Math.random() * 6.5 : 3.8 + Math.random() * 4.8,
+          thick: shapeKind === 'cube' ? 2.6 + Math.random() * 2.2 : 1.2 + Math.random() * 1.2,
+          shapeKind: shapeKind,
           life: 360 + Math.random() * 230,
-          rgb: palette[i % palette.length],
+          rgb: pal.shards[i % pal.shards.length],
         });
       }
 
       return {
+        variant: variant,
+        palette: pal,
         x: x,
         y: y,
         startTime: now,
@@ -296,9 +371,9 @@
         duration: duration,
         reduced: false,
         reticleStartR: 6,
-        reticleEndR: 33 + Math.random() * 6,
+        reticleEndR: 34 + Math.random() * 6,
         ringStartR: 12,
-        ringEndR: 49 + Math.random() * 8,
+        ringEndR: 48 + Math.random() * 8,
         ringAngle: baseRot,
         echoes: echoes,
         slices: slices,
@@ -308,6 +383,7 @@
 
     function drawCenterGlint(burst, t) {
       if (!ctx || t > 110) return;
+      var pal = burst.palette;
       var u = clamp(t / 110, 0, 1);
       var a = (burst.reduced ? 0.55 : 0.92) * Math.pow(1 - u, 1.4);
       var r = lerp(2.5, 9.5, easeOutCubic(u));
@@ -316,13 +392,13 @@
       ctx.save();
       if (isFn(ctx.createRadialGradient)) {
         var g = ctx.createRadialGradient(burst.x, burst.y, 0, burst.x, burst.y, r);
-        g.addColorStop(0, 'rgba(255, 255, 255, ' + a.toFixed(3) + ')');
-        g.addColorStop(0.32, 'rgba(255, 59, 48, ' + (a * 0.88).toFixed(3) + ')'); // S2 Warning Crimson-Orange #FF3B30
-        g.addColorStop(0.68, 'rgba(255, 31, 125, ' + (a * 0.44).toFixed(3) + ')'); // S2 Intense Neon Magenta #FF1F7D
-        g.addColorStop(1, 'rgba(0, 240, 255, 0)');
+        g.addColorStop(0, 'rgba(' + pal.core + ', ' + a.toFixed(3) + ')');
+        g.addColorStop(0.4, 'rgba(' + pal.echoes[0] + ', ' + (a * 0.86).toFixed(3) + ')');
+        g.addColorStop(0.76, 'rgba(' + pal.echoes[1] + ', ' + (a * 0.44).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + pal.echoes[2] + ', 0)');
         ctx.fillStyle = g;
       } else {
-        ctx.fillStyle = 'rgba(255, 59, 48, ' + a.toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(' + pal.echoes[0] + ', ' + a.toFixed(3) + ')';
       }
       ctx.beginPath();
       ctx.arc(burst.x, burst.y, r, 0, Math.PI * 2);
@@ -330,9 +406,11 @@
       ctx.restore();
     }
 
-    function drawSandevistanReticle(burst, t) {
+    function drawVariantReticle(burst, t) {
       if (!ctx || !burst.echoes || burst.echoes.length === 0) return;
       var retLife = burst.reduced ? 300 : 390;
+      var variant = burst.variant;
+
       for (var i = 0; i < burst.echoes.length; i += 1) {
         var ec = burst.echoes[i];
         var lt = t - ec.delay;
@@ -340,48 +418,70 @@
         var u = clamp(lt / retLife, 0, 1);
         var e = easeOutCubic(u);
         var r = lerp(burst.reticleStartR, burst.reticleEndR, e);
-        var alpha = (u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.5)) * (i === 1 || i === 2 ? 0.90 : 0.74);
+        var alpha = (u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.5)) * (i === 0 ? 0.90 : 0.74);
         if (alpha <= 0.01) continue;
 
         ctx.save();
         ctx.translate(burst.x + ec.dx * (1 + e * 0.65), burst.y + ec.dy * (1 + e * 0.65));
         ctx.rotate(ec.rot);
-        traceChamferedOctagon(ctx, 0, 0, r, 0.36);
         ctx.strokeStyle = 'rgba(' + ec.rgb + ', ' + alpha.toFixed(3) + ')';
-        ctx.lineWidth = i === 1 || i === 2 ? 1.5 : 1.15;
-        ctx.stroke();
+        ctx.lineWidth = i === 0 ? 1.65 : 1.25;
 
-        // Crisp diamond corner ticks
-        var tickIn = r * 0.72;
-        var tickOut = r * 1.14;
-        ctx.beginPath();
-        ctx.moveTo(0, -tickOut); ctx.lineTo(0, -tickIn);
-        ctx.moveTo(0, tickIn);  ctx.lineTo(0, tickOut);
-        ctx.moveTo(-tickOut, 0); ctx.lineTo(-tickIn, 0);
-        ctx.moveTo(tickIn, 0);  ctx.lineTo(tickOut, 0);
-        ctx.lineWidth = 0.95;
-        ctx.strokeStyle = 'rgba(' + ec.rgb + ', ' + (alpha * 0.78).toFixed(3) + ')';
-        ctx.stroke();
+        if (variant === 'relic-malfunction') {
+          traceHexagon(ctx, 0, 0, r);
+          ctx.stroke();
+          var tIn = r * 0.72;
+          var tOut = r * 1.15;
+          ctx.beginPath();
+          ctx.moveTo(0, -tOut); ctx.lineTo(0, -tIn);
+          ctx.moveTo(0, tIn); ctx.lineTo(0, tOut);
+          ctx.moveTo(-tOut, 0); ctx.lineTo(-tIn, 0);
+          ctx.moveTo(tIn, 0); ctx.lineTo(tOut, 0);
+          ctx.stroke();
+        } else if (variant === 'sandevistan-afterimage') {
+          traceChamferedOctagon(ctx, 0, 0, r, 0.36);
+          ctx.stroke();
+        } else if (variant === 'broadcast-glitch-shutter') {
+          // 4 snapping 90-degree viewfinder L-brackets!
+          var arm = r * 0.42;
+          ctx.beginPath();
+          ctx.moveTo(-r, -r + arm); ctx.lineTo(-r, -r); ctx.lineTo(-r + arm, -r);
+          ctx.moveTo(r - arm, -r); ctx.lineTo(r, -r); ctx.lineTo(r, -r + arm);
+          ctx.moveTo(r, r - arm); ctx.lineTo(r, r); ctx.lineTo(r - arm, r);
+          ctx.moveTo(-r + arm, r); ctx.lineTo(-r, r); ctx.lineTo(-r, r - arm);
+          ctx.stroke();
+        } else {
+          // blackwall-breach: FIA tactical diamond + spiked vertices
+          traceDiamond(ctx, 0, 0, r);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 1.18, 0); ctx.lineTo(-r * 0.85, 0);
+          ctx.moveTo(r * 0.85, 0); ctx.lineTo(r * 1.18, 0);
+          ctx.moveTo(0, -r * 1.18); ctx.lineTo(0, -r * 0.85);
+          ctx.moveTo(0, r * 0.85); ctx.lineTo(0, r * 1.18);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
 
     function drawCalibrationRing(burst, t) {
       if (!ctx) return;
+      var pal = burst.palette;
       var ringLife = burst.reduced ? 320 : 460;
       if (t > ringLife) return;
       var u = clamp(t / ringLife, 0, 1);
       var r = lerp(burst.ringStartR, burst.ringEndR, easeOutCubic(u));
-      var alpha = (u < 0.10 ? u / 0.10 : Math.pow(1 - (u - 0.10) / 0.90, 1.45)) * 0.74;
+      var alpha = (u < 0.10 ? u / 0.10 : Math.pow(1 - (u - 0.10) / 0.90, 1.45)) * 0.72;
       if (alpha <= 0.01) return;
 
       ctx.save();
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 0.95;
       var arcSpans = [
-        [0.12, 1.18, '0, 240, 255'],
-        [1.58, 2.66, '255, 31, 125'],
-        [3.24, 4.32, '252, 238, 10'],
-        [4.74, 5.82, '255, 59, 48'],
+        [0.12, 1.25, pal.echoes[0]],
+        [1.68, 2.78, pal.echoes[1]],
+        [3.24, 4.34, pal.echoes[2]],
+        [4.78, 5.88, pal.echoes[0]],
       ];
       for (var i = 0; i < arcSpans.length; i += 1) {
         var sp = arcSpans[i];
@@ -389,25 +489,6 @@
         ctx.arc(burst.x, burst.y, r, sp[0] + burst.ringAngle + u * 0.35, sp[1] + burst.ringAngle + u * 0.35);
         ctx.strokeStyle = 'rgba(' + sp[2] + ', ' + alpha.toFixed(3) + ')';
         ctx.stroke();
-      }
-
-      // Inner counter-rotating S2/S1 interlaced ring
-      if (!burst.reduced) {
-        var innerR = r * 0.62;
-        ctx.lineWidth = 0.75;
-        var innerArcs = [
-          [0.4, 1.5, '255, 59, 48'],
-          [2.1, 3.1, '0, 240, 255'],
-          [3.6, 4.6, '255, 31, 125'],
-          [5.1, 6.0, '252, 238, 10'],
-        ];
-        for (var j = 0; j < innerArcs.length; j += 1) {
-          var isp = innerArcs[j];
-          ctx.beginPath();
-          ctx.arc(burst.x, burst.y, innerR, isp[0] - burst.ringAngle - u * 0.5, isp[1] - burst.ringAngle - u * 0.5);
-          ctx.strokeStyle = 'rgba(' + isp[2] + ', ' + (alpha * 0.72).toFixed(3) + ')';
-          ctx.stroke();
-        }
       }
       ctx.restore();
     }
@@ -419,7 +500,7 @@
         var lt = t - sl.delay;
         if (lt < 0 || lt > sl.life) continue;
         var u = clamp(lt / sl.life, 0, 1);
-        var a = (u < 0.2 ? 1 : 1 - (u - 0.2) / 0.8) * 0.82;
+        var a = (u < 0.2 ? 1 : 1 - (u - 0.2) / 0.8) * 0.84;
         if (a <= 0.02) continue;
         var x = burst.x + sl.dx - sl.w * 0.5;
         var y = burst.y + sl.dy - sl.h * 0.5;
@@ -441,7 +522,6 @@
           sh.y += sh.vy * dtFrames;
         }
         var u = clamp(t / sh.life, 0, 1);
-        // Crisp digital step-fade near tail
         var fade = u < 0.45 ? 1 : Math.pow(1 - (u - 0.45) / 0.55, 1.3);
         if (fade <= 0.02) continue;
 
@@ -452,13 +532,22 @@
         ctx.translate(sh.x, sh.y);
         ctx.rotate(ang);
         ctx.fillStyle = 'rgba(' + sh.rgb + ', ' + (0.92 * fade).toFixed(3) + ')';
-        if (sh.isRect) {
-          var drawLen = sh.len + spd * 0.85;
-          ctx.fillRect(-drawLen * 0.5, -sh.thick * 0.5, drawLen, sh.thick);
-        } else {
+        if (sh.shapeKind === 'cube') {
+          ctx.fillRect(-sh.thick * 0.5, -sh.thick * 0.5, sh.thick, sh.thick);
+        } else if (sh.shapeKind === 'triangle') {
+          ctx.beginPath();
+          ctx.moveTo(sh.len * 0.6, 0);
+          ctx.lineTo(-sh.len * 0.4, -sh.thick);
+          ctx.lineTo(-sh.len * 0.4, sh.thick);
+          ctx.closePath();
+          ctx.fill();
+        } else if (sh.shapeKind === 'dot') {
           ctx.beginPath();
           ctx.arc(0, 0, sh.thick, 0, Math.PI * 2);
           ctx.fill();
+        } else {
+          var drawLen = sh.len + spd * 0.9;
+          ctx.fillRect(-drawLen * 0.5, -sh.thick * 0.5, drawLen, sh.thick);
         }
         ctx.restore();
       }
@@ -483,7 +572,7 @@
 
         drawCalibrationRing(b, t);
         drawGlitchSlices(b, t);
-        drawSandevistanReticle(b, t);
+        drawVariantReticle(b, t);
         drawDataShards(b, t, dtFrames);
         drawCenterGlint(b, t);
 
@@ -559,8 +648,18 @@
 
     function sync(next) {
       if (disposed || isDestroyed()) return;
-      if (next && typeof next === 'object' && next.clickPalette !== undefined) {
-        clickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? { ...next.clickPalette } : null;
+      if (next && typeof next === 'object') {
+        if (next.clickPalette !== undefined) {
+          clickPalette = next.clickPalette && typeof next.clickPalette === 'object' ? { ...next.clickPalette } : null;
+        }
+        if (next.clickPalette !== undefined || next.clickVariant !== undefined) {
+          clickVariant = resolveClickVariant(clickPalette, next.clickVariant);
+          if (canvas) {
+            runGuardedMut(function () {
+              canvas.setAttribute?.('data-click-variant', clickVariant);
+            });
+          }
+        }
       }
       syncCanvasBacking();
     }
@@ -570,6 +669,7 @@
         mounted: !disposed && Boolean(canvas && canvas.isConnected),
         active: !disposed && (rafPending || bursts.length > 0),
         renderMode: RENDER_MODE,
+        clickVariant: clickVariant,
         activeBurstCount: bursts.length,
         totalClicks: totalClicks,
         lastBurstParticles: lastBurstParticles,
@@ -625,6 +725,7 @@
     RENDER_MODE: RENDER_MODE,
     MAX_CONCURRENT_BURSTS: MAX_CONCURRENT_BURSTS,
     MAX_TOTAL_PARTICLES: MAX_TOTAL_PARTICLES,
+    resolveClickVariant: resolveClickVariant,
     createCyberpunkClickFxController: createCyberpunkClickFxController,
   };
 });

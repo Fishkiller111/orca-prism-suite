@@ -202,24 +202,74 @@ html[data-orca-prism="on"] #orca-prism-backdrop {
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] #orca-prism-backdrop {
   background:
-    radial-gradient(52% 46% at 24% 98%,
-      rgba(252, 238, 10, 0.16) 0%,
-      rgba(0, 240, 255, 0.14) 38%,
-      transparent 72%),
-    radial-gradient(54% 48% at 80% 98%,
-      rgba(255, 31, 125, 0.22) 0%,
-      rgba(255, 59, 48, 0.14) 30%,
-      rgba(107, 24, 138, 0.18) 56%,
+    radial-gradient(54% 46% at 22% 98%,
+      color-mix(in srgb, var(--op-accent, #FCEE0A) 18%, transparent) 0%,
+      color-mix(in srgb, var(--op-tok-1, #00F0FF) 12%, transparent) 42%,
+      transparent 74%),
+    radial-gradient(56% 48% at 80% 98%,
+      var(--op-backdrop-radial, rgba(255, 0, 60, 0.22)) 0%,
+      color-mix(in srgb, var(--op-accent-2, #FF003C) 15%, transparent) 38%,
       transparent 78%),
-    radial-gradient(60% 42% at 56% 78%,
-      rgba(107, 24, 138, 0.14) 0%,
-      rgba(0, 240, 255, 0.08) 46%,
+    radial-gradient(60% 42% at 54% 78%,
+      color-mix(in srgb, var(--op-tok-1, #00F0FF) 9%, transparent) 0%,
+      color-mix(in srgb, var(--op-accent-2, #FF003C) 7%, transparent) 48%,
       transparent 76%),
     linear-gradient(to top,
-      rgba(25, 7, 26, 0.92) 0%,
-      rgba(13, 10, 23, 0.96) 38%,
-      #07060D 68%,
-      #07060D 100%);
+      rgba(22, 11, 20, 0.92) 0%,
+      rgba(13, 11, 22, 0.96) 38%,
+      #08070F 68%,
+      #08070F 100%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"][data-orca-prism-subtheme="edgerunners-1"] #orca-prism-backdrop {
+  background:
+    radial-gradient(54% 46% at 24% 98%,
+      rgba(252, 238, 10, 0.17) 0%,
+      rgba(0, 240, 255, 0.15) 42%,
+      transparent 76%),
+    radial-gradient(56% 48% at 78% 98%,
+      rgba(57, 255, 20, 0.18) 0%,
+      rgba(0, 240, 255, 0.14) 40%,
+      transparent 78%),
+    linear-gradient(to top,
+      rgba(10, 20, 38, 0.92) 0%,
+      rgba(7, 13, 28, 0.96) 40%,
+      #070914 70%,
+      #050710 100%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"][data-orca-prism-subtheme="edgerunners-2"] #orca-prism-backdrop {
+  background:
+    radial-gradient(56% 48% at 24% 98%,
+      rgba(168, 85, 247, 0.22) 0%,
+      rgba(255, 31, 125, 0.14) 44%,
+      transparent 78%),
+    radial-gradient(58% 48% at 78% 98%,
+      rgba(255, 31, 125, 0.24) 0%,
+      rgba(255, 59, 48, 0.14) 36%,
+      transparent 78%),
+    linear-gradient(to top,
+      rgba(28, 9, 38, 0.92) 0%,
+      rgba(16, 6, 24, 0.96) 40%,
+      #0D0514 70%,
+      #08030D 100%);
+}
+
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"][data-orca-prism-subtheme="phantom-liberty"] #orca-prism-backdrop {
+  background:
+    radial-gradient(54% 46% at 24% 98%,
+      rgba(245, 158, 11, 0.18) 0%,
+      rgba(148, 163, 184, 0.10) 44%,
+      transparent 76%),
+    radial-gradient(58% 48% at 78% 98%,
+      rgba(255, 23, 68, 0.24) 0%,
+      rgba(185, 28, 28, 0.14) 40%,
+      transparent 78%),
+    linear-gradient(to top,
+      rgba(26, 15, 18, 0.92) 0%,
+      rgba(16, 11, 14, 0.96) 40%,
+      #0B080A 70%,
+      #070507 100%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="warhammer-chaos"] #orca-prism-backdrop {
@@ -465,68 +515,50 @@ html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] [data-native
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root]::before {
   background:
-    /* Lower-left S1 lobe (under David & Lucy): Blaze Yellow -> upward-right Electric Cyan */
-    radial-gradient(56% 42% at 16% 97%,
-      rgba(252, 238, 10, 0.29) 0%,
-      rgba(0, 240, 255, 0.22) 38%,
-      rgba(0, 240, 255, 0.06) 64%,
+    radial-gradient(58% 42% at 18% 97%,
+      color-mix(in srgb, var(--op-accent, #FCEE0A) 25%, transparent) 0%,
+      color-mix(in srgb, var(--op-tok-1, #00F0FF) 16%, transparent) 42%,
+      transparent 82%),
+    radial-gradient(60% 44% at 84% 97%,
+      var(--op-backdrop-radial, rgba(255, 0, 60, 0.24)) 0%,
+      color-mix(in srgb, var(--op-accent-2, #FF003C) 22%, transparent) 38%,
       transparent 84%),
-    radial-gradient(52% 38% at 38% 76%,
-      rgba(0, 240, 255, 0.18) 0%,
-      rgba(107, 24, 138, 0.09) 48%,
-      transparent 78%),
-    /* Lower-right S2 lobe (under Weak Kingsley & Talia Yang): Intense Neon Magenta & Warning Crimson-Orange -> upward-left Deep Nocturnal Violet */
-    radial-gradient(58% 44% at 86% 97%,
-      rgba(255, 59, 48, 0.23) 0%,
-      rgba(255, 31, 125, 0.30) 32%,
-      rgba(107, 24, 138, 0.22) 60%,
-      transparent 84%),
-    radial-gradient(54% 40% at 62% 72%,
-      rgba(107, 24, 138, 0.24) 0%,
-      rgba(255, 31, 125, 0.14) 38%,
-      rgba(0, 240, 255, 0.08) 64%,
-      transparent 84%),
-    /* Diagonal cross-fade weave + clean top ~40% obsidian fade for razor-sharp prose */
-    linear-gradient(156deg,
-      rgba(0, 240, 255, 0.06) 0%,
-      rgba(7, 6, 13, 0.0) 36%,
-      rgba(25, 7, 26, 0.18) 68%,
-      rgba(255, 31, 125, 0.16) 100%),
+    radial-gradient(54% 40% at 56% 74%,
+      color-mix(in srgb, var(--op-accent-2, #FF003C) 14%, transparent) 0%,
+      color-mix(in srgb, var(--op-accent, #FCEE0A) 8%, transparent) 46%,
+      transparent 82%),
     linear-gradient(to top,
-      rgba(25, 7, 26, 0.34) 0%,
-      rgba(19, 10, 32, 0.18) 28%,
-      rgba(7, 6, 13, 0.06) 48%,
+      color-mix(in srgb, var(--op-accent-2, #FF003C) 16%, rgba(13, 11, 22, 0.30)) 0%,
+      color-mix(in srgb, var(--op-accent, #FCEE0A) 7%, rgba(13, 11, 22, 0.14)) 28%,
       transparent 60%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] .bg-chat-user-surface {
-  background-color: color-mix(in srgb, rgba(13, 10, 23, 0.90) 84%, #141022 16%) !important;
+  background-color: var(--orca-chat-user-bg, rgba(15, 13, 24, 0.92)) !important;
   background-image:
-    radial-gradient(64% 88% at 0% 0%, rgba(252, 238, 10, 0.15) 0%, rgba(0, 240, 255, 0.11) 42%, transparent 74%),
-    radial-gradient(68% 92% at 100% 100%, rgba(255, 31, 125, 0.19) 0%, rgba(255, 59, 48, 0.13) 38%, rgba(107, 24, 138, 0.14) 64%, transparent 82%),
-    linear-gradient(135deg, rgba(0, 240, 255, 0.09) 0%, rgba(18, 9, 30, 0.24) 50%, rgba(255, 31, 125, 0.12) 100%) !important;
-  border-color: rgba(146, 74, 212, 0.50) !important;
+    radial-gradient(64% 88% at 0% 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 16%, transparent) 0%, color-mix(in srgb, var(--op-tok-1, #00F0FF) 10%, transparent) 44%, transparent 74%),
+    radial-gradient(68% 92% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #FF003C) 18%, transparent) 0%, color-mix(in srgb, var(--orca-chat-user-glow, rgba(255, 0, 60, 0.32)) 48%, transparent) 46%, transparent 82%),
+    linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 7%, transparent) 0%, var(--orca-chat-user-bg, rgba(15, 13, 24, 0.92)) 52%, color-mix(in srgb, var(--op-accent-2, #FF003C) 10%, transparent) 100%) !important;
+  border-color: var(--orca-chat-user-border, rgba(252, 238, 10, 0.46)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(252, 238, 10, 0.52),
-    inset 3px 0 0 0 #00F0FF,
-    inset 0 -1px 0 rgba(255, 31, 125, 0.48),
-    inset -2px 0 0 0 rgba(255, 59, 48, 0.62),
-    inset 16px 14px 32px -20px rgba(0, 240, 255, 0.34),
-    inset -16px -14px 32px -20px rgba(255, 31, 125, 0.38),
+    inset 0 1px 0 var(--orca-chat-user-rim, rgba(252, 238, 10, 0.52)),
+    inset 3px 0 0 0 var(--orca-chat-user-spine, #FF003C),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 48%, transparent),
+    inset -2px 0 0 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 58%, transparent),
+    inset 16px 14px 32px -20px color-mix(in srgb, var(--op-accent, #FCEE0A) 30%, transparent),
+    inset -16px -14px 32px -20px var(--orca-chat-user-glow, rgba(255, 0, 60, 0.32)),
     0 10px 28px -10px rgba(0, 0, 0, 0.88) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] .bg-chat-user-surface:hover {
-  border-color: rgba(255, 31, 125, 0.70) !important;
+  border-color: var(--orca-chat-user-border-hover, rgba(255, 0, 60, 0.72)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(0, 240, 255, 0.68),
-    inset 3px 0 0 0 #FCEE0A,
-    inset 0 -1px 0 rgba(255, 59, 48, 0.66),
-    inset -2px 0 0 0 rgba(255, 31, 125, 0.82),
-    inset 18px 16px 34px -18px rgba(0, 240, 255, 0.42),
-    inset -18px -16px 34px -18px rgba(255, 31, 125, 0.46),
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 72%, transparent),
+    inset 3px 0 0 0 var(--op-accent, #FCEE0A),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 68%, transparent),
+    inset -2px 0 0 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 82%, transparent),
     0 12px 32px -10px rgba(0, 0, 0, 0.92),
-    0 0 18px -6px rgba(255, 31, 125, 0.38) !important;
+    0 0 18px -6px var(--orca-chat-user-glow, rgba(255, 0, 60, 0.42)) !important;
 }
 
 /* Flagship Bloodborne: Deep wet Yharnam midnight obsidian + congealed arterial crimson chiaroscuro (zero milky haze) */
@@ -898,22 +930,20 @@ html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] [data-native-chat
     0 10px 26px -12px rgba(0, 0, 0, 0.90) !important;
 }
 
-/* Flagship Cyberpunk 2077 · Edgerunners 1x2 diagonal S1 <-> S2 interlaced ornaments, surfaces & typography */
+/* Flagship Cyberpunk 2077 · Sub-theme parameterized HUD ornaments, surfaces & typography */
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-rail="true"] {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(252, 238, 10, 0.48) 14%,
-    rgba(0, 240, 255, 0.46) 38%,
-    rgba(107, 24, 138, 0.48) 54%,
-    rgba(255, 31, 125, 0.48) 74%,
-    rgba(255, 59, 48, 0.42) 88%,
+    var(--orca-chat-rail, rgba(252, 238, 10, 0.44)) 20%,
+    var(--orca-chat-marker, rgba(0, 240, 255, 0.46)) 52%,
+    var(--orca-chat-rail-active, rgba(255, 0, 60, 0.48)) 82%,
     transparent 100%
   ) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-rail-tick] {
-  border-color: rgba(255, 31, 125, 0.44) !important;
+  border-color: var(--orca-chat-rail-active, rgba(255, 0, 60, 0.44)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-tool-run-state]::before {
@@ -923,8 +953,8 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(135deg, rgba(0, 240, 255, 0.16) 0%, transparent 18%),
-    linear-gradient(315deg, rgba(255, 31, 125, 0.18) 0%, rgba(255, 59, 48, 0.10) 10%, transparent 22%);
+    linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 15%, transparent) 0%, transparent 18%),
+    linear-gradient(315deg, color-mix(in srgb, var(--op-accent-2, #FF003C) 18%, transparent) 0%, transparent 22%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] .bg-chat-user-surface,
@@ -1020,37 +1050,40 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-tool-run-state],
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-ask-row],
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-receipt] {
+  background-color: var(--orca-chat-card-bg, rgba(17, 14, 27, 0.90)) !important;
   background-image:
-    radial-gradient(60% 84% at 0% 0%, rgba(0, 240, 255, 0.13) 0%, rgba(252, 238, 10, 0.08) 42%, transparent 74%),
-    radial-gradient(64% 88% at 100% 100%, rgba(255, 59, 48, 0.14) 0%, rgba(255, 31, 125, 0.15) 42%, rgba(107, 24, 138, 0.12) 64%, transparent 80%),
-    linear-gradient(135deg, rgba(0, 240, 255, 0.06) 0%, rgba(15, 10, 26, 0.28) 48%, rgba(255, 31, 125, 0.10) 100%) !important;
-  border-color: rgba(146, 74, 212, 0.44) !important;
+    radial-gradient(60% 84% at 0% 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 13%, transparent) 0%, transparent 74%),
+    radial-gradient(64% 88% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #FF003C) 15%, transparent) 0%, transparent 80%),
+    linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 5%, transparent) 0%, var(--orca-chat-card-bg, rgba(17, 14, 27, 0.90)) 50%, color-mix(in srgb, var(--op-accent-2, #FF003C) 9%, transparent) 100%) !important;
+  border-color: var(--orca-chat-card-border, rgba(252, 238, 10, 0.36)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(0, 240, 255, 0.40),
-    inset 2.5px 0 0 0 rgba(252, 238, 10, 0.80),
-    inset 0 -1px 0 rgba(255, 59, 48, 0.42),
-    inset -2.5px 0 0 0 rgba(255, 31, 125, 0.72),
+    inset 0 1px 0 var(--orca-chat-card-rim, rgba(0, 240, 255, 0.38)),
+    inset 2.5px 0 0 0 var(--orca-chat-user-spine, #FF003C),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 40%, transparent),
+    inset -2.5px 0 0 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 68%, transparent),
     0 10px 26px -12px rgba(0, 0, 0, 0.88) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-code-block] {
   position: relative;
-  border-color: rgba(146, 74, 212, 0.42) !important;
+  background-color: var(--orca-chat-code-bg, rgba(8, 7, 15, 0.96)) !important;
+  border-color: var(--orca-chat-code-border, rgba(255, 0, 60, 0.38)) !important;
   background-image:
-    radial-gradient(56% 78% at 0% 0%, rgba(0, 240, 255, 0.10) 0%, rgba(252, 238, 10, 0.05) 40%, transparent 72%),
-    radial-gradient(58% 82% at 100% 100%, rgba(255, 31, 125, 0.12) 0%, rgba(255, 59, 48, 0.08) 38%, transparent 74%),
-    linear-gradient(135deg, rgba(13, 10, 23, 0.94) 0%, rgba(19, 9, 28, 0.96) 100%) !important;
+    radial-gradient(56% 78% at 0% 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 9%, transparent) 0%, transparent 72%),
+    radial-gradient(58% 82% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #FF003C) 11%, transparent) 0%, transparent 74%),
+    linear-gradient(135deg, var(--orca-chat-code-bg, rgba(8, 7, 15, 0.96)) 0%, var(--orca-chat-code-header-bg, rgba(24, 12, 26, 0.95)) 100%) !important;
   box-shadow:
-    inset 0 1px 0 rgba(252, 238, 10, 0.34),
-    inset 3px 0 0 -1px rgba(0, 240, 255, 0.65),
-    inset 0 -1px 0 rgba(255, 59, 48, 0.34),
-    inset -3px 0 0 -1px rgba(255, 31, 125, 0.64),
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 34%, transparent),
+    inset 3px 0 0 -1px color-mix(in srgb, var(--orca-chat-marker, #00F0FF) 65%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 34%, transparent),
+    inset -3px 0 0 -1px color-mix(in srgb, var(--op-accent-2, #FF003C) 64%, transparent),
     0 12px 28px -12px rgba(0, 0, 0, 0.92) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-code-block] > div:first-child:not(:last-child) {
-  background-image: linear-gradient(90deg, rgba(252, 238, 10, 0.14) 0%, rgba(0, 240, 255, 0.12) 28%, rgba(107, 24, 138, 0.24) 54%, rgba(255, 31, 125, 0.16) 80%, rgba(255, 59, 48, 0.14) 100%) !important;
-  border-bottom-color: rgba(255, 31, 125, 0.32) !important;
+  background-color: var(--orca-chat-code-header-bg, rgba(24, 12, 26, 0.95)) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 13%, transparent) 0%, var(--orca-chat-code-header-bg, rgba(24, 12, 26, 0.95)) 50%, color-mix(in srgb, var(--op-accent-2, #FF003C) 16%, transparent) 100%) !important;
+  border-bottom-color: var(--orca-chat-code-border, rgba(255, 0, 60, 0.32)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] [data-native-chat-code-block]::after {
@@ -1061,24 +1094,24 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
   pointer-events: none;
   z-index: 2;
   background:
-    linear-gradient(90deg, rgba(252, 238, 10, 0.88) 0 18px, transparent 18px 22px, rgba(0, 240, 255, 0.84) 22px 36px, transparent 36px calc(100% - 38px), rgba(255, 31, 125, 0.86) calc(100% - 38px) calc(100% - 20px), transparent calc(100% - 20px) calc(100% - 16px), rgba(255, 59, 48, 0.86) calc(100% - 16px) 100%) top left / 100% 1.5px no-repeat,
-    linear-gradient(135deg, rgba(252, 238, 10, 0.15) 0%, rgba(0, 240, 255, 0.08) 10%, transparent 18%),
-    linear-gradient(315deg, rgba(255, 31, 125, 0.16) 0%, rgba(255, 59, 48, 0.09) 10%, transparent 18%);
+    linear-gradient(90deg, var(--op-accent, #FCEE0A) 0 18px, transparent 18px 22px, var(--orca-chat-marker, #00F0FF) 22px 36px, transparent 36px calc(100% - 38px), var(--op-accent-2, #FF003C) calc(100% - 38px) calc(100% - 20px), transparent calc(100% - 20px) calc(100% - 16px), var(--op-accent, #FCEE0A) calc(100% - 16px) 100%) top left / 100% 1.5px no-repeat,
+    linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 15%, transparent) 0%, transparent 18%),
+    linear-gradient(315deg, color-mix(in srgb, var(--op-accent-2, #FF003C) 16%, transparent) 0%, transparent 18%);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h1, h2, h3, h4) {
-  color: #FCEE0A !important;
+  color: var(--orca-chat-heading-color, #FCEE0A) !important;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.86),
-    -1px 0 10px rgba(0, 240, 255, 0.34),
-    1px 0 12px rgba(255, 31, 125, 0.46) !important;
+    -1px 0 10px color-mix(in srgb, var(--op-accent, #FCEE0A) 32%, transparent),
+    1px 0 12px var(--orca-chat-heading-accent, rgba(255, 0, 60, 0.56)) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) :is(h2, h3) {
-  border-left: 3px solid transparent !important;
-  border-image: linear-gradient(180deg, #FCEE0A 0%, #00F0FF 48%, #FF1F7D 100%) 1 !important;
+  border-left: 3px solid var(--orca-chat-blockquote-border, #FF003C) !important;
+  border-image: linear-gradient(180deg, var(--orca-chat-heading-color, #FCEE0A) 0%, var(--orca-chat-marker, #00F0FF) 48%, var(--orca-chat-blockquote-border, #FF003C) 100%) 1 !important;
   padding-left: 0.52em;
-  background-image: linear-gradient(90deg, rgba(252, 238, 10, 0.62) 0%, rgba(0, 240, 255, 0.48) 38%, rgba(255, 31, 125, 0.52) 72%, rgba(255, 59, 48, 0.30) 88%, transparent 100%);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-heading-color, #FCEE0A) 58%, transparent) 0%, color-mix(in srgb, var(--orca-chat-marker, #00F0FF) 42%, transparent) 44%, var(--orca-chat-heading-accent, rgba(255, 0, 60, 0.52)) 78%, transparent 100%);
   background-size: 100% 1px;
   background-position: bottom left;
   background-repeat: no-repeat;
@@ -1087,31 +1120,30 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply, .chat-heading) :not(pre) > code,
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] .native-chat-markdown code.bg-accent {
-  background-color: rgba(255, 31, 125, 0.22) !important;
-  background-image: linear-gradient(135deg, rgba(255, 31, 125, 0.18) 0%, rgba(255, 59, 48, 0.14) 100%) !important;
-  border: 1px solid rgba(255, 59, 48, 0.48) !important;
-  color: #FFD0E6 !important;
+  background-color: var(--orca-chat-inline-code-bg, #1B0A14) !important;
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--orca-chat-inline-code-bg, #1B0A14) 84%, var(--op-accent-2, #FF003C) 16%) 0%, var(--orca-chat-inline-code-bg, #1B0A14) 100%) !important;
+  border: 1px solid var(--orca-chat-inline-code-border, #FF2A5F) !important;
+  color: var(--orca-chat-inline-code-fg, #7DF9FF) !important;
+  -webkit-text-fill-color: currentColor !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 31, 125, 0.36),
-    0 0 10px -4px rgba(255, 31, 125, 0.46) !important;
+    inset 0 1px 0 color-mix(in srgb, var(--orca-chat-inline-code-border, #FF2A5F) 36%, transparent),
+    0 0 10px -4px color-mix(in srgb, var(--orca-chat-inline-code-border, #FF2A5F) 48%, transparent) !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) blockquote {
-  background-color: rgba(107, 24, 138, 0.14) !important;
-  background-image: linear-gradient(90deg, rgba(252, 238, 10, 0.08) 0%, rgba(0, 240, 255, 0.07) 36%, rgba(255, 31, 125, 0.10) 76%, rgba(255, 59, 48, 0.07) 100%) !important;
-  border-left: 3px solid transparent !important;
-  border-image: linear-gradient(180deg, #FCEE0A 0%, #00F0FF 35%, #FF1F7D 72%, #FF3B30 100%) 1 !important;
+  background-color: var(--orca-chat-blockquote-bg, rgba(255, 0, 60, 0.12)) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--orca-chat-blockquote-border, #FF003C) 14%, transparent) 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 7%, transparent) 60%, transparent 100%) !important;
+  border-left: 3px solid var(--orca-chat-blockquote-border, #FF003C) !important;
+  border-image: linear-gradient(180deg, var(--orca-chat-heading-color, #FCEE0A) 0%, var(--orca-chat-blockquote-border, #FF003C) 100%) 1 !important;
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] [data-native-chat-root] :is(.native-chat-markdown, .assistant-reply) hr {
   background: linear-gradient(
     90deg,
     transparent,
-    #FCEE0A 16%,
-    #00F0FF 38%,
-    #7B1FA2 52%,
-    #FF1F7D 72%,
-    #FF3B30 86%,
+    var(--orca-chat-heading-color, #FCEE0A) 20%,
+    var(--orca-chat-marker, #00F0FF) 50%,
+    var(--orca-chat-blockquote-border, #FF003C) 82%,
     transparent
   ) !important;
 }
@@ -4073,37 +4105,36 @@ html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-badge.is-flagshi
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-theme-id="cyberpunk-2077"][data-tier="flagship"] {
-  border-color: rgba(146, 74, 212, 0.52);
+  border-color: rgba(252, 238, 10, 0.46);
   background:
-    radial-gradient(66% 86% at 0% 0%, rgba(252, 238, 10, 0.11), rgba(0, 240, 255, 0.08) 45%, transparent 75%),
-    radial-gradient(72% 92% at 100% 100%, rgba(255, 31, 125, 0.18), rgba(255, 59, 48, 0.11) 42%, rgba(107, 24, 138, 0.14) 68%, transparent 86%),
-    linear-gradient(135deg, rgba(16, 13, 28, 0.62), rgba(25, 7, 26, 0.64));
+    radial-gradient(66% 86% at 0% 0%, rgba(252, 238, 10, 0.13), rgba(0, 240, 255, 0.08) 45%, transparent 75%),
+    radial-gradient(72% 92% at 100% 100%, rgba(255, 0, 60, 0.18), rgba(24, 21, 38, 0.16) 56%, transparent 86%),
+    linear-gradient(135deg, rgba(19, 17, 30, 0.68), rgba(14, 11, 22, 0.72));
   box-shadow:
     inset 0 1px 0 rgba(252, 238, 10, 0.38),
-    inset 2px 0 0 0 rgba(0, 240, 255, 0.34),
-    inset 0 -1px 0 rgba(255, 31, 125, 0.36),
-    inset -2px 0 0 0 rgba(255, 59, 48, 0.34),
+    inset 2px 0 0 0 rgba(0, 240, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 0, 60, 0.36),
     0 8px 22px -10px rgba(0, 0, 0, 0.80);
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-theme-id="cyberpunk-2077"][data-tier="flagship"][data-active="1"] {
-  border-color: rgba(255, 31, 125, 0.78);
+  border-color: color-mix(in srgb, var(--op-accent, #FCEE0A) 72%, var(--op-accent-2, #FF003C));
   background:
-    radial-gradient(68% 88% at 0% 0%, rgba(0, 240, 255, 0.20), rgba(252, 238, 10, 0.11) 46%, transparent 76%),
-    radial-gradient(74% 94% at 100% 100%, rgba(255, 31, 125, 0.24), rgba(255, 59, 48, 0.15) 42%, transparent 78%),
-    linear-gradient(135deg, rgba(20, 16, 34, 0.70), rgba(25, 7, 26, 0.72));
+    radial-gradient(68% 88% at 0% 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 22%, transparent), transparent 74%),
+    radial-gradient(74% 94% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #FF003C) 24%, transparent), transparent 78%),
+    linear-gradient(135deg, rgba(19, 17, 30, 0.74), rgba(13, 11, 22, 0.78));
   box-shadow:
-    0 0 22px -4px rgba(0, 240, 255, 0.50),
-    0 0 18px -4px rgba(255, 31, 125, 0.48),
-    inset 0 1px 0 rgba(252, 238, 10, 0.54),
-    inset 0 -1px 0 rgba(255, 59, 48, 0.48);
+    0 0 22px -4px color-mix(in srgb, var(--op-accent, #FCEE0A) 48%, transparent),
+    0 0 18px -4px color-mix(in srgb, var(--op-accent-2, #FF003C) 46%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 54%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 48%, transparent);
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-card[data-theme-id="cyberpunk-2077"][data-tier="flagship"] .orca-st-badge.is-flagship {
-  background: linear-gradient(135deg, rgba(252, 238, 10, 0.26) 0%, rgba(0, 240, 255, 0.22) 38%, rgba(255, 31, 125, 0.26) 72%, rgba(255, 59, 48, 0.24) 100%);
-  border: 1px solid rgba(255, 31, 125, 0.64);
+  background: linear-gradient(135deg, rgba(252, 238, 10, 0.26) 0%, rgba(255, 0, 60, 0.26) 58%, rgba(0, 240, 255, 0.22) 100%);
+  border: 1px solid rgba(252, 238, 10, 0.62);
   color: #FEF9C3;
-  box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.36), 0 0 10px -3px rgba(255, 31, 125, 0.44);
+  box-shadow: inset 0 1px 0 rgba(252, 238, 10, 0.36), 0 0 10px -3px rgba(255, 0, 60, 0.44);
 }
 
 html[data-orca-prism="on"] #orca-prism-settings-themes .orca-st-subtheme {
@@ -4662,7 +4693,7 @@ html[data-orca-prism="on"][data-orca-prism-glass="on"] :is(
   backdrop-filter: blur(16px) saturate(1.3) !important;
 }
 
-/* Flagship APEX Cyberpunk 2077: S1 Yellow-Cyan (TL) <-> S2 Neon Magenta-Crimson (BR) diagonal interlaced optics */
+/* Flagship APEX Cyberpunk 2077: Sub-theme parameterized floating surfaces */
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
@@ -4673,22 +4704,20 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
   [data-variant="picker"],
   [data-orca-prism-model-popover="1"]
 ):not([data-orca-prism-context-popover="1"]) {
-  background-color: rgba(11, 9, 20, 0.95) !important;
+  background-color: var(--op-popover, rgba(13, 11, 22, 0.96)) !important;
   background-image:
-    radial-gradient(66% 62% at 0% 0%, rgba(252, 238, 10, 0.12) 0%, rgba(0, 240, 255, 0.11) 42%, transparent 74%),
-    radial-gradient(68% 64% at 100% 100%, rgba(255, 31, 125, 0.16) 0%, rgba(255, 59, 48, 0.10) 40%, rgba(107, 24, 138, 0.12) 66%, transparent 84%),
-    linear-gradient(135deg, rgba(0, 240, 255, 0.05) 0%, rgba(13, 10, 23, 0.93) 48%, rgba(25, 7, 26, 0.97) 100%) !important;
-  border-color: rgba(146, 74, 212, 0.56) !important;
+    radial-gradient(66% 62% at 0% 0%, color-mix(in srgb, var(--op-accent, #FCEE0A) 13%, transparent) 0%, transparent 74%),
+    radial-gradient(68% 64% at 100% 100%, color-mix(in srgb, var(--op-accent-2, #FF003C) 16%, transparent) 0%, transparent 82%),
+    linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 5%, transparent) 0%, var(--op-popover, rgba(13, 11, 22, 0.96)) 52%, var(--op-popover-deep, rgba(8, 7, 15, 0.98)) 100%) !important;
+  border-color: var(--op-accent-border, rgba(252, 238, 10, 0.48)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(252, 238, 10, 0.56),
-    inset 2px 0 0 0 rgba(0, 240, 255, 0.52),
-    inset 0 -1px 0 rgba(255, 31, 125, 0.52),
-    inset -2px 0 0 0 rgba(255, 59, 48, 0.48),
-    inset 16px 14px 32px -22px rgba(0, 240, 255, 0.34),
-    inset -16px -14px 32px -22px rgba(255, 31, 125, 0.38),
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 54%, transparent),
+    inset 2px 0 0 0 color-mix(in srgb, var(--orca-chat-marker, #00F0FF) 48%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 52%, transparent),
+    inset -2px 0 0 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 46%, transparent),
     0 24px 58px -12px rgba(0, 0, 0, 0.92),
-    0 0 22px -6px rgba(0, 240, 255, 0.24),
-    0 0 24px -6px rgba(255, 31, 125, 0.26) !important;
+    0 0 22px -6px color-mix(in srgb, var(--op-accent, #FCEE0A) 26%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--op-accent-2, #FF003C) 28%, transparent) !important;
 }
 
 /* Flagship APEX Bloodborne: Forged wrought-iron slate + oxidized antique-bronze rim + dark-oxblood inner vignette */
@@ -4989,7 +5018,7 @@ html[data-orca-prism="on"] :is(
   color: var(--op-text-strong, #ffffff) !important;
 }
 
-/* Flagship APEX row highlights: Cyberpunk S1<->S2 & Bloodborne oxblood-bronze */
+/* Flagship APEX row highlights: Cyberpunk parameterized & Bloodborne oxblood-bronze */
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
@@ -5014,14 +5043,14 @@ html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
   [data-state="checked"],
   .bg-accent
 ) {
-  background-color: rgba(24, 14, 38, 0.86) !important;
-  background-image: linear-gradient(90deg, rgba(0, 240, 255, 0.16) 0%, rgba(107, 24, 138, 0.18) 54%, rgba(255, 31, 125, 0.15) 100%) !important;
-  border-color: rgba(0, 240, 255, 0.46) !important;
+  background-color: color-mix(in srgb, var(--op-accent, #FCEE0A) 14%, var(--op-bg-3, #1B172B)) !important;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 15%, transparent) 0%, color-mix(in srgb, var(--op-accent-2, #FF003C) 16%, transparent) 100%) !important;
+  border-color: var(--op-accent-border, rgba(252, 238, 10, 0.48)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(252, 238, 10, 0.28),
-    inset 3px 0 0 #00F0FF,
-    inset -1px 0 0 rgba(255, 31, 125, 0.44),
-    0 2px 12px -4px rgba(0, 240, 255, 0.28) !important;
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 32%, transparent),
+    inset 3px 0 0 var(--op-accent, #FCEE0A),
+    inset -1px 0 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 44%, transparent),
+    0 2px 12px -4px color-mix(in srgb, var(--op-accent, #FCEE0A) 28%, transparent) !important;
   color: #FFFFFF !important;
 }
 
@@ -5247,14 +5276,14 @@ html[data-orca-prism="on"][data-orca-prism-theme="aurum-sovereign"] {
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] {
-  --op-btn-primary-bg: linear-gradient(135deg, #FCEE0A 0%, #F5DC00 66%, #00F0FF 155%);
-  --op-btn-primary-fg: #07060D;
-  --op-btn-primary-border: rgba(0, 240, 255, 0.72);
+  --op-btn-primary-bg: linear-gradient(135deg, #FCEE0A 0%, #F5DC00 62%, #FF003C 155%);
+  --op-btn-primary-fg: #08070F;
+  --op-btn-primary-border: rgba(255, 0, 60, 0.78);
   --op-btn-primary-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.62),
-    inset 0 -1.5px 0 rgba(255, 31, 125, 0.76),
+    inset 0 1px 0 rgba(255, 255, 255, 0.64),
+    inset 0 -1.5px 0 rgba(255, 0, 60, 0.76),
     0 0 18px -4px rgba(252, 238, 10, 0.58),
-    0 4px 14px -4px rgba(255, 31, 125, 0.36);
+    0 4px 14px -4px rgba(255, 0, 60, 0.38);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] {
@@ -5289,6 +5318,20 @@ html[data-orca-prism="on"] :is(
   border: 1px solid var(--orca-sub-btn-primary-border, var(--op-btn-primary-border)) !important;
   box-shadow: var(--orca-sub-btn-primary-shadow, var(--op-btn-primary-shadow)) !important;
   font-weight: 600 !important;
+}
+
+/* Primary Send / Action buttons on cyberpunk-2077 adapt dynamically across all 4 sub-themes */
+html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] :is(
+  .native-chat-composer-card button[data-variant="default"],
+  button[data-slot="button"][data-variant="default"],
+  #send-btn[data-variant="default"]
+):not(:disabled):not([aria-disabled="true"]) {
+  background-color: transparent !important;
+  background-image: var(--orca-sub-btn-primary-bg, var(--op-btn-primary-bg)) !important;
+  color: var(--orca-sub-btn-primary-fg, var(--op-btn-primary-fg)) !important;
+  border: 1px solid var(--orca-sub-btn-primary-border, var(--op-btn-primary-border)) !important;
+  box-shadow: var(--orca-sub-btn-primary-shadow, var(--op-btn-primary-shadow)) !important;
+  font-weight: 650 !important;
 }
 
 html[data-orca-prism="on"] [data-orca-prism-effort-shell="1"] {
@@ -5465,10 +5508,10 @@ html[data-orca-prism="on"] .ces-root[data-energy="1"] .ces-track {
 
 html[data-orca-prism="on"][data-orca-prism-theme="cyberpunk-2077"] .ces-root[data-energy="1"] .ces-track {
   box-shadow:
-    0 0 calc(var(--ces-energy, 0) * 16px) rgba(0, 240, 255, 0.42),
-    0 0 calc(var(--ces-energy, 0) * 20px) rgba(255, 31, 125, 0.34),
-    inset 0 1px 0 rgba(252, 238, 10, 0.32),
-    inset 0 -1px 0 rgba(255, 31, 125, 0.36);
+    0 0 calc(var(--ces-energy, 0) * 16px) color-mix(in srgb, var(--op-accent, #FCEE0A) 42%, transparent),
+    0 0 calc(var(--ces-energy, 0) * 20px) color-mix(in srgb, var(--op-accent-2, #FF003C) 34%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 34%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 36%, transparent);
 }
 
 html[data-orca-prism="on"][data-orca-prism-theme="bloodborne"] .ces-root[data-energy="1"] .ces-track {
@@ -6819,19 +6862,19 @@ html[data-orca-prism="on"][data-orca-prism-fx="aurum-gild"] {
 
 html[data-orca-prism="on"][data-orca-prism-fx="cyber-glitch"] {
   --op-fx-spot-radius: 138px;
-  --op-fx-spot-0: rgba(252, 238, 10, 0.24);
-  --op-fx-spot-1: rgba(0, 240, 255, 0.26);
-  --op-fx-spot-2: rgba(255, 31, 125, 0.26);
-  --op-fx-hover-wash: linear-gradient(132deg, rgba(252, 238, 10, 0.085) 0%, rgba(0, 240, 255, 0.085) 34%, rgba(107, 24, 138, 0.08) 56%, rgba(255, 31, 125, 0.105) 80%, rgba(255, 59, 48, 0.08) 100%);
-  --op-fx-hover-border: rgba(255, 31, 125, 0.74);
-  --op-fx-hover-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.56), inset 0 1px 0 rgba(252, 238, 10, 0.64), inset -1.5px -1px 0 rgba(255, 31, 125, 0.62), 0 0 18px -4px rgba(0, 240, 255, 0.50), 0 6px 18px -5px rgba(255, 31, 125, 0.46);
+  --op-fx-spot-0: color-mix(in srgb, var(--op-accent, #FCEE0A) 24%, transparent);
+  --op-fx-spot-1: color-mix(in srgb, var(--op-tok-1, #00F0FF) 26%, transparent);
+  --op-fx-spot-2: color-mix(in srgb, var(--op-accent-2, #FF003C) 26%, transparent);
+  --op-fx-hover-wash: linear-gradient(132deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 9%, transparent) 0%, color-mix(in srgb, var(--op-tok-1, #00F0FF) 8%, transparent) 48%, color-mix(in srgb, var(--op-accent-2, #FF003C) 10%, transparent) 100%);
+  --op-fx-hover-border: color-mix(in srgb, var(--op-accent-2, #FF003C) 74%, transparent);
+  --op-fx-hover-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-tok-1, #00F0FF) 54%, transparent), inset 0 1px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 64%, transparent), inset -1.5px -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 62%, transparent), 0 0 18px -4px color-mix(in srgb, var(--op-accent, #FCEE0A) 48%, transparent), 0 6px 18px -5px color-mix(in srgb, var(--op-accent-2, #FF003C) 46%, transparent);
   --op-fx-hover-lift: none;
-  --op-fx-beam-bg: linear-gradient(112deg, transparent 16%, rgba(252, 238, 10, 0.40) 32%, rgba(0, 240, 255, 0.42) 46%, rgba(255, 31, 125, 0.44) 60%, rgba(255, 59, 48, 0.34) 72%, transparent 84%);
+  --op-fx-beam-bg: linear-gradient(112deg, transparent 16%, color-mix(in srgb, var(--op-accent, #FCEE0A) 40%, transparent) 34%, color-mix(in srgb, var(--op-tok-1, #00F0FF) 42%, transparent) 50%, color-mix(in srgb, var(--op-accent-2, #FF003C) 44%, transparent) 66%, transparent 84%);
   --op-fx-beam-size: 260% 100%;
   --op-fx-beam-anim: orca-fx-cyber-glitch-sweep 420ms steps(9, end) 1 forwards;
-  --op-fx-active-bg: linear-gradient(135deg, rgba(252, 238, 10, 0.13) 0%, rgba(0, 240, 255, 0.18) 36%, rgba(107, 24, 138, 0.18) 62%, rgba(255, 31, 125, 0.20) 84%, rgba(255, 59, 48, 0.15) 100%);
-  --op-fx-active-border: rgba(255, 31, 125, 0.78);
-  --op-fx-active-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.62), inset 0 1.5px 0 rgba(252, 238, 10, 0.86), inset -1.5px -1px 0 rgba(255, 31, 125, 0.72), 0 0 18px -3px rgba(0, 240, 255, 0.54), 0 0 14px -2px rgba(255, 31, 125, 0.48);
+  --op-fx-active-bg: linear-gradient(135deg, color-mix(in srgb, var(--op-accent, #FCEE0A) 14%, transparent) 0%, color-mix(in srgb, var(--op-tok-1, #00F0FF) 16%, transparent) 48%, color-mix(in srgb, var(--op-accent-2, #FF003C) 20%, transparent) 100%);
+  --op-fx-active-border: color-mix(in srgb, var(--op-accent, #FCEE0A) 78%, transparent);
+  --op-fx-active-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-tok-1, #00F0FF) 60%, transparent), inset 0 1.5px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 84%, transparent), inset -1.5px -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 72%, transparent), 0 0 18px -3px color-mix(in srgb, var(--op-accent, #FCEE0A) 52%, transparent), 0 0 14px -2px color-mix(in srgb, var(--op-accent-2, #FF003C) 48%, transparent);
   --op-fx-active-anim: orca-fx-cyber-glitch-lock 2.4s ease-in-out infinite;
 }
 
@@ -6987,16 +7030,16 @@ html[data-orca-prism="on"][data-orca-prism-fx="chaos-warp-forge"] {
 
 @keyframes orca-fx-cyber-glitch-lock {
   0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.62), inset 0 1.5px 0 rgba(252, 238, 10, 0.86), inset -1.5px -1px 0 rgba(255, 31, 125, 0.66), 0 0 16px -3px rgba(0, 240, 255, 0.52), 0 0 12px -2px rgba(255, 31, 125, 0.44);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-tok-1, #00F0FF) 62%, transparent), inset 0 1.5px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 84%, transparent), inset -1.5px -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 66%, transparent), 0 0 16px -3px color-mix(in srgb, var(--op-accent, #FCEE0A) 50%, transparent), 0 0 12px -2px color-mix(in srgb, var(--op-accent-2, #FF003C) 44%, transparent);
   }
   42% {
-    box-shadow: inset 0 0 0 1px rgba(252, 238, 10, 0.80), inset 0 1.5px 0 rgba(0, 240, 255, 0.92), inset -1.5px -1px 0 rgba(255, 59, 48, 0.74), 0 0 22px -2px rgba(0, 240, 255, 0.68), 0 0 16px -2px rgba(255, 31, 125, 0.56);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-accent, #FCEE0A) 80%, transparent), inset 0 1.5px 0 color-mix(in srgb, var(--op-tok-1, #00F0FF) 90%, transparent), inset -1.5px -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 74%, transparent), 0 0 22px -2px color-mix(in srgb, var(--op-accent, #FCEE0A) 66%, transparent), 0 0 16px -2px color-mix(in srgb, var(--op-accent-2, #FF003C) 56%, transparent);
   }
   50% {
-    box-shadow: inset 0 0 0 1px rgba(255, 31, 125, 0.78), inset 0 1.5px 0 rgba(252, 238, 10, 0.94), inset 1.5px 0 0 rgba(0, 240, 255, 0.78), 0 0 24px -2px rgba(255, 31, 125, 0.62), 0 0 16px -1px rgba(255, 59, 48, 0.54);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-accent-2, #FF003C) 78%, transparent), inset 0 1.5px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 92%, transparent), inset 1.5px 0 0 color-mix(in srgb, var(--op-tok-1, #00F0FF) 78%, transparent), 0 0 24px -2px color-mix(in srgb, var(--op-accent-2, #FF003C) 62%, transparent), 0 0 16px -1px color-mix(in srgb, var(--op-accent, #FCEE0A) 54%, transparent);
   }
   58% {
-    box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.68), inset 0 1.5px 0 rgba(252, 238, 10, 0.88), inset -1.5px -1px 0 rgba(255, 31, 125, 0.66), 0 0 18px -3px rgba(0, 240, 255, 0.56), 0 0 14px -2px rgba(255, 31, 125, 0.46);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--op-tok-1, #00F0FF) 68%, transparent), inset 0 1.5px 0 color-mix(in srgb, var(--op-accent, #FCEE0A) 86%, transparent), inset -1.5px -1px 0 color-mix(in srgb, var(--op-accent-2, #FF003C) 66%, transparent), 0 0 18px -3px color-mix(in srgb, var(--op-accent, #FCEE0A) 54%, transparent), 0 0 14px -2px color-mix(in srgb, var(--op-accent-2, #FF003C) 46%, transparent);
   }
 }
 
@@ -7381,7 +7424,7 @@ html[data-orca-prism="on"][data-orca-prism-fx] :is(
 
 /* Sub-theme resting buttonPalette overrides (applied ONLY when sub-theme defines buttonPalette) */
 html[data-orca-prism="on"][data-orca-sub-btn-bg="1"] :is(
-  button[data-slot="button"],
+  button[data-slot="button"]:not([data-variant="default"]),
   button[data-variant]:not([data-variant="default"]),
   [data-testid="sortable-tab"],
   .right-sidebar-header-tab,
@@ -7394,7 +7437,7 @@ html[data-orca-prism="on"][data-orca-sub-btn-bg="1"] :is(
 }
 
 html[data-orca-prism="on"][data-orca-sub-btn-border="1"] :is(
-  button[data-slot="button"],
+  button[data-slot="button"]:not([data-variant="default"]),
   button[data-variant]:not([data-variant="default"]),
   [data-testid="sortable-tab"],
   .right-sidebar-header-tab,
@@ -7407,7 +7450,7 @@ html[data-orca-prism="on"][data-orca-sub-btn-border="1"] :is(
 }
 
 html[data-orca-prism="on"][data-orca-sub-btn-text="1"] :is(
-  button[data-slot="button"],
+  button[data-slot="button"]:not([data-variant="default"]),
   button[data-variant]:not([data-variant="default"]),
   [data-testid="sortable-tab"]:not([data-active="true"]):not([aria-selected="true"]),
   .right-sidebar-header-tab:not([aria-selected="true"]),

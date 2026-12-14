@@ -1,12 +1,15 @@
 /*
- * Orca Prism Suite — Flagship Night City Tactical HUD Composer Frame & Chat Ornaments
+ * Orca Prism Suite — Flagship Cyberpunk 2077 4-Variant HUD Composer Frame & Chat Ornaments
  * Dedicated, lightweight, React-safe, pointer-events:none overlay anchored around
- * the Agent composer via ResizeObserver + throttled rAF. Renders a high-DPI 2-pass
- * Canvas Militech / Edgerunners 1x2 tactical HUD chassis with 45-degree chamfered
- * gunmetal armored corner brackets (Blaze Yellow TL/BR, Electric Cyan TR/BL, Neon
- * Magenta micro-reticles), compact low-profile top-center telemetry notch, and 3
- * living states (idle, focus, streaming Sandevistan Overdrive).
- * Pre-renders 2x High-DPI chat bubble & file card corner ornament PNGs once on mount.
+ * the Agent composer via ResizeObserver + throttled rAF.
+ *
+ * Supports 4 completely distinct Cyberpunk 2077 frame architectures (C1 continuous):
+ *   1. nightcity-base-hud        (night-city default: 2077 Base Game Relic Biochip HUD)
+ *   2. edgerunners-s1-sandevistan (edgerunners-1: Trigger Skewed Sandevistan Spinal Afterimage HUD)
+ *   3. edgerunners-s2-broadcast   (edgerunners-2: Pirate Broadcast ● REC Viewfinder Reticles)
+ *   4. phantom-liberty-blackwall  (phantom-liberty: FIA Riveted Armor × Blackwall Breach Lattice)
+ *
+ * Pre-renders 2x High-DPI chat bubble & file card corner ornament PNGs matched to active frameArch.
  * Mounted ONLY when activeTheme.composerFrame === "nightcity-hud".
  * Licensed under GPL-3.0-only (see LICENSE and NOTICE).
  */
@@ -58,6 +61,16 @@
     return a + (b - a) * t;
   }
 
+  function expSmoothFactor(dtSec, rate) {
+    if (!(dtSec > 0)) return 0;
+    return 1 - Math.exp(-dtSec * rate);
+  }
+
+  function blendStateVal(restVal, focusVal, streamVal, focusMix, streamMix) {
+    var base = lerp(restVal, focusVal, clamp(focusMix, 0, 1));
+    return lerp(base, streamVal, clamp(streamMix, 0, 1));
+  }
+
   function safe(fn) {
     try {
       return fn();
@@ -68,6 +81,63 @@
 
   function nowMs() {
     return typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now();
+  }
+
+  function resolveFrameArch(frameStyle, frameVariant) {
+    var raw =
+      (frameStyle && typeof frameStyle.frameArch === 'string' && frameStyle.frameArch.trim()) ||
+      (typeof frameVariant === 'string' && frameVariant.trim()) ||
+      'nightcity-base-hud';
+    if (raw === 'edgerunners-1' || raw === 'edgerunners-s1-sandevistan') return 'edgerunners-s1-sandevistan';
+    if (raw === 'edgerunners-2' || raw === 'edgerunners-s2-broadcast') return 'edgerunners-s2-broadcast';
+    if (raw === 'phantom-liberty' || raw === 'phantom-liberty-blackwall') return 'phantom-liberty-blackwall';
+    return 'nightcity-base-hud';
+  }
+
+  function createCpSimState(initialFocus, initialStream) {
+    return {
+      initialized: false,
+      tSec: 0,
+      focusMix: initialFocus ? 1 : 0,
+      streamMix: initialStream ? 1 : 0,
+      breathPhase: 0,
+      sweepPhase: 0,
+      glitchClock: 0,
+      spinePhase: 0,
+      tallyPhase: 0,
+      breachPhase: 0,
+    };
+  }
+
+  function stepCpSimState(sim, dtSec, targetFocus, targetStream) {
+    if (!sim) return;
+    var fTarget = targetFocus ? 1 : 0;
+    var sTarget = targetStream ? 1 : 0;
+    if (!sim.initialized && sim.tSec === 0) {
+      sim.focusMix = fTarget;
+      sim.streamMix = sTarget;
+      sim.initialized = true;
+    }
+    if (!(dtSec > 0)) return;
+    sim.initialized = true;
+    var rem = dtSec;
+    while (rem > 0) {
+      var step = rem > 0.05 ? 0.05 : rem;
+      rem -= step;
+      var k = expSmoothFactor(step, 3.0);
+      sim.focusMix += (fTarget - sim.focusMix) * k;
+      sim.streamMix += (sTarget - sim.streamMix) * k;
+
+      var f = sim.focusMix;
+      var s = sim.streamMix;
+      sim.tSec += step;
+      sim.breathPhase += step * blendStateVal(2.0, 2.8, 4.6, f, s);
+      sim.sweepPhase += step * blendStateVal(0.16, 0.30, 0.68, f, s);
+      sim.glitchClock += step * blendStateVal(0.95, 1.45, 2.35, f, s);
+      sim.spinePhase += step * blendStateVal(1.65, 2.65, 4.85, f, s);
+      sim.tallyPhase += step * blendStateVal(1.85, 2.85, 5.10, f, s);
+      sim.breachPhase += step * blendStateVal(1.30, 2.10, 3.80, f, s);
+    }
   }
 
   function isElementVisible(el) {
@@ -146,18 +216,19 @@
     ctx.closePath?.();
   }
 
-  // Draw a 45-degree chamfered corner bracket plate + interlaced neon edge + micro-reticle
-  function drawCornerBracket(ctx, cx, cy, sx, sy, opts) {
+  // =========================================================================
+  // ARCH 1: nightcity-base-hud — Iconic CDPR 2077 Relic Biochip HUD
+  // 45° chamfered Cyber Yellow armor + Samurai Crimson hazard chevrons + Holo-Cyan reticles
+  // =========================================================================
+  function drawRelicCornerBracket(ctx, cx, cy, sx, sy, opts) {
     var armH = opts.armH;
     var armV = opts.armV;
     var out = opts.out;
     var thick = opts.thick;
     var ch = opts.chamfer;
-    var isYellow = opts.primary === 'yellow';
-    var primaryRgb = opts.primaryRgb || (isYellow ? '252, 238, 10' : '0, 240, 255');
-    var secondaryRgb = opts.secondaryRgb || (isYellow ? '0, 240, 255' : '252, 238, 10');
-    var reticleRgb = opts.reticleRgb || '255, 31, 125';
-    var hazardTicks = Boolean(opts.hazardTicks);
+    var primaryRgb = opts.primaryRgb || '252, 238, 10';
+    var secondaryRgb = opts.secondaryRgb || '255, 0, 60';
+    var tertiaryRgb = opts.tertiaryRgb || '0, 240, 255';
     var intensity = opts.intensity;
 
     var ox = cx - sx * out;
@@ -165,13 +236,12 @@
     var ix = cx + sx * thick;
     var iy = cy + sy * thick;
 
-    // 1. Dark brushed gunmetal / nocturnal-plum armored chamfer flange
     ctx.save?.();
     ctx.beginPath?.();
     ctx.moveTo?.(ox, oy + sy * ch);
     ctx.lineTo?.(ox + sx * ch, oy);
     ctx.lineTo?.(ox + sx * armH, oy);
-    ctx.lineTo?.(ox + sx * (armH - 4), iy);
+    ctx.lineTo?.(ox + sx * (armH - 5), iy);
     ctx.lineTo?.(ix + sx * 3.5, iy);
     ctx.lineTo?.(ix, iy + sy * 3.5);
     ctx.lineTo?.(ix, oy + sy * (armV - 4));
@@ -179,34 +249,30 @@
     ctx.closePath?.();
 
     if (isFn(ctx.createLinearGradient)) {
-      var mg = ctx.createLinearGradient(ox, oy, ox + sx * armH * 0.7, oy + sy * armV * 0.7);
-      mg.addColorStop(0, hazardTicks ? '#29102E' : '#241E38');
-      mg.addColorStop(0.5, hazardTicks ? '#18091E' : '#141022');
-      mg.addColorStop(1, '#090710');
+      var mg = ctx.createLinearGradient(ox, oy, ox + sx * armH * 0.75, oy + sy * armV * 0.75);
+      mg.addColorStop(0, '#221B30');
+      mg.addColorStop(0.55, '#13101D');
+      mg.addColorStop(1, '#08070F');
       ctx.fillStyle = mg;
     } else {
-      ctx.fillStyle = '#141022';
+      ctx.fillStyle = '#13101D';
     }
     ctx.fill?.();
 
-    ctx.lineWidth = 0.85;
-    ctx.strokeStyle = 'rgba(130, 152, 198, ' + (0.28 + intensity * 0.18).toFixed(3) + ')';
-    ctx.stroke?.();
-
-    // 2. Razor-sharp dual-tone chamfered edge (S1 Yellow<->Cyan on left, S2 Magenta<->Crimson on right)
-    var edgeAlpha = (0.76 + intensity * 0.24).toFixed(3);
+    // Cyber Yellow primary 45° chamfer outer bevel
+    var edgeAlpha = (0.80 + intensity * 0.20).toFixed(3);
     ctx.beginPath?.();
-    ctx.moveTo?.(ox, oy + sy * (armV - 4.5));
+    ctx.moveTo?.(ox, oy + sy * (armV - 4));
     ctx.lineTo?.(ox, oy + sy * ch);
     ctx.lineTo?.(ox + sx * ch, oy);
-    ctx.lineTo?.(ox + sx * (armH - 5), oy);
-    ctx.lineWidth = 2.1 + intensity * 0.45;
+    ctx.lineTo?.(ox + sx * (armH - 4), oy);
+    ctx.lineWidth = 2.25 + intensity * 0.45;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
     if (isFn(ctx.createLinearGradient)) {
       var eg = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
       eg.addColorStop(0, 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')');
-      eg.addColorStop(0.55, 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')');
+      eg.addColorStop(0.66, 'rgba(' + primaryRgb + ', ' + edgeAlpha + ')');
       eg.addColorStop(1, 'rgba(' + secondaryRgb + ', ' + edgeAlpha + ')');
       ctx.strokeStyle = eg;
     } else {
@@ -214,60 +280,282 @@
     }
     ctx.stroke?.();
 
-    // Subtle crisp inner highlight wire
+    // Inner Relic step-notch wire
     ctx.beginPath?.();
-    ctx.moveTo?.(ox + sx * (ch + 2), oy + sy * 1.4);
-    ctx.lineTo?.(ox + sx * (armH - 12), oy + sy * 1.4);
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.28 + intensity * 0.30).toFixed(3) + ')';
+    ctx.moveTo?.(ox + sx * (ch + 2), oy + sy * 1.6);
+    ctx.lineTo?.(ox + sx * (armH - 12), oy + sy * 1.6);
+    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = 'rgba(' + tertiaryRgb + ', ' + (0.45 + intensity * 0.35).toFixed(3) + ')';
     ctx.stroke?.();
 
-    // 3. Tactical corner notch + S2 hazard micro-ticks or S1 calibration tick + micro-reticle
-    var notchX = ox + sx * (armH + 4.5);
-    var notchY = oy + sy * 0.6;
+    // Samurai Crimson diagonal hazard warning chevrons (///) along horizontal extension
+    var hx = ox + sx * (armH + 3.5);
+    var hy = oy + sy * 0.5;
     ctx.beginPath?.();
-    ctx.moveTo?.(notchX, notchY);
-    ctx.lineTo?.(notchX + sx * 5.5, notchY);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = 'rgba(' + reticleRgb + ', ' + (0.72 + intensity * 0.26).toFixed(3) + ')';
-    ctx.stroke?.();
-
-    if (hazardTicks) {
-      // Two crisp S2 angled warning hazard micro-ticks along the horizontal rail edge
-      ctx.beginPath?.();
-      ctx.moveTo?.(notchX + sx * 8.0, notchY + sy * 0.2);
-      ctx.lineTo?.(notchX + sx * 10.4, notchY - sy * 2.0);
-      ctx.moveTo?.(notchX + sx * 12.0, notchY + sy * 0.2);
-      ctx.lineTo?.(notchX + sx * 14.4, notchY - sy * 2.0);
-      ctx.lineWidth = 1.25;
-      ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.68 + intensity * 0.28).toFixed(3) + ')';
-      ctx.stroke?.();
+    for (var k = 0; k < 3; k += 1) {
+      var x0 = hx + sx * (k * 4.5);
+      ctx.moveTo?.(x0, hy + sy * 1.2);
+      ctx.lineTo?.(x0 + sx * 2.4, hy - sy * 2.2);
     }
-
-    // Micro-reticle crosshair outside the 45-deg chamfer
-    var rx = ox - sx * 3.8;
-    var ry = oy - sy * 3.8;
-    ctx.beginPath?.();
-    ctx.moveTo?.(rx - sx * 2.2, ry);
-    ctx.lineTo?.(rx + sx * 2.2, ry);
-    ctx.moveTo?.(rx, ry - sy * 2.2);
-    ctx.lineTo?.(rx, ry + sy * 2.2);
-    ctx.lineWidth = 1.1;
-    ctx.strokeStyle = 'rgba(' + reticleRgb + ', ' + (0.68 + intensity * 0.30).toFixed(3) + ')';
+    ctx.lineWidth = 1.45;
+    ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.78 + intensity * 0.22).toFixed(3) + ')';
     ctx.stroke?.();
 
-    // Secondary vertical flank calibration tick
+    // Holo-Cyan outer calibration crosshair outside chamfer
+    var rx = ox - sx * 4.2;
+    var ry = oy - sy * 4.2;
     ctx.beginPath?.();
-    ctx.moveTo?.(ox + sx * 0.8, oy + sy * (armV + 3.5));
-    ctx.lineTo?.(ox + sx * 0.8, oy + sy * (armV + 7.5));
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.54 + intensity * 0.34).toFixed(3) + ')';
+    ctx.moveTo?.(rx - sx * 2.5, ry);
+    ctx.lineTo?.(rx + sx * 2.5, ry);
+    ctx.moveTo?.(rx, ry - sy * 2.5);
+    ctx.lineTo?.(rx, ry + sy * 2.5);
+    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = 'rgba(' + tertiaryRgb + ', ' + (0.74 + intensity * 0.24).toFixed(3) + ')';
     ctx.stroke?.();
 
     ctx.restore?.();
   }
 
-  // Pre-render 2x High-DPI transparent PNG corner ornaments for user bubbles & changed-files cards
+  // =========================================================================
+  // ARCH 2: edgerunners-s1-sandevistan — Trigger Skewed Afterimage HUD
+  // 22° slanted kinetic thruster brackets + 3-ghost Acid-Yellow/Cyan/Lime echoes
+  // =========================================================================
+  function drawSandevistanBracket(ctx, cx, cy, sx, sy, opts) {
+    var armH = opts.armH;
+    var armV = opts.armV;
+    var out = opts.out;
+    var skew = 7.5;
+    var intensity = opts.intensity;
+    var primaryRgb = opts.primaryRgb || '252, 238, 10';
+    var secondaryRgb = opts.secondaryRgb || '0, 240, 255';
+    var tertiaryRgb = opts.tertiaryRgb || '57, 255, 20';
+
+    var ox = cx - sx * out;
+    var oy = cy - sy * out;
+
+    ctx.save?.();
+
+    // 2 ghost afterimage echoes offset outward in Electric Cyan & Acid Lime
+    var ghosts = [
+      { dx: -sx * 4.2, dy: -sy * 2.0, rgb: tertiaryRgb, a: 0.36 + intensity * 0.24 },
+      { dx: -sx * 2.1, dy: -sy * 1.0, rgb: secondaryRgb, a: 0.56 + intensity * 0.24 },
+    ];
+    for (var gi = 0; gi < ghosts.length; gi += 1) {
+      var g = ghosts[gi];
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox + g.dx, oy + g.dy + sy * armV * 0.72);
+      ctx.lineTo?.(ox + g.dx + sx * skew, oy + g.dy);
+      ctx.lineTo?.(ox + g.dx + sx * (armH - 4), oy + g.dy);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(' + g.rgb + ', ' + g.a.toFixed(3) + ')';
+      ctx.stroke?.();
+    }
+
+    // Skewed Trigger kinetic parallelogram wing
+    ctx.beginPath?.();
+    ctx.moveTo?.(ox, oy + sy * armV);
+    ctx.lineTo?.(ox + sx * skew, oy);
+    ctx.lineTo?.(ox + sx * armH, oy);
+    ctx.lineTo?.(ox + sx * (armH - 6), oy + sy * 3.8);
+    ctx.lineTo?.(ox + sx * (skew + 2.5), oy + sy * 3.8);
+    ctx.lineTo?.(ox + sx * 3.2, oy + sy * (armV - 2));
+    ctx.closePath?.();
+    ctx.fillStyle = '#091122';
+    ctx.fill?.();
+
+    // Acid-Yellow -> Electric Cyan -> Acid-Lime primary speed edge
+    ctx.beginPath?.();
+    ctx.moveTo?.(ox, oy + sy * armV);
+    ctx.lineTo?.(ox + sx * skew, oy);
+    ctx.lineTo?.(ox + sx * armH, oy);
+    ctx.lineWidth = 2.35 + intensity * 0.4;
+    if (isFn(ctx.createLinearGradient)) {
+      var sg = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
+      sg.addColorStop(0, 'rgba(' + primaryRgb + ', 0.96)');
+      sg.addColorStop(0.55, 'rgba(' + secondaryRgb + ', 0.94)');
+      sg.addColorStop(1, 'rgba(' + tertiaryRgb + ', 0.92)');
+      ctx.strokeStyle = sg;
+    } else {
+      ctx.strokeStyle = 'rgba(' + primaryRgb + ', 0.94)';
+    }
+    ctx.stroke?.();
+
+    // Double kinetic speed chevron (>>) flanking horizontal wing
+    for (var ci = 0; ci < 2; ci += 1) {
+      var chX = ox + sx * (armH + 5 + ci * 6);
+      ctx.beginPath?.();
+      ctx.moveTo?.(chX, oy - sy * 2.2);
+      ctx.lineTo?.(chX + sx * 3.4, oy + sy * 0.2);
+      ctx.lineTo?.(chX, oy + sy * 2.4);
+      ctx.lineWidth = 1.45;
+      ctx.strokeStyle = 'rgba(' + (ci === 0 ? secondaryRgb : tertiaryRgb) + ', ' + (0.72 + intensity * 0.24).toFixed(3) + ')';
+      ctx.stroke?.();
+    }
+
+    ctx.restore?.();
+  }
+
+  // =========================================================================
+  // ARCH 3: edgerunners-s2-broadcast — Pirate Broadcast Camcorder Viewfinder
+  // Razor-sharp 90° optical L-reticles (zero chamfer!) + double focus ticks
+  // =========================================================================
+  function drawBroadcastViewfinderBracket(ctx, cx, cy, sx, sy, opts) {
+    var armH = opts.armH;
+    var armV = opts.armV;
+    var out = opts.out;
+    var intensity = opts.intensity;
+    var primaryRgb = opts.primaryRgb || '255, 31, 125';
+    var secondaryRgb = opts.secondaryRgb || '168, 85, 247';
+    var tertiaryRgb = opts.tertiaryRgb || '255, 59, 48';
+
+    var ox = cx - sx * out;
+    var oy = cy - sy * out;
+
+    ctx.save?.();
+
+    // Outer optical 90° viewfinder L-bracket (strictly orthogonal, crisp 90° corner!)
+    ctx.beginPath?.();
+    ctx.moveTo?.(ox, oy + sy * armV);
+    ctx.lineTo?.(ox, oy);
+    ctx.lineTo?.(ox + sx * armH, oy);
+    ctx.lineWidth = 2.4 + intensity * 0.4;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    if (isFn(ctx.createLinearGradient)) {
+      var vg = ctx.createLinearGradient(ox, oy + sy * armV, ox + sx * armH, oy);
+      vg.addColorStop(0, 'rgba(' + secondaryRgb + ', 0.94)');
+      vg.addColorStop(0.5, 'rgba(' + primaryRgb + ', 0.96)');
+      vg.addColorStop(1, 'rgba(' + tertiaryRgb + ', 0.92)');
+      ctx.strokeStyle = vg;
+    } else {
+      ctx.strokeStyle = 'rgba(' + primaryRgb + ', 0.94)';
+    }
+    ctx.stroke?.();
+
+    // Inner parallel optical alignment hairline (double-bevel viewfinder frame)
+    var ix = ox + sx * 3.4;
+    var iy = oy + sy * 3.4;
+    ctx.beginPath?.();
+    ctx.moveTo?.(ix, iy + sy * (armV * 0.56));
+    ctx.lineTo?.(ix, iy);
+    ctx.lineTo?.(ix + sx * (armH * 0.62), iy);
+    ctx.lineWidth = 0.95;
+    ctx.strokeStyle = 'rgba(255, 208, 230, ' + (0.44 + intensity * 0.34).toFixed(3) + ')';
+    ctx.stroke?.();
+
+    // Vertical optical focus-ladder ticks along outside flank
+    for (var ti = 0; ti < 3; ti += 1) {
+      var ty = oy + sy * (5 + ti * 5.2);
+      ctx.beginPath?.();
+      ctx.moveTo?.(ox - sx * 3.8, ty);
+      ctx.lineTo?.(ox - sx * 1.4, ty);
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(' + (ti === 1 ? primaryRgb : secondaryRgb) + ', ' + (0.65 + intensity * 0.28).toFixed(3) + ')';
+      ctx.stroke?.();
+    }
+
+    // Corner broadcast tally dot outside 90° elbow
+    if (isFn(ctx.arc)) {
+      ctx.beginPath?.();
+      ctx.arc(ox - sx * 3.5, oy - sy * 3.5, 1.75, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + tertiaryRgb + ', ' + (0.74 + intensity * 0.26).toFixed(3) + ')';
+      ctx.fill?.();
+    }
+
+    ctx.restore?.();
+  }
+
+  // =========================================================================
+  // ARCH 4: phantom-liberty-blackwall — FIA Riveted Armor × Blackwall Breach
+  // Stepped wide gunmetal-steel plates + 3 rivets + Amber-Gold bevel + crimson fissures
+  // =========================================================================
+  function drawBlackwallArmorBracket(ctx, cx, cy, sx, sy, opts) {
+    var armH = opts.armH;
+    var armV = opts.armV;
+    var out = opts.out;
+    var thick = opts.thick || 2.8;
+    var intensity = opts.intensity;
+    var primaryRgb = opts.primaryRgb || '255, 23, 68';
+    var secondaryRgb = opts.secondaryRgb || '245, 158, 11';
+    var steelRgb = opts.steelRgb || '148, 163, 184';
+
+    var ox = cx - sx * out;
+    var oy = cy - sy * out;
+    var ix = cx + sx * thick;
+    var iy = cy + sy * thick;
+
+    ctx.save?.();
+
+    // Heavy stepped FIA armored plate (2-step bastion geometry)
+    ctx.beginPath?.();
+    ctx.moveTo?.(ox, oy + sy * 5.0);
+    ctx.lineTo?.(ox + sx * 5.0, oy);
+    ctx.lineTo?.(ox + sx * (armH * 0.56), oy);
+    ctx.lineTo?.(ox + sx * (armH * 0.62), oy + sy * 1.8);
+    ctx.lineTo?.(ox + sx * armH, oy + sy * 1.8);
+    ctx.lineTo?.(ox + sx * (armH - 3), iy + sy * 1.4);
+    ctx.lineTo?.(ix + sx * 2.5, iy + sy * 1.4);
+    ctx.lineTo?.(ix, iy + sy * 3.5);
+    ctx.lineTo?.(ix, oy + sy * (armV - 3));
+    ctx.lineTo?.(ox, oy + sy * armV);
+    ctx.closePath?.();
+    if (isFn(ctx.createLinearGradient)) {
+      var ag = ctx.createLinearGradient(ox, oy, ox + sx * armH, oy + sy * armV);
+      ag.addColorStop(0, '#2C2226');
+      ag.addColorStop(0.5, '#191316');
+      ag.addColorStop(1, '#0B080A');
+      ctx.fillStyle = ag;
+    } else {
+      ctx.fillStyle = '#191316';
+    }
+    ctx.fill?.();
+
+    // Gunmetal outer armor outline
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(' + steelRgb + ', ' + (0.48 + intensity * 0.28).toFixed(3) + ')';
+    ctx.stroke?.();
+
+    // Tactical Amber-Gold inner armor trim
+    ctx.beginPath?.();
+    ctx.moveTo?.(ox + sx * 1.4, oy + sy * (armV - 5));
+    ctx.lineTo?.(ox + sx * 1.4, oy + sy * 5.6);
+    ctx.lineTo?.(ox + sx * 5.6, oy + sy * 1.4);
+    ctx.lineTo?.(ox + sx * (armH * 0.54), oy + sy * 1.4);
+    ctx.lineWidth = 1.9 + intensity * 0.35;
+    ctx.strokeStyle = 'rgba(' + secondaryRgb + ', ' + (0.78 + intensity * 0.22).toFixed(3) + ')';
+    ctx.stroke?.();
+
+    // 3 stamped metallic micro-rivets along plate spine
+    if (isFn(ctx.arc)) {
+      var rivets = [
+        [ox + sx * 3.5, oy + sy * 3.5],
+        [ox + sx * (armH * 0.35), oy + sy * 2.3],
+        [ox + sx * 2.3, oy + sy * (armV * 0.55)],
+      ];
+      for (var ri = 0; ri < rivets.length; ri += 1) {
+        ctx.beginPath?.();
+        ctx.arc(rivets[ri][0], rivets[ri][1], 1.15, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.fill?.();
+      }
+    }
+
+    // Jagged Blackwall Crimson firewall breach fissure crackling off the outer step
+    var fx0 = ox + sx * (armH * 0.62);
+    var fy0 = oy + sy * 1.5;
+    ctx.beginPath?.();
+    ctx.moveTo?.(fx0, fy0);
+    ctx.lineTo?.(fx0 + sx * 4.5, fy0 - sy * 2.2);
+    ctx.lineTo?.(fx0 + sx * 8.0, fy0 + sy * 0.8);
+    ctx.lineTo?.(fx0 + sx * 13.0, fy0 - sy * 1.6);
+    ctx.lineWidth = 1.45;
+    ctx.strokeStyle = 'rgba(' + primaryRgb + ', ' + (0.78 + intensity * 0.22).toFixed(3) + ')';
+    ctx.stroke?.();
+
+    ctx.restore?.();
+  }
+
+  // Pre-render 2x High-DPI transparent PNG corner ornaments matched to active frameArch
   function renderCornerOrnamentDataUri(doc, cfg) {
     if (!doc || !isFn(doc.createElement)) return FALLBACK_TRANSPARENT_PNG;
     return safe(function () {
@@ -282,34 +570,31 @@
       c.setTransform?.(scale, 0, 0, scale, 0, 0);
       c.clearRect?.(0, 0, cfg.w, cfg.h);
 
-      drawCornerBracket(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, {
-        armH: cfg.armH,
-        armV: cfg.armV,
-        out: cfg.out,
-        thick: cfg.thick,
-        chamfer: cfg.chamfer,
-        primary: cfg.primary,
-        primaryRgb: cfg.primaryRgb,
-        secondaryRgb: cfg.secondaryRgb,
-        reticleRgb: cfg.reticleRgb,
-        hazardTicks: cfg.hazardTicks,
-        intensity: 0.78,
-      });
+      var arch = cfg.frameArch || 'nightcity-base-hud';
+      if (arch === 'edgerunners-s1-sandevistan') {
+        drawSandevistanBracket(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, cfg);
+      } else if (arch === 'edgerunners-s2-broadcast') {
+        drawBroadcastViewfinderBracket(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, cfg);
+      } else if (arch === 'phantom-liberty-blackwall') {
+        drawBlackwallArmorBracket(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, cfg);
+      } else {
+        drawRelicCornerBracket(c, cfg.cornerX, cfg.cornerY, cfg.sx, cfg.sy, cfg);
+      }
 
       // Tiny HUD telemetry dash segments extending cleanly along horizontal rail
       var sx = cfg.sx;
       var sy = cfg.sy;
-      var dashStartX = cfg.cornerX + sx * (cfg.armH + (cfg.hazardTicks ? 17 : 8));
+      var dashStartX = cfg.cornerX + sx * (cfg.armH + 14);
       var dashY = cfg.cornerY - sy * (cfg.out - 0.5);
-      var dashPalette = cfg.dashPalette || ['0, 240, 255', '252, 238, 10', '255, 31, 125'];
+      var dashPalette = cfg.dashPalette || ['252, 238, 10', '255, 0, 60', '0, 240, 255'];
       c.lineWidth = 1.1;
       for (var i = 0; i < 3; i += 1) {
-        var dx = dashStartX + sx * (i * 5.5);
+        var dx = dashStartX + sx * (i * 5.2);
         if (dx < 3 || dx > cfg.w - 3) break;
         c.beginPath?.();
         c.moveTo?.(dx, dashY);
-        c.lineTo?.(dx + sx * 3.0, dashY);
-        c.strokeStyle = 'rgba(' + dashPalette[i % dashPalette.length] + ', 0.76)';
+        c.lineTo?.(dx + sx * 2.8, dashY);
+        c.strokeStyle = 'rgba(' + dashPalette[i % dashPalette.length] + ', 0.78)';
         c.stroke?.();
       }
 
@@ -324,93 +609,55 @@
     }) || FALLBACK_TRANSPARENT_PNG;
   }
 
-  function buildChatOrnamentDataUris(doc) {
+  function buildChatOrnamentDataUris(doc, frameStyle, frameVariant) {
     if (!doc || !isFn(doc.createElement)) return null;
-    // User Bubble Top-Left (84x42 @ 2x, S1 Blaze Yellow -> Electric Cyan + cyan reticle)
-    var bubbleTl = renderCornerOrnamentDataUri(doc, {
-      w: 84,
-      h: 42,
-      cornerX: 8,
-      cornerY: 8,
-      sx: 1,
-      sy: 1,
-      armH: 34,
-      armV: 21,
-      out: 2.2,
-      thick: 2.2,
-      chamfer: 8.0,
-      primary: 'yellow',
-      primaryRgb: '252, 238, 10',
-      secondaryRgb: '0, 240, 255',
-      reticleRgb: '0, 240, 255',
-      hazardTicks: false,
-      dashPalette: ['0, 240, 255', '252, 238, 10', '255, 31, 125'],
-    });
+    var arch = resolveFrameArch(frameStyle, frameVariant);
+    var cfgByArch = {
+      'nightcity-base-hud': {
+        tl: { primaryRgb: '252, 238, 10', secondaryRgb: '255, 0, 60', tertiaryRgb: '0, 240, 255', dashPalette: ['0, 240, 255', '252, 238, 10', '255, 0, 60'] },
+        br: { primaryRgb: '255, 0, 60', secondaryRgb: '252, 238, 10', tertiaryRgb: '0, 240, 255', dashPalette: ['255, 0, 60', '252, 238, 10', '0, 240, 255'] },
+      },
+      'edgerunners-s1-sandevistan': {
+        tl: { primaryRgb: '252, 238, 10', secondaryRgb: '0, 240, 255', tertiaryRgb: '57, 255, 20', dashPalette: ['252, 238, 10', '0, 240, 255', '57, 255, 20'] },
+        br: { primaryRgb: '57, 255, 20', secondaryRgb: '0, 240, 255', tertiaryRgb: '252, 238, 10', dashPalette: ['57, 255, 20', '0, 240, 255', '252, 238, 10'] },
+      },
+      'edgerunners-s2-broadcast': {
+        tl: { primaryRgb: '255, 31, 125', secondaryRgb: '168, 85, 247', tertiaryRgb: '255, 59, 48', dashPalette: ['255, 31, 125', '168, 85, 247', '255, 59, 48'] },
+        br: { primaryRgb: '168, 85, 247', secondaryRgb: '255, 31, 125', tertiaryRgb: '255, 59, 48', dashPalette: ['255, 59, 48', '255, 31, 125', '168, 85, 247'] },
+      },
+      'phantom-liberty-blackwall': {
+        tl: { primaryRgb: '255, 23, 68', secondaryRgb: '245, 158, 11', steelRgb: '148, 163, 184', dashPalette: ['245, 158, 11', '255, 23, 68', '148, 163, 184'] },
+        br: { primaryRgb: '245, 158, 11', secondaryRgb: '255, 23, 68', steelRgb: '148, 163, 184', dashPalette: ['255, 23, 68', '245, 158, 11', '148, 163, 184'] },
+      },
+    };
+    var pal = cfgByArch[arch] || cfgByArch['nightcity-base-hud'];
 
-    // User Bubble Bottom-Right (84x42 @ 2x, S2 Intense Neon Magenta -> Warning Crimson + crimson-magenta reticle)
-    var bubbleBr = renderCornerOrnamentDataUri(doc, {
-      w: 84,
-      h: 42,
-      cornerX: 76,
-      cornerY: 34,
-      sx: -1,
-      sy: -1,
-      armH: 34,
-      armV: 21,
-      out: 2.2,
-      thick: 2.2,
-      chamfer: 8.0,
-      primary: 'magenta',
-      primaryRgb: '255, 31, 125',
-      secondaryRgb: '255, 59, 48',
-      reticleRgb: '255, 59, 48',
-      hazardTicks: true,
-      dashPalette: ['255, 59, 48', '255, 31, 125', '0, 240, 255'],
-    });
+    var bubbleTl = renderCornerOrnamentDataUri(doc, Object.assign({
+      w: 84, h: 42, cornerX: 8, cornerY: 8, sx: 1, sy: 1,
+      armH: 32, armV: 20, out: 2.2, thick: 2.2, chamfer: 8.0,
+      intensity: 0.80, frameArch: arch,
+    }, pal.tl));
 
-    // Changed-Files Card Top-Left (68x36 @ 2x, counter-interlaced S1 Electric Cyan -> Blaze Yellow)
-    var cardTl = renderCornerOrnamentDataUri(doc, {
-      w: 68,
-      h: 36,
-      cornerX: 6,
-      cornerY: 6,
-      sx: 1,
-      sy: 1,
-      armH: 26,
-      armV: 17,
-      out: 1.8,
-      thick: 1.9,
-      chamfer: 6.5,
-      primary: 'cyan',
-      primaryRgb: '0, 240, 255',
-      secondaryRgb: '252, 238, 10',
-      reticleRgb: '252, 238, 10',
-      hazardTicks: false,
-      dashPalette: ['252, 238, 10', '0, 240, 255', '255, 31, 125'],
-    });
+    var bubbleBr = renderCornerOrnamentDataUri(doc, Object.assign({
+      w: 84, h: 42, cornerX: 76, cornerY: 34, sx: -1, sy: -1,
+      armH: 32, armV: 20, out: 2.2, thick: 2.2, chamfer: 8.0,
+      intensity: 0.80, frameArch: arch,
+    }, pal.br));
 
-    // Changed-Files Card Bottom-Right (68x36 @ 2x, counter-interlaced S2 Warning Crimson -> Intense Neon Magenta)
-    var cardBr = renderCornerOrnamentDataUri(doc, {
-      w: 68,
-      h: 36,
-      cornerX: 62,
-      cornerY: 30,
-      sx: -1,
-      sy: -1,
-      armH: 26,
-      armV: 17,
-      out: 1.8,
-      thick: 1.9,
-      chamfer: 6.5,
-      primary: 'crimson',
-      primaryRgb: '255, 59, 48',
-      secondaryRgb: '255, 31, 125',
-      reticleRgb: '255, 31, 125',
-      hazardTicks: true,
-      dashPalette: ['255, 31, 125', '255, 59, 48', '0, 240, 255'],
-    });
+    var cardTl = renderCornerOrnamentDataUri(doc, Object.assign({
+      w: 68, h: 36, cornerX: 6, cornerY: 6, sx: 1, sy: 1,
+      armH: 25, armV: 16, out: 1.8, thick: 1.9, chamfer: 6.5,
+      intensity: 0.78, frameArch: arch,
+    }, pal.tl));
+
+    var cardBr = renderCornerOrnamentDataUri(doc, Object.assign({
+      w: 68, h: 36, cornerX: 62, cornerY: 30, sx: -1, sy: -1,
+      armH: 25, armV: 16, out: 1.8, thick: 1.9, chamfer: 6.5,
+      intensity: 0.78, frameArch: arch,
+    }, pal.br));
 
     return {
+      frameArch: arch,
       bubbleTl: bubbleTl,
       bubbleBr: bubbleBr,
       cardTl: cardTl,
@@ -462,15 +709,18 @@
           streaming: false,
           bracketCount: 0,
           hudMode: HUD_MODE,
+          frameArch: resolveFrameArch(opts.frameStyle, opts.composerFrameVariant),
           chatOrnamentsReady: false,
           composerFound: false,
           rect: null,
           canvasSize: { width: 0, height: 0 },
+          motionSnapshot: null,
         };
       };
       return {
         sync: function () {},
         setState: function () {},
+        advanceTime: function () {},
         getState: emptyState,
         getDebugState: emptyState,
         dispose: function () {},
@@ -482,8 +732,10 @@
     var reducedMotion = Boolean(opts.reducedMotion || isMotionReduced());
     var frameStyle = opts.frameStyle && typeof opts.frameStyle === 'object' ? { ...opts.frameStyle } : null;
     var frameVariant = typeof opts.composerFrameVariant === 'string' ? opts.composerFrameVariant : null;
+    var currentArch = resolveFrameArch(frameStyle, frameVariant);
     var windowBlurred = false;
     var hudState = 'idle';
+    var sim = createCpSimState(false, streaming);
 
     var rootEl = null;
     var canvasEl = null;
@@ -495,11 +747,12 @@
     var animRaf = 0;
     var lastRectSig = '';
     var lastFrameAt = 0;
-    var animTime = 0;
     var curRect = { left: 0, top: 0, width: 0, height: 0 };
     var curVisible = false;
+    var lastMotionSnapshot = null;
+
     var chatOrnamentsReady = false;
-    var chatOrnamentSprites = buildChatOrnamentDataUris(doc);
+    var chatOrnamentSprites = buildChatOrnamentDataUris(doc, frameStyle, frameVariant);
     if (chatOrnamentSprites) {
       chatOrnamentsReady = applyChatOrnamentVars(doc, chatOrnamentSprites, runGuardedMut);
     }
@@ -524,6 +777,7 @@
         rootEl.setAttribute('data-orca-prism-owned', '1');
         rootEl.setAttribute('data-orca-prism-cyberpunk-hud', '1');
         rootEl.setAttribute('data-hud-state', hudState);
+        rootEl.setAttribute('data-frame-arch', currentArch);
         if (frameVariant) rootEl.setAttribute('data-frame-variant', frameVariant);
         rootEl.setAttribute('data-visible', '0');
 
@@ -539,6 +793,24 @@
       });
     }
 
+    function drawSweepSegment(xA, xB, y, width, stops) {
+      if (!(xB > xA + 4)) return;
+      if (isFn(ctx.createLinearGradient)) {
+        var g = ctx.createLinearGradient(xA, y, xB, y);
+        for (var i = 0; i < stops.length; i += 1) {
+          g.addColorStop(stops[i][0], stops[i][1]);
+        }
+        ctx.strokeStyle = g;
+      } else {
+        ctx.strokeStyle = stops[Math.floor(stops.length / 2)][1];
+      }
+      ctx.lineWidth = width;
+      ctx.beginPath?.();
+      ctx.moveTo?.(xA, y);
+      ctx.lineTo?.(xB, y);
+      ctx.stroke?.();
+    }
+
     function drawCanvasFrame() {
       if (!ctx || !canvasEl || !curVisible) return;
       var boxW = curRect.width + PAD_X * 2;
@@ -546,10 +818,14 @@
       if (boxW <= 0 || boxH <= 0 || canvasEl.width <= 0 || canvasEl.height <= 0) return;
 
       var dpr = clamp(Number(win?.devicePixelRatio || 1) || 1, 1, 2);
+      var arch = currentArch;
       var isStream = hudState === 'streaming';
       var isFocus = hudState === 'focus';
-      var tSec = animTime * 0.001;
-      var intensity = isStream ? 1.0 : isFocus ? 0.86 : 0.42;
+      var fMix = sim.focusMix;
+      var sMix = sim.streamMix;
+      var intensity = blendStateVal(0.42, 0.84, 1.0, fMix, sMix);
+      var breath = 0.5 + 0.5 * Math.sin(sim.breathPhase);
+      var crestNodes = [];
 
       safe(function () {
         ctx.save?.();
@@ -564,70 +840,56 @@
         var midX = fx + fw * 0.5;
 
         // =========================================================================
-        // PASS 1 (UNDER-COMPOSER LAYER): strictly inside SAFE_INSET, excluded from
-        // composer interior via evenodd clip (zero white fog, zero border bleed)
+        // PASS 1 (UNDER-COMPOSER CHASSIS): strictly inside SAFE_INSET, excluded from
+        // composer interior via evenodd clip
         // =========================================================================
         ctx.save?.();
         ctx.beginPath?.();
         ctx.rect?.(SAFE_INSET, SAFE_INSET, boxW - SAFE_INSET * 2, boxH - SAFE_INSET * 2);
         traceRoundedRect(ctx, fx - 1, fy - 1, fw + 2, fh + 2, 13.5);
-        if (isFn(ctx.clip)) {
-          ctx.clip('evenodd');
-        }
+        if (isFn(ctx.clip)) ctx.clip('evenodd');
 
-        // Brushed dark gunmetal outer chassis bezel + side telemetry mounting rails
+        var bezelByArch = {
+          'nightcity-base-hud': ['252, 238, 10', '255, 0, 60', '0, 240, 255'],
+          'edgerunners-s1-sandevistan': ['252, 238, 10', '0, 240, 255', '57, 255, 20'],
+          'edgerunners-s2-broadcast': ['255, 31, 125', '168, 85, 247', '255, 59, 48'],
+          'phantom-liberty-blackwall': ['255, 23, 68', '245, 158, 11', '148, 163, 184'],
+        }[arch];
+
         ctx.beginPath?.();
         traceRoundedRect(ctx, fx - 2.6, fy - 2.6, fw + 5.2, fh + 5.2, 14.5);
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = 'rgba(13, 10, 23, 0.92)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(10, 8, 18, 0.92)';
         ctx.stroke?.();
 
         ctx.beginPath?.();
         traceRoundedRect(ctx, fx - 3.6, fy - 3.6, fw + 7.2, fh + 7.2, 15.0);
         ctx.lineWidth = 0.95;
+        var bzA = (0.28 + intensity * 0.30).toFixed(3);
         if (isFn(ctx.createLinearGradient)) {
           var bezelGrad = ctx.createLinearGradient(fx - 3.6, fy, fx + fw + 3.6, fy + fh);
-          var bzA = isStream ? 0.56 : isFocus ? 0.42 : 0.28;
-          bezelGrad.addColorStop(0, 'rgba(252, 238, 10, ' + bzA.toFixed(3) + ')');
-          bezelGrad.addColorStop(0.28, 'rgba(0, 240, 255, ' + bzA.toFixed(3) + ')');
-          bezelGrad.addColorStop(0.52, 'rgba(123, 31, 162, ' + (bzA * 0.85).toFixed(3) + ')');
-          bezelGrad.addColorStop(0.76, 'rgba(255, 31, 125, ' + bzA.toFixed(3) + ')');
-          bezelGrad.addColorStop(1, 'rgba(255, 59, 48, ' + bzA.toFixed(3) + ')');
+          bezelGrad.addColorStop(0, 'rgba(' + bezelByArch[0] + ', ' + bzA + ')');
+          bezelGrad.addColorStop(0.5, 'rgba(' + bezelByArch[1] + ', ' + bzA + ')');
+          bezelGrad.addColorStop(1, 'rgba(' + bezelByArch[2] + ', ' + bzA + ')');
           ctx.strokeStyle = bezelGrad;
         } else {
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.30)';
+          ctx.strokeStyle = 'rgba(' + bezelByArch[0] + ', ' + bzA + ')';
         }
         ctx.stroke?.();
 
-        // Compact exterior side telemetry rails (left S1 Yellow->Cyan, right S2 Magenta->Crimson)
+        // Compact exterior side telemetry flanks
         var flankTop = fy + 24;
         var flankBot = fy + fh - 24;
         if (flankBot > flankTop + 8) {
-          var flAlpha = (0.34 + intensity * 0.36).toFixed(3);
-          ctx.lineWidth = 1.6;
-          if (isFn(ctx.createLinearGradient)) {
-            var leftFlankGrad = ctx.createLinearGradient(fx - 5.5, flankTop, fx - 5.5, flankBot);
-            leftFlankGrad.addColorStop(0, 'rgba(252, 238, 10, ' + flAlpha + ')');
-            leftFlankGrad.addColorStop(0.5, 'rgba(0, 240, 255, ' + flAlpha + ')');
-            leftFlankGrad.addColorStop(1, 'rgba(0, 240, 255, ' + flAlpha + ')');
-            ctx.strokeStyle = leftFlankGrad;
-          } else {
-            ctx.strokeStyle = 'rgba(0, 240, 255, ' + flAlpha + ')';
-          }
+          var flAlpha = (0.34 + intensity * 0.38).toFixed(3);
+          ctx.lineWidth = arch === 'phantom-liberty-blackwall' ? 2.2 : 1.55;
+          ctx.strokeStyle = 'rgba(' + bezelByArch[0] + ', ' + flAlpha + ')';
           ctx.beginPath?.();
           ctx.moveTo?.(fx - 5.5, flankTop);
           ctx.lineTo?.(fx - 5.5, flankBot);
           ctx.stroke?.();
 
-          if (isFn(ctx.createLinearGradient)) {
-            var rightFlankGrad = ctx.createLinearGradient(fx + fw + 5.5, flankTop, fx + fw + 5.5, flankBot);
-            rightFlankGrad.addColorStop(0, 'rgba(255, 31, 125, ' + flAlpha + ')');
-            rightFlankGrad.addColorStop(0.55, 'rgba(255, 31, 125, ' + flAlpha + ')');
-            rightFlankGrad.addColorStop(1, 'rgba(255, 59, 48, ' + flAlpha + ')');
-            ctx.strokeStyle = rightFlankGrad;
-          } else {
-            ctx.strokeStyle = 'rgba(255, 31, 125, ' + flAlpha + ')';
-          }
+          ctx.strokeStyle = 'rgba(' + bezelByArch[1] + ', ' + flAlpha + ')';
           ctx.beginPath?.();
           ctx.moveTo?.(fx + fw + 5.5, flankTop);
           ctx.lineTo?.(fx + fw + 5.5, flankBot);
@@ -636,8 +898,8 @@
         ctx.restore?.();
 
         // =========================================================================
-        // PASS 2 (OVER-RIM PRECISION TACTICAL CHASSIS): clipped strictly inside
-        // SAFE_INSET and outside center typing interior
+        // PASS 2 (OVER-RIM ARCHITECTURE): clipped strictly inside SAFE_INSET and
+        // outside center typing interior
         // =========================================================================
         ctx.save?.();
         ctx.beginPath?.();
@@ -651,261 +913,348 @@
           ctx.clip();
         }
 
-        // 1. Counter-interlaced horizontal dual-signal rails & calibration ticks
-        var breath = 0.5 + 0.5 * Math.sin(tSec * (isStream ? 5.2 : 2.1));
-        var notchHalfW = 30;
         var topRailY = fy - 1.5;
         var botRailY = fy + fh + 1.5;
-        var topAlpha = (0.36 + breath * 0.16 + (isFocus ? 0.22 : 0) + (isStream ? 0.20 : 0)).toFixed(3);
-        var botAlpha = (0.34 + breath * 0.16 + (isFocus ? 0.22 : 0) + (isStream ? 0.20 : 0)).toFixed(3);
+        var railAlpha = (0.38 + breath * 0.16 + intensity * 0.24).toFixed(3);
+        var notchHalfW = arch === 'edgerunners-s2-broadcast' ? 36 : arch === 'edgerunners-s1-sandevistan' ? 40 : 34;
 
-        // Top rail: S1 Yellow -> S1 Cyan -> Violet bridge -> S2 Neon Magenta -> S2 Warning Crimson
-        ctx.lineWidth = 1.25;
+        // Horizontal rails
         if (isFn(ctx.createLinearGradient)) {
-          var topRailGrad = ctx.createLinearGradient(fx + 38, topRailY, fx + fw - 38, topRailY);
-          topRailGrad.addColorStop(0.0, 'rgba(252, 238, 10, ' + topAlpha + ')');
-          topRailGrad.addColorStop(0.28, 'rgba(0, 240, 255, ' + topAlpha + ')');
-          topRailGrad.addColorStop(0.50, 'rgba(123, 31, 162, ' + topAlpha + ')');
-          topRailGrad.addColorStop(0.72, 'rgba(255, 31, 125, ' + topAlpha + ')');
-          topRailGrad.addColorStop(1.0, 'rgba(255, 59, 48, ' + topAlpha + ')');
-          ctx.strokeStyle = topRailGrad;
+          var rg = ctx.createLinearGradient(fx + 38, topRailY, fx + fw - 38, topRailY);
+          rg.addColorStop(0.0, 'rgba(' + bezelByArch[0] + ', ' + railAlpha + ')');
+          rg.addColorStop(0.5, 'rgba(' + bezelByArch[1] + ', ' + railAlpha + ')');
+          rg.addColorStop(1.0, 'rgba(' + bezelByArch[2] + ', ' + railAlpha + ')');
+          ctx.strokeStyle = rg;
         } else {
-          ctx.strokeStyle = 'rgba(0, 240, 255, ' + topAlpha + ')';
+          ctx.strokeStyle = 'rgba(' + bezelByArch[0] + ', ' + railAlpha + ')';
         }
+        ctx.lineWidth = arch === 'phantom-liberty-blackwall' ? 1.5 : 1.25;
         ctx.beginPath?.();
         ctx.moveTo?.(fx + 38, topRailY);
         ctx.lineTo?.(midX - notchHalfW - 4, topRailY);
         ctx.moveTo?.(midX + notchHalfW + 4, topRailY);
         ctx.lineTo?.(fx + fw - 38, topRailY);
-        ctx.stroke?.();
-
-        // Bottom rail (counter-interlaced phase): S1 Cyan -> S2 Magenta-Violet -> S1 Yellow-Amber -> S2 Crimson-Magenta
-        if (isFn(ctx.createLinearGradient)) {
-          var botRailGrad = ctx.createLinearGradient(fx + 38, botRailY, fx + fw - 38, botRailY);
-          botRailGrad.addColorStop(0.0, 'rgba(0, 240, 255, ' + botAlpha + ')');
-          botRailGrad.addColorStop(0.32, 'rgba(190, 28, 138, ' + botAlpha + ')');
-          botRailGrad.addColorStop(0.66, 'rgba(252, 200, 18, ' + botAlpha + ')');
-          botRailGrad.addColorStop(1.0, 'rgba(255, 42, 92, ' + botAlpha + ')');
-          ctx.strokeStyle = botRailGrad;
-        } else {
-          ctx.strokeStyle = 'rgba(255, 31, 125, ' + botAlpha + ')';
-        }
-        ctx.beginPath?.();
         ctx.moveTo?.(fx + 38, botRailY);
         ctx.lineTo?.(fx + fw - 38, botRailY);
         ctx.stroke?.();
 
-        // Idle/focus counter-interlaced calibration ticks OR SANDEVISTAN OVERDRIVE colliding S1 + S2 waves
-        if (isStream) {
-          var segSpan = Math.max(52, fw * 0.24);
-          // Top rail S1 pulse (L -> R: Yellow -> Cyan -> Violet)
-          var s1Wave = (tSec * 0.72) % 1;
-          var s1SweepX = fx + 14 + s1Wave * Math.max(20, fw - 28);
-          var xA = clamp(s1SweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
-          var xB = clamp(s1SweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
-          if (xB > xA + 4 && isFn(ctx.createLinearGradient)) {
-            var tg = ctx.createLinearGradient(xA, topRailY, xB, topRailY);
-            tg.addColorStop(0, 'rgba(252, 238, 10, 0)');
-            tg.addColorStop(0.28, 'rgba(252, 238, 10, 0.94)');
-            tg.addColorStop(0.56, 'rgba(0, 240, 255, 0.96)');
-            tg.addColorStop(0.84, 'rgba(123, 31, 162, 0.86)');
-            tg.addColorStop(1, 'rgba(123, 31, 162, 0)');
-            ctx.lineWidth = 2.2;
-            ctx.strokeStyle = tg;
-            ctx.beginPath?.();
-            ctx.moveTo?.(xA, topRailY);
-            ctx.lineTo?.(xB, topRailY);
-            ctx.stroke?.();
-          }
+        // Variant-specific rails, crests & corners!
+        if (arch === 'nightcity-base-hud') {
+          // 1A. Night City Base Game: Relic micro-glitch shimmer + RELIC // 2077 biochip notch
+          var glitchPulse = 0.5 + 0.5 * Math.sin(sim.glitchClock * 2.1);
+          var sweepPos = (sim.sweepPhase % 1 + 1) % 1;
+          var segSpan = Math.max(54, fw * 0.24);
+          var sX = fx + 24 + sweepPos * Math.max(20, fw - 48);
+          drawSweepSegment(
+            clamp(sX - segSpan * 0.5, fx + 12, fx + fw - 12),
+            clamp(sX + segSpan * 0.5, fx + 12, fx + fw - 12),
+            topRailY,
+            1.5 + sMix * 0.85,
+            [
+              [0, 'rgba(252, 238, 10, 0)'],
+              [0.35, 'rgba(252, 238, 10, ' + (0.45 + 0.48 * sMix).toFixed(3) + ')'],
+              [0.65, 'rgba(255, 0, 60, ' + (0.45 + 0.48 * sMix).toFixed(3) + ')'],
+              [1, 'rgba(0, 240, 255, 0)'],
+            ]
+          );
+          var bX = fx + 24 + ((1 - sweepPos + 0.5) % 1) * Math.max(20, fw - 48);
+          drawSweepSegment(
+            clamp(bX - segSpan * 0.5, fx + 12, fx + fw - 12),
+            clamp(bX + segSpan * 0.5, fx + 12, fx + fw - 12),
+            botRailY,
+            1.4 + sMix * 0.8,
+            [
+              [0, 'rgba(0, 240, 255, 0)'],
+              [0.45, 'rgba(0, 240, 255, ' + (0.42 + 0.48 * sMix).toFixed(3) + ')'],
+              [0.75, 'rgba(252, 238, 10, ' + (0.42 + 0.48 * sMix).toFixed(3) + ')'],
+              [1, 'rgba(255, 0, 60, 0)'],
+            ]
+          );
 
-          // Top rail S2 counter-pulse (R -> L: Crimson -> Magenta -> Violet) colliding with S1!
-          var s2Wave = 1 - ((tSec * 0.72 + 0.18) % 1);
-          var s2SweepX = fx + 14 + s2Wave * Math.max(20, fw - 28);
-          var xC = clamp(s2SweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
-          var xD = clamp(s2SweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
-          if (xD > xC + 4 && isFn(ctx.createLinearGradient)) {
-            var tg2 = ctx.createLinearGradient(xC, topRailY, xD, topRailY);
-            tg2.addColorStop(0, 'rgba(123, 31, 162, 0)');
-            tg2.addColorStop(0.24, 'rgba(255, 31, 125, 0.92)');
-            tg2.addColorStop(0.58, 'rgba(255, 59, 48, 0.96)');
-            tg2.addColorStop(0.85, 'rgba(255, 31, 125, 0.84)');
-            tg2.addColorStop(1, 'rgba(255, 31, 125, 0)');
-            ctx.lineWidth = 2.2;
-            ctx.strokeStyle = tg2;
-            ctx.beginPath?.();
-            ctx.moveTo?.(xC, topRailY);
-            ctx.lineTo?.(xD, topRailY);
-            ctx.stroke?.();
-          }
-
-          // Bottom rail counter-interlaced S1 + S2 dual wave
-          var botPos = 1 - ((tSec * 0.72 + 0.5) % 1);
-          var botSweepX = fx + 14 + botPos * Math.max(20, fw - 28);
-          var bxA = clamp(botSweepX - segSpan * 0.5, fx + 8, fx + fw - 8);
-          var bxB = clamp(botSweepX + segSpan * 0.5, fx + 8, fx + fw - 8);
-          if (bxB > bxA + 4 && isFn(ctx.createLinearGradient)) {
-            var bg = ctx.createLinearGradient(bxA, botRailY, bxB, botRailY);
-            bg.addColorStop(0, 'rgba(0, 240, 255, 0)');
-            bg.addColorStop(0.25, 'rgba(0, 240, 255, 0.92)');
-            bg.addColorStop(0.50, 'rgba(255, 31, 125, 0.96)');
-            bg.addColorStop(0.78, 'rgba(252, 238, 10, 0.94)');
-            bg.addColorStop(1, 'rgba(255, 59, 48, 0)');
-            ctx.lineWidth = 2.2;
-            ctx.strokeStyle = bg;
-            ctx.beginPath?.();
-            ctx.moveTo?.(bxA, botRailY);
-            ctx.lineTo?.(bxB, botRailY);
-            ctx.stroke?.();
-          }
-        } else {
-          // Gentle rail scan glint + S1 left / S2 right top ticks & counter-interlaced bottom ticks
-          var glintX = fx + 44 + ((tSec * 0.16) % 1) * Math.max(20, fw - 88);
-          var tickCount = 8;
-          for (var ti = 0; ti < tickCount; ti += 1) {
-            var tx = lerp(fx + 52, fx + fw - 52, ti / (tickCount - 1));
-            var nearGlint = Math.max(0, 1 - Math.abs(tx - glintX) / 54);
-            var ta = clamp(0.28 + 0.16 * breath + nearGlint * 0.42 + (isFocus ? 0.22 : 0), 0, 0.95);
-            if (Math.abs(tx - midX) >= notchHalfW + 8) {
-              var isRightSide = tx > midX;
-              ctx.beginPath?.();
-              if (isRightSide) {
-                // Subtle S2 warning hazard micro-ticks (angled)
-                ctx.moveTo?.(tx - 1.2, topRailY + 0.4);
-                ctx.lineTo?.(tx + 1.4, topRailY - 2.6);
-                ctx.strokeStyle = ti % 2 === 0
-                  ? 'rgba(255, 31, 125, ' + ta.toFixed(3) + ')'
-                  : 'rgba(255, 59, 48, ' + ta.toFixed(3) + ')';
-              } else {
-                // Crisp S1 vertical tactical calibration ticks
-                ctx.moveTo?.(tx, topRailY - 2.4);
-                ctx.lineTo?.(tx, topRailY + 0.4);
-                ctx.strokeStyle = ti % 2 === 0
-                  ? 'rgba(252, 238, 10, ' + ta.toFixed(3) + ')'
-                  : 'rgba(0, 240, 255, ' + ta.toFixed(3) + ')';
-              }
-              ctx.lineWidth = 1.1;
-              ctx.stroke?.();
-            }
-
-            // Counter-interlaced bottom ticks (Cyan -> Magenta-Violet -> Yellow-Amber -> Crimson-Magenta)
-            var bColors = ['0, 240, 255', '190, 28, 138', '252, 200, 18', '255, 42, 92'];
-            ctx.beginPath?.();
-            ctx.moveTo?.(tx, botRailY - 0.3);
-            ctx.lineTo?.(tx, botRailY + 2.2);
-            ctx.lineWidth = 1.0;
-            ctx.strokeStyle = 'rgba(' + bColors[Math.floor((ti / tickCount) * 4) % 4] + ', ' + (ta * 0.85).toFixed(3) + ')';
-            ctx.stroke?.();
-          }
-        }
-
-        // 2. Top-center S1 // S2 tactical notch (50% X): twin-channel optical bridge
-        // Stays tightly centered within +/-30px of midX so all 4 Edgerunners mascots flank cleanly with zero overlap
-        var notchTop = fy - 6.5;
-        var notchBot = fy + 1.6;
-        ctx.beginPath?.();
-        ctx.moveTo?.(midX - notchHalfW, notchBot);
-        ctx.lineTo?.(midX - notchHalfW + 5, notchTop);
-        ctx.lineTo?.(midX + notchHalfW - 5, notchTop);
-        ctx.lineTo?.(midX + notchHalfW, notchBot);
-        ctx.closePath?.();
-        ctx.fillStyle = '#0D0A17';
-        ctx.fill?.();
-        ctx.lineWidth = 1.15;
-        if (isFn(ctx.createLinearGradient)) {
-          var notchStrokeGrad = ctx.createLinearGradient(midX - notchHalfW, notchTop, midX + notchHalfW, notchTop);
-          var nAlpha = isStream ? 0.94 : isFocus ? 0.86 : 0.64;
-          notchStrokeGrad.addColorStop(0.0, 'rgba(252, 238, 10, ' + nAlpha.toFixed(3) + ')');
-          notchStrokeGrad.addColorStop(0.32, 'rgba(0, 240, 255, ' + nAlpha.toFixed(3) + ')');
-          notchStrokeGrad.addColorStop(0.50, 'rgba(123, 31, 162, ' + nAlpha.toFixed(3) + ')');
-          notchStrokeGrad.addColorStop(0.68, 'rgba(255, 31, 125, ' + nAlpha.toFixed(3) + ')');
-          notchStrokeGrad.addColorStop(1.0, 'rgba(255, 59, 48, ' + nAlpha.toFixed(3) + ')');
-          ctx.strokeStyle = notchStrokeGrad;
-        } else {
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.72)';
-        }
-        ctx.stroke?.();
-
-        // Twin-channel S1 // S2 4-LED optical bridge inside top-center HUD notch
-        // Left pair: S1 Blaze Yellow + Electric Cyan; Right pair: S2 Neon Magenta + Warning Crimson
-        var ledSpec = [
-          { xOff: -20.5, rgb: [252, 238, 10] },
-          { xOff: -12.0, rgb: [0, 240, 255] },
-          { xOff: 6.5, rgb: [255, 31, 125] },
-          { xOff: 15.0, rgb: [255, 59, 48] },
-        ];
-        var activeLed = isStream ? Math.floor(tSec * 8.5) % 4 : -1;
-        for (var li = 0; li < ledSpec.length; li += 1) {
-          var ls = ledSpec[li];
-          var lx = midX + ls.xOff;
-          var ly = notchTop + 2.7;
-          var lAlpha = isStream
-            ? (li === activeLed || li === (3 - activeLed) ? 0.98 : 0.60)
-            : isFocus
-              ? 0.90
-              : 0.48 + 0.24 * breath;
-          ctx.fillStyle =
-            'rgba(' + ls.rgb[0] + ', ' + ls.rgb[1] + ', ' + ls.rgb[2] + ', ' + lAlpha.toFixed(3) + ')';
+          // Top-center RELIC // 2077 microchip notch (y in [fy-7.5, fy+1.8])
+          var nTop = fy - 7.5;
+          var nBot = fy + 1.8;
           ctx.beginPath?.();
-          ctx.moveTo?.(lx, ly);
-          ctx.lineTo?.(lx + 5.6, ly);
-          ctx.lineTo?.(lx + 4.8, ly + 2.3);
-          ctx.lineTo?.(lx - 0.8, ly + 2.3);
+          ctx.moveTo?.(midX - notchHalfW, nBot);
+          ctx.lineTo?.(midX - notchHalfW + 5, nTop);
+          ctx.lineTo?.(midX + notchHalfW - 5, nTop);
+          ctx.lineTo?.(midX + notchHalfW, nBot);
           ctx.closePath?.();
+          ctx.fillStyle = '#0D0B16';
           ctx.fill?.();
-        }
-        // Center '//' optical bridge micro-bars between S1 & S2 LEDs
-        ctx.lineWidth = 1.0;
-        ctx.strokeStyle = isStream ? 'rgba(255, 255, 255, 0.90)' : 'rgba(186, 120, 235, 0.78)';
-        ctx.beginPath?.();
-        ctx.moveTo?.(midX - 2.2, notchTop + 5.0);
-        ctx.lineTo?.(midX - 0.2, notchTop + 2.4);
-        ctx.moveTo?.(midX + 0.6, notchTop + 5.0);
-        ctx.lineTo?.(midX + 2.6, notchTop + 2.4);
-        ctx.stroke?.();
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = 'rgba(252, 238, 10, ' + (0.68 + intensity * 0.30).toFixed(3) + ')';
+          ctx.stroke?.();
 
-        // 3. Four 45-degree chamfered Militech/Edgerunners armored corner brackets
-        // Left half (S1 flanking David & Lucy): TL Blaze Yellow <-> Cyan; BL Electric Cyan <-> Yellow
-        // Right half (S2 flanking Weak Kingsley & Talia Yang): TR Neon Magenta <-> Warning Crimson; BR Warning Crimson <-> Neon Magenta
-        var bracketCfg = {
-          armH: 32,
-          armV: 19,
-          out: 2.3,
-          thick: 2.0,
-          chamfer: 8.2,
-          intensity: intensity,
+          // Relic gold biochip pins + Samurai crimson core pulse
+          for (var pi = -2; pi <= 2; pi += 1) {
+            var px = midX + pi * 8.5;
+            var isCore = pi === 0;
+            var pA = isCore ? 0.65 + 0.35 * glitchPulse : 0.48 + 0.32 * breath;
+            ctx.fillStyle = isCore
+              ? 'rgba(255, 0, 60, ' + pA.toFixed(3) + ')'
+              : pi % 2 === 0
+                ? 'rgba(0, 240, 255, ' + pA.toFixed(3) + ')'
+                : 'rgba(252, 238, 10, ' + pA.toFixed(3) + ')';
+            ctx.beginPath?.();
+            ctx.moveTo?.(px - 2.6, nTop + 2.6);
+            ctx.lineTo?.(px + 2.6, nTop + 2.6);
+            ctx.lineTo?.(px + 2.0, nTop + 5.6);
+            ctx.lineTo?.(px - 2.0, nTop + 5.6);
+            ctx.closePath?.();
+            ctx.fill?.();
+            crestNodes.push({ id: 'relic-pin-' + (pi + 2), x: px, y: nTop + 4.1 + glitchPulse * 0.8 });
+          }
+
+          var relicCfg = { armH: 36, armV: 21, out: 2.4, thick: 2.2, chamfer: 9.0, intensity: intensity };
+          drawRelicCornerBracket(ctx, fx, fy, 1, 1, Object.assign({}, relicCfg, { primaryRgb: '252, 238, 10', secondaryRgb: '255, 0, 60', tertiaryRgb: '0, 240, 255' }));
+          drawRelicCornerBracket(ctx, fx, fy + fh, 1, -1, Object.assign({}, relicCfg, { primaryRgb: '0, 240, 255', secondaryRgb: '252, 238, 10', tertiaryRgb: '255, 0, 60' }));
+          drawRelicCornerBracket(ctx, fx + fw, fy, -1, 1, Object.assign({}, relicCfg, { primaryRgb: '255, 0, 60', secondaryRgb: '252, 238, 10', tertiaryRgb: '0, 240, 255' }));
+          drawRelicCornerBracket(ctx, fx + fw, fy + fh, -1, -1, Object.assign({}, relicCfg, { primaryRgb: '252, 238, 10', secondaryRgb: '0, 240, 255', tertiaryRgb: '255, 0, 60' }));
+        } else if (arch === 'edgerunners-s1-sandevistan') {
+          // 1B. Edgerunners S1: Trigger skewed speed chevrons + Sandevistan 7-vertebrae spine crest!
+          var sWave = (sim.sweepPhase % 1 + 1) % 1;
+          var sSpan = Math.max(60, fw * 0.28);
+          var wX = fx + 20 + sWave * Math.max(20, fw - 40);
+          drawSweepSegment(
+            clamp(wX - sSpan * 0.5, fx + 12, fx + fw - 12),
+            clamp(wX + sSpan * 0.5, fx + 12, fx + fw - 12),
+            topRailY,
+            1.7 + sMix * 0.9,
+            [
+              [0, 'rgba(252, 238, 10, 0)'],
+              [0.30, 'rgba(252, 238, 10, ' + (0.52 + 0.45 * sMix).toFixed(3) + ')'],
+              [0.62, 'rgba(0, 240, 255, ' + (0.52 + 0.45 * sMix).toFixed(3) + ')'],
+              [0.88, 'rgba(57, 255, 20, ' + (0.48 + 0.45 * sMix).toFixed(3) + ')'],
+              [1, 'rgba(57, 255, 20, 0)'],
+            ]
+          );
+
+          // Skewed Trigger kinetic speed chevrons along top/bottom rails
+          var chevCount = 6;
+          for (var ci = 0; ci < chevCount; ci += 1) {
+            var cxT = lerp(fx + 54, fx + fw - 54, ci / (chevCount - 1));
+            if (Math.abs(cxT - midX) < notchHalfW + 10) continue;
+            var dir = cxT < midX ? -1 : 1;
+            var waveGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(sim.spinePhase - ci * 0.65));
+            ctx.beginPath?.();
+            ctx.moveTo?.(cxT - dir * 3.0, topRailY - 2.6);
+            ctx.lineTo?.(cxT + dir * 2.2, topRailY);
+            ctx.lineTo?.(cxT - dir * 3.0, topRailY + 2.6);
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = ci % 2 === 0
+              ? 'rgba(0, 240, 255, ' + (waveGlow * 0.85).toFixed(3) + ')'
+              : 'rgba(57, 255, 20, ' + (waveGlow * 0.82).toFixed(3) + ')';
+            ctx.stroke?.();
+          }
+
+          // Top-center Sandevistan 7-vertebrae glowing spinal implant crest (<= 9px above fy)
+          var spineColors = ['252, 238, 10', '252, 238, 10', '0, 240, 255', '0, 240, 255', '0, 240, 255', '57, 255, 20', '57, 255, 20'];
+          for (var vi = 0; vi < 7; vi += 1) {
+            var vx = midX + (vi - 3) * 10.2;
+            var pulseV = 0.5 + 0.5 * Math.sin(sim.spinePhase - Math.abs(vi - 3) * 0.72);
+            var vyTop = fy - 8.5 + Math.abs(vi - 3) * 0.7 - pulseV * 0.8;
+            var vyBot = fy + 0.8;
+            ctx.beginPath?.();
+            ctx.moveTo?.(vx - 3.6, vyBot);
+            ctx.lineTo?.(vx - 2.2, vyTop);
+            ctx.lineTo?.(vx + 3.6, vyTop);
+            ctx.lineTo?.(vx + 2.2, vyBot);
+            ctx.closePath?.();
+            ctx.fillStyle = 'rgba(' + spineColors[vi] + ', ' + (0.44 + 0.52 * pulseV).toFixed(3) + ')';
+            ctx.fill?.();
+            crestNodes.push({ id: 'sandevistan-vert-' + vi, x: vx, y: vyTop });
+          }
+
+          var s1Cfg = { armH: 38, armV: 22, out: 2.6, intensity: intensity, primaryRgb: '252, 238, 10', secondaryRgb: '0, 240, 255', tertiaryRgb: '57, 255, 20' };
+          drawSandevistanBracket(ctx, fx, fy, 1, 1, s1Cfg);
+          drawSandevistanBracket(ctx, fx, fy + fh, 1, -1, Object.assign({}, s1Cfg, { primaryRgb: '0, 240, 255', secondaryRgb: '57, 255, 20' }));
+          drawSandevistanBracket(ctx, fx + fw, fy, -1, 1, Object.assign({}, s1Cfg, { primaryRgb: '57, 255, 20', secondaryRgb: '0, 240, 255' }));
+          drawSandevistanBracket(ctx, fx + fw, fy + fh, -1, -1, Object.assign({}, s1Cfg, { primaryRgb: '252, 238, 10', secondaryRgb: '57, 255, 20' }));
+        } else if (arch === 'edgerunners-s2-broadcast') {
+          // 1C. Edgerunners S2: Camcorder Viewfinder Reticles + ● REC Broadcast Tally & Waveform
+          var rWave = (sim.sweepPhase % 1 + 1) % 1;
+          var rSpan = Math.max(52, fw * 0.22);
+          var rX = fx + 24 + rWave * Math.max(20, fw - 48);
+          drawSweepSegment(
+            clamp(rX - rSpan * 0.5, fx + 12, fx + fw - 12),
+            clamp(rX + rSpan * 0.5, fx + 12, fx + fw - 12),
+            topRailY,
+            1.5 + sMix * 0.85,
+            [
+              [0, 'rgba(168, 85, 247, 0)'],
+              [0.35, 'rgba(255, 31, 125, ' + (0.48 + 0.46 * sMix).toFixed(3) + ')'],
+              [0.70, 'rgba(255, 59, 48, ' + (0.48 + 0.46 * sMix).toFixed(3) + ')'],
+              [1, 'rgba(255, 31, 125, 0)'],
+            ]
+          );
+
+          // Viewfinder ruler ticks along top & bottom optical edges
+          for (var ti2 = 0; ti2 < 10; ti2 += 1) {
+            var tx2 = lerp(fx + 52, fx + fw - 52, ti2 / 9);
+            if (Math.abs(tx2 - midX) < notchHalfW + 8) continue;
+            var tall = ti2 % 3 === 0 ? 3.2 : 1.7;
+            ctx.beginPath?.();
+            ctx.moveTo?.(tx2, topRailY - tall);
+            ctx.lineTo?.(tx2, topRailY);
+            ctx.moveTo?.(tx2, botRailY);
+            ctx.lineTo?.(tx2, botRailY + tall);
+            ctx.lineWidth = 1.05;
+            ctx.strokeStyle = ti2 % 2 === 0
+              ? 'rgba(255, 31, 125, ' + (0.48 + 0.28 * breath).toFixed(3) + ')'
+              : 'rgba(168, 85, 247, ' + (0.46 + 0.28 * breath).toFixed(3) + ')';
+            ctx.stroke?.();
+          }
+
+          // Top-center ● REC Pirate Broadcast Housing (y in [fy-8, fy+1.5])
+          var bTop = fy - 8.0;
+          var bBot = fy + 1.5;
+          ctx.beginPath?.();
+          ctx.moveTo?.(midX - 34, bBot);
+          ctx.lineTo?.(midX - 34, bTop);
+          ctx.lineTo?.(midX + 34, bTop);
+          ctx.lineTo?.(midX + 34, bBot);
+          ctx.closePath?.();
+          ctx.fillStyle = '#0D0514';
+          ctx.fill?.();
+          ctx.lineWidth = 1.15;
+          ctx.strokeStyle = 'rgba(255, 31, 125, ' + (0.70 + intensity * 0.28).toFixed(3) + ')';
+          ctx.stroke?.();
+
+          // Softly pulsing Warning Crimson ● REC tally LED
+          var tallyPulse = 0.5 + 0.5 * Math.sin(sim.tallyPhase);
+          if (isFn(ctx.arc)) {
+            ctx.beginPath?.();
+            ctx.arc(midX - 23, bTop + 4.7, 2.3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 59, 48, ' + (0.46 + 0.54 * tallyPulse).toFixed(3) + ')';
+            ctx.fill?.();
+          }
+          crestNodes.push({ id: 'broadcast-rec-led', x: midX - 23, y: bTop + 4.7 + tallyPulse * 0.5 });
+
+          // 5 animated Hot-Magenta / Electric Violet waveform bars inside REC badge
+          for (var wi = 0; wi < 5; wi += 1) {
+            var wx = midX - 10 + wi * 7.8;
+            var wAmp = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(sim.tallyPhase * 1.35 + wi * 1.15));
+            var barH = 2.0 + wAmp * 3.8;
+            var barY = bTop + 7.2 - barH;
+            ctx.beginPath?.();
+            ctx.moveTo?.(wx, bTop + 7.2);
+            ctx.lineTo?.(wx, barY);
+            ctx.lineTo?.(wx + 3.4, barY);
+            ctx.lineTo?.(wx + 3.4, bTop + 7.2);
+            ctx.closePath?.();
+            ctx.fillStyle = wi % 2 === 0
+              ? 'rgba(255, 31, 125, ' + (0.65 + 0.32 * wAmp).toFixed(3) + ')'
+              : 'rgba(168, 85, 247, ' + (0.65 + 0.32 * wAmp).toFixed(3) + ')';
+            ctx.fill?.();
+            crestNodes.push({ id: 'broadcast-wave-' + wi, x: wx + 1.7, y: barY });
+          }
+
+          var s2Cfg = { armH: 34, armV: 20, out: 2.5, intensity: intensity, primaryRgb: '255, 31, 125', secondaryRgb: '168, 85, 247', tertiaryRgb: '255, 59, 48' };
+          drawBroadcastViewfinderBracket(ctx, fx, fy, 1, 1, s2Cfg);
+          drawBroadcastViewfinderBracket(ctx, fx, fy + fh, 1, -1, s2Cfg);
+          drawBroadcastViewfinderBracket(ctx, fx + fw, fy, -1, 1, s2Cfg);
+          drawBroadcastViewfinderBracket(ctx, fx + fw, fy + fh, -1, -1, s2Cfg);
+        } else {
+          // 1D. phantom-liberty-blackwall: FIA Riveted Armor × Blackwall Crimson Breach Fissures
+          var bwWave = (sim.sweepPhase % 1 + 1) % 1;
+          var bwSpan = Math.max(58, fw * 0.25);
+          var bwX = fx + 22 + bwWave * Math.max(20, fw - 44);
+          drawSweepSegment(
+            clamp(bwX - bwSpan * 0.5, fx + 12, fx + fw - 12),
+            clamp(bwX + bwSpan * 0.5, fx + 12, fx + fw - 12),
+            topRailY,
+            1.6 + sMix * 0.9,
+            [
+              [0, 'rgba(255, 23, 68, 0)'],
+              [0.35, 'rgba(255, 23, 68, ' + (0.50 + 0.46 * sMix).toFixed(3) + ')'],
+              [0.68, 'rgba(245, 158, 11, ' + (0.48 + 0.46 * sMix).toFixed(3) + ')'],
+              [1, 'rgba(255, 23, 68, 0)'],
+            ]
+          );
+
+          // Creeping Blackwall Crimson jagged firewall lattice fissures along top & bottom rails
+          var fissureCount = 4;
+          for (var fi = 0; fi < fissureCount; fi += 1) {
+            var side = fi < 2 ? -1 : 1;
+            var idxInSide = fi % 2;
+            var fBaseX = midX + side * (notchHalfW + 32 + idxInSide * Math.max(36, fw * 0.16));
+            if (fBaseX < fx + 48 || fBaseX > fx + fw - 48) continue;
+            var fFlicker = 0.5 + 0.5 * Math.sin(sim.breachPhase + fi * 1.45);
+            var fY = fi % 2 === 0 ? topRailY : botRailY;
+            var fDir = fi % 2 === 0 ? -1 : 1;
+            ctx.beginPath?.();
+            ctx.moveTo?.(fBaseX - 8, fY);
+            ctx.lineTo?.(fBaseX - 2, fY + fDir * (2.4 + fFlicker * 1.8));
+            ctx.lineTo?.(fBaseX + 3, fY - fDir * 0.5);
+            ctx.lineTo?.(fBaseX + 9, fY + fDir * (1.8 + fFlicker * 1.6));
+            ctx.lineWidth = 1.35;
+            ctx.strokeStyle = 'rgba(255, 23, 68, ' + (0.50 + 0.45 * fFlicker).toFixed(3) + ')';
+            ctx.stroke?.();
+          }
+
+          // Top-center FIA Hexagonal Shield / Blackwall Breach Core (y in [fy-9.0, fy+2.0])
+          var hTop = fy - 8.5;
+          var hMid = fy - 3.2;
+          var hBot = fy + 2.0;
+          ctx.beginPath?.();
+          ctx.moveTo?.(midX - 28, hBot);
+          ctx.lineTo?.(midX - 33, hMid);
+          ctx.lineTo?.(midX - 24, hTop);
+          ctx.lineTo?.(midX + 24, hTop);
+          ctx.lineTo?.(midX + 33, hMid);
+          ctx.lineTo?.(midX + 28, hBot);
+          ctx.closePath?.();
+          ctx.fillStyle = '#140F12';
+          ctx.fill?.();
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = 'rgba(245, 158, 11, ' + (0.72 + intensity * 0.26).toFixed(3) + ')';
+          ctx.stroke?.();
+
+          // Inner Blackwall Crimson diamond core + Amber flanking tactical nodes
+          var corePulse = 0.5 + 0.5 * Math.sin(sim.breachPhase * 1.2);
+          ctx.beginPath?.();
+          ctx.moveTo?.(midX, hTop + 1.8);
+          ctx.lineTo?.(midX + 6.5, hMid);
+          ctx.lineTo?.(midX, hBot - 1.5);
+          ctx.lineTo?.(midX - 6.5, hMid);
+          ctx.closePath?.();
+          ctx.fillStyle = 'rgba(255, 23, 68, ' + (0.60 + 0.38 * corePulse).toFixed(3) + ')';
+          ctx.fill?.();
+          crestNodes.push({ id: 'blackwall-core', x: midX, y: hMid + corePulse * 0.8 });
+
+          for (var ai = -1; ai <= 1; ai += 2) {
+            var ax = midX + ai * 15.5;
+            ctx.beginPath?.();
+            ctx.moveTo?.(ax - 4, hMid - 1.2);
+            ctx.lineTo?.(ax + 4, hMid - 1.2);
+            ctx.lineTo?.(ax + 4, hMid + 1.2);
+            ctx.lineTo?.(ax - 4, hMid + 1.2);
+            ctx.closePath?.();
+            ctx.fillStyle = 'rgba(245, 158, 11, ' + (0.62 + 0.32 * breath).toFixed(3) + ')';
+            ctx.fill?.();
+            crestNodes.push({ id: 'fia-node-' + (ai < 0 ? 'l' : 'r'), x: ax, y: hMid });
+          }
+
+          var plCfg = { armH: 40, armV: 22, out: 2.8, thick: 2.6, intensity: intensity, primaryRgb: '255, 23, 68', secondaryRgb: '245, 158, 11', steelRgb: '148, 163, 184' };
+          drawBlackwallArmorBracket(ctx, fx, fy, 1, 1, plCfg);
+          drawBlackwallArmorBracket(ctx, fx, fy + fh, 1, -1, plCfg);
+          drawBlackwallArmorBracket(ctx, fx + fw, fy, -1, 1, plCfg);
+          drawBlackwallArmorBracket(ctx, fx + fw, fy + fh, -1, -1, plCfg);
+        }
+
+        lastMotionSnapshot = {
+          frameArch: arch,
+          focusMix: sim.focusMix,
+          streamMix: sim.streamMix,
+          breathPhase: sim.breathPhase,
+          sweepPhase: sim.sweepPhase,
+          glitchClock: sim.glitchClock,
+          spinePhase: sim.spinePhase,
+          tallyPhase: sim.tallyPhase,
+          breachPhase: sim.breachPhase,
+          crestNodes: crestNodes,
         };
-        drawCornerBracket(ctx, fx, fy, 1, 1, {
-          ...bracketCfg,
-          primary: 'yellow',
-          primaryRgb: '252, 238, 10',
-          secondaryRgb: '0, 240, 255',
-          reticleRgb: '0, 240, 255',
-          hazardTicks: false,
-        });
-        drawCornerBracket(ctx, fx, fy + fh, 1, -1, {
-          ...bracketCfg,
-          primary: 'cyan',
-          primaryRgb: '0, 240, 255',
-          secondaryRgb: '252, 238, 10',
-          reticleRgb: '252, 238, 10',
-          hazardTicks: false,
-        });
-        drawCornerBracket(ctx, fx + fw, fy, -1, 1, {
-          ...bracketCfg,
-          primary: 'magenta',
-          primaryRgb: '255, 31, 125',
-          secondaryRgb: '255, 59, 48',
-          reticleRgb: '255, 59, 48',
-          hazardTicks: true,
-        });
-        drawCornerBracket(ctx, fx + fw, fy + fh, -1, -1, {
-          ...bracketCfg,
-          primary: 'crimson',
-          primaryRgb: '255, 59, 48',
-          secondaryRgb: '255, 31, 125',
-          reticleRgb: '255, 31, 125',
-          hazardTicks: true,
-        });
 
         ctx.restore?.();
         ctx.restore?.();
@@ -924,9 +1273,9 @@
       if (disposed || isDestroyed() || !curVisible || doc.hidden || windowBlurred) return;
       var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
       var rm = reducedMotion || isMotionReduced();
-      var dt = rm ? 0 : clamp(now - (lastFrameAt || now), 0, 50);
+      var dtSec = rm ? 0 : clamp((now - (lastFrameAt || now)) * 0.001, 0, 0.05);
       lastFrameAt = now;
-      animTime += dt;
+      stepCpSimState(sim, dtSec, hudState === 'focus', hudState === 'streaming');
       drawCanvasFrame();
       if (!rm && rAF) {
         animRaf = rAF(stepAnim);
@@ -941,6 +1290,7 @@
       var rm = reducedMotion || isMotionReduced();
       if (rm) {
         stopAnimLoop();
+        stepCpSimState(sim, 0, hudState === 'focus', hudState === 'streaming');
         drawCanvasFrame();
         return;
       }
@@ -960,6 +1310,7 @@
         hudState = nextState;
       }
       setAttrIfChanged(rootEl, 'data-hud-state', hudState);
+      setAttrIfChanged(rootEl, 'data-frame-arch', currentArch);
     }
 
     function applyLayout() {
@@ -1034,6 +1385,7 @@
         updateStateAttr();
       });
 
+      drawCanvasFrame();
       ensureAnimRunning();
       if (onStateChange) safe(onStateChange);
     }
@@ -1091,6 +1443,24 @@
 
     applyLayout();
 
+    function applyVariantUpdate() {
+      var nextArch = resolveFrameArch(frameStyle, frameVariant);
+      if (nextArch !== currentArch || !chatOrnamentSprites || chatOrnamentSprites.frameArch !== nextArch) {
+        currentArch = nextArch;
+        chatOrnamentSprites = buildChatOrnamentDataUris(doc, frameStyle, frameVariant);
+        if (chatOrnamentSprites) {
+          chatOrnamentsReady = applyChatOrnamentVars(doc, chatOrnamentSprites, runGuardedMut);
+        }
+      }
+      if (rootEl) {
+        runGuardedMut(function () {
+          setAttrIfChanged(rootEl, 'data-frame-arch', currentArch);
+          if (frameVariant) setAttrIfChanged(rootEl, 'data-frame-variant', frameVariant);
+          else rootEl.removeAttribute?.('data-frame-variant');
+        });
+      }
+    }
+
     function sync(next) {
       if (disposed || isDestroyed()) return;
       if (next && typeof next === 'object') {
@@ -1099,12 +1469,7 @@
         if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
           frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
           frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
-          if (rootEl) {
-            runGuardedMut(function () {
-              if (frameVariant) setAttrIfChanged(rootEl, 'data-frame-variant', frameVariant);
-              else rootEl.removeAttribute?.('data-frame-variant');
-            });
-          }
+          applyVariantUpdate();
         }
       }
       applyLayout();
@@ -1118,10 +1483,19 @@
         if (next.frameStyle !== undefined || next.composerFrameVariant !== undefined) {
           frameStyle = next.frameStyle && typeof next.frameStyle === 'object' ? { ...next.frameStyle } : null;
           frameVariant = typeof next.composerFrameVariant === 'string' ? next.composerFrameVariant : null;
+          applyVariantUpdate();
         }
       }
       updateStateAttr();
+      drawCanvasFrame();
       ensureAnimRunning();
+    }
+
+    function advanceTime(ms) {
+      if (disposed || isDestroyed()) return;
+      var dtSec = clamp((Number(ms) || 0) * 0.001, 0, 120);
+      stepCpSimState(sim, dtSec, hudState === 'focus', hudState === 'streaming');
+      drawCanvasFrame();
     }
 
     function getDebugState() {
@@ -1132,12 +1506,14 @@
         streaming: streaming,
         bracketCount: curVisible ? BRACKET_COUNT : 0,
         hudMode: HUD_MODE,
+        frameArch: currentArch,
         frameVariant: frameVariant,
         frameStyle: frameStyle ? { ...frameStyle } : null,
         chatOrnamentsReady: chatOrnamentsReady,
         composerFound: Boolean(anchorEl && anchorEl.isConnected),
         rect: curVisible ? { ...curRect } : null,
         canvasSize: canvasEl ? { width: canvasEl.width || 0, height: canvasEl.height || 0 } : { width: 0, height: 0 },
+        motionSnapshot: lastMotionSnapshot ? { ...lastMotionSnapshot } : null,
       };
     }
 
@@ -1179,11 +1555,13 @@
       ctx = null;
       anchorEl = null;
       curVisible = false;
+      lastMotionSnapshot = null;
     }
 
     return {
       sync: sync,
       setState: setState,
+      advanceTime: advanceTime,
       getState: getDebugState,
       getDebugState: getDebugState,
       dispose: dispose,
@@ -1199,6 +1577,7 @@
     SAFE_MARGIN: SAFE_MARGIN,
     BRACKET_COUNT: BRACKET_COUNT,
     CHAT_ORNAMENT_PROPS: CHAT_ORNAMENT_PROPS,
+    resolveFrameArch: resolveFrameArch,
     buildChatOrnamentDataUris: buildChatOrnamentDataUris,
     clearChatOrnamentVars: clearChatOrnamentVars,
     createCyberpunkHudController: createCyberpunkHudController,

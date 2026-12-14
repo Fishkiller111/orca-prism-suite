@@ -2415,25 +2415,26 @@ test('aurum-sovereign theme mounts dual non-overlapping L2 black-gold mascots (a
   assert.equal(stage.querySelectorAll('.orca-custom-mascot-actor').length, 0);
 });
 
-test('cyberpunk-2077 flagship theme mounts 4 non-overlapping L3 Edgerunners mascots (david-martinez, lucy-kushinada, weak-kingsley, talia-yang) with drag & 4-actor piggyback stack', async () => {
+test('cyberpunk-2077 flagship theme mounts 4 non-overlapping L3 Night City mascots (v-mercenary, johnny-silverhand, judy-alvarez, adam-smasher) with drag & 4-actor piggyback stack', async () => {
   const adapter = loadUmdModule('src/orca-mascot-adapter.js');
   const resolved = resolveActiveTheme({ theme: 'cyberpunk-2077' }, { rootDir: REPO_ROOT, themesDir: null });
   assert.equal(resolved.theme.id, 'cyberpunk-2077');
-  assert.equal(resolved.theme.name, '赛博朋克 2077 · 边缘行者');
-  assert.equal(resolved.theme.nameEn, 'Cyberpunk 2077 · Edgerunners');
+  assert.equal(resolved.theme.name, '赛博朋克 2077 · 夜之城');
+  assert.equal(resolved.theme.nameEn, 'Cyberpunk 2077');
+  assert.equal(resolved.theme.activeSubthemeId, 'night-city');
   assert.equal(resolved.theme.tier, 'flagship');
   assert.equal(resolved.theme.interactionFx, 'cyber-glitch');
   assert.equal(resolved.theme.clickEffect, 'sandevistan-glitch');
   assert.equal(resolved.theme.composerFrame, 'nightcity-hud');
   assert.equal(resolved.theme.colors.accent, '#FCEE0A');
-  assert.equal(resolved.theme.colors.accent2, '#00F0FF');
+  assert.equal(resolved.theme.colors.accent2, '#FF003C');
   assert.equal(resolved.theme.mascot.mode, 'sprite-pack');
   assert.equal(resolved.theme.mascot.pixelated, false);
   assert.equal(resolved.catalogSummaries.find((s) => s.id === 'cyberpunk-2077')?.mascotTier, 'L3');
   assert.equal(resolved.theme.mascot.actors.length, 4);
   assert.deepEqual(
     resolved.theme.mascot.actors.map((a) => a.id),
-    ['david-martinez', 'lucy-kushinada', 'weak-kingsley', 'talia-yang']
+    ['v-mercenary', 'johnny-silverhand', 'judy-alvarez', 'adam-smasher']
   );
 
   for (const actorDef of resolved.theme.mascot.actors) {
@@ -2462,13 +2463,13 @@ test('cyberpunk-2077 flagship theme mounts 4 non-overlapping L3 Edgerunners masc
     assert.equal(dbg.actors.length, 4);
     const sortedX = [...dbg.actors].map((a) => a.x).sort((a, b) => a - b);
     for (let i = 0; i < sortedX.length - 1; i += 1) {
-      assert.ok(sortedX[i + 1] - sortedX[i] >= 65, `Edgerunners mascots must not overlap: ${JSON.stringify(sortedX)}`);
+      assert.ok(sortedX[i + 1] - sortedX[i] >= 65, `Night City mascots must not overlap: ${JSON.stringify(sortedX)}`);
     }
     const byId = Object.fromEntries(dbg.actors.map((a) => [a.id, a]));
-    assert.ok(byId['david-martinez'].x + 48 < 300, 'david-martinez should start on left flank');
-    assert.ok(byId['lucy-kushinada'].x + 48 < 300, 'lucy-kushinada should start on left flank');
-    assert.ok(byId['weak-kingsley'].x + 48 > 380, 'weak-kingsley should start on right flank');
-    assert.ok(byId['talia-yang'].x + 48 > 380, 'talia-yang should start on right flank');
+    assert.ok(byId['v-mercenary'].x + 48 < 300, 'v-mercenary should start on left flank');
+    assert.ok(byId['johnny-silverhand'].x + 48 < 300, 'johnny-silverhand should start on left flank');
+    assert.ok(byId['judy-alvarez'].x + 48 > 380, 'judy-alvarez should start on right flank');
+    assert.ok(byId['adam-smasher'].x + 48 > 380, 'adam-smasher should start on right flank');
 
     const imgs = stage.querySelectorAll('img.orca-custom-mascot-sprite');
     assert.equal(imgs.length, 4);
@@ -2478,7 +2479,7 @@ test('cyberpunk-2077 flagship theme mounts 4 non-overlapping L3 Edgerunners masc
       assert.equal(imgs[i].getAttribute('src'), resolved.theme.mascot.actors[i].states.idle.frames[0]);
     }
 
-    ctl.onUserType('wake up choom');
+    ctl.onUserType('wake up samurai');
     assert.ok(ctl.getDebugState().actors.every((a) => a.state === 'typing'));
     ctl.setState({ streaming: true });
     assert.ok(ctl.getDebugState().actors.every((a) => a.state === 'working'));
@@ -2486,45 +2487,45 @@ test('cyberpunk-2077 flagship theme mounts 4 non-overlapping L3 Edgerunners masc
       assert.equal(imgs[i].getAttribute('src'), resolved.theme.mascot.actors[i].states.working.frames[0]);
     }
     ctl.setState({ streaming: false });
-    ctl.poke('lucy-kushinada');
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada')?.pokeCount, 1);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada')?.state, 'poke');
+    ctl.poke('judy-alvarez');
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez')?.pokeCount, 1);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez')?.state, 'poke');
 
-    const davidEl = stage.querySelector('[data-mascot-id="david-martinez"]');
-    const lucyEl = stage.querySelector('[data-mascot-id="lucy-kushinada"]');
-    const weakEl = stage.querySelector('[data-mascot-id="weak-kingsley"]');
-    const taliaEl = stage.querySelector('[data-mascot-id="talia-yang"]');
+    const vEl = stage.querySelector('[data-mascot-id="v-mercenary"]');
+    const johnnyEl = stage.querySelector('[data-mascot-id="johnny-silverhand"]');
+    const judyEl = stage.querySelector('[data-mascot-id="judy-alvarez"]');
+    const smasherEl = stage.querySelector('[data-mascot-id="adam-smasher"]');
 
     // Stack all 4 actors into a 4-tier piggyback tower:
-    // lucy on david -> weak on lucy -> talia on weak
-    const davidX = byId['david-martinez'].x;
-    await dragFakeActor(lucyEl, win, byId['lucy-kushinada'].x + 20, 50, davidX + 20, 20, 51);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada')?.stackedOn, 'david-martinez');
+    // johnny on v -> judy on johnny -> smasher on judy
+    const vX = byId['v-mercenary'].x;
+    await dragFakeActor(johnnyEl, win, byId['johnny-silverhand'].x + 20, 50, vX + 20, 20, 51);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'johnny-silverhand')?.stackedOn, 'v-mercenary');
 
-    const lucyTopY = ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada').y;
-    await dragFakeActor(weakEl, win, byId['weak-kingsley'].x + 20, 50, davidX + 20, 48 + lucyTopY - 35, 52);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'weak-kingsley')?.stackedOn, 'lucy-kushinada');
+    const johnnyTopY = ctl.getDebugState().actors.find((a) => a.id === 'johnny-silverhand').y;
+    await dragFakeActor(judyEl, win, byId['judy-alvarez'].x + 20, 50, vX + 20, 48 + johnnyTopY - 35, 52);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez')?.stackedOn, 'johnny-silverhand');
 
-    const weakTopY = ctl.getDebugState().actors.find((a) => a.id === 'weak-kingsley').y;
-    await dragFakeActor(taliaEl, win, byId['talia-yang'].x + 20, 50, davidX + 20, 48 + weakTopY - 35, 53);
+    const judyTopY = ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez').y;
+    await dragFakeActor(smasherEl, win, byId['adam-smasher'].x + 20, 50, vX + 20, 48 + judyTopY - 35, 53);
     const tower = Object.fromEntries(ctl.getDebugState().actors.map((a) => [a.id, a]));
-    assert.equal(tower['lucy-kushinada'].stackedOn, 'david-martinez');
-    assert.equal(tower['weak-kingsley'].stackedOn, 'lucy-kushinada');
-    assert.equal(tower['talia-yang'].stackedOn, 'weak-kingsley');
-    assert.ok(tower['talia-yang'].y < tower['weak-kingsley'].y && tower['weak-kingsley'].y < tower['lucy-kushinada'].y);
-    assert.equal(taliaEl.getAttribute('data-stacked'), '1');
-    assert.equal(taliaEl.getAttribute('data-stacked-on'), 'weak-kingsley');
+    assert.equal(tower['johnny-silverhand'].stackedOn, 'v-mercenary');
+    assert.equal(tower['judy-alvarez'].stackedOn, 'johnny-silverhand');
+    assert.equal(tower['adam-smasher'].stackedOn, 'judy-alvarez');
+    assert.ok(tower['adam-smasher'].y < tower['judy-alvarez'].y && tower['judy-alvarez'].y < tower['johnny-silverhand'].y);
+    assert.equal(smasherEl.getAttribute('data-stacked'), '1');
+    assert.equal(smasherEl.getAttribute('data-stacked-on'), 'judy-alvarez');
 
-    await dragFakeActor(taliaEl, win, davidX + 20, 20, davidX + 180, 48, 54);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'talia-yang')?.stackedOn, null);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'talia-yang')?.y, 0);
+    await dragFakeActor(smasherEl, win, vX + 20, 20, vX + 180, 48, 54);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'adam-smasher')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'adam-smasher')?.y, 0);
 
-    await dragFakeActor(davidEl, win, davidX + 20, 50, davidX + 90, 50, 55);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada')?.stackedOn, null);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'weak-kingsley')?.stackedOn, 'lucy-kushinada');
-    await dragFakeActor(lucyEl, win, davidX + 20, 50, davidX + 360, 48, 56);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'lucy-kushinada')?.stackedOn, null);
-    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'weak-kingsley')?.stackedOn, null);
+    await dragFakeActor(vEl, win, vX + 20, 50, vX + 90, 50, 55);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'johnny-silverhand')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez')?.stackedOn, 'johnny-silverhand');
+    await dragFakeActor(johnnyEl, win, vX + 20, 50, vX + 360, 48, 56);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'johnny-silverhand')?.stackedOn, null);
+    assert.equal(ctl.getDebugState().actors.find((a) => a.id === 'judy-alvarez')?.stackedOn, null);
   } finally {
     ctl?.dispose?.();
   }
@@ -7903,7 +7904,7 @@ test('all 9 built-in themes + custom themes resolve chat transcript & typography
   assert.equal(resolved.resolvedThemesMap.bloodborne.chat.heading, '#E6CBA0');
   assert.equal(resolved.resolvedThemesMap.bloodborne.chat.boldForeground, '#F4D6A4');
   assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.heading, '#FCEE0A');
-  assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.boldForeground, '#38F6FF');
+  assert.equal(resolved.resolvedThemesMap['cyberpunk-2077'].chat.boldForeground, '#FFF59D');
   assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.heading, '#F3C86B');
   assert.equal(resolved.resolvedThemesMap['warhammer-chaos'].chat.boldForeground, '#F8D88A');
 
@@ -10107,7 +10108,7 @@ test('resolveTheme sub-theme inheritance, drop-in discovery, mother layout invar
     for (const [id, defSub] of [
       ['warhammer-chaos', 'chaos-daemons'],
       ['bloodborne', 'yharnam-paleblood'],
-      ['cyberpunk-2077', 'edgerunners'],
+      ['cyberpunk-2077', 'night-city'],
     ]) {
       const entry = catalogDefault.find((t) => t.id === id);
       assert.ok(entry, `${id} must exist in catalog`);
@@ -11722,11 +11723,11 @@ test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1
     assert.equal(cBloodborne.topVar, '88px');
     assert.equal(cBloodborne.overhangVar, '78px');
 
-    // Hot-swap to Cyberpunk 2077 (66px sprites + nightcity-hud) -> 80px
+    // Hot-swap to Cyberpunk 2077 (70px Adam Smasher + nightcity-hud) -> 80px
     api.applyTheme('cyberpunk-2077');
     const cCyberpunk = readClearance();
     assert.equal(cCyberpunk.topVar, '80px');
-    assert.equal(cCyberpunk.overhangVar, '66px');
+    assert.equal(cCyberpunk.overhangVar, '70px');
 
     // Hot-swap to Obsidian L1 pixel-rig -> smaller calibrated clearance (62px)
     api.applyTheme('obsidian');
@@ -11890,5 +11891,291 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
     'clamp(36px, 11vh, var(--orca-composer-top-clearance, 8px))',
   ]) {
     assert.ok(css.includes(snippet), `src/orca-prism.css missing Item 199 clearance rule: ${snippet}`);
+  }
+});
+
+test('cyberpunk-2077 4 flagship sub-themes (night-city default, edgerunners-1, edgerunners-2, phantom-liberty) resolve 16 valid L3 pairs, distinct frames/clickVFX/typography, C1 continuity at t>=50s & zero-residue teardown', () => {
+  const expectedSpecs = [
+    {
+      id: 'night-city',
+      frameArch: 'nightcity-base-hud',
+      clickVariant: 'relic-malfunction',
+      actors: ['v-mercenary', 'johnny-silverhand', 'judy-alvarez', 'adam-smasher'],
+      heading: '#FCEE0A',
+      inlineCodeFg: '#7DF9FF',
+      link: '#00F0FF',
+    },
+    {
+      id: 'edgerunners-1',
+      frameArch: 'edgerunners-s1-sandevistan',
+      clickVariant: 'sandevistan-afterimage',
+      actors: ['david-martinez', 'lucy-kushinada', 'rebecca', 'maine'],
+      heading: '#FCEE0A',
+      inlineCodeFg: '#D8FFF4',
+      link: '#00F0FF',
+    },
+    {
+      id: 'edgerunners-2',
+      frameArch: 'edgerunners-s2-broadcast',
+      clickVariant: 'broadcast-glitch-shutter',
+      actors: ['weak-kingsley', 'talia-yang', 'holocam-drone', 'noir-netrunner'],
+      heading: '#FF4DA6',
+      inlineCodeFg: '#FFD0E6',
+      link: '#FF3D9A',
+    },
+    {
+      id: 'phantom-liberty',
+      frameArch: 'phantom-liberty-blackwall',
+      clickVariant: 'blackwall-breach',
+      actors: ['songbird', 'solomon-reed', 'kurt-hansen', 'chimera-mech'],
+      heading: '#FBBF24',
+      inlineCodeFg: '#FFE4B5',
+      link: '#F59E0B',
+    },
+  ];
+
+  // 1. Catalog order, defaultSubtheme, legacy "edgerunners" fallback & 32 sprite PNG integrity
+  const defaultRes = resolveActiveTheme({ theme: 'cyberpunk-2077' }, { rootDir: REPO_ROOT, themesDir: null });
+  assert.equal(defaultRes.theme.defaultSubtheme, 'night-city');
+  assert.equal(defaultRes.theme.activeSubthemeId, 'night-city');
+  assert.deepEqual(
+    defaultRes.theme.subthemes.map((s) => s.id),
+    expectedSpecs.map((s) => s.id)
+  );
+  assert.equal(new Set(expectedSpecs.map((s) => s.frameArch)).size, 4);
+  assert.equal(new Set(expectedSpecs.map((s) => s.clickVariant)).size, 4);
+
+  const legacyRes = resolveActiveTheme(
+    { theme: 'cyberpunk-2077', themeSubthemes: { 'cyberpunk-2077': 'edgerunners' } },
+    { rootDir: REPO_ROOT, themesDir: null }
+  );
+  assert.equal(legacyRes.theme.activeSubthemeId, 'night-city', 'retired "edgerunners" subtheme ID must fall back cleanly to "night-city"');
+
+  const assetDir = path.join(REPO_ROOT, 'src', 'themes', 'assets', 'cyberpunk-2077');
+  const pngFiles = fs.readdirSync(assetDir).filter((f) => f.endsWith('.png')).sort();
+  assert.equal(pngFiles.length, 32, `expected 32 Cyberpunk 2077 PNGs (16 actors x idle/working), got ${pngFiles.length}`);
+
+  const baseMother = resolveTheme('cyberpunk-2077', { themesDir: null, subtheme: 'night-city' });
+  const cssHeadingSet = new Set();
+  const cssInlineBgSet = new Set();
+  const cssBtnBgSet = new Set();
+  const cssRippleInkSet = new Set();
+
+  for (const spec of expectedSpecs) {
+    const r = resolveTheme('cyberpunk-2077', { themesDir: null, subtheme: spec.id });
+    assert.equal(r.activeSubthemeId, spec.id);
+    assert.deepEqual(r.mascot.actors.map((a) => a.id), spec.actors);
+    assert.equal(r.frameStyle?.frameArch, spec.frameArch);
+    assert.equal(r.clickPalette?.clickVariant, spec.clickVariant);
+    assert.equal(r.chat.heading, spec.heading);
+    assert.equal(r.chat.inlineCodeForeground, spec.inlineCodeFg);
+    assert.equal(r.chat.link, spec.link);
+    assert.ok(r.buttonPalette?.primaryBg);
+    assert.ok(r.textPalette?.accent);
+    assert.ok(Array.isArray(r.backdropPalette?.spectrumStops) && r.backdropPalette.spectrumStops.length === 4);
+    assert.deepEqual(r.surfaces, baseMother.surfaces, `${spec.id} must preserve mother surfaces`);
+    assert.deepEqual(r.typography, baseMother.typography, `${spec.id} must preserve mother typography`);
+
+    if (spec.id === 'edgerunners-2') {
+      const drone = r.mascot.actors.find((a) => a.id === 'holocam-drone');
+      assert.equal(drone?.bobMode, 'levitate', 'holocam-drone must use bobMode: "levitate"');
+    }
+
+    for (const actor of r.mascot.actors) {
+      for (const st of ['idle', 'working']) {
+        const uri = actor.states[st].frames[0];
+        assert.ok(uri.startsWith('data:image/png;base64,'), `${spec.id}.${actor.id}.${st} must resolve to PNG data URI`);
+        const raw = Buffer.from(uri.slice('data:image/png;base64,'.length), 'base64');
+        assert.equal(raw.readUInt32BE(0), 0x89504e47, `${spec.id}.${actor.id}.${st} must be valid PNG`);
+        assert.equal(raw.readUInt32BE(16), actor.width * 2, `${actor.id}.${st} PNG width must be 2x display width`);
+        assert.equal(raw.readUInt32BE(20), actor.height * 2, `${actor.id}.${st} PNG height must be 2x display height`);
+      }
+    }
+
+    const vars = buildThemeCssVars(r);
+    assert.ok(vars.includes(`--orca-chat-inline-code-fg: ${spec.inlineCodeFg};`));
+    cssHeadingSet.add(r.chat.heading + '|' + r.chat.boldForeground);
+    cssInlineBgSet.add(r.chat.inlineCodeBg);
+    cssBtnBgSet.add(r.buttonPalette.primaryBg);
+    cssRippleInkSet.add(r.backdropPalette.rippleInk);
+  }
+
+  assert.equal(cssHeadingSet.size, 4, 'all 4 Cyberpunk sub-themes must have distinct heading/bold typography');
+  assert.equal(cssInlineBgSet.size, 4, 'all 4 Cyberpunk sub-themes must have distinct inline code pill backgrounds');
+  assert.equal(cssBtnBgSet.size, 4, 'all 4 Cyberpunk sub-themes must have distinct buttonPalette.primaryBg');
+  assert.equal(cssRippleInkSet.size, 4, 'all 4 Cyberpunk sub-themes must have distinct backdropPalette.rippleInk');
+
+  // 2. HUD outer17pxPainted === 0 + zero interior occlusion across all 4 frameArch variants
+  const hudMod = loadUmdModule('src/orca-cyberpunk-hud.js');
+  for (const spec of expectedSpecs) {
+    const r = resolveTheme('cyberpunk-2077', { themesDir: null, subtheme: spec.id });
+    const docH = createFakeDom();
+    docH.head = docH.createElement('head');
+    docH.documentElement.insertBefore(docH.head, docH.body);
+    const compH = docH.createElement('div');
+    compH.className = 'native-chat-composer-card';
+    compH._rect = { left: 260, top: 610, width: 680, height: 112 };
+    docH.body.appendChild(compH);
+    const winH = {
+      devicePixelRatio: 1,
+      ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+      getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    };
+    winH.globalThis = winH;
+    winH.window = winH;
+    docH.defaultView = winH;
+
+    const ctlH = hudMod.createCyberpunkHudController({
+      doc: docH,
+      win: winH,
+      reducedMotion: true,
+      frameStyle: r.frameStyle,
+      composerFrameVariant: spec.id,
+    });
+    const hudCanvas = docH.getElementById('orca-prism-cyberpunk-hud').querySelector('.orca-cp-hud-canvas');
+    const boxW = hudCanvas.width;
+    const boxH = hudCanvas.height;
+    const mockCtx = hudCanvas.getContext('2d');
+    const outOfMargin = [];
+    const interiorPts = [];
+    const fx0 = hudMod.PAD_X;
+    const fy0 = hudMod.PAD_TOP;
+    const origMoveTo = mockCtx.moveTo;
+    const origLineTo = mockCtx.lineTo;
+    const origQuadTo = mockCtx.quadraticCurveTo;
+    const checkPt = (x, y) => {
+      if (x < 17 || x > boxW - 17 || y < 17 || y > boxH - 17) outOfMargin.push([x, y]);
+      if (x >= fx0 + 18 && x <= fx0 + 680 - 18 && y >= fy0 + 14 && y <= fy0 + 112 - 14) {
+        interiorPts.push([x, y]);
+      }
+    };
+    mockCtx.moveTo = (x, y) => { checkPt(x, y); return origMoveTo.call(mockCtx, x, y); };
+    mockCtx.lineTo = (x, y) => { checkPt(x, y); return origLineTo.call(mockCtx, x, y); };
+    mockCtx.quadraticCurveTo = (cpx, cpy, x, y) => {
+      checkPt(cpx, cpy);
+      checkPt(x, y);
+      return origQuadTo.call(mockCtx, cpx, cpy, x, y);
+    };
+    ctlH.setState({ streaming: true });
+    assert.deepEqual(outOfMargin, [], `${spec.frameArch}: must paint 0 pixels in outer 17px border`);
+    assert.deepEqual(interiorPts, [], `${spec.frameArch}: must keep center typing interior clear`);
+    assert.equal(ctlH.getState().frameArch, spec.frameArch);
+    ctlH.dispose();
+  }
+
+  // 3. Live runtime hot-swap across all 4 sub-themes preserves same canvas & C1 continuity at t >= 50s
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 590, width: 700, height: 112 };
+  doc.body.appendChild(composerCard);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const ctx = {
+    document: doc,
+    console,
+    Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'cyberpunk-2077', themeSubthemes: { 'cyberpunk-2077': 'night-city' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-cp4-subthemes.js' });
+    const api = ctx.__orcaPrism;
+    const hudCanvas0 = doc.getElementById('orca-prism-cyberpunk-hud')?.querySelector('canvas.orca-cp-hud-canvas');
+    assert.ok(hudCanvas0);
+
+    for (const spec of [...expectedSpecs.slice(1), expectedSpecs[0]]) {
+      const res = api.applySubtheme(spec.id);
+      assert.equal(res.applied, true);
+      assert.equal(api.activeSubthemeId, spec.id);
+      assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), spec.id);
+      assert.deepEqual(Array.from(api.state.mascotDebug.actors, (a) => a.id), spec.actors);
+      assert.strictEqual(
+        doc.getElementById('orca-prism-cyberpunk-hud')?.querySelector('canvas.orca-cp-hud-canvas'),
+        hudCanvas0,
+        `${spec.id} must preserve same HUD canvas for C1 continuity`
+      );
+      assert.equal(api.state.cyberpunkHud?.frameArch, spec.frameArch);
+      assert.equal(api.state.cyberpunkClickFx?.clickVariant, spec.clickVariant);
+      assert.equal(doc.documentElement.getAttribute('data-orca-sub-btn'), '1');
+      assert.equal(doc.documentElement.getAttribute('data-orca-composer-clearance'), 'on');
+
+      const hudCtl = ctx.__orcaCyberpunkHud;
+      assert.ok(hudCtl);
+      hudCtl.advanceTime(50000);
+      const before = hudCtl.getState();
+      hudCtl.setState({ streaming: true });
+      hudCtl.advanceTime(16.7);
+      const after = hudCtl.getState();
+
+      for (const phaseKey of ['breathPhase', 'sweepPhase', 'glitchClock', 'spinePhase', 'tallyPhase', 'breachPhase']) {
+        const dp = after.motionSnapshot[phaseKey] - before.motionSnapshot[phaseKey];
+        assert.ok(dp >= 0 && dp < 0.16, `${spec.frameArch}.${phaseKey} jumped (${before.motionSnapshot[phaseKey]} -> ${after.motionSnapshot[phaseKey]})`);
+      }
+      for (const n0 of before.motionSnapshot.crestNodes || []) {
+        const n1 = (after.motionSnapshot.crestNodes || []).find((x) => x.id === n0.id);
+        assert.ok(n1, `${spec.frameArch}: missing crest node ${n0.id}`);
+        const d = Math.hypot(n1.x - n0.x, n1.y - n0.y);
+        assert.ok(d < 1.5, `${spec.frameArch} crest node ${n0.id} jumped ${d.toFixed(3)}px >= 1.5px`);
+      }
+      hudCtl.setState({ streaming: false });
+    }
+
+    // Zero-residue teardown
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-cp4-subthemes.js' });
+    assert.equal(doc.getElementById('orca-prism-cyberpunk-hud'), null);
+    assert.equal(doc.getElementById('orca-prism-cyberpunk-click-canvas'), null);
+    assert.equal(ctx.__orcaCyberpunkHud, undefined);
+    assert.equal(ctx.__orcaCyberpunkClickFx, undefined);
+    for (const prop of ['--orca-cp-bubble-orn-tl', '--orca-cp-bubble-orn-br', '--orca-cp-card-orn-tl', '--orca-cp-card-orn-br']) {
+      assert.equal(doc.documentElement.style.getPropertyValue(prop), '');
+    }
+    assert.equal(doc.documentElement.getAttribute('data-orca-prism-subtheme'), null);
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-cp4-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
   }
 });

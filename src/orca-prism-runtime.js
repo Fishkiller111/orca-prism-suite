@@ -1897,11 +1897,19 @@
         return;
       }
       const clickPalette = activeTheme?.clickPalette && typeof activeTheme.clickPalette === 'object' ? activeTheme.clickPalette : null;
+      const clickVariant =
+        (typeof clickPalette?.clickVariant === 'string' && clickPalette.clickVariant) ||
+        (typeof clickPalette?.variant === 'string' && clickPalette.variant) ||
+        (typeof clickPalette?.sigil === 'string' && clickPalette.sigil) ||
+        activeTheme?.composerFrameVariant ||
+        activeTheme?.activeSubthemeId ||
+        null;
       if (!cyberpunkClickFxCtl) {
         cyberpunkClickFxCtl = cyberpunkClickFxApi.createCyberpunkClickFxController({
           doc,
           win,
           clickPalette,
+          clickVariant,
           isMotionReduced,
           isDestroyed: () => destroyed,
           runGuardedMut,
@@ -1913,7 +1921,7 @@
           },
         });
       } else {
-        safe(() => cyberpunkClickFxCtl.sync?.({ clickPalette }));
+        safe(() => cyberpunkClickFxCtl.sync?.({ clickPalette, clickVariant }));
       }
       runtimeState.cyberpunkClickFx = safe(() => cyberpunkClickFxCtl?.getState?.()) || null;
     }
@@ -2434,8 +2442,11 @@
         const desiredSub = explicitSub || config.themeSubthemes?.[id] || '';
         const motherBase = motherThemesMap?.[id];
         const subList = subthemesByMother?.[id];
-        if (desiredSub && motherBase && Array.isArray(subList) && subList.length > 0) {
-          const matchedSub = subList.find((s) => s && s.id === desiredSub);
+        if (motherBase && Array.isArray(subList) && subList.length > 0) {
+          const fallbackSubId = motherBase.defaultSubtheme || subList[0]?.id || '';
+          const matchedSub =
+            (desiredSub && subList.find((s) => s && s.id === desiredSub)) ||
+            (desiredSub ? subList.find((s) => s && s.id === fallbackSubId) || subList[0] : null);
           if (matchedSub) {
             nextTheme = applySubthemeToMotherRuntime(motherBase, matchedSub);
             nextTheme.subthemes = Array.isArray(themesMap[id].subthemes) ? themesMap[id].subthemes.slice() : motherBase.subthemes || [];
