@@ -4798,6 +4798,17 @@
       return null;
     }
 
+    function isOverlayAnchorVisible(el, minW, minH, allowAncestorAriaHidden) {
+      if (!el || !el.isConnected) return false;
+      if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+      var st = el.style;
+      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
+      if (!allowAncestorAriaHidden && el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+      if (allowAncestorAriaHidden && el.closest?.('[hidden]')) return false;
+      var r = normalizeRect(el.getBoundingClientRect?.());
+      return Boolean(r && r.width >= (minW || 8) && r.height >= (minH || 8));
+    }
+
     function computeClipRect(sampleEl) {
       var vp = getViewportSize();
       var left = 0;
@@ -4824,11 +4835,64 @@
         }
       }
 
+      var dockEl = doc.querySelector?.('[data-native-chat-dock]');
+      if (dockEl && isElementVisible(dockEl)) {
+        var dr = normalizeRect(dockEl.getBoundingClientRect?.());
+        if (dr && dr.top > top + 40) {
+          bottom = Math.min(bottom, dr.top - 2);
+        }
+      }
+
+      var overhangPx = Math.max(10, PAD_TOP - SAFE_MARGIN);
+      var rawOverhangVar = safe(function () {
+        return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-safe-top-overhang');
+      });
+      if (rawOverhangVar) {
+        var parsedOverhang = parseFloat(rawOverhangVar);
+        if (Number.isFinite(parsedOverhang) && parsedOverhang >= 0) {
+          overhangPx = Math.max(overhangPx, parsedOverhang);
+        }
+      }
+
+      var composerTopRef = vp.height;
       var composer = doc.querySelector?.('.native-chat-composer-card');
       if (composer && isElementVisible(composer)) {
         var cr = normalizeRect(composer.getBoundingClientRect?.());
         if (cr && cr.top > top + 40) {
-          bottom = Math.min(bottom, cr.top - 10);
+          composerTopRef = cr.top;
+          bottom = Math.min(bottom, cr.top - Math.max(10, overhangPx + 2));
+        }
+      }
+
+      // Clamp strictly above docked/resting mascots above the composer (ignore actively dragged high-flying actors)
+      var mascotNodes = safe(function () {
+        return doc.querySelectorAll?.('.orca-custom-mascot-actor, .ag-v2-mascot-actor');
+      }) || [];
+      for (var mi = 0; mi < mascotNodes.length; mi += 1) {
+        var mEl = mascotNodes[mi];
+        if (!mEl || mEl.getAttribute?.('data-dragging') === '1') continue;
+        var spriteChild = mEl.querySelector?.('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
+        var mRectEl = (spriteChild && isOverlayAnchorVisible(spriteChild, 8, 8, true)) ? spriteChild : mEl;
+        if (!isOverlayAnchorVisible(mRectEl, 8, 8, true)) continue;
+        var mr = normalizeRect(mRectEl.getBoundingClientRect?.());
+        if (!mr || mr.top < composerTopRef - 130) continue;
+        if (mr.top > top + 40) {
+          bottom = Math.min(bottom, mr.top - 2);
+        }
+      }
+
+      // Clamp strictly above visible Orca floating status/worker/jump-latest pills
+      var pillNodes = safe(function () {
+        return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"]');
+      }) || [];
+      for (var pi = 0; pi < pillNodes.length; pi += 1) {
+        var pEl = pillNodes[pi];
+        if (!pEl || pEl.hasAttribute?.('inert')) continue;
+        if (pEl.hasAttribute?.('data-native-chat-jump-latest') && pEl.getAttribute?.('data-shown') !== 'true') continue;
+        if (!isOverlayAnchorVisible(pEl, 12, 12, false)) continue;
+        var pr = normalizeRect(pEl.getBoundingClientRect?.());
+        if (pr && pr.top > top + 40) {
+          bottom = Math.min(bottom, pr.top - 2);
         }
       }
 
@@ -5097,14 +5161,14 @@
           var ax1 = clamp(x + w - 12 - wLen * 0.5 + Math.cos(pBR * 0.6) * 2.0, clipBounds.minX, clipBounds.maxX);
           var ay1 = clamp(y + h + 1.5 + Math.sin(pBR) * (1.2 + sMix * 0.8), clipBounds.minY, clipBounds.maxY);
 
-          if (arch === 'chaos-undivided-altar' || arch === 'tzeentch-astrolabe') {
+          if ((arch === 'chaos-undivided-altar' || arch === 'tzeentch-astrolabe') && y - 1.0 >= clip.top - 2 && y - 1.0 <= clip.bottom + 2) {
             var arcRgb = palette.wispRgbs[seed.variant % palette.wispRgbs.length];
             drawRailEnergyArc(
               ctx,
               clamp(x + 18, clipBounds.minX, clipBounds.maxX),
-              clamp(y - 1.0, clipBounds.minY, clipBounds.maxY),
+              y - 1.0,
               clamp(x + 18 + wLen, clipBounds.minX, clipBounds.maxX),
-              clamp(y - 1.0, clipBounds.minY, clipBounds.maxY),
+              y - 1.0,
               Math.floor(pTL * 2.1),
               0.38 + 0.24 * Math.sin(pTL * 0.8),
               arcRgb,
@@ -5122,13 +5186,16 @@
             var eAlpha = Math.sin(ep * Math.PI) * (0.58 + sMix * 0.28);
             var anchorX = ei === 0 ? x + 12 + seed.variant * 6 : x + w - 12 - seed.variant * 6;
             var anchorY = ei === 0 ? y - 2 : y + h - 4;
+            var rawEy = anchorY - ep * 11.5;
             var ex = clamp(anchorX + Math.sin(localSim.swayPhase + ep * 5 + ei) * 3.0, clipBounds.minX, clipBounds.maxX);
-            var ey = clamp(anchorY - ep * 11.5, clipBounds.minY, clipBounds.maxY);
-            var eRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
-            ctx.fillStyle = 'rgba(' + eRgb + ', ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')';
-            ctx.beginPath?.();
-            ctx.arc?.(ex, ey, arch === 'nurgle-blight-vines' ? 1.35 : 1.05, 0, Math.PI * 2);
-            ctx.fill?.();
+            var ey = clamp(rawEy, clipBounds.minY, clipBounds.maxY);
+            if (rawEy >= clip.top - 4 && rawEy <= clip.bottom + 2) {
+              var eRgb = palette.emberRgbs[ei % palette.emberRgbs.length];
+              ctx.fillStyle = 'rgba(' + eRgb + ', ' + clamp(eAlpha, 0.05, 0.86).toFixed(3) + ')';
+              ctx.beginPath?.();
+              ctx.arc?.(ex, rawEy, arch === 'nurgle-blight-vines' ? 1.35 : 1.05, 0, Math.PI * 2);
+              ctx.fill?.();
+            }
             emberPositions.push({
               id: seed.id + ':E' + ei,
               x: Number(ex.toFixed(2)),

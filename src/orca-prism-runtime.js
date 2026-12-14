@@ -555,15 +555,101 @@
       return typeof cf === 'string' && VALID_COMPOSER_FRAMES.has(cf) ? cf : 'default';
     }
 
+    function computeComposerClearance(effMascot, composerFrame) {
+      const mascotObj = effMascot && typeof effMascot === 'object' ? effMascot : { mode: 'off' };
+      const mode = String(mascotObj.mode || 'off');
+      let frameTopOverhang = 0;
+      if (composerFrame === 'chaos-warp-altar') frameTopOverhang = 34;
+      else if (composerFrame === 'yharnam-altar') frameTopOverhang = 32;
+      else if (composerFrame === 'nightcity-hud') frameTopOverhang = 12;
+
+      let mascotTopOverhang = 0;
+      if (mode === 'sprite-pack') {
+        const rawList = Array.isArray(mascotObj.actors)
+          ? mascotObj.actors
+          : Array.isArray(mascotObj.species)
+            ? mascotObj.species
+            : [mascotObj];
+        for (const actor of rawList) {
+          if (!actor || typeof actor !== 'object') continue;
+          const idle = actor.states?.idle && typeof actor.states.idle === 'object' ? actor.states.idle : null;
+          const h = clamp(
+            Number(idle?.height || idle?.displayHeight || actor.height || actor.displayHeight || actor.frameHeight || 48) || 48,
+            16,
+            96
+          );
+          const bobPad = actor.bobMode === 'levitate' || actor.id === 'great-one' ? 7 : 3;
+          mascotTopOverhang = Math.max(mascotTopOverhang, Math.max(0, h - 3 + bobPad));
+        }
+        if (mascotTopOverhang === 0) mascotTopOverhang = 48;
+      } else if (mode === 'pixel-custom') {
+        const speciesList = Array.isArray(mascotObj.species) ? mascotObj.species : [];
+        let maxTopFromBottom = 42;
+        for (const sp of speciesList) {
+          const rows = Array.isArray(sp?.frames?.idle?.[0]) ? sp.frames.idle[0] : [];
+          if (!rows.length) continue;
+          const px = clamp(Number(sp.px || 3) || 3, 1, 8);
+          const gridH = rows.length * px;
+          const oy = Math.max(2, 84 - gridH - 6);
+          let topRow = rows.length - 1;
+          for (let ry = 0; ry < rows.length; ry += 1) {
+            const row = String(rows[ry] || '');
+            let hasPx = false;
+            for (let rx = 0; rx < row.length; rx += 1) {
+              const ch = row[rx];
+              if (ch !== '.' && ch !== ' ' && sp.palette?.[ch]) {
+                hasPx = true;
+                break;
+              }
+            }
+            if (hasPx) {
+              topRow = ry;
+              break;
+            }
+          }
+          const topFromBottom = Math.max(12, 84 - (oy + topRow * px));
+          if (topFromBottom > maxTopFromBottom) maxTopFromBottom = topFromBottom;
+        }
+        mascotTopOverhang = Math.max(40, maxTopFromBottom - 9 + 5);
+      } else if (mode !== 'off') {
+        // Tier L1 pixel-rig (crab/cat + habitat props + bounce)
+        mascotTopOverhang = 48;
+      }
+
+      const safeTopOverhang = Math.round(Math.max(mascotTopOverhang, frameTopOverhang));
+      if (safeTopOverhang <= 0) {
+        return {
+          active: false,
+          clearancePx: 8,
+          transcriptBottomPad: 0,
+          safeTopOverhang: 0,
+          mascotTopOverhang: 0,
+          frameTopOverhang: 0,
+        };
+      }
+      const breathing = mascotTopOverhang > 0 ? (mascotTopOverhang >= 70 ? 10 : 14) : 10;
+      const clearancePx = Math.max(20, safeTopOverhang + breathing);
+      const transcriptBottomPad = Math.max(20, safeTopOverhang >= 70 ? 24 : 28);
+      return {
+        active: true,
+        clearancePx,
+        transcriptBottomPad,
+        safeTopOverhang,
+        mascotTopOverhang: Math.round(mascotTopOverhang),
+        frameTopOverhang,
+      };
+    }
+
     function applyRootAttributes() {
       if (!html) return;
       const effMascot = resolveEffectiveMascotConfig();
+      const composerFrame = resolveComposerFrame();
+      const clearance = computeComposerClearance(effMascot, composerFrame);
       runGuardedMut(() => {
         const themeId = activeTheme?.id || config.theme || 'obsidian';
         const subthemeId = activeTheme?.activeSubthemeId || null;
         const interactionFx = resolveInteractionFx();
         const clickEffect = resolveClickEffect();
-        const composerFrame = resolveComposerFrame();
         const frameVariant = composerFrame !== 'default' ? (activeTheme?.composerFrameVariant || subthemeId || null) : null;
         const bp = activeTheme?.buttonPalette && typeof activeTheme.buttonPalette === 'object' ? activeTheme.buttonPalette : null;
         const hasBtnPal = Boolean(bp && Object.keys(bp).length > 0);
@@ -601,6 +687,18 @@
         setAttrIfChanged(html, 'data-ag-cs-accent', config.accentTone);
         setAttrIfChanged(html, 'data-ag-cs-win-blur', windowBlurred ? '1' : '0');
         setAttrIfChanged(html, 'data-ag-cs-has-crab', effMascot.mode !== 'off' ? '1' : '0');
+        setAttrIfChanged(html, 'data-orca-composer-clearance', clearance.active ? 'on' : null);
+        if (html.style) {
+          if (clearance.active) {
+            html.style.setProperty('--orca-composer-top-clearance', `${clearance.clearancePx}px`);
+            html.style.setProperty('--orca-transcript-bottom-pad', `${clearance.transcriptBottomPad}px`);
+            html.style.setProperty('--orca-composer-safe-top-overhang', `${clearance.safeTopOverhang}px`);
+          } else {
+            html.style.removeProperty('--orca-composer-top-clearance');
+            html.style.removeProperty('--orca-transcript-bottom-pad');
+            html.style.removeProperty('--orca-composer-safe-top-overhang');
+          }
+        }
         if (domBus?.applyPerformanceMode) {
           safe(() => domBus.applyPerformanceMode(config.performanceMode, doc, win));
         }
@@ -643,6 +741,7 @@
       interactionFx: resolveInteractionFx(),
       clickEffect: resolveClickEffect(),
       composerFrame: resolveComposerFrame(),
+      composerClearance: computeComposerClearance(resolveEffectiveMascotConfig(), resolveComposerFrame()),
       composerAltar: null,
       bloodChatTentacles: null,
       bloodClickFx: null,
@@ -1956,6 +2055,7 @@
       runtimeState.interactionFx = resolveInteractionFx();
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
+      runtimeState.composerClearance = computeComposerClearance(resolveEffectiveMascotConfig(), runtimeState.composerFrame);
       runtimeState.bloodChatTentacles = safe(() => bloodChatTentaclesCtl?.getState?.() || bloodChatTentaclesCtl?.getDebugState?.()) || null;
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
@@ -2486,6 +2586,7 @@
       runtimeState.interactionFx = resolveInteractionFx();
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
+      runtimeState.composerClearance = computeComposerClearance(resolveEffectiveMascotConfig(), runtimeState.composerFrame);
       runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
       syncPhase2State();
 
@@ -3321,8 +3422,14 @@
           'data-ag-cs-win-blur',
           'data-ag-cs-has-crab',
           'data-ag-cs-mascot-drag',
+          'data-orca-composer-clearance',
         ]) {
           html.removeAttribute(attr);
+        }
+        if (html.style) {
+          html.style.removeProperty('--orca-composer-top-clearance');
+          html.style.removeProperty('--orca-transcript-bottom-pad');
+          html.style.removeProperty('--orca-composer-safe-top-overhang');
         }
       }
 

@@ -145,6 +145,17 @@
     return null;
   }
 
+  function isOverlayAnchorVisible(el, minW, minH, allowAncestorAriaHidden) {
+    if (!el || !el.isConnected) return false;
+    if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+    var st = el.style;
+    if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
+    if (!allowAncestorAriaHidden && el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+    if (allowAncestorAriaHidden && el.closest?.('[hidden]')) return false;
+    var r = normalizeRect(el.getBoundingClientRect?.());
+    return Boolean(r && r.width >= (minW || 8) && r.height >= (minH || 8));
+  }
+
   function computeClipRect(doc, win, sampleEl) {
     var vp = getViewportSize(doc, win);
     var left = 0;
@@ -172,12 +183,63 @@
       }
     }
 
-    // Never float over the composer card, altar, or bottom status bar
+    // Never float over the composer dock, composer card, altar crest, mascots, floating pills, or bottom status bar
+    var dockEl = doc.querySelector?.('[data-native-chat-dock]');
+    if (dockEl && isElementVisible(dockEl)) {
+      var dr = normalizeRect(dockEl.getBoundingClientRect?.());
+      if (dr && dr.top > top + 40) {
+        bottom = Math.min(bottom, dr.top - 2);
+      }
+    }
+
+    var overhangPx = 32;
+    var rawOverhangVar = safe(function () {
+      return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-safe-top-overhang');
+    });
+    if (rawOverhangVar) {
+      var parsedOverhang = parseFloat(rawOverhangVar);
+      if (Number.isFinite(parsedOverhang) && parsedOverhang >= 0) {
+        overhangPx = Math.max(overhangPx, parsedOverhang);
+      }
+    }
+
+    var composerTopRef = vp.height;
     var composer = doc.querySelector?.('.native-chat-composer-card');
     if (composer && isElementVisible(composer)) {
       var cr = normalizeRect(composer.getBoundingClientRect?.());
       if (cr && cr.top > top + 40) {
-        bottom = Math.min(bottom, cr.top - 6);
+        composerTopRef = cr.top;
+        bottom = Math.min(bottom, cr.top - Math.max(10, overhangPx + 2));
+      }
+    }
+
+    var mascotNodes = safe(function () {
+      return doc.querySelectorAll?.('.orca-custom-mascot-actor, .ag-v2-mascot-actor');
+    }) || [];
+    for (var mi = 0; mi < mascotNodes.length; mi += 1) {
+      var mEl = mascotNodes[mi];
+      if (!mEl || mEl.getAttribute?.('data-dragging') === '1') continue;
+      var spriteChild = mEl.querySelector?.('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
+      var mRectEl = (spriteChild && isOverlayAnchorVisible(spriteChild, 8, 8, true)) ? spriteChild : mEl;
+      if (!isOverlayAnchorVisible(mRectEl, 8, 8, true)) continue;
+      var mr = normalizeRect(mRectEl.getBoundingClientRect?.());
+      if (!mr || mr.top < composerTopRef - 130) continue;
+      if (mr.top > top + 40) {
+        bottom = Math.min(bottom, mr.top - 2);
+      }
+    }
+
+    var pillNodes = safe(function () {
+      return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"]');
+    }) || [];
+    for (var pi = 0; pi < pillNodes.length; pi += 1) {
+      var pEl = pillNodes[pi];
+      if (!pEl || pEl.hasAttribute?.('inert')) continue;
+      if (pEl.hasAttribute?.('data-native-chat-jump-latest') && pEl.getAttribute?.('data-shown') !== 'true') continue;
+      if (!isOverlayAnchorVisible(pEl, 12, 12, false)) continue;
+      var pr = normalizeRect(pEl.getBoundingClientRect?.());
+      if (pr && pr.top > top + 40) {
+        bottom = Math.min(bottom, pr.top - 2);
       }
     }
 
@@ -722,13 +784,14 @@
               var brDropX = hasRightSpace
                 ? r.left + r.width - 1.2 + 19.0 * sc
                 : clamp(r.left + r.width - 10 * sc, clip.left + 4, clip.right - 4);
-              var brDropY = hasRightSpace
-                ? clamp(r.top + r.height - 1.2 - 15.0 * sc, clip.top + 4, clip.bottom - 6)
-                : clamp(r.top + r.height + 1.2, clip.top + 4, clip.bottom - 6);
-              var brMaxFall = Math.min(22, Math.max(6, clip.bottom - brDropY - 4));
+              var rawBrDropY = hasRightSpace ? r.top + r.height - 1.2 - 15.0 * sc : r.top + r.height + 1.2;
               var brProg = (seed.dropPhase + 0.44 + dripClock * 0.165) % 1;
               var brSnap = { id: target.kind + '_' + ti + '_br', x: 0, y: 0, p: 0 };
-              P.drawBeastDripCycle(ctx, brDropX, brDropY, target.slim ? 2.0 : 2.5, brMaxFall, brProg, vw, vh, 4, brSnap);
+              if (rawBrDropY >= clip.top + 2 && rawBrDropY <= clip.bottom - 4) {
+                var brDropY = rawBrDropY;
+                var brMaxFall = Math.min(22, Math.max(6, clip.bottom - brDropY - 4));
+                P.drawBeastDripCycle(ctx, brDropX, brDropY, target.slim ? 2.0 : 2.5, brMaxFall, brProg, vw, vh, 4, brSnap);
+              }
               dropPositions.push(brSnap);
               totalDrops += 1;
             }
@@ -736,12 +799,14 @@
             for (var ei = 0; ei < 2; ei += 1) {
               var ep = (seed.rivPhase + sim.emberClock * 0.22 + ei * 0.48) % 1;
               var ex = clamp(ei === 0 ? r.left - 4 + Math.sin(sim.tSec + ei) * 2.0 : r.left + r.width + 4 + Math.cos(sim.tSec + ei) * 2.0, clip.left + 3, clip.right - 3);
-              var ey = clamp((ei === 0 ? r.top + 12 : r.top + r.height - 4) - ep * 12, clip.top + 3, clip.bottom - 3);
-              var ea = Math.sin(clamp(ep, 0, 1) * Math.PI) * 0.56;
-              ctx.fillStyle = ei % 2 === 0 ? 'rgba(249, 115, 22, ' + ea.toFixed(2) + ')' : 'rgba(217, 56, 30, ' + ea.toFixed(2) + ')';
-              ctx.beginPath?.();
-              ctx.arc?.(ex, ey, 0.9, 0, Math.PI * 2);
-              ctx.fill?.();
+              var rawEy = (ei === 0 ? r.top + 12 : r.top + r.height - 4) - ep * 12;
+              if (rawEy >= clip.top + 2 && rawEy <= clip.bottom - 2) {
+                var ea = Math.sin(clamp(ep, 0, 1) * Math.PI) * 0.56;
+                ctx.fillStyle = ei % 2 === 0 ? 'rgba(249, 115, 22, ' + ea.toFixed(2) + ')' : 'rgba(217, 56, 30, ' + ea.toFixed(2) + ')';
+                ctx.beginPath?.();
+                ctx.arc?.(ex, rawEy, 0.9, 0, Math.PI * 2);
+                ctx.fill?.();
+              }
             }
             continue;
           }
@@ -777,9 +842,11 @@
               for (var si2 = 0; si2 < 3; si2 += 1) {
                 var spP = (seed.rivPhase + sim.starlightClock * 0.16 + si2 * 0.34) % 1;
                 var sx2 = clamp(si2 === 0 ? r.left + 14 + spP * 28 : r.left + r.width - 14 - spP * 28, clip.left + 4, clip.right - 4);
-                var sy2 = clamp(si2 === 0 ? r.top - 4 : r.top + r.height + 4, clip.top + 4, clip.bottom - 4);
-                var sa2 = Math.sin(spP * Math.PI) * 0.85;
-                P.drawStarSparkle(ctx, sx2, sy2, 1.85, sim.orbitPhase + si2, si2 % 2 === 0 ? '#67e8f9' : '#e2e8f0', sa2);
+                var rawSy2 = si2 === 0 ? r.top - 4 : r.top + r.height + 4;
+                if (rawSy2 >= clip.top + 2 && rawSy2 <= clip.bottom - 2) {
+                  var sa2 = Math.sin(spP * Math.PI) * 0.85;
+                  P.drawStarSparkle(ctx, sx2, rawSy2, 1.85, sim.orbitPhase + si2, si2 % 2 === 0 ? '#67e8f9' : '#e2e8f0', sa2);
+                }
               }
             }
             continue;
@@ -850,12 +917,14 @@
             for (var spi = 0; spi < 3; spi += 1) {
               var spProg = (seed.dropPhase + sim.sporeClock * 0.18 + spi * 0.33) % 1;
               var spX = clamp(spi === 0 ? r.left + 12 + spProg * 26 : r.left + r.width - 12 - spProg * 26, clip.left + 3, clip.right - 3);
-              var spY = clamp(spi === 0 ? r.top - 5 : r.top + r.height + 5, clip.top + 3, clip.bottom - 3);
-              var spA = Math.sin(spProg * Math.PI) * 0.85;
-              ctx.fillStyle = spi % 2 === 0 ? 'rgba(45, 212, 191, ' + spA.toFixed(2) + ')' : 'rgba(245, 196, 81, ' + spA.toFixed(2) + ')';
-              ctx.beginPath?.();
-              ctx.arc?.(spX, spY, 1.25, 0, Math.PI * 2);
-              ctx.fill?.();
+              var rawSpY = spi === 0 ? r.top - 5 : r.top + r.height + 5;
+              if (rawSpY >= clip.top + 2 && rawSpY <= clip.bottom - 2) {
+                var spA = Math.sin(spProg * Math.PI) * 0.85;
+                ctx.fillStyle = spi % 2 === 0 ? 'rgba(45, 212, 191, ' + spA.toFixed(2) + ')' : 'rgba(245, 196, 81, ' + spA.toFixed(2) + ')';
+                ctx.beginPath?.();
+                ctx.arc?.(spX, rawSpY, 1.25, 0, Math.PI * 2);
+                ctx.fill?.();
+              }
             }
             continue;
           }
@@ -960,22 +1029,26 @@
               var dr = itemDrops[di];
               var kD = clamp(Math.round(dr.uAnchor * gm2.segs), 2, gm2.segs - 3);
               var ax = clamp(gm2.sx[kD], clip.left + 3, clip.right - 3);
-              var ay = clamp(gm2.sy[kD] + gm2.radii[kD] * 0.72, clip.top + 3, clip.bottom - 3);
+              var rawAy = gm2.sy[kD] + gm2.radii[kD] * 0.72;
               var p = (dr.phase + sim.dialogDropClock / dr.cycleSec) % 1;
               var swell = p < 0.64 ? smoothstep(p / 0.64) : lerp(1.0, 0.22, smoothstep((p - 0.64) / 0.36));
               var sag = lerp(2.5, 6.2, swell);
-              var tipY = clamp(ay + sag, ay + 2.0, clip.bottom - 2);
-              var bulbR = lerp(dr.maxRadius * 0.56, dr.maxRadius, swell);
-              var bulbY = tipY - bulbR * 0.90;
-              var waistY = lerp(ay, bulbY, 0.45);
-              P.drawMeniscusBloodDrop(ctx, ax, ay, tipY, lerp(2.3, 1.8, swell), lerp(bulbR * 0.85, bulbR * 0.42, swell), waistY, bulbR, bulbY);
+              var trackY = clamp(rawAy + sag, clip.top + 3, clip.bottom - 2);
+              if (rawAy >= clip.top + 2 && rawAy <= clip.bottom - 5) {
+                var ay = rawAy;
+                var tipY = clamp(ay + sag, ay + 2.0, clip.bottom - 2);
+                var bulbR = lerp(dr.maxRadius * 0.56, dr.maxRadius, swell);
+                var bulbY = tipY - bulbR * 0.90;
+                var waistY = lerp(ay, bulbY, 0.45);
+                P.drawMeniscusBloodDrop(ctx, ax, ay, tipY, lerp(2.3, 1.8, swell), lerp(bulbR * 0.85, bulbR * 0.42, swell), waistY, bulbR, bulbY);
 
-              var trackY = tipY;
-              if (p >= 0.62 && p < 0.96) {
-                var fallFrac = (p - 0.62) / 0.34;
-                var maxLocalFall = Math.min(dr.fallDist, Math.max(2, clip.bottom - 3 - tipY));
-                var det = P.drawDetachedOxbloodDroplet(ctx, ax, tipY - 0.3, maxLocalFall, fallFrac, dr.maxRadius * 0.72, vw, vh, 1);
-                if (det) trackY = det.y;
+                trackY = tipY;
+                if (p >= 0.62 && p < 0.96) {
+                  var fallFrac = (p - 0.62) / 0.34;
+                  var maxLocalFall = Math.min(dr.fallDist, Math.max(2, clip.bottom - 3 - tipY));
+                  var det = P.drawDetachedOxbloodDroplet(ctx, ax, tipY - 0.3, maxLocalFall, fallFrac, dr.maxRadius * 0.72, vw, vh, 1);
+                  if (det) trackY = det.y;
+                }
               }
               dropPositions.push({
                 id: gm2.spec.id + ':D' + di,

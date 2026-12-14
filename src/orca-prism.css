@@ -1519,6 +1519,41 @@ html[data-orca-prism="on"] [data-native-chat-dock] {
   overflow: visible !important;
 }
 
+/* Dedicated top clearance above composer card so mascots & flagship frame crests
+ * never occlude chat transcript cards, and scrollable transcript breathing room
+ * keeps the bottom-most card clear of mascots & floating worker/status pills. */
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter,
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-composer-field]:not(:has(.native-chat-composer-gutter)):has(.native-chat-composer-card) {
+  padding-top: var(--orca-composer-top-clearance, 8px) !important;
+}
+
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset {
+  padding-bottom: calc(
+    var(--spacing, 0.25rem) * 8 +
+    var(--native-chat-worker-chip-room, 0px) +
+    var(--orca-transcript-bottom-pad, 24px)
+  ) !important;
+}
+
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] {
+  scroll-padding-bottom: calc(var(--orca-transcript-bottom-pad, 24px) + 12px);
+}
+
+@media (max-height: 559px) {
+  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter,
+  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-composer-field]:not(:has(.native-chat-composer-gutter)):has(.native-chat-composer-card) {
+    padding-top: clamp(36px, 11vh, var(--orca-composer-top-clearance, 8px)) !important;
+  }
+
+  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset {
+    padding-bottom: calc(
+      var(--spacing, 0.25rem) * 8 +
+      var(--native-chat-worker-chip-room, 0px) +
+      max(var(--orca-transcript-bottom-pad, 24px), calc(var(--orca-composer-top-clearance, 40px) - 28px))
+    ) !important;
+  }
+}
+
 html[data-orca-prism="on"] [data-native-chat-root] .native-chat-composer-card,
 html[data-orca-prism="on"] .native-chat-composer-card {
   position: relative !important;

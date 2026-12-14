@@ -11640,3 +11640,255 @@ test('orca-prism.css prevents gradient headings from leaking transparent -webkit
     assert.ok(css.includes(snippet), `src/orca-prism.css missing code-text-visibility safeguard: ${snippet}`);
   }
 });
+
+test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1/L2/L3 themes & subthemes, hot-swaps live, and cleans up with zero residue', () => {
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 220, top: 620, width: 700, height: 100 };
+  doc.body.appendChild(composerCard);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const ctx = {
+    document: doc,
+    console,
+    Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 860,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'warhammer-chaos', themeSubthemes: { 'warhammer-chaos': 'chaos-daemons' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-clearance-test.js' });
+    const api = ctx.__orcaPrism;
+
+    const readClearance = () => ({
+      attr: doc.documentElement.getAttribute('data-orca-composer-clearance'),
+      topVar: doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'),
+      botVar: doc.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'),
+      overhangVar: doc.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang'),
+      state: api.state?.composerClearance || null,
+    });
+
+    const cChaosDaemons = readClearance();
+    assert.equal(cChaosDaemons.attr, 'on');
+    assert.equal(cChaosDaemons.topVar, '86px');
+    assert.equal(cChaosDaemons.overhangVar, '76px');
+    assert.equal(cChaosDaemons.botVar, '24px');
+
+    // Hot-swap to Khorne (88px Bloodthirster) -> clearance must grow dynamically to 98px
+    api.applySubtheme('khorne');
+    const cKhorne = readClearance();
+    assert.equal(cKhorne.topVar, '98px');
+    assert.equal(cKhorne.overhangVar, '88px');
+
+    // Hot-swap to Bloodborne (78px sprites + yharnam-altar) -> 88px
+    api.applyTheme('bloodborne');
+    const cBloodborne = readClearance();
+    assert.equal(cBloodborne.topVar, '88px');
+    assert.equal(cBloodborne.overhangVar, '78px');
+
+    // Hot-swap to Cyberpunk 2077 (66px sprites + nightcity-hud) -> 80px
+    api.applyTheme('cyberpunk-2077');
+    const cCyberpunk = readClearance();
+    assert.equal(cCyberpunk.topVar, '80px');
+    assert.equal(cCyberpunk.overhangVar, '66px');
+
+    // Hot-swap to Obsidian L1 pixel-rig -> smaller calibrated clearance (62px)
+    api.applyTheme('obsidian');
+    const cObsidian = readClearance();
+    assert.equal(cObsidian.topVar, '62px');
+    assert.ok(parseInt(cObsidian.topVar, 10) < parseInt(cKhorne.topVar, 10));
+
+    // Teardown via remove script must wipe attribute and all 3 CSS custom properties cleanly
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-clearance-test.js' });
+    assert.equal(doc.documentElement.getAttribute('data-orca-composer-clearance'), null);
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'), '');
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'), '');
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang'), '');
+
+    // Mount with mascot: off & obsidian default frame -> no extra clearance needed
+    const bundleOff = buildInjectBundle(
+      { theme: 'obsidian', mascot: 'off', homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundleOff.script, ctx, { filename: 'inject-clearance-off.js' });
+    assert.equal(doc.documentElement.getAttribute('data-orca-composer-clearance'), null);
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'), '');
+    vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-clearance-off.js' });
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-clearance-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});
+
+test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bottom above mascots, frame overhang, dock, and visible status pills', () => {
+  const chaosMod = loadUmdModule('src/orca-chaos-warp-altar.js');
+  const altarMod = loadUmdModule('src/orca-composer-altar.js');
+  const bloodChatMod = loadUmdModule('src/orca-blood-chat-tentacles.js');
+
+  function setupOcclusionDoc(opts = {}) {
+    const doc = createFakeDom();
+    doc.head = doc.createElement('head');
+    doc.documentElement.insertBefore(doc.head, doc.body);
+
+    const scroller = doc.createElement('div');
+    scroller.setAttribute('data-native-chat-scroll', 'true');
+    scroller._rect = { left: 240, top: 40, width: 840, height: 610, right: 1080, bottom: 650 };
+    doc.body.appendChild(scroller);
+
+    const chatRoot = doc.createElement('section');
+    chatRoot.setAttribute('data-native-chat-root', 'true');
+    chatRoot._rect = { left: 240, top: 40, width: 840, height: 740, right: 1080, bottom: 780 };
+    scroller.appendChild(chatRoot);
+
+    const card = doc.createElement('div');
+    card.className = 'group/chat-card';
+    card._rect = { left: 320, top: 420, width: 680, height: 110, right: 1000, bottom: 530 };
+    chatRoot.appendChild(card);
+
+    // Dock & composer card below scroll
+    const dock = doc.createElement('div');
+    dock.setAttribute('data-native-chat-dock', 'true');
+    dock._rect = { left: 240, top: 574, width: 840, height: 160, right: 1080, bottom: 734 };
+    doc.body.appendChild(dock);
+
+    const composer = doc.createElement('div');
+    composer.className = 'native-chat-composer-card';
+    composer._rect = { left: 320, top: 660, width: 680, height: 96, right: 1000, bottom: 756 };
+    dock.appendChild(composer);
+
+    // Docked mascot stage inside composer with aria-hidden="true" (must still be measured!)
+    const stage = doc.createElement('div');
+    stage.className = 'ag-cs-crab ag-cs-dual-stage orca-prism-custom-mascot-stage';
+    stage.setAttribute('aria-hidden', 'true');
+    stage._rect = { left: 320, top: 585, width: 680, height: 84, right: 1000, bottom: 669 };
+    composer.appendChild(stage);
+
+    const actor = doc.createElement('div');
+    actor.className = 'orca-custom-mascot-actor';
+    actor._rect = { left: 350, top: 585, width: 96, height: 84, right: 446, bottom: 669 };
+    const sprite = doc.createElement('img');
+    sprite.className = 'orca-custom-mascot-sprite';
+    sprite._rect = { left: 362, top: 587, width: 72, height: 76, right: 434, bottom: 663 };
+    actor.appendChild(sprite);
+    stage.appendChild(actor);
+
+    // Dragged mascot high up at y=160 must NOT collapse the whole chat clip rect!
+    const draggedActor = doc.createElement('div');
+    draggedActor.className = 'orca-custom-mascot-actor';
+    draggedActor.setAttribute('data-dragging', '1');
+    draggedActor._rect = { left: 500, top: 160, width: 96, height: 84, right: 596, bottom: 244 };
+    stage.appendChild(draggedActor);
+
+    // Floating Orca worker pill ("正在完成...")
+    const pill = doc.createElement('div');
+    pill.setAttribute('data-worker-dock-chip', '');
+    pill._rect = { left: 520, top: 546, width: 280, height: 28, right: 800, bottom: 574 };
+    doc.body.appendChild(pill);
+
+    // Hidden jump-latest button (must be ignored until data-shown="true")
+    const jumpBtn = doc.createElement('button');
+    jumpBtn.setAttribute('data-native-chat-jump-latest', '');
+    jumpBtn.setAttribute('data-shown', opts.jumpShown ? 'true' : 'false');
+    if (!opts.jumpShown) {
+      jumpBtn.setAttribute('aria-hidden', 'true');
+      jumpBtn.setAttribute('inert', '');
+    }
+    jumpBtn._rect = { left: 644, top: 504, width: 32, height: 32, right: 676, bottom: 536 };
+    doc.body.appendChild(jumpBtn);
+
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 2,
+      ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      getComputedStyle: (el) => ({ overflowY: el === scroller ? 'auto' : 'visible', getPropertyValue: () => '' }),
+    };
+    doc.defaultView = win;
+    return { doc, win };
+  }
+
+  // Case 1: worker pill at top=546, jump-latest hidden -> clipRect.bottom <= 544
+  {
+    const { doc, win } = setupOcclusionDoc({ jumpShown: false });
+    const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
+    const cState = cCtl.getState();
+    assert.ok(cState.clipRect.bottom <= 544, `chaos chat clipRect.bottom (${cState.clipRect.bottom}) must be <= 544 above worker pill`);
+    cCtl.dispose();
+
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({
+      doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES,
+    });
+    const bState = bCtl.getState();
+    assert.ok(bState.clipRect.bottom <= 544, `blood chat clipRect.bottom (${bState.clipRect.bottom}) must be <= 544 above worker pill`);
+    bCtl.dispose();
+  }
+
+  // Case 2: jump-latest shown at top=504 -> clipRect.bottom <= 502
+  {
+    const { doc, win } = setupOcclusionDoc({ jumpShown: true });
+    const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
+    assert.ok(cCtl.getState().clipRect.bottom <= 502, 'chaos chat clipRect.bottom must clamp above visible jump-latest button');
+    cCtl.dispose();
+
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({
+      doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES,
+    });
+    assert.ok(bCtl.getState().clipRect.bottom <= 502, 'blood chat clipRect.bottom must clamp above visible jump-latest button');
+    bCtl.dispose();
+  }
+
+  // Case 3: CSS contains dynamic gutter top-clearance, transcript bottom breathing room, and < 560px compact viewport adaptation
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
+  for (const snippet of [
+    'html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter',
+    'padding-top: var(--orca-composer-top-clearance, 8px) !important;',
+    'html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset',
+    '@media (max-height: 559px)',
+    'clamp(36px, 11vh, var(--orca-composer-top-clearance, 8px))',
+  ]) {
+    assert.ok(css.includes(snippet), `src/orca-prism.css missing Item 199 clearance rule: ${snippet}`);
+  }
+});
