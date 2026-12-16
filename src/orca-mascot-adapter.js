@@ -434,10 +434,17 @@
       return chain.length ? getActor(chain[chain.length - 1]) : getActor(anyId);
     }
 
+    function readMascotScale() {
+      const raw = doc?.documentElement?.style?.getPropertyValue?.('--orca-mascot-scale') || '';
+      const parsed = parseFloat(raw);
+      return Number.isFinite(parsed) && parsed > 0.3 && parsed <= 1.25 ? parsed : 1;
+    }
+
     function mountStepH(carrier, rider) {
-      const cTop = carrier?.metrics?.topFromBottom ?? 42;
-      const rBot = rider?.metrics?.bottomFromBottom ?? 6;
-      return clamp(Math.round((cTop - 3) - rBot), 18, 56);
+      const s = readMascotScale();
+      const cTop = (carrier?.metrics?.topFromBottom ?? 42) * s;
+      const rBot = (rider?.metrics?.bottomFromBottom ?? 6) * s;
+      return clamp(Math.round((cTop - 3) - rBot), 14, 56);
     }
 
     function syncRootDragAttr() {
@@ -1401,8 +1408,11 @@
                 : '';
 
               if (glowEl && glowEl.style) {
-                const sw = spec.kind === 'frames' ? spec.width : spec.displayWidth;
-                const sh = spec.kind === 'frames' ? spec.height : spec.displayHeight;
+                const rawScale = doc?.documentElement?.style?.getPropertyValue?.('--orca-mascot-scale') || '';
+                const parsedScale = parseFloat(rawScale);
+                const ms = Number.isFinite(parsedScale) && parsedScale > 0.3 && parsedScale <= 1.25 ? parsedScale : 1;
+                const sw = (spec.kind === 'frames' ? spec.width : spec.displayWidth) * ms;
+                const sh = (spec.kind === 'frames' ? spec.height : spec.displayHeight) * ms;
                 const cxPct = Number(glowCfg.cxPct ?? 50);
                 const cyPct = Number(glowCfg.cyPct ?? 50);
                 const effCx = flip ? 100 - cxPct : cxPct;

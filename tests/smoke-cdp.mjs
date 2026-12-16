@@ -82,9 +82,10 @@ const SCREENSHOT_BB_GREAT_ONES = process.env.ORCA_PRISM_SMOKE_BB_GREAT_ONES || '
 const SCREENSHOT_BB_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_COMPARE || '/tmp/bb-subthemes-compare.png';
 const SCREENSHOT_BB_TYPO_COMPARE = process.env.ORCA_PRISM_SMOKE_BB_TYPO_COMPARE || '/tmp/bb-subtheme-typography-compare.png';
 const SCREENSHOT_WH_TYPO_COMPARE = process.env.ORCA_PRISM_SMOKE_WH_TYPO_COMPARE || '/tmp/wh40k-subtheme-typography-compare.png';
-const SCREENSHOT_OCCLUSION_WARHAMMER = '/tmp/fix-chat-occlusion-warhammer.png';
-const SCREENSHOT_OCCLUSION_BLOODBORNE = '/tmp/fix-chat-occlusion-bloodborne.png';
-const SCREENSHOT_OCCLUSION_CYBERPUNK = '/tmp/fix-chat-occlusion-cyberpunk.png';
+const SCREENSHOT_OPT_13IN_SCROLLED_TASKS = '/tmp/opt-clearance-13in-scrolled-up-tasks.png';
+const SCREENSHOT_OPT_13IN_BOTTOM = '/tmp/opt-clearance-13in-scroll-bottom.png';
+const SCREENSHOT_OPT_13IN_MIDSCROLL = '/tmp/opt-clearance-13in-midscroll-yield.png';
+const SCREENSHOT_OPT_DESKTOP_COMPARE = '/tmp/opt-clearance-desktop-compare.png';
 
 function findChromeBinary() {
   for (const bin of CHROME_CANDIDATES) {
@@ -8445,25 +8446,34 @@ async function main() {
     assert.equal(afterClosePicker.overlayCount, 0);
     assert.equal(afterClosePicker.modelPopAttrCount, 0);
 
-    // 7z. Item 199: Real-Orca Scrollable Chat + Changed-Files Card + Floating Status Pill + Mascot/Frame Occlusion Gate
+    // 7z. Item 203: Optimal Full-Height Reading + Scrollable Clearance + Smart Mascot Auto-Yield (13" MacBook 1280x760 & Desktop 1440x960)
     await monitorSession.evaluate(`(() => {
       const style = document.createElement('style');
       style.id = 'item199-orca-layout-style';
       style.textContent = \`
-        .native-chat-pane-shell { display: flex !important; flex-direction: column !important; height: 100% !important; min-height: 0 !important; }
-        [data-native-chat-root] { display: flex !important; flex-direction: column !important; height: 100% !important; min-height: 0 !important; isolation: isolate !important; }
-        .item199-chat-pane { position: relative; display: flex; flex: 1 1 0%; flex-direction: column; min-height: 0; --native-chat-worker-chip-room: 26px; --native-chat-worker-jump-lift: 38px; }
-        .item199-scroll-wrap { position: relative; flex: 1 1 0%; min-height: var(--native-chat-worker-chip-room, 0px); }
+        html, body, #root { height: 100vh !important; max-height: 100vh !important; overflow: hidden !important; }
+        .app-layout { grid-template-rows: minmax(0, 1fr) !important; flex: 1 1 0% !important; min-height: 0 !important; height: calc(100vh - 28px) !important; max-height: calc(100vh - 28px) !important; overflow: hidden !important; }
+        [data-app-page-column], .app-shell-frame, [data-workspace-shell-content], [data-tab-group-body-id], .tab-group-canvas, [data-workspace-surface-id], [data-retained-pane-host], [data-pane-card], [data-terminal-workbench-container], [data-terminal-chat-pane], .pane, .native-chat-pane-shell { min-height: 0 !important; overflow: hidden !important; }
+        .native-chat-pane-shell { display: flex !important; flex-direction: column !important; flex: 1 1 0% !important; height: 100% !important; min-height: 0 !important; }
+        [data-native-chat-root] { display: flex !important; flex-direction: column !important; flex: 1 1 0% !important; height: 100% !important; min-height: 0 !important; padding: 0 !important; overflow: hidden !important; isolation: isolate !important; }
+        .item199-chat-pane { position: relative; display: flex; flex: 1 1 0%; flex-direction: column; min-height: 0; overflow: hidden; --native-chat-worker-chip-room: 0px; --native-chat-worker-jump-lift: 12px; }
+        .item199-scroll-wrap { position: relative; flex: 1 1 0%; min-height: 0; overflow: hidden; }
         [data-native-chat-scroll] { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; }
-        .native-chat-transcript-inset { padding: 28px 36px calc(32px + var(--native-chat-worker-chip-room, 0px)); box-sizing: border-box; }
-        [data-native-chat-transcript-column] { max-width: 736px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+        .native-chat-transcript-inset { padding: 24px 36px calc(32px + var(--native-chat-worker-chip-room, 0px)); box-sizing: border-box; }
+        [data-native-chat-transcript-column] { max-width: 736px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+        [data-native-chat-jump-latest] { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(24, 24, 34, 0.92); color: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 14px; z-index: 25; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
+        [data-native-chat-jump-latest][data-shown="false"] { display: none; }
         [data-native-chat-worker-dock] { position: relative; height: 0; flex-shrink: 0; z-index: 20; max-width: 768px; width: 100%; margin: 0 auto; }
         [data-worker-dock-float] { position: relative; height: 0; pointer-events: none; }
         .item199-pill-pos { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none; }
         [data-worker-dock-chip] { pointer-events: auto; position: relative; z-index: 30; display: inline-flex; align-items: center; gap: 10px; height: 28px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(18, 19, 25, 0.94); color: #e2e8f0; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.65); }
         [data-native-chat-dock] { flex-shrink: 0; display: flex; flex-direction: column; }
+        [data-native-chat-composer-tray-stack] { flex-shrink: 0; }
+        [data-native-chat-composer-tray-stack][data-closed="1"] { display: none; }
+        [data-native-chat-composer-tray-gutter].native-chat-composer-gutter { padding: 8px 16px 0; box-sizing: border-box; }
+        [data-composer-tray-row] { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(24, 24, 34, 0.92); color: #d8dee9; font-size: 13px; box-sizing: border-box; }
         [data-native-chat-composer-scope] { position: static !important; margin-top: 0 !important; padding-top: 0 !important; }
-        .native-chat-composer-gutter { padding: 8px 16px 16px; box-sizing: border-box; }
+        [data-composer-field] .native-chat-composer-gutter { padding: 8px 16px 16px; box-sizing: border-box; }
         .item199-composer-inner { position: relative; width: 100%; max-width: 736px; margin: 0 auto; }
         #root-isolation-mirror { position: relative; z-index: 1; isolation: isolate; }
       \`;
@@ -8492,20 +8502,34 @@ async function main() {
       const col = document.createElement('div');
       col.setAttribute('data-native-chat-transcript-column', 'true');
 
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= 6; i++) {
         const uWrap = document.createElement('div');
         uWrap.setAttribute('data-native-chat-message-author', 'user');
         const uBub = document.createElement('div');
         uBub.className = 'bg-chat-user-surface rounded-xl border px-3.5 py-2.5 text-sm';
-        uBub.innerHTML = '<div class="native-chat-markdown"><p>第 ' + i + ' 轮检查：验证聊天卡片与底部装饰、吉祥物、状态胶囊之间零遮挡。</p></div>';
+        uBub.innerHTML = '<div class="native-chat-markdown"><p>第 ' + i + ' 轮检查：验证 13 寸 MacBook 满屏对话阅读、无巨型空白带与智能萌宠避让。</p></div>';
         uWrap.appendChild(uBub);
         col.appendChild(uWrap);
 
         const aWrap = document.createElement('div');
         aWrap.setAttribute('data-native-chat-message-author', 'agent');
         aWrap.className = 'assistant-reply';
-        aWrap.innerHTML = '<div class="native-chat-markdown"><p>已完成第 ' + i + ' 阶段样式与布局分析，确保底部滚动留白与画布裁剪边界严格避开悬浮组件（参考 <a href="#theme-docs">themed links</a>）。</p></div>';
+        aWrap.innerHTML = '<div class="native-chat-markdown"><p>已完成第 ' + i + ' 轮布局与智能避让验证：回滚历史时消息填满视口，滚至底部时卡片与萌宠零遮挡（参考 <a href="#theme-docs">themed links</a>）。</p></div>';
         col.appendChild(aWrap);
+
+        if (i === 4) {
+          const histCard = document.createElement('div');
+          histCard.id = 'item203-history-files-card';
+          histCard.className = 'group/chat-card rounded-lg border border-chat-code-border p-2 text-xs text-chat-foreground-faint';
+          histCard.innerHTML = \`
+            <div class="chat-card-head"><span>4 个已更改的文件 <span style="color:#34d399">+152</span> <span style="color:#fb7185">-46</span></span><span>›</span></div>
+            <div class="chat-card-row"><span>index.js</span><span>miniprogram/pages/hot/ +31 -3 · JS ›</span></div>
+            <div class="chat-card-row"><span>index.wxml</span><span>miniprogram/pages/hot/ +57 -21 · WXML ›</span></div>
+            <div class="chat-card-row"><span>index.wxss</span><span>miniprogram/pages/hot/ +40 -21 · WXSS ›</span></div>
+            <div class="chat-card-row"><span>hot-plan-plaza.test.mjs</span><span>miniprogram/tests/ +24 -1 · MJS ›</span></div>
+          \`;
+          col.appendChild(histCard);
+        }
       }
 
       const finalCard = document.createElement('div');
@@ -8522,6 +8546,14 @@ async function main() {
       inset.appendChild(col);
       scroller.appendChild(inset);
       scrollWrap.appendChild(scroller);
+
+      const jumpBtn = document.createElement('button');
+      jumpBtn.id = 'item203-jump-latest';
+      jumpBtn.setAttribute('data-native-chat-jump-latest', '');
+      jumpBtn.setAttribute('data-shown', 'false');
+      jumpBtn.textContent = '↓';
+      scrollWrap.appendChild(jumpBtn);
+
       pane.appendChild(scrollWrap);
 
       const workerSlot = document.createElement('div');
@@ -8537,6 +8569,7 @@ async function main() {
       const pill = document.createElement('div');
       pill.id = 'item199-status-pill';
       pill.setAttribute('data-worker-dock-chip', '');
+      pill.style.display = 'none';
       pill.innerHTML = '<span>×</span><span style="letter-spacing:2px;opacity:.55">••••••••••</span><span>正在完成...</span><span style="opacity:.7">0.07</span><span>◌</span>';
       pillPos.appendChild(pill);
       bgTasks.appendChild(pillPos);
@@ -8546,12 +8579,35 @@ async function main() {
 
       const dock = document.createElement('div');
       dock.setAttribute('data-native-chat-dock', 'true');
+
+      // Exact live Orca tray stack (任务 5/5 >) with its own .native-chat-composer-gutter!
+      const trayStack = document.createElement('div');
+      trayStack.id = 'item203-tray-stack';
+      trayStack.setAttribute('data-native-chat-composer-tray-stack', '');
+      trayStack.setAttribute('data-closed', '1');
+      const trayGutter = document.createElement('div');
+      trayGutter.id = 'item203-tray-gutter';
+      trayGutter.className = 'native-chat-composer-gutter pt-2';
+      trayGutter.setAttribute('data-native-chat-composer-tray-gutter', '');
+      const trayCol = document.createElement('div');
+      trayCol.className = 'item199-composer-inner';
+      trayCol.setAttribute('data-native-chat-composer-tray-column', '');
+      const trayRow = document.createElement('div');
+      trayRow.id = 'item203-tasks-bar';
+      trayRow.setAttribute('data-composer-tray-row', '');
+      trayRow.innerHTML = '<span>☰ &nbsp;任务</span><span style="opacity:0.75">5/5 &nbsp;›</span>';
+      trayCol.appendChild(trayRow);
+      trayGutter.appendChild(trayCol);
+      trayStack.appendChild(trayGutter);
+      dock.appendChild(trayStack);
+
       const scope = document.createElement('div');
-      scope.setAttribute('data-native-chat-composer-scope', 'agent-session:item199');
+      scope.setAttribute('data-native-chat-composer-scope', 'agent-session:item203');
       const field = document.createElement('div');
       field.setAttribute('data-composer-field', '');
       field.className = 'bg-chat-pane';
       const gutter = document.createElement('div');
+      gutter.id = 'item203-composer-gutter';
       gutter.className = 'native-chat-composer-gutter pt-2 pb-4';
       const inner = document.createElement('div');
       inner.className = 'item199-composer-inner';
@@ -8567,145 +8623,330 @@ async function main() {
     })()`);
     await sleep(220);
 
-    const occlusionThemes = [
-      { theme: 'warhammer-chaos', subtheme: 'chaos-daemons', shot: SCREENSHOT_OCCLUSION_WARHAMMER, canvasId: 'orca-prism-chaos-chat-canvas', minClearance: 80 },
-      { theme: 'warhammer-chaos', subtheme: 'imperium-astartes', shot: null, canvasId: 'orca-prism-chaos-chat-canvas', minClearance: 90 },
-      { theme: 'bloodborne', subtheme: 'yharnam-paleblood', shot: null, canvasId: 'orca-prism-blood-chat-canvas', minClearance: 80 },
-      { theme: 'bloodborne', subtheme: 'beasts-scourge', shot: SCREENSHOT_OCCLUSION_BLOODBORNE, canvasId: 'orca-prism-blood-chat-canvas', minClearance: 80 },
-      { theme: 'cyberpunk-2077', subtheme: 'night-city', shot: SCREENSHOT_OCCLUSION_CYBERPUNK, canvasId: null, minClearance: 72 },
-      { theme: 'cyberpunk-2077', subtheme: 'edgerunners-1', shot: null, canvasId: null, minClearance: 72 },
-      { theme: 'cyberpunk-2077', subtheme: 'edgerunners-2', shot: null, canvasId: null, minClearance: 72 },
-      { theme: 'cyberpunk-2077', subtheme: 'phantom-liberty', shot: null, canvasId: null, minClearance: 72 },
-      { theme: 'obsidian', subtheme: null, shot: null, canvasId: null, minClearance: 56 },
+    const optThemes = [
+      { theme: 'bloodborne', subtheme: 'beasts-scourge', canvasId: 'orca-prism-blood-chat-canvas', expectedTop: 18 },
+      { theme: 'warhammer-chaos', subtheme: 'chaos-daemons', canvasId: 'orca-prism-chaos-chat-canvas', expectedTop: 20 },
+      { theme: 'cyberpunk-2077', subtheme: 'night-city', canvasId: null, expectedTop: 14 },
+      { theme: 'obsidian', subtheme: null, canvasId: null, expectedTop: 10 },
     ];
 
-    for (const tc of occlusionThemes) {
+    const setViewport = async (width, height) => {
+      await monitorSession.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 2,
+        mobile: false,
+      });
+      await monitorSession.evaluate(`window.dispatchEvent(new Event('resize')); window.__orcaPrism?.refresh?.();`);
+      await sleep(180);
+    };
+
+    const readLayoutSnapshot = () => monitorSession.evaluate(`(() => {
+      const scroller = document.querySelector('[data-native-chat-scroll]');
+      const sr = scroller.getBoundingClientRect();
+      const card = document.getElementById('item199-final-changed-card');
+      const cr = card.getBoundingClientRect();
+      const comp = document.querySelector('.native-chat-composer-card').getBoundingClientRect();
+      const compGutter = document.getElementById('item203-composer-gutter');
+      const trayGutter = document.getElementById('item203-tray-gutter');
+      const trayStack = document.getElementById('item203-tray-stack');
+      const tasksBar = document.getElementById('item203-tasks-bar');
+      const trayOpen = trayStack.getAttribute('data-closed') !== '1';
+      const tasksRect = trayOpen ? tasksBar.getBoundingClientRect() : null;
+      const frameOverhang = parseFloat(document.documentElement.style.getPropertyValue('--orca-composer-frame-top-overhang') || '0');
+      const mascotOverhang = parseFloat(document.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang') || '0');
+      const mascotEls = Array.from(document.querySelectorAll('.orca-custom-mascot-actor, .ag-v2-mascot-actor'));
+      const mascots = mascotEls.map((el) => {
+        const sp = el.querySelector('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
+        const hasSprite = Boolean(sp && sp.style.display !== 'none' && sp.getBoundingClientRect().height > 0);
+        const r = hasSprite ? sp.getBoundingClientRect() : el.getBoundingClientRect();
+        const visualTop = hasSprite ? r.top : Math.max(r.top, r.bottom - Math.min(r.height, mascotOverhang + 4));
+        const cs = getComputedStyle(el);
+        return {
+          id: el.getAttribute('data-mascot-id') || el.className,
+          top: Math.round(visualTop),
+          bottom: Math.round(r.bottom),
+          yielded: el.getAttribute('data-orca-mascot-yield') === '1',
+          opacity: parseFloat(cs.opacity),
+          pointerEvents: cs.pointerEvents,
+        };
+      });
+      return {
+        viewport: { w: window.innerWidth, h: window.innerHeight },
+        clearanceVar: document.documentElement.style.getPropertyValue('--orca-composer-top-clearance'),
+        botPadVar: document.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'),
+        scaleVar: document.documentElement.style.getPropertyValue('--orca-mascot-scale'),
+        compGutterPt: Math.round(parseFloat(getComputedStyle(compGutter).paddingTop)),
+        trayGutterPt: Math.round(parseFloat(getComputedStyle(trayGutter).paddingTop)),
+        scrollBottom: Math.round(sr.bottom),
+        compTop: Math.round(comp.top),
+        compBottom: Math.round(comp.bottom),
+        gapScrollToComp: Math.round(comp.top - sr.bottom),
+        gapScrollToTasks: tasksRect ? Math.round(tasksRect.top - sr.bottom) : null,
+        gapTasksToComp: tasksRect ? Math.round(comp.top - tasksRect.bottom) : null,
+        cardTop: Math.round(cr.top),
+        cardBottom: Math.round(cr.bottom),
+        crestTop: Math.round(comp.top - frameOverhang),
+        mascots,
+        autoYield: window.__orcaPrism?.state?.mascotAutoYield || null,
+      };
+    })()`);
+
+    const waitForMascotOpacity = async (wantYielded, timeoutMs = 1000) => {
+      const deadline = Date.now() + timeoutMs;
+      let snap = await readLayoutSnapshot();
+      while (Date.now() < deadline) {
+        const settled = snap.mascots.length > 0 && (
+          wantYielded
+            ? snap.mascots.some((m) => m.yielded) && snap.mascots.filter((m) => m.yielded).every((m) => m.opacity <= 0.22)
+            : snap.mascots.every((m) => !m.yielded && m.opacity >= 0.98)
+        );
+        if (settled) return snap;
+        await sleep(60);
+        snap = await readLayoutSnapshot();
+      }
+      return snap;
+    };
+
+    // --- PART A: 13" MacBook Viewport (1280x760) ---
+    await setViewport(1280, 760);
+
+    for (const tc of optThemes) {
       await monitorSession.evaluate(`(() => {
         window.__orcaPrism.applyTheme(${JSON.stringify(tc.theme)});
         if (${JSON.stringify(tc.subtheme)}) {
           window.__orcaPrism.applySubtheme(${JSON.stringify(tc.subtheme)}, ${JSON.stringify(tc.theme)});
         }
       })()`);
-      await sleep(360);
+      await sleep(320);
 
-      // Scroll all the way to bottom and check ZERO overlap between bottom card and mascots / crest / pill
-      const bottomCheck = await monitorSession.evaluate(`(() => {
+      // Scenario 1: 13" MacBook Scrolled Up WITH `任务 5/5 >` bar open + `(↓)` jump button visible
+      await monitorSession.evaluate(`(() => {
+        const trayStack = document.getElementById('item203-tray-stack');
+        const jumpBtn = document.getElementById('item203-jump-latest');
         const scroller = document.querySelector('[data-native-chat-scroll]');
-        scroller.scrollTop = scroller.scrollHeight;
-        const sr = scroller.getBoundingClientRect();
-        const card = document.getElementById('item199-final-changed-card');
-        const cr = card.getBoundingClientRect();
-        const pill = document.getElementById('item199-status-pill');
-        const pr = pill.getBoundingClientRect();
-        const comp = document.querySelector('.native-chat-composer-card').getBoundingClientRect();
-        const gutter = document.querySelector('.native-chat-composer-gutter');
-        const gutterPt = parseFloat(getComputedStyle(gutter).paddingTop);
-        const overhang = parseFloat(document.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang') || '0');
-        const crestTop = comp.top - overhang;
-        const mascotEls = Array.from(document.querySelectorAll('.orca-custom-mascot-actor, .ag-v2-mascot-actor'));
-        const mascotTops = mascotEls.map((el) => {
-          const sp = el.querySelector('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
-          const r = (sp && sp.getBoundingClientRect().height > 0 ? sp : el).getBoundingClientRect();
-          return { id: el.getAttribute('data-mascot-id') || el.className, top: Math.round(r.top), bottom: Math.round(r.bottom) };
-        });
-        return {
-          clearanceVar: document.documentElement.style.getPropertyValue('--orca-composer-top-clearance'),
-          gutterPt: Math.round(gutterPt),
-          scrollBottom: Math.round(sr.bottom),
-          cardTop: Math.round(cr.top),
-          cardBottom: Math.round(cr.bottom),
-          pillTop: Math.round(pr.top),
-          pillBottom: Math.round(pr.bottom),
-          compTop: Math.round(comp.top),
-          crestTop: Math.round(crestTop),
-          mascotTops,
-        };
-      })()`);
-
-      console.log(`[smoke][Item 199 bottom] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(bottomCheck));
-      assert.ok(bottomCheck.gutterPt >= tc.minClearance, `${tc.theme}:${tc.subtheme} gutter padding-top (${bottomCheck.gutterPt}) must be >= ${tc.minClearance}`);
-      assert.ok(bottomCheck.cardBottom <= bottomCheck.scrollBottom, `${tc.theme} bottom card must fit inside scroll viewport`);
-      assert.ok(bottomCheck.cardBottom <= bottomCheck.pillTop, `${tc.theme} bottom card (${bottomCheck.cardBottom}) must sit strictly above status pill (${bottomCheck.pillTop})`);
-      assert.ok(bottomCheck.cardBottom <= bottomCheck.crestTop, `${tc.theme} bottom card (${bottomCheck.cardBottom}) must sit strictly above frame crest (${bottomCheck.crestTop})`);
-      for (const m of bottomCheck.mascotTops) {
-        assert.ok(bottomCheck.cardBottom <= m.top, `${tc.theme} bottom card (${bottomCheck.cardBottom}) must sit strictly above mascot ${m.id} (${m.top})`);
-      }
-
-      // Capture high-DPI screenshot for Warhammer, Bloodborne, and Cyberpunk 2077
-      if (tc.shot) {
-        await sleep(160);
-        const clipRegion = await monitorSession.evaluate(`(() => {
-          const root = document.querySelector('[data-native-chat-root]').getBoundingClientRect();
-          const comp = document.querySelector('.native-chat-composer-card').getBoundingClientRect();
-          const y = Math.max(0, Math.round(comp.top - 340));
-          const h = Math.min(Math.round((window.innerHeight || 900) - y), Math.round(comp.bottom - y + 48));
-          return { x: Math.round(root.left), y, width: Math.round(root.width), height: h };
-        })()`);
-        const shot = await monitorSession.send('Page.captureScreenshot', {
-          format: 'png',
-          clip: { ...clipRegion, scale: 2 },
-        }, 8000);
-        fs.writeFileSync(tc.shot, Buffer.from(shot.data, 'base64'));
-        console.log(`[smoke] Saved Item 199 visual verification screenshot to ${tc.shot}`);
-      }
-
-      // Mid-scroll test: position card across bottom boundary of scroll viewport & verify ZERO pixels painted by chat canvas over pill/mascots/crest!
-      if (tc.canvasId) {
-        const midCheck = await monitorSession.evaluate(`(() => {
-          const scroller = document.querySelector('[data-native-chat-scroll]');
-          const card = document.getElementById('item199-final-changed-card');
+        trayStack.setAttribute('data-closed', '0');
+        jumpBtn.setAttribute('data-shown', 'true');
+        const histCard = document.getElementById('item203-history-files-card');
+        if (histCard) {
           const sr = scroller.getBoundingClientRect();
-          const cr = card.getBoundingClientRect();
-          // Scroll up slightly so card crosses scrollRect.bottom
-          const desiredDelta = cr.top - (sr.bottom - 36);
-          scroller.scrollTop = Math.max(0, scroller.scrollTop + desiredDelta);
-          const api = ${tc.canvasId === 'orca-prism-chaos-chat-canvas' ? 'window.__orcaChaosWarpAltar?.chatWarp || window.__orcaPrism?.state?.chaosWarpAltar?.chatWarp' : 'window.__orcaBloodChatTentacles || window.__orcaPrism?.state?.bloodChatTentacles'};
-          window.dispatchEvent(new Event('scroll'));
-          return { scrollTop: Math.round(scroller.scrollTop), scrollBottom: Math.round(sr.bottom), cardRect: (() => { const r = card.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; })() };
-        })()`);
-        await sleep(140);
-        const canvasPixelCheck = await monitorSession.evaluate(`(() => {
+          const hr = histCard.getBoundingClientRect();
+          scroller.scrollTop = Math.max(0, scroller.scrollTop + (hr.bottom - sr.bottom) + 18);
+        }
+        scroller.dispatchEvent(new Event('scroll'));
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      const scen1 = await waitForMascotOpacity(true);
+      console.log(`[smoke][Item 203 13in Scen1 Tasks+ScrollUp] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(scen1));
+      assert.ok(scen1.compBottom <= scen1.viewport.h, `13" composer bottom (${scen1.compBottom}) must fit inside ${scen1.viewport.h}px viewport`);
+      assert.equal(scen1.scaleVar, '0.8', `13" MacBook scale must be 0.8 for ${tc.theme}`);
+      assert.equal(scen1.compGutterPt, tc.expectedTop, `${tc.theme} composer gutter padding-top must be ${tc.expectedTop}px`);
+      assert.equal(scen1.trayGutterPt, 8, `${tc.theme} tray gutter padding-top must stay native 8px (NEVER 86px!)`);
+      assert.ok(scen1.gapScrollToTasks <= 16, `${tc.theme} gap above 任务 5/5 (${scen1.gapScrollToTasks}px) must be <= 16px`);
+      assert.ok(scen1.gapTasksToComp <= 22, `${tc.theme} gap below 任务 5/5 (${scen1.gapTasksToComp}px) must be <= 22px`);
+      assert.ok(scen1.mascots.length > 0, `${tc.theme} must mount mascots`);
+      for (const m of scen1.mascots) {
+        assert.equal(m.yielded, true, `${tc.theme} mascot ${m.id} under 任务 5/5 must yield`);
+        assert.ok(m.opacity <= 0.22, `${tc.theme} yielded mascot ${m.id} opacity (${m.opacity}) must be <= 0.22`);
+        assert.equal(m.pointerEvents, 'none', `${tc.theme} yielded mascot ${m.id} must pass through clicks`);
+      }
+
+      if (tc.canvasId) {
+        const scen1Px = await monitorSession.evaluate(`(() => {
           const cv = document.getElementById(${JSON.stringify(tc.canvasId)});
           if (!cv) return { mounted: false };
           const ctx = cv.getContext('2d');
           const dpr = cv.width / Math.max(1, parseFloat(cv.style.width || window.innerWidth));
-          const pill = document.getElementById('item199-status-pill').getBoundingClientRect();
-          const comp = document.querySelector('.native-chat-composer-card').getBoundingClientRect();
-          const overhang = parseFloat(document.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang') || '0');
-          const countNonZeroInRect = (left, top, width, height) => {
-            const x = Math.max(0, Math.floor(left * dpr));
-            const y = Math.max(0, Math.floor(top * dpr));
-            const w = Math.max(0, Math.min(cv.width - x, Math.ceil(width * dpr)));
-            const h = Math.max(0, Math.min(cv.height - y, Math.ceil(height * dpr)));
+          const countAlpha = (r) => {
+            const x = Math.max(0, Math.floor(r.left * dpr));
+            const y = Math.max(0, Math.floor(r.top * dpr));
+            const w = Math.max(0, Math.min(cv.width - x, Math.ceil(r.width * dpr)));
+            const h = Math.max(0, Math.min(cv.height - y, Math.ceil(r.height * dpr)));
             if (w <= 0 || h <= 0) return 0;
-            const data = ctx.getImageData(x, y, w, h).data;
-            let count = 0;
-            for (let i = 3; i < data.length; i += 4) {
-              if (data[i] > 0) count += 1;
-            }
-            return count;
+            const d = ctx.getImageData(x, y, w, h).data;
+            let n = 0;
+            for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n += 1;
+            return n;
           };
-          const pillAlphaPx = countNonZeroInRect(pill.left, pill.top, pill.width, pill.height);
-          const crestAlphaPx = countNonZeroInRect(comp.left, comp.top - overhang, comp.width, overhang);
-          const mascotEls = Array.from(document.querySelectorAll('.orca-custom-mascot-actor'));
-          let mascotAlphaPx = 0;
-          for (const el of mascotEls) {
-            const sp = el.querySelector('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet') || el;
-            const mr = sp.getBoundingClientRect();
-            mascotAlphaPx += countNonZeroInRect(mr.left, mr.top, mr.width, mr.height);
-          }
-          const chatState = ${tc.canvasId === 'orca-prism-chaos-chat-canvas'
+          const tasksR = document.getElementById('item203-tasks-bar').getBoundingClientRect();
+          const jumpR = document.getElementById('item203-jump-latest').getBoundingClientRect();
+          return { mounted: true, tasksAlphaPx: countAlpha(tasksR), jumpAlphaPx: countAlpha(jumpR) };
+        })()`);
+        assert.equal(scen1Px.mounted, true);
+        assert.equal(scen1Px.tasksAlphaPx, 0, `${tc.theme} chat canvas painted ${scen1Px.tasksAlphaPx}px over 任务 5/5 bar!`);
+        assert.equal(scen1Px.jumpAlphaPx, 0, `${tc.theme} chat canvas painted ${scen1Px.jumpAlphaPx}px over (↓) jump button!`);
+      }
+
+      if (tc.theme === 'bloodborne') {
+        const shot1 = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_OPT_13IN_SCROLLED_TASKS, Buffer.from(shot1.data, 'base64'));
+        console.log(`[smoke] Saved ${SCREENSHOT_OPT_13IN_SCROLLED_TASKS}`);
+      }
+
+      // Scenario 2: 13" MacBook Scrolled to Bottom (NO `任务 5/5` bar)
+      await monitorSession.evaluate(`(() => {
+        const trayStack = document.getElementById('item203-tray-stack');
+        const jumpBtn = document.getElementById('item203-jump-latest');
+        const scroller = document.querySelector('[data-native-chat-scroll]');
+        trayStack.setAttribute('data-closed', '1');
+        jumpBtn.setAttribute('data-shown', 'false');
+        scroller.scrollTop = scroller.scrollHeight;
+        scroller.dispatchEvent(new Event('scroll'));
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      const scen2 = await waitForMascotOpacity(false);
+      console.log(`[smoke][Item 203 13in Scen2 Bottom] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(scen2));
+      assert.ok(scen2.gapScrollToComp <= 22, `${tc.theme} dead gap (${scen2.gapScrollToComp}px) must be <= 22px`);
+      assert.ok(scen2.cardBottom <= scen2.crestTop, `${tc.theme} bottom card (${scen2.cardBottom}) must clear composer bezel (${scen2.crestTop})`);
+      for (const m of scen2.mascots) {
+        assert.ok(scen2.cardBottom <= m.top, `${tc.theme} bottom card (${scen2.cardBottom}) must sit strictly above mascot ${m.id} (${m.top})`);
+        assert.equal(m.yielded, false, `${tc.theme} mascot ${m.id} must be awake at bottom`);
+        assert.ok(m.opacity >= 0.98, `${tc.theme} awake mascot ${m.id} opacity (${m.opacity}) must be >= 0.98`);
+        assert.notEqual(m.pointerEvents, 'none', `${tc.theme} awake mascot ${m.id} must be interactive`);
+      }
+
+      if (tc.theme === 'bloodborne') {
+        const shot2 = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_OPT_13IN_BOTTOM, Buffer.from(shot2.data, 'base64'));
+        console.log(`[smoke] Saved ${SCREENSHOT_OPT_13IN_BOTTOM}`);
+      }
+
+      // Scenario 3: 13" Mid-scroll WITHOUT `任务 5/5` bar — changed-files card passes right behind mascots -> auto-yield, then wake!
+      const c1Before = tc.canvasId ? await monitorSession.evaluate(`(() => {
+        const st = ${tc.canvasId === 'orca-prism-chaos-chat-canvas'
+          ? 'window.__orcaPrism?.state?.chaosWarpAltar?.chatWarp || null'
+          : 'window.__orcaPrism?.state?.bloodChatTentacles || null'};
+        return st ? { frameCount: st.frameCount || 0 } : null;
+      })()`) : null;
+
+      await monitorSession.evaluate(`(() => {
+        const scroller = document.querySelector('[data-native-chat-scroll]');
+        const card = document.getElementById('item203-history-files-card') || document.getElementById('item199-final-changed-card');
+        const sr = scroller.getBoundingClientRect();
+        const cr = card.getBoundingClientRect();
+        // Scroll up so the mid-history changed-files card sits right behind the mascot lane
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + (cr.bottom - (sr.bottom - 4)));
+        scroller.dispatchEvent(new Event('scroll'));
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      const scen3Yield = await waitForMascotOpacity(true);
+      console.log(`[smoke][Item 203 13in Scen3 MidScroll-Yield] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(scen3Yield));
+      const yieldedCount3 = scen3Yield.mascots.filter((m) => m.yielded).length;
+      assert.ok(yieldedCount3 >= 1, `${tc.theme} mid-scroll card behind mascots must auto-yield overlapping mascot(s)`);
+      for (const m of scen3Yield.mascots.filter((x) => x.yielded)) {
+        assert.ok(m.opacity <= 0.22, `${tc.theme} mid-scroll yielded mascot ${m.id} opacity (${m.opacity}) must be <= 0.22`);
+        assert.equal(m.pointerEvents, 'none', `${tc.theme} mid-scroll yielded mascot ${m.id} must have pointer-events: none`);
+      }
+
+      if (tc.theme === 'warhammer-chaos') {
+        const shot3 = await monitorSession.send('Page.captureScreenshot', { format: 'png' }, 8000);
+        fs.writeFileSync(SCREENSHOT_OPT_13IN_MIDSCROLL, Buffer.from(shot3.data, 'base64'));
+        console.log(`[smoke] Saved ${SCREENSHOT_OPT_13IN_MIDSCROLL}`);
+      }
+
+      // Scroll back to bottom -> mascots immediately wake & C1 frame counter never resets!
+      await monitorSession.evaluate(`(() => {
+        const scroller = document.querySelector('[data-native-chat-scroll]');
+        scroller.scrollTop = scroller.scrollHeight;
+        scroller.dispatchEvent(new Event('scroll'));
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      const scen3Wake = await waitForMascotOpacity(false);
+      for (const m of scen3Wake.mascots) {
+        assert.equal(m.yielded, false, `${tc.theme} mascot ${m.id} must wake immediately on scroll back to bottom`);
+        assert.ok(m.opacity >= 0.98, `${tc.theme} woke mascot ${m.id} opacity (${m.opacity}) must return >= 0.98`);
+      }
+      if (tc.canvasId && c1Before) {
+        const c1After = await monitorSession.evaluate(`(() => {
+          const st = ${tc.canvasId === 'orca-prism-chaos-chat-canvas'
             ? 'window.__orcaPrism?.state?.chaosWarpAltar?.chatWarp || null'
             : 'window.__orcaPrism?.state?.bloodChatTentacles || null'};
-          return { mounted: true, pillAlphaPx, crestAlphaPx, mascotAlphaPx, clipRect: chatState?.clipRect || null, pillTop: Math.round(pill.top) };
+          return st ? { frameCount: st.frameCount || 0 } : null;
         })()`);
-        console.log(`[smoke][Item 199 mid-scroll] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(canvasPixelCheck));
-        assert.equal(canvasPixelCheck.mounted, true);
-        assert.equal(canvasPixelCheck.pillAlphaPx, 0, `${tc.theme} chat canvas painted ${canvasPixelCheck.pillAlphaPx} pixels over status pill!`);
-        assert.equal(canvasPixelCheck.crestAlphaPx, 0, `${tc.theme} chat canvas painted ${canvasPixelCheck.crestAlphaPx} pixels over frame crest!`);
-        assert.equal(canvasPixelCheck.mascotAlphaPx, 0, `${tc.theme} chat canvas painted ${canvasPixelCheck.mascotAlphaPx} pixels over mascots!`);
+        assert.ok(c1After && c1After.frameCount >= c1Before.frameCount, `${tc.theme} C1 continuity preserved across yield/wake (no canvas reset)`);
       }
     }
+
+    // --- PART B: Desktop Viewport (1440x960) & 3-Theme Desktop Comparison Composite ---
+    await setViewport(1440, 960);
+    const desktopPanelDataUrls = [];
+
+    for (const tc of optThemes) {
+      await monitorSession.evaluate(`(() => {
+        window.__orcaPrism.applyTheme(${JSON.stringify(tc.theme)});
+        if (${JSON.stringify(tc.subtheme)}) {
+          window.__orcaPrism.applySubtheme(${JSON.stringify(tc.subtheme)}, ${JSON.stringify(tc.theme)});
+        }
+        const scroller = document.querySelector('[data-native-chat-scroll]');
+        scroller.scrollTop = scroller.scrollHeight;
+        scroller.dispatchEvent(new Event('scroll'));
+        window.__orcaPrism?.refresh?.();
+      })()`);
+      const desk = await waitForMascotOpacity(false);
+      console.log(`[smoke][Item 203 Desktop Bottom] ${tc.theme}:${tc.subtheme || 'default'}:`, JSON.stringify(desk));
+      assert.equal(desk.scaleVar, '1', `Desktop (1440x960) mascot scale must be 1 for ${tc.theme}`);
+      assert.ok(desk.gapScrollToComp <= 22, `Desktop ${tc.theme} dead gap (${desk.gapScrollToComp}px) must be <= 22px`);
+      assert.ok(desk.cardBottom <= desk.crestTop, `Desktop ${tc.theme} bottom card must clear bezel`);
+      for (const m of desk.mascots) {
+        assert.ok(desk.cardBottom <= m.top, `Desktop ${tc.theme} bottom card (${desk.cardBottom}) must clear full-size mascot ${m.id} (${m.top})`);
+        assert.equal(m.yielded, false, `Desktop ${tc.theme} mascot ${m.id} must be awake at bottom`);
+        assert.ok(m.opacity >= 0.98);
+      }
+
+      if (tc.theme !== 'obsidian') {
+        const clipRegion = await monitorSession.evaluate(`(() => {
+          const root = document.querySelector('[data-native-chat-root]').getBoundingClientRect();
+          const comp = document.querySelector('.native-chat-composer-card').getBoundingClientRect();
+          const y = Math.max(0, Math.round(comp.top - 300));
+          const h = Math.min(Math.round((window.innerHeight || 960) - y), Math.round(comp.bottom - y + 40));
+          return { x: Math.round(root.left), y, width: Math.round(root.width), height: h };
+        })()`);
+        const shot = await monitorSession.send('Page.captureScreenshot', {
+          format: 'png',
+          clip: { ...clipRegion, scale: 1 },
+        }, 8000);
+        desktopPanelDataUrls.push({
+          label: `${tc.theme}:${tc.subtheme}`,
+          dataUrl: `data:image/png;base64,${shot.data}`,
+        });
+      }
+    }
+
+    // Stitch 3-theme Desktop comparison composite PNG
+    const desktopCompositeB64 = await monitorSession.evaluate(`(async () => {
+      const panels = ${JSON.stringify(desktopPanelDataUrls)};
+      const imgs = await Promise.all(panels.map((p) => new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res({ label: p.label, im });
+        im.onerror = rej;
+        im.src = p.dataUrl;
+      })));
+      const pad = 12;
+      const w = Math.max(...imgs.map((x) => x.im.width)) + pad * 2;
+      const totalH = imgs.reduce((s, x) => s + x.im.height + 28, pad);
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = totalH;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#090a0f';
+      ctx.fillRect(0, 0, w, totalH);
+      let y = pad;
+      for (const { label, im } of imgs) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(label + ' (Desktop 1440x960 — scrolled to bottom)', pad, y + 14);
+        y += 22;
+        ctx.drawImage(im, pad, y);
+        y += im.height + 6;
+      }
+      return cv.toDataURL('image/png').replace(/^data:image\\/png;base64,/, '');
+    })()`, { awaitPromise: true, timeoutMs: 10000 });
+    fs.writeFileSync(SCREENSHOT_OPT_DESKTOP_COMPARE, Buffer.from(desktopCompositeB64, 'base64'));
+    console.log(`[smoke] Saved ${SCREENSHOT_OPT_DESKTOP_COMPARE}`);
+
+    // Clear viewport override before teardown verification
+    await monitorSession.send('Emulation.clearDeviceMetricsOverride');
+    await sleep(120);
 
     // Re-open Settings right before remove() to verify zero-residue teardown even while #orca-prism-settings-themes is mounted
     await monitorSession.evaluate(`window.__setSettingsOpen(true)`);
@@ -8808,8 +9049,11 @@ async function main() {
       clearanceTopVar: document.documentElement.style.getPropertyValue('--orca-composer-top-clearance'),
       clearanceBotVar: document.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'),
       clearanceOverhangVar: document.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang'),
+      clearanceFrameOverhangVar: document.documentElement.style.getPropertyValue('--orca-composer-frame-top-overhang'),
+      mascotScaleVar: document.documentElement.style.getPropertyValue('--orca-mascot-scale'),
+      yieldAttrCount: document.querySelectorAll('[data-orca-mascot-yield]').length,
       restoredGutterPt: (() => {
-        const g = document.querySelector('.native-chat-composer-gutter');
+        const g = document.getElementById('item203-composer-gutter') || document.querySelector('.native-chat-composer-gutter');
         return g ? Math.round(parseFloat(getComputedStyle(g).paddingTop)) : null;
       })(),
     }))()`);
@@ -8895,6 +9139,9 @@ async function main() {
     assert.equal(afterRemove.clearanceTopVar, '', 'Teardown must clear --orca-composer-top-clearance');
     assert.equal(afterRemove.clearanceBotVar, '', 'Teardown must clear --orca-transcript-bottom-pad');
     assert.equal(afterRemove.clearanceOverhangVar, '', 'Teardown must clear --orca-composer-safe-top-overhang');
+    assert.equal(afterRemove.clearanceFrameOverhangVar, '', 'Teardown must clear --orca-composer-frame-top-overhang');
+    assert.equal(afterRemove.mascotScaleVar, '', 'Teardown must clear --orca-mascot-scale');
+    assert.equal(afterRemove.yieldAttrCount, 0, 'Teardown must strip all data-orca-mascot-yield attributes');
     assert.equal(afterRemove.restoredGutterPt, 8, 'Teardown must restore native .native-chat-composer-gutter padding-top (8px)');
 
     // Verify idempotent second remove

@@ -11642,7 +11642,7 @@ test('orca-prism.css prevents gradient headings from leaking transparent -webkit
   }
 });
 
-test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1/L2/L3 themes & subthemes, hot-swaps live, and cleans up with zero residue', () => {
+test('Item 199/203: runtime computes razor-tight --orca-composer-top-clearance (<=22px) + dynamic scrollable --orca-transcript-bottom-pad + responsive --orca-mascot-scale across all themes, subthemes & viewports, and cleans up with zero residue', () => {
   const doc = createFakeDom();
   doc.head = doc.createElement('head');
   doc.documentElement.insertBefore(doc.head, doc.body);
@@ -11654,22 +11654,32 @@ test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1
 
   const trackedTimers = new Set();
   const trackedIntervals = new Set();
+  const winListeners = new Map();
   const ctx = {
     document: doc,
     console,
     Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
     location: { href: 'file:///app/index.html' },
     navigator: { language: 'zh-CN' },
-    innerWidth: 1280,
-    innerHeight: 860,
+    innerWidth: 1440,
+    innerHeight: 960,
     devicePixelRatio: 1,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     performance: globalThis.performance,
     MutationObserver: class { observe() {} disconnect() {} },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, new Set());
+      winListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      const fns = winListeners.get(ev?.type);
+      if (fns) for (const fn of Array.from(fns)) fn(ev);
+    },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     setTimeout(fn, ms, ...args) {
@@ -11702,45 +11712,86 @@ test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1
       topVar: doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'),
       botVar: doc.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'),
       overhangVar: doc.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang'),
+      frameOverhangVar: doc.documentElement.style.getPropertyValue('--orca-composer-frame-top-overhang'),
+      scaleVar: doc.documentElement.style.getPropertyValue('--orca-mascot-scale'),
       state: api.state?.composerClearance || null,
     });
 
+    // Desktop (1440x960) -> scale 1.0, razor-tight dock padding <= 22px, dynamic scrollable transcript bottom pad
     const cChaosDaemons = readClearance();
     assert.equal(cChaosDaemons.attr, 'on');
-    assert.equal(cChaosDaemons.topVar, '86px');
+    assert.equal(cChaosDaemons.topVar, '20px');
+    assert.equal(cChaosDaemons.frameOverhangVar, '20px');
     assert.equal(cChaosDaemons.overhangVar, '76px');
-    assert.equal(cChaosDaemons.botVar, '24px');
+    assert.equal(cChaosDaemons.botVar, '44px');
+    assert.equal(cChaosDaemons.scaleVar, '1');
 
-    // Hot-swap to Khorne (88px Bloodthirster) -> clearance must grow dynamically to 98px
-    api.applySubtheme('khorne');
-    const cKhorne = readClearance();
-    assert.equal(cKhorne.topVar, '98px');
-    assert.equal(cKhorne.overhangVar, '88px');
+    // Hot-swap across ALL 9 themes & ALL 14 flagship sub-themes -> dock clearance ALWAYS <= 22px, NEVER 86px!
+    const allChecks = [
+      ['warhammer-chaos', 'chaos-daemons', 20, 44],
+      ['warhammer-chaos', 'khorne', 20, 56],
+      ['warhammer-chaos', 'tzeentch', 20, null],
+      ['warhammer-chaos', 'nurgle', 20, null],
+      ['warhammer-chaos', 'imperium-astartes', 20, null],
+      ['bloodborne', 'yharnam-paleblood', 18, 48],
+      ['bloodborne', 'beasts-scourge', 18, null],
+      ['bloodborne', 'cainhurst-vileblood', 18, null],
+      ['bloodborne', 'mensiss-nightmare', 18, null],
+      ['bloodborne', 'astral-clocktower', 18, null],
+      ['cyberpunk-2077', 'night-city', 14, 44],
+      ['cyberpunk-2077', 'edgerunners-1', 14, null],
+      ['cyberpunk-2077', 'edgerunners-2', 14, null],
+      ['cyberpunk-2077', 'phantom-liberty', 14, null],
+      ['obsidian', null, 10, 26],
+      ['ember', null, 10, null],
+      ['abyssal-void', null, 10, null],
+      ['aurora-glass', null, 10, null],
+      ['sakura-noir', null, 10, null],
+      ['synthwave', null, 10, null],
+    ];
+    for (const [themeId, subId, expectedTop, expectedBot] of allChecks) {
+      api.applyTheme(themeId);
+      if (subId) api.applySubtheme(subId, themeId);
+      const cur = readClearance();
+      const topPx = parseInt(cur.topVar, 10);
+      const botPx = parseInt(cur.botVar, 10);
+      assert.equal(topPx, expectedTop, `${themeId}:${subId || 'default'} dock clearance must be ${expectedTop}px`);
+      assert.ok(topPx <= 22, `${themeId}:${subId || 'default'} dock clearance (${topPx}px) must stay <= 22px`);
+      assert.ok(botPx >= 14, `${themeId}:${subId || 'default'} scrollable transcript bottom pad (${botPx}px) must cover mascot + breathing room`);
+      if (expectedBot !== null) {
+        assert.equal(botPx, expectedBot, `${themeId}:${subId || 'default'} transcriptBottomPad must be ${expectedBot}px`);
+      }
+    }
 
-    // Hot-swap to Bloodborne (78px sprites + yharnam-altar) -> 88px
+    // Responsive 13" MacBook viewport (1280x760) -> scales mascots to 0.80 & adjusts scrollable bottom pad dynamically
     api.applyTheme('bloodborne');
-    const cBloodborne = readClearance();
-    assert.equal(cBloodborne.topVar, '88px');
-    assert.equal(cBloodborne.overhangVar, '78px');
+    api.applySubtheme('beasts-scourge', 'bloodborne');
+    const desktopBb = readClearance();
+    ctx.innerWidth = 1280;
+    ctx.innerHeight = 760;
+    ctx.dispatchEvent({ type: 'resize' });
+    const laptop13Bb = readClearance();
+    assert.equal(laptop13Bb.scaleVar, '0.8');
+    assert.equal(laptop13Bb.topVar, '18px');
+    assert.ok(parseInt(laptop13Bb.botVar, 10) < parseInt(desktopBb.botVar, 10), '13" scaled mascot needs less scrollable bottom pad than desktop');
+    assert.ok(parseInt(laptop13Bb.overhangVar, 10) < parseInt(desktopBb.overhangVar, 10));
 
-    // Hot-swap to Cyberpunk 2077 (70px Adam Smasher + nightcity-hud) -> 80px
-    api.applyTheme('cyberpunk-2077');
-    const cCyberpunk = readClearance();
-    assert.equal(cCyberpunk.topVar, '80px');
-    assert.equal(cCyberpunk.overhangVar, '70px');
+    // Compact split viewport (1280x620) -> scales mascots to 0.68
+    ctx.innerHeight = 620;
+    ctx.dispatchEvent({ type: 'resize' });
+    const compactBb = readClearance();
+    assert.equal(compactBb.scaleVar, '0.68');
+    assert.equal(compactBb.topVar, '18px');
+    assert.ok(parseInt(compactBb.botVar, 10) < parseInt(laptop13Bb.botVar, 10));
 
-    // Hot-swap to Obsidian L1 pixel-rig -> smaller calibrated clearance (62px)
-    api.applyTheme('obsidian');
-    const cObsidian = readClearance();
-    assert.equal(cObsidian.topVar, '62px');
-    assert.ok(parseInt(cObsidian.topVar, 10) < parseInt(cKhorne.topVar, 10));
-
-    // Teardown via remove script must wipe attribute and all 3 CSS custom properties cleanly
+    // Teardown via remove script must wipe attribute and ALL 5 CSS custom properties cleanly
     vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-clearance-test.js' });
     assert.equal(doc.documentElement.getAttribute('data-orca-composer-clearance'), null);
     assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'), '');
     assert.equal(doc.documentElement.style.getPropertyValue('--orca-transcript-bottom-pad'), '');
     assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-safe-top-overhang'), '');
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-frame-top-overhang'), '');
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-mascot-scale'), '');
 
     // Mount with mascot: off & obsidian default frame -> no extra clearance needed
     const bundleOff = buildInjectBundle(
@@ -11750,6 +11801,7 @@ test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1
     vm.runInNewContext(bundleOff.script, ctx, { filename: 'inject-clearance-off.js' });
     assert.equal(doc.documentElement.getAttribute('data-orca-composer-clearance'), null);
     assert.equal(doc.documentElement.style.getPropertyValue('--orca-composer-top-clearance'), '');
+    assert.equal(doc.documentElement.style.getPropertyValue('--orca-mascot-scale'), '');
     vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-clearance-off.js' });
   } finally {
     if (ctx.__orcaPrism) {
@@ -11760,7 +11812,180 @@ test('Item 199: runtime computes dynamic --orca-composer-top-clearance across L1
   }
 });
 
-test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bottom above mascots, frame overhang, dock, and visible status pills', () => {
+test('Item 203: Smart Mascot Auto-Yield yields overlapping actors on mid-scroll cards or task tray bars, preserves active drag, wakes on bottom scroll, and cleans up with zero residue', () => {
+  const doc = createFakeDom();
+  doc.head = doc.createElement('head');
+  doc.documentElement.insertBefore(doc.head, doc.body);
+
+  const chatRoot = doc.createElement('div');
+  chatRoot.setAttribute('data-native-chat-root', 'true');
+  chatRoot._rect = { left: 200, top: 40, width: 880, height: 700, right: 1080, bottom: 740 };
+  doc.body.appendChild(chatRoot);
+
+  const scroller = doc.createElement('div');
+  scroller.setAttribute('data-native-chat-scroll', 'true');
+  scroller._rect = { left: 200, top: 40, width: 880, height: 570, right: 1080, bottom: 610 };
+  const scrollerListeners = new Map();
+  scroller.addEventListener = (type, fn) => {
+    if (!scrollerListeners.has(type)) scrollerListeners.set(type, new Set());
+    scrollerListeners.get(type).add(fn);
+  };
+  scroller.removeEventListener = (type, fn) => { scrollerListeners.get(type)?.delete(fn); };
+  const fireScroll = () => {
+    for (const fn of Array.from(scrollerListeners.get('scroll') || [])) fn({ type: 'scroll' });
+  };
+
+  const col = doc.createElement('div');
+  col.setAttribute('data-native-chat-transcript-column', 'true');
+  const card = doc.createElement('div');
+  card.className = 'group/chat-card';
+  // Start scrolled to bottom: card cleanly ABOVE mascot lane (y=420..520)
+  card._rect = { left: 280, top: 420, width: 700, height: 100, right: 980, bottom: 520 };
+  col.appendChild(card);
+  scroller.appendChild(col);
+  chatRoot.appendChild(scroller);
+
+  const dock = doc.createElement('div');
+  dock.setAttribute('data-native-chat-dock', 'true');
+  dock._rect = { left: 200, top: 610, width: 880, height: 130, right: 1080, bottom: 740 };
+
+  const trayStack = doc.createElement('div');
+  trayStack.setAttribute('data-native-chat-composer-tray-stack', '');
+  trayStack.style.display = 'none';
+  trayStack._rect = { left: 280, top: 0, width: 0, height: 0, right: 280, bottom: 0 };
+  const trayRow = doc.createElement('div');
+  trayRow.setAttribute('data-composer-tray-row', '');
+  trayRow.style.display = 'none';
+  trayRow._rect = { left: 280, top: 0, width: 0, height: 0, right: 280, bottom: 0 };
+  trayStack.appendChild(trayRow);
+  dock.appendChild(trayStack);
+
+  const composerCard = doc.createElement('div');
+  composerCard.className = 'native-chat-composer-card';
+  composerCard._rect = { left: 280, top: 628, width: 700, height: 96, right: 980, bottom: 724 };
+  dock.appendChild(composerCard);
+  chatRoot.appendChild(dock);
+
+  const trackedTimers = new Set();
+  const trackedIntervals = new Set();
+  const rafQueue = [];
+  const flushRafs = () => {
+    const batch = rafQueue.splice(0, rafQueue.length);
+    for (const fn of batch) fn(16);
+  };
+  const ctx = {
+    document: doc,
+    console,
+    Date, Math, Number, String, Array, Object, Map, Set, WeakMap, Float32Array, Uint8Array, Promise, JSON, RegExp, Error,
+    location: { href: 'file:///app/index.html' },
+    navigator: { language: 'zh-CN' },
+    innerWidth: 1280,
+    innerHeight: 760,
+    devicePixelRatio: 1,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    performance: globalThis.performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: (el) => ({
+      display: el?.style?.display || 'block',
+      visibility: el?.style?.visibility || 'visible',
+      opacity: el?.style?.opacity || '1',
+      getPropertyValue: () => '',
+    }),
+    setTimeout(fn, ms, ...args) {
+      const id = globalThis.setTimeout(() => { trackedTimers.delete(id); fn(...args); }, ms);
+      trackedTimers.add(id);
+      return id;
+    },
+    clearTimeout(id) { trackedTimers.delete(id); globalThis.clearTimeout(id); },
+    setInterval(fn, ms, ...args) {
+      const id = globalThis.setInterval(() => fn(...args), ms);
+      trackedIntervals.add(id);
+      return id;
+    },
+    clearInterval(id) { trackedIntervals.delete(id); globalThis.clearInterval(id); },
+  };
+  ctx.globalThis = ctx;
+  ctx.window = ctx;
+  doc.defaultView = ctx;
+
+  try {
+    const bundle = buildInjectBundle(
+      { theme: 'bloodborne', themeSubthemes: { bloodborne: 'beasts-scourge' }, homeRipple: false, convAura: false },
+      { themesDir: null }
+    );
+    vm.runInNewContext(bundle.script, ctx, { filename: 'inject-autoyield-test.js' });
+    const api = ctx.__orcaPrism;
+
+    const actors = Array.from(doc.querySelectorAll('.orca-custom-mascot-actor'));
+    assert.ok(actors.length >= 2, 'Bloodborne beasts-scourge mounts multiple actors');
+    // Assign realistic scaled sprite rects standing on composer top (y=628 -> sprite y=566..631)
+    actors.forEach((a, idx) => {
+      const x = 320 + idx * 170;
+      a._rect = { left: x, top: 550, width: 96, height: 84, right: x + 96, bottom: 634 };
+      const sp = a.querySelector('.orca-custom-mascot-sprite');
+      if (sp) sp._rect = { left: x + 12, top: 566, width: 62, height: 64, right: x + 74, bottom: 630 };
+    });
+
+    // 1. Scrolled to bottom (card bottom 520 < mascot top 566) -> ZERO yielded actors
+    api.refresh();
+    assert.equal(api.state.mascotAutoYield.yieldedCount, 0);
+    for (const a of actors) {
+      assert.equal(a.getAttribute('data-orca-mascot-yield'), null);
+    }
+
+    // 2. Mid-scroll: card moves down into mascot lane (y=510..610) -> overlapping actors yield!
+    card._rect = { left: 280, top: 510, width: 700, height: 100, right: 980, bottom: 610 };
+    fireScroll();
+    flushRafs();
+    assert.equal(api.state.mascotAutoYield.yieldedCount, actors.length);
+    for (const a of actors) {
+      assert.equal(a.getAttribute('data-orca-mascot-yield'), '1');
+    }
+
+    // 3. Active drag protection: actor with data-dragging="1" NEVER yields even while overlapping!
+    actors[0].setAttribute('data-dragging', '1');
+    fireScroll();
+    flushRafs();
+    assert.equal(actors[0].getAttribute('data-orca-mascot-yield'), null, 'Dragged actor must NEVER yield');
+    assert.equal(actors[1].getAttribute('data-orca-mascot-yield'), '1', 'Non-dragged overlapping actor stays yielded');
+    actors[0].removeAttribute('data-dragging');
+
+    // 4. Scroll back to bottom (card back at y=420..520) -> all actors immediately wake!
+    card._rect = { left: 280, top: 420, width: 700, height: 100, right: 980, bottom: 520 };
+    fireScroll();
+    flushRafs();
+    assert.equal(api.state.mascotAutoYield.yieldedCount, 0);
+    for (const a of actors) {
+      assert.equal(a.getAttribute('data-orca-mascot-yield'), null);
+    }
+
+    // 5. Open `任务 5/5 >` task tray bar directly above composer (y=564..610) -> covered actors yield!
+    trayStack.style.display = 'block';
+    trayStack._rect = { left: 280, top: 564, width: 700, height: 46, right: 980, bottom: 610 };
+    trayRow.style.display = 'flex';
+    trayRow._rect = { left: 280, top: 564, width: 700, height: 46, right: 980, bottom: 610 };
+    api.refresh();
+    assert.equal(api.state.mascotAutoYield.yieldedCount, actors.length, 'Open task tray bar must yield covered mascots');
+
+    // 6. Destroy & verify zero residue (scroll listener removed, yield attrs cleared)
+    api.destroy();
+    assert.equal(scrollerListeners.get('scroll')?.size || 0, 0, 'Scroll listener must be unbound on destroy');
+    assert.equal(doc.querySelectorAll('[data-orca-mascot-yield]').length, 0);
+  } finally {
+    if (ctx.__orcaPrism) {
+      try { vm.runInNewContext(buildRemoveScript(), ctx, { filename: 'remove-autoyield-cleanup.js' }); } catch {}
+    }
+    for (const id of trackedIntervals) globalThis.clearInterval(id);
+    for (const id of trackedTimers) globalThis.clearTimeout(id);
+  }
+});
+
+test('Item 199/203: chaos & blood chat overlay canvases clamp strictly above dock, bezel, awake mascots, tray bars & visible pills, while NOT clipping prematurely at yielded mascots', () => {
   const chaosMod = loadUmdModule('src/orca-chaos-warp-altar.js');
   const altarMod = loadUmdModule('src/orca-composer-altar.js');
   const bloodChatMod = loadUmdModule('src/orca-blood-chat-tentacles.js');
@@ -11769,10 +11994,11 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
     const doc = createFakeDom();
     doc.head = doc.createElement('head');
     doc.documentElement.insertBefore(doc.head, doc.body);
+    doc.documentElement.style.setProperty('--orca-composer-frame-top-overhang', '18px');
 
     const scroller = doc.createElement('div');
     scroller.setAttribute('data-native-chat-scroll', 'true');
-    scroller._rect = { left: 240, top: 40, width: 840, height: 610, right: 1080, bottom: 650 };
+    scroller._rect = { left: 240, top: 40, width: 840, height: 602, right: 1080, bottom: 642 };
     doc.body.appendChild(scroller);
 
     const chatRoot = doc.createElement('section');
@@ -11785,18 +12011,25 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
     card._rect = { left: 320, top: 420, width: 680, height: 110, right: 1000, bottom: 530 };
     chatRoot.appendChild(card);
 
-    // Dock & composer card below scroll
+    // Dock & composer card with razor-tight 18px clearance
     const dock = doc.createElement('div');
     dock.setAttribute('data-native-chat-dock', 'true');
-    dock._rect = { left: 240, top: 574, width: 840, height: 160, right: 1080, bottom: 734 };
+    dock._rect = { left: 240, top: 642, width: 840, height: 120, right: 1080, bottom: 762 };
     doc.body.appendChild(dock);
+
+    if (opts.trayOpen) {
+      const trayRow = doc.createElement('div');
+      trayRow.setAttribute('data-composer-tray-row', '');
+      trayRow._rect = { left: 320, top: 596, width: 680, height: 46, right: 1000, bottom: 642 };
+      dock.appendChild(trayRow);
+    }
 
     const composer = doc.createElement('div');
     composer.className = 'native-chat-composer-card';
     composer._rect = { left: 320, top: 660, width: 680, height: 96, right: 1000, bottom: 756 };
     dock.appendChild(composer);
 
-    // Docked mascot stage inside composer with aria-hidden="true" (must still be measured!)
+    // Docked mascot stage inside composer with aria-hidden="true"
     const stage = doc.createElement('div');
     stage.className = 'ag-cs-crab ag-cs-dual-stage orca-prism-custom-mascot-stage';
     stage.setAttribute('aria-hidden', 'true');
@@ -11805,6 +12038,7 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
 
     const actor = doc.createElement('div');
     actor.className = 'orca-custom-mascot-actor';
+    if (opts.mascotYielded) actor.setAttribute('data-orca-mascot-yield', '1');
     actor._rect = { left: 350, top: 585, width: 96, height: 84, right: 446, bottom: 669 };
     const sprite = doc.createElement('img');
     sprite.className = 'orca-custom-mascot-sprite';
@@ -11819,11 +12053,12 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
     draggedActor._rect = { left: 500, top: 160, width: 96, height: 84, right: 596, bottom: 244 };
     stage.appendChild(draggedActor);
 
-    // Floating Orca worker pill ("正在完成...")
-    const pill = doc.createElement('div');
-    pill.setAttribute('data-worker-dock-chip', '');
-    pill._rect = { left: 520, top: 546, width: 280, height: 28, right: 800, bottom: 574 };
-    doc.body.appendChild(pill);
+    if (opts.withWorkerPill) {
+      const pill = doc.createElement('div');
+      pill.setAttribute('data-worker-dock-chip', '');
+      pill._rect = { left: 520, top: 546, width: 280, height: 28, right: 800, bottom: 574 };
+      doc.body.appendChild(pill);
+    }
 
     // Hidden jump-latest button (must be ignored until data-shown="true")
     const jumpBtn = doc.createElement('button');
@@ -11851,46 +12086,68 @@ test('Item 199: chaos & blood chat overlay canvases strictly clamp clipRect.bott
     return { doc, win };
   }
 
-  // Case 1: worker pill at top=546, jump-latest hidden -> clipRect.bottom <= 544
+  // Case 1: awake mascot at top=587, no pill -> clipRect.bottom <= 585 (never paints over awake mascot!)
   {
-    const { doc, win } = setupOcclusionDoc({ jumpShown: false });
+    const { doc, win } = setupOcclusionDoc({ jumpShown: false, mascotYielded: false, withWorkerPill: false });
     const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
-    const cState = cCtl.getState();
-    assert.ok(cState.clipRect.bottom <= 544, `chaos chat clipRect.bottom (${cState.clipRect.bottom}) must be <= 544 above worker pill`);
+    assert.ok(cCtl.getState().clipRect.bottom <= 585, `chaos chat clipRect.bottom (${cCtl.getState().clipRect.bottom}) must clamp above awake mascot`);
     cCtl.dispose();
 
-    const bCtl = bloodChatMod.createBloodChatTentaclesController({
-      doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES,
-    });
-    const bState = bCtl.getState();
-    assert.ok(bState.clipRect.bottom <= 544, `blood chat clipRect.bottom (${bState.clipRect.bottom}) must be <= 544 above worker pill`);
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({ doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES });
+    assert.ok(bCtl.getState().clipRect.bottom <= 585, `blood chat clipRect.bottom (${bCtl.getState().clipRect.bottom}) must clamp above awake mascot`);
     bCtl.dispose();
   }
 
-  // Case 2: jump-latest shown at top=504 -> clipRect.bottom <= 502
+  // Case 2: yielded mascot (data-orca-mascot-yield="1") -> clipRect.bottom extends down to dock/bezel (~640), NOT prematurely clipped at 585!
   {
-    const { doc, win } = setupOcclusionDoc({ jumpShown: true });
+    const { doc, win } = setupOcclusionDoc({ jumpShown: false, mascotYielded: true, withWorkerPill: false });
+    const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
+    const cBot = cCtl.getState().clipRect.bottom;
+    assert.ok(cBot >= 635 && cBot <= 640, `chaos chat clipRect.bottom (${cBot}) must reach dock/bezel when mascot is yielded`);
+    cCtl.dispose();
+
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({ doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES });
+    const bBot = bCtl.getState().clipRect.bottom;
+    assert.ok(bBot >= 635 && bBot <= 640, `blood chat clipRect.bottom (${bBot}) must reach dock/bezel when mascot is yielded`);
+    bCtl.dispose();
+  }
+
+  // Case 3: visible `任务 5/5` tray row at top=596 -> clipRect.bottom <= 594
+  {
+    const { doc, win } = setupOcclusionDoc({ jumpShown: false, mascotYielded: true, trayOpen: true });
+    const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
+    assert.ok(cCtl.getState().clipRect.bottom <= 594, 'chaos chat clipRect.bottom must clamp above visible task tray row');
+    cCtl.dispose();
+
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({ doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES });
+    assert.ok(bCtl.getState().clipRect.bottom <= 594, 'blood chat clipRect.bottom must clamp above visible task tray row');
+    bCtl.dispose();
+  }
+
+  // Case 4: worker pill at top=546 & jump-latest shown at top=504 -> clamps above both
+  {
+    const { doc, win } = setupOcclusionDoc({ jumpShown: true, withWorkerPill: true });
     const cCtl = chaosMod.createChaosChatWarpController({ doc, win, reducedMotion: true });
     assert.ok(cCtl.getState().clipRect.bottom <= 502, 'chaos chat clipRect.bottom must clamp above visible jump-latest button');
     cCtl.dispose();
 
-    const bCtl = bloodChatMod.createBloodChatTentaclesController({
-      doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES,
-    });
+    const bCtl = bloodChatMod.createBloodChatTentaclesController({ doc, win, reducedMotion: false, primitives: altarMod.BLOOD_PRIMITIVES });
     assert.ok(bCtl.getState().clipRect.bottom <= 502, 'blood chat clipRect.bottom must clamp above visible jump-latest button');
     bCtl.dispose();
   }
 
-  // Case 3: CSS contains dynamic gutter top-clearance, transcript bottom breathing room, and < 560px compact viewport adaptation
+  // Case 5: CSS strictly excludes tray gutters, keeps scrollable bottom pad, responsive scale & Smart Auto-Yield rules
   const css = fs.readFileSync(path.join(REPO_ROOT, 'src', 'orca-prism.css'), 'utf8');
   for (const snippet of [
-    'html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter',
-    'padding-top: var(--orca-composer-top-clearance, 8px) !important;',
+    '.native-chat-composer-gutter:not([data-native-chat-composer-tray-gutter])',
+    'padding-top: var(--orca-composer-top-clearance, 10px) !important;',
     'html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset',
-    '@media (max-height: 559px)',
-    'clamp(36px, 11vh, var(--orca-composer-top-clearance, 8px))',
+    'scale: var(--orca-mascot-scale, 1);',
+    '[data-orca-mascot-yield="1"]:not([data-dragging="1"])',
+    'opacity: 0.14 !important;',
+    'pointer-events: none !important;',
   ]) {
-    assert.ok(css.includes(snippet), `src/orca-prism.css missing Item 199 clearance rule: ${snippet}`);
+    assert.ok(css.includes(snippet), `src/orca-prism.css missing Item 203 rule: ${snippet}`);
   }
 });
 

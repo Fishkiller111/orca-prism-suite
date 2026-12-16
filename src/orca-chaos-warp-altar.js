@@ -4843,14 +4843,14 @@
         }
       }
 
-      var overhangPx = Math.max(10, PAD_TOP - SAFE_MARGIN);
-      var rawOverhangVar = safe(function () {
-        return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-safe-top-overhang');
+      var frameOverhangPx = 20;
+      var rawFrameOverhangVar = safe(function () {
+        return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-frame-top-overhang');
       });
-      if (rawOverhangVar) {
-        var parsedOverhang = parseFloat(rawOverhangVar);
-        if (Number.isFinite(parsedOverhang) && parsedOverhang >= 0) {
-          overhangPx = Math.max(overhangPx, parsedOverhang);
+      if (rawFrameOverhangVar) {
+        var parsedFrameOverhang = parseFloat(rawFrameOverhangVar);
+        if (Number.isFinite(parsedFrameOverhang) && parsedFrameOverhang >= 0) {
+          frameOverhangPx = Math.max(10, parsedFrameOverhang);
         }
       }
 
@@ -4860,17 +4860,18 @@
         var cr = normalizeRect(composer.getBoundingClientRect?.());
         if (cr && cr.top > top + 40) {
           composerTopRef = cr.top;
-          bottom = Math.min(bottom, cr.top - Math.max(10, overhangPx + 2));
+          bottom = Math.min(bottom, cr.top - Math.max(10, frameOverhangPx + 2));
         }
       }
 
-      // Clamp strictly above docked/resting mascots above the composer (ignore actively dragged high-flying actors)
+      // Clamp strictly above awake docked mascots above the composer (ignore actively dragged or yielded actors)
       var mascotNodes = safe(function () {
         return doc.querySelectorAll?.('.orca-custom-mascot-actor, .ag-v2-mascot-actor');
       }) || [];
       for (var mi = 0; mi < mascotNodes.length; mi += 1) {
         var mEl = mascotNodes[mi];
         if (!mEl || mEl.getAttribute?.('data-dragging') === '1') continue;
+        if (mEl.getAttribute?.('data-orca-mascot-yield') === '1') continue;
         var spriteChild = mEl.querySelector?.('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
         var mRectEl = (spriteChild && isOverlayAnchorVisible(spriteChild, 8, 8, true)) ? spriteChild : mEl;
         if (!isOverlayAnchorVisible(mRectEl, 8, 8, true)) continue;
@@ -4881,9 +4882,9 @@
         }
       }
 
-      // Clamp strictly above visible Orca floating status/worker/jump-latest pills
+      // Clamp strictly above visible Orca floating status/worker/jump-latest pills & task tray bars
       var pillNodes = safe(function () {
-        return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"]');
+        return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"], [data-composer-tray-row], [data-native-chat-composer-tray-stack]');
       }) || [];
       for (var pi = 0; pi < pillNodes.length; pi += 1) {
         var pEl = pillNodes[pi];

@@ -555,15 +555,28 @@
       return typeof cf === 'string' && VALID_COMPOSER_FRAMES.has(cf) ? cf : 'default';
     }
 
+    function computeViewportMascotScale() {
+      const vh = Number(win?.innerHeight) || Number(doc?.documentElement?.clientHeight) || 960;
+      let paneH = vh;
+      const chatRoot = doc?.querySelector?.('[data-native-chat-root]');
+      if (chatRoot && isFn(chatRoot.getBoundingClientRect)) {
+        const r = safe(() => chatRoot.getBoundingClientRect());
+        if (r && r.height >= 200) paneH = Math.min(vh, r.height);
+      }
+      if (vh < 680 || paneH < 540) return 0.68;
+      if (vh < 920 || paneH < 760) return 0.80;
+      return 1;
+    }
+
     function computeComposerClearance(effMascot, composerFrame) {
       const mascotObj = effMascot && typeof effMascot === 'object' ? effMascot : { mode: 'off' };
       const mode = String(mascotObj.mode || 'off');
       let frameTopOverhang = 0;
-      if (composerFrame === 'chaos-warp-altar') frameTopOverhang = 34;
-      else if (composerFrame === 'yharnam-altar') frameTopOverhang = 32;
-      else if (composerFrame === 'nightcity-hud') frameTopOverhang = 12;
+      if (composerFrame === 'chaos-warp-altar') frameTopOverhang = 20;
+      else if (composerFrame === 'yharnam-altar') frameTopOverhang = 18;
+      else if (composerFrame === 'nightcity-hud') frameTopOverhang = 14;
 
-      let mascotTopOverhang = 0;
+      let baseMascotTopOverhang = 0;
       if (mode === 'sprite-pack') {
         const rawList = Array.isArray(mascotObj.actors)
           ? mascotObj.actors
@@ -579,9 +592,9 @@
             96
           );
           const bobPad = actor.bobMode === 'levitate' || actor.id === 'great-one' ? 7 : 3;
-          mascotTopOverhang = Math.max(mascotTopOverhang, Math.max(0, h - 3 + bobPad));
+          baseMascotTopOverhang = Math.max(baseMascotTopOverhang, Math.max(0, h - 3 + bobPad));
         }
-        if (mascotTopOverhang === 0) mascotTopOverhang = 48;
+        if (baseMascotTopOverhang === 0) baseMascotTopOverhang = 48;
       } else if (mode === 'pixel-custom') {
         const speciesList = Array.isArray(mascotObj.species) ? mascotObj.species : [];
         let maxTopFromBottom = 42;
@@ -610,12 +623,14 @@
           const topFromBottom = Math.max(12, 84 - (oy + topRow * px));
           if (topFromBottom > maxTopFromBottom) maxTopFromBottom = topFromBottom;
         }
-        mascotTopOverhang = Math.max(40, maxTopFromBottom - 9 + 5);
+        baseMascotTopOverhang = Math.max(40, maxTopFromBottom - 9 + 5);
       } else if (mode !== 'off') {
         // Tier L1 pixel-rig (crab/cat + habitat props + bounce)
-        mascotTopOverhang = 48;
+        baseMascotTopOverhang = 48;
       }
 
+      const mascotScale = baseMascotTopOverhang > 0 ? computeViewportMascotScale() : 1;
+      const mascotTopOverhang = baseMascotTopOverhang > 0 ? Math.ceil(baseMascotTopOverhang * mascotScale) : 0;
       const safeTopOverhang = Math.round(Math.max(mascotTopOverhang, frameTopOverhang));
       if (safeTopOverhang <= 0) {
         return {
@@ -623,20 +638,26 @@
           clearancePx: 8,
           transcriptBottomPad: 0,
           safeTopOverhang: 0,
-          mascotTopOverhang: 0,
           frameTopOverhang: 0,
+          mascotTopOverhang: 0,
+          baseMascotTopOverhang: 0,
+          mascotScale: 1,
         };
       }
-      const breathing = mascotTopOverhang > 0 ? (mascotTopOverhang >= 70 ? 10 : 14) : 10;
-      const clearancePx = Math.max(20, safeTopOverhang + breathing);
-      const transcriptBottomPad = Math.max(20, safeTopOverhang >= 70 ? 24 : 28);
+      // Pillar 1: razor-tight dock bezel clearance (10..20px, NEVER steals 86px from scroll viewport!)
+      const clearancePx = frameTopOverhang > 0 ? frameTopOverhang : 10;
+      // Pillar 2: place scaled mascot + breathing room INSIDE scrollable .native-chat-transcript-inset padding-bottom
+      // Total bottom clearance above comp.top when scrolled to bottom = clearancePx + 32px(native) + transcriptBottomPad = safeTopOverhang + 20px
+      const transcriptBottomPad = Math.max(14, Math.ceil(safeTopOverhang - clearancePx - 12));
       return {
         active: true,
         clearancePx,
         transcriptBottomPad,
         safeTopOverhang,
-        mascotTopOverhang: Math.round(mascotTopOverhang),
         frameTopOverhang,
+        mascotTopOverhang,
+        baseMascotTopOverhang: Math.round(baseMascotTopOverhang),
+        mascotScale,
       };
     }
 
@@ -693,10 +714,14 @@
             html.style.setProperty('--orca-composer-top-clearance', `${clearance.clearancePx}px`);
             html.style.setProperty('--orca-transcript-bottom-pad', `${clearance.transcriptBottomPad}px`);
             html.style.setProperty('--orca-composer-safe-top-overhang', `${clearance.safeTopOverhang}px`);
+            html.style.setProperty('--orca-composer-frame-top-overhang', `${clearance.frameTopOverhang}px`);
+            html.style.setProperty('--orca-mascot-scale', String(clearance.mascotScale));
           } else {
             html.style.removeProperty('--orca-composer-top-clearance');
             html.style.removeProperty('--orca-transcript-bottom-pad');
             html.style.removeProperty('--orca-composer-safe-top-overhang');
+            html.style.removeProperty('--orca-composer-frame-top-overhang');
+            html.style.removeProperty('--orca-mascot-scale');
           }
         }
         if (domBus?.applyPerformanceMode) {
@@ -742,6 +767,7 @@
       clickEffect: resolveClickEffect(),
       composerFrame: resolveComposerFrame(),
       composerClearance: computeComposerClearance(resolveEffectiveMascotConfig(), resolveComposerFrame()),
+      mascotAutoYield: { active: false, yieldedCount: 0, totalActors: 0, yieldedIds: [] },
       composerAltar: null,
       bloodChatTentacles: null,
       bloodClickFx: null,
@@ -1415,6 +1441,292 @@
         runtimeState.mascotMounted = Boolean(mascotCtl);
         runtimeState.mascotMode = mascotCtl?.mode || (mascotCtl ? 'pixel-rig' : 'off');
       });
+      safe(() => mascotAutoYieldCtl?.sync?.(true));
+    }
+
+    // 4b. Smart Per-Actor Mascot Auto-Yield Controller (zero idle CPU, strictly geometry-driven)
+    let mascotAutoYieldCtl = null;
+    function createMascotAutoYieldController() {
+      let boundScroller = null;
+      let boundRoot = null;
+      let boundDock = null;
+      let resizeObs = null;
+      let pendingRaf = 0;
+      let yieldState = { active: true, yieldedCount: 0, totalActors: 0, yieldedIds: [] };
+
+      const isVisibleBox = (el, minW = 8, minH = 8, allowAncestorAriaHidden = false) => {
+        if (!el || !el.isConnected) return false;
+        if (el.hidden || el.hasAttribute?.('inert')) return false;
+        if (!allowAncestorAriaHidden && el.getAttribute?.('aria-hidden') === 'true') return false;
+        const st = el.style;
+        if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
+        if (!allowAncestorAriaHidden && el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+        if (allowAncestorAriaHidden && el.closest?.('[hidden]')) return false;
+        const cs = safe(() => win.getComputedStyle?.(el));
+        if (cs) {
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+          const op = parseFloat(cs.opacity);
+          if (Number.isFinite(op) && op <= 0.02) return false;
+        }
+        const r = safe(() => el.getBoundingClientRect?.());
+        if (!r || !Number.isFinite(r.width) || !Number.isFinite(r.height)) return false;
+        return r.width >= minW && r.height >= minH;
+      };
+
+      const rectsOverlap = (a, b, padX = 4, padY = 4) =>
+        a.left < b.right + padX &&
+        a.right > b.left - padX &&
+        a.top < b.bottom + padY &&
+        a.bottom > b.top - padY;
+
+      const measureActorVisualRect = (actorEl) => {
+        const sprite = actorEl.querySelector?.('.orca-custom-mascot-sprite');
+        if (sprite && sprite.style?.display !== 'none' && isVisibleBox(sprite, 8, 8, true)) {
+          const r = safe(() => sprite.getBoundingClientRect?.());
+          if (r && r.width >= 8 && r.height >= 8) {
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          }
+        }
+        const sheet = actorEl.querySelector?.('.orca-custom-mascot-sheet');
+        if (sheet && sheet.style?.display !== 'none' && isVisibleBox(sheet, 8, 8, true)) {
+          const r = safe(() => sheet.getBoundingClientRect?.());
+          if (r && r.width >= 8 && r.height >= 8) {
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          }
+        }
+        const cv = actorEl.querySelector?.('.orca-custom-mascot-canvas, .ag-v2-mascot-canvas') || actorEl;
+        if (!isVisibleBox(cv, 8, 8, true)) return null;
+        const r = safe(() => cv.getBoundingClientRect?.());
+        if (!r || r.width < 8 || r.height < 8) return null;
+        const effMascotH = Math.max(24, (runtimeState.composerClearance?.mascotTopOverhang || 48) + 4);
+        const trimX = Math.min(10, r.width * 0.12);
+        return {
+          left: r.left + trimX,
+          right: r.right - trimX,
+          top: Math.max(r.top, r.bottom - Math.min(r.height, effMascotH)),
+          bottom: r.bottom,
+        };
+      };
+
+      function evaluateNow() {
+        if (destroyed) return yieldState;
+        const actorNodes = safe(() => doc.querySelectorAll?.('.orca-custom-mascot-actor, .ag-v2-mascot-actor')) || [];
+        const totalActors = actorNodes.length;
+        if (!totalActors) {
+          yieldState = { active: true, yieldedCount: 0, totalActors: 0, yieldedIds: [] };
+          runtimeState.mascotAutoYield = { ...yieldState };
+          return yieldState;
+        }
+
+        const actorMeasurements = [];
+        let minMascotTop = Infinity;
+        for (let i = 0; i < totalActors; i += 1) {
+          const el = actorNodes[i];
+          if (!el) continue;
+          const dragging = el.getAttribute?.('data-dragging') === '1' || el.getAttribute?.('data-direct') === '1';
+          const mr = dragging ? null : measureActorVisualRect(el);
+          if (mr && mr.top < minMascotTop) minMascotTop = mr.top;
+          actorMeasurements.push({ el, dragging, mr });
+        }
+
+        // 1. Collect visible Orca UI bars & floating pills (`任务 5/5 >`, worker chip, status badge, jump-latest)
+        const uiRects = [];
+        const uiNodes =
+          safe(() =>
+            doc.querySelectorAll?.(
+              '[data-composer-tray-row], [data-native-chat-composer-tray-stack], [data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"]'
+            )
+          ) || [];
+        for (let i = 0; i < uiNodes.length; i += 1) {
+          const uEl = uiNodes[i];
+          if (!uEl) continue;
+          if (uEl.hasAttribute?.('data-native-chat-jump-latest') && uEl.getAttribute?.('data-shown') !== 'true') continue;
+          if (!isVisibleBox(uEl, 12, 12, false)) continue;
+          const r = safe(() => uEl.getBoundingClientRect?.());
+          if (!r) continue;
+          if (
+            uEl.hasAttribute?.('data-native-chat-composer-tray-stack') &&
+            !uEl.querySelector?.('[data-composer-tray-row]') &&
+            r.height < 16
+          ) {
+            continue;
+          }
+          uiRects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+
+        // 2. Collect visible chat content rects inside `[data-native-chat-scroll]` near the mascot vertical lane
+        const contentRects = [];
+        const scroller = doc.querySelector?.('[data-native-chat-scroll]');
+        let scrollRect = null;
+        if (scroller && isVisibleBox(scroller, 40, 40, false)) {
+          const sr = safe(() => scroller.getBoundingClientRect?.());
+          if (sr && sr.height >= 40) {
+            scrollRect = { left: sr.left, right: sr.right, top: sr.top, bottom: sr.bottom };
+            if (Number.isFinite(minMascotTop) && minMascotTop < sr.bottom + 4) {
+              const seen = new Set();
+              let items =
+                safe(() =>
+                  scroller.querySelectorAll?.(
+                    '[data-native-chat-transcript-column] > *, [data-native-chat-message-author], .group\\/chat-card, [data-native-chat-code-block], .assistant-reply'
+                  )
+                ) || [];
+              if (!items.length) {
+                items = safe(() => scroller.querySelectorAll?.('.native-chat-transcript-inset > *')) || [];
+              }
+              for (let i = 0; i < items.length; i += 1) {
+                const cEl = items[i];
+                if (!cEl || seen.has(cEl)) continue;
+                seen.add(cEl);
+                if (!isVisibleBox(cEl, 16, 8, false)) continue;
+                const cr = safe(() => cEl.getBoundingClientRect?.());
+                if (!cr) continue;
+                const visTop = Math.max(cr.top, sr.top);
+                const visBottom = Math.min(cr.bottom, sr.bottom);
+                if (visBottom <= visTop + 2) continue;
+                if (visBottom < minMascotTop - 8) continue;
+                contentRects.push({ left: cr.left, right: cr.right, top: visTop, bottom: visBottom });
+              }
+            }
+          }
+        }
+
+        let anyChanged = false;
+        const yieldedIds = [];
+        runGuardedMut(() => {
+          for (let i = 0; i < actorMeasurements.length; i += 1) {
+            const { el, dragging, mr } = actorMeasurements[i];
+            let shouldYield = false;
+            if (!dragging && mr) {
+              for (let u = 0; u < uiRects.length; u += 1) {
+                if (rectsOverlap(mr, uiRects[u], 4, 4)) {
+                  shouldYield = true;
+                  break;
+                }
+              }
+              if (!shouldYield && scrollRect && mr.top < scrollRect.bottom + 2) {
+                for (let c = 0; c < contentRects.length; c += 1) {
+                  if (rectsOverlap(mr, contentRects[c], 4, 4)) {
+                    shouldYield = true;
+                    break;
+                  }
+                }
+              }
+            }
+            const wasYielded = el.getAttribute?.('data-orca-mascot-yield') === '1';
+            if (shouldYield !== wasYielded) {
+              anyChanged = true;
+              if (shouldYield) el.setAttribute?.('data-orca-mascot-yield', '1');
+              else el.removeAttribute?.('data-orca-mascot-yield');
+            }
+            if (shouldYield) {
+              yieldedIds.push(el.getAttribute?.('data-mascot-id') || el.getAttribute?.('data-mascot-actor') || `actor-${i}`);
+            }
+          }
+        });
+
+        yieldState = {
+          active: true,
+          yieldedCount: yieldedIds.length,
+          totalActors,
+          yieldedIds,
+        };
+        runtimeState.mascotAutoYield = { ...yieldState };
+
+        if (anyChanged) {
+          safe(() => bloodChatTentaclesCtl?.sync?.());
+          safe(() => chaosWarpAltarCtl?.sync?.());
+        }
+        return yieldState;
+      }
+
+      const scheduleEval = () => {
+        if (destroyed || pendingRaf) return;
+        if (isFn(win?.requestAnimationFrame)) {
+          pendingRaf = win.requestAnimationFrame(() => {
+            pendingRaf = 0;
+            if (!destroyed) evaluateNow();
+          });
+        } else {
+          evaluateNow();
+        }
+      };
+
+      const onScroll = () => scheduleEval();
+      const onResize = () => {
+        if (destroyed) return;
+        applyRootAttributes();
+        runtimeState.composerClearance = computeComposerClearance(resolveEffectiveMascotConfig(), resolveComposerFrame());
+        scheduleEval();
+      };
+      const onPointerEnd = () => scheduleEval();
+
+      const bindTargets = () => {
+        const scroller = doc.querySelector?.('[data-native-chat-scroll]') || null;
+        if (scroller !== boundScroller) {
+          if (boundScroller) safe(() => boundScroller.removeEventListener?.('scroll', onScroll));
+          boundScroller = scroller;
+          if (boundScroller) safe(() => boundScroller.addEventListener?.('scroll', onScroll, { passive: true }));
+        }
+        if (typeof win?.ResizeObserver === 'function') {
+          if (!resizeObs) {
+            resizeObs = new win.ResizeObserver(() => onResize());
+          }
+          const rootEl = doc.querySelector?.('[data-native-chat-root]') || null;
+          if (rootEl !== boundRoot) {
+            if (boundRoot) safe(() => resizeObs.unobserve?.(boundRoot));
+            boundRoot = rootEl;
+            if (boundRoot) safe(() => resizeObs.observe?.(boundRoot));
+          }
+          const dockEl = doc.querySelector?.('[data-native-chat-dock]') || null;
+          if (dockEl !== boundDock) {
+            if (boundDock) safe(() => resizeObs.unobserve?.(dockEl));
+            boundDock = dockEl;
+            if (boundDock) safe(() => resizeObs.observe?.(boundDock));
+          }
+        }
+      };
+
+      win.addEventListener('resize', onResize, { passive: true });
+      win.addEventListener('pointerup', onPointerEnd, { passive: true });
+      win.addEventListener('pointercancel', onPointerEnd, { passive: true });
+      bindTargets();
+      evaluateNow();
+
+      return {
+        sync(immediate = false) {
+          if (destroyed) return yieldState;
+          bindTargets();
+          if (immediate) return evaluateNow();
+          scheduleEval();
+          return yieldState;
+        },
+        evaluateNow,
+        getState() {
+          return { ...yieldState, yieldedIds: yieldState.yieldedIds.slice() };
+        },
+        dispose() {
+          if (pendingRaf && isFn(win?.cancelAnimationFrame)) {
+            safe(() => win.cancelAnimationFrame(pendingRaf));
+          }
+          pendingRaf = 0;
+          win.removeEventListener('resize', onResize);
+          win.removeEventListener('pointerup', onPointerEnd);
+          win.removeEventListener('pointercancel', onPointerEnd);
+          if (boundScroller) safe(() => boundScroller.removeEventListener?.('scroll', onScroll));
+          boundScroller = null;
+          if (resizeObs) safe(() => resizeObs.disconnect?.());
+          resizeObs = null;
+          boundRoot = null;
+          boundDock = null;
+          runGuardedMut(() => {
+            doc.querySelectorAll?.('[data-orca-mascot-yield]').forEach((el) => {
+              el.removeAttribute?.('data-orca-mascot-yield');
+            });
+          });
+          yieldState = { active: false, yieldedCount: 0, totalActors: 0, yieldedIds: [] };
+          runtimeState.mascotAutoYield = { ...yieldState };
+        },
+      };
     }
 
     // 5. Prism 300Hz Rim Canvas Controller + Flagship Composer Frames (Yharnam Altar / Night City HUD)
@@ -2064,6 +2376,7 @@
       runtimeState.clickEffect = resolveClickEffect();
       runtimeState.composerFrame = resolveComposerFrame();
       runtimeState.composerClearance = computeComposerClearance(resolveEffectiveMascotConfig(), runtimeState.composerFrame);
+      runtimeState.mascotAutoYield = safe(() => mascotAutoYieldCtl?.getState?.()) || { active: false, yieldedCount: 0, totalActors: 0, yieldedIds: [] };
       runtimeState.bloodChatTentacles = safe(() => bloodChatTentaclesCtl?.getState?.() || bloodChatTentaclesCtl?.getDebugState?.()) || null;
       runtimeState.composerAltar = safe(() => composerAltarCtl?.getState?.() || composerAltarCtl?.getDebugState?.()) || null;
       runtimeState.bloodClickFx = safe(() => bloodClickFxCtl?.getState?.()) || null;
@@ -2588,6 +2901,7 @@
 
       // 4. Smoothly update mascot (never touches streamTelemetryCtl!)
       syncMascot(true);
+      safe(() => mascotAutoYieldCtl?.sync?.(true));
 
       // 5. Update runtime state
       runtimeState.activeThemeId = activeTheme.id;
@@ -3118,6 +3432,7 @@
     tagPrismBoxes();
     syncComposerFrames();
     syncMascot();
+    mascotAutoYieldCtl = createMascotAutoYieldController();
     caretCtl?.queue(false, true, true, false);
     syncPhase2State();
 
@@ -3149,6 +3464,7 @@
         tagPrismBoxes();
         syncComposerFrames();
         syncMascot();
+        safe(() => mascotAutoYieldCtl?.sync?.(true));
         backdropCtl?.syncStatus?.();
         streamTelemetryCtl?.sync?.();
         contextVialCtl?.sync?.();
@@ -3237,6 +3553,7 @@
           'data-selected',
           'data-highlighted',
           'data-dragging',
+          'data-shown',
           'aria-expanded',
           'aria-selected',
           'aria-checked',
@@ -3333,6 +3650,8 @@
       caretCtl = null;
       runtimeState.caretActive = false;
 
+      safe(() => mascotAutoYieldCtl?.dispose?.());
+      mascotAutoYieldCtl = null;
       unmountMascot();
       safe(() => dualRig?.dispose?.(doc));
 
@@ -3441,6 +3760,8 @@
           html.style.removeProperty('--orca-composer-top-clearance');
           html.style.removeProperty('--orca-transcript-bottom-pad');
           html.style.removeProperty('--orca-composer-safe-top-overhang');
+          html.style.removeProperty('--orca-composer-frame-top-overhang');
+          html.style.removeProperty('--orca-mascot-scale');
         }
       }
 
@@ -3498,6 +3819,7 @@
         syncComposerFrames();
         syncClickEffects();
         syncMascot();
+        safe(() => mascotAutoYieldCtl?.sync?.(true));
         backdropCtl?.refreshTheme?.();
         streamTelemetryCtl?.sync?.();
         contextVialCtl?.sync?.();

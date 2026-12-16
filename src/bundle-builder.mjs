@@ -382,6 +382,8 @@ export function buildRemoveScript() {
     document.documentElement.style.removeProperty("--orca-composer-top-clearance");
     document.documentElement.style.removeProperty("--orca-transcript-bottom-pad");
     document.documentElement.style.removeProperty("--orca-composer-safe-top-overhang");
+    document.documentElement.style.removeProperty("--orca-composer-frame-top-overhang");
+    document.documentElement.style.removeProperty("--orca-mascot-scale");
   }
   const pulseBar = document.getElementById("orca-prism-pulse-bar");
   if (pulseBar) pulseBar.remove();
@@ -488,6 +490,7 @@ export function buildRemoveScript() {
   document.documentElement?.removeAttribute("data-orca-sub-btn-text");
   document.documentElement?.removeAttribute("data-orca-bb-live-chat-tentacles");
   document.documentElement?.removeAttribute("data-ag-cs-mascot-drag");
+  document.querySelectorAll('[data-orca-mascot-yield]').forEach((n) => n.removeAttribute("data-orca-mascot-yield"));
   document.documentElement?.removeAttribute("data-orca-composer-clearance");
   return { removed: true, hadInstance };
 })();`;

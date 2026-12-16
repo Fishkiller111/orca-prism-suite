@@ -1551,39 +1551,27 @@ html[data-orca-prism="on"] [data-native-chat-dock] {
   overflow: visible !important;
 }
 
-/* Dedicated top clearance above composer card so mascots & flagship frame crests
- * never occlude chat transcript cards, and scrollable transcript breathing room
- * keeps the bottom-most card clear of mascots & floating worker/status pills. */
-html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter,
+/* Razor-tight composer top bezel clearance (NEVER matches tray gutters such as
+ * `[data-native-chat-composer-tray-gutter]` holding `任务 5/5 >`!), plus scrollable
+ * transcript bottom breathing room inside `.native-chat-transcript-inset` so chat
+ * reading keeps full viewport height on 13" laptops while the bottom-most message
+ * rests cleanly above mascots and composer crests. */
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-composer-field] .native-chat-composer-gutter:not([data-native-chat-composer-tray-gutter]),
+html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-native-chat-composer-scope] .native-chat-composer-gutter:not([data-native-chat-composer-tray-gutter]),
 html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-composer-field]:not(:has(.native-chat-composer-gutter)):has(.native-chat-composer-card) {
-  padding-top: var(--orca-composer-top-clearance, 8px) !important;
+  padding-top: var(--orca-composer-top-clearance, 10px) !important;
 }
 
 html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset {
   padding-bottom: calc(
     var(--spacing, 0.25rem) * 8 +
     var(--native-chat-worker-chip-room, 0px) +
-    var(--orca-transcript-bottom-pad, 24px)
+    var(--orca-transcript-bottom-pad, 0px)
   ) !important;
 }
 
 html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] {
-  scroll-padding-bottom: calc(var(--orca-transcript-bottom-pad, 24px) + 12px);
-}
-
-@media (max-height: 559px) {
-  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] .native-chat-composer-gutter,
-  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-dock] [data-composer-field]:not(:has(.native-chat-composer-gutter)):has(.native-chat-composer-card) {
-    padding-top: clamp(36px, 11vh, var(--orca-composer-top-clearance, 8px)) !important;
-  }
-
-  html[data-orca-prism="on"][data-orca-composer-clearance="on"] [data-native-chat-scroll] .native-chat-transcript-inset {
-    padding-bottom: calc(
-      var(--spacing, 0.25rem) * 8 +
-      var(--native-chat-worker-chip-room, 0px) +
-      max(var(--orca-transcript-bottom-pad, 24px), calc(var(--orca-composer-top-clearance, 40px) - 28px))
-    ) !important;
-  }
+  scroll-padding-bottom: calc(var(--orca-transcript-bottom-pad, 0px) + 12px);
 }
 
 html[data-orca-prism="on"] [data-native-chat-root] .native-chat-composer-card,
@@ -1718,7 +1706,10 @@ html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor {
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms ease;
   outline: 0;
 }
 
@@ -1734,11 +1725,12 @@ html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor::after {
   bottom: 5px;
   width: 44px;
   height: 8px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--orca-mascot-scale, 1));
   border-radius: 999px;
   background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.48), rgba(0, 0, 0, 0.18) 58%, transparent);
   pointer-events: none;
   z-index: 0;
+  transition: opacity 160ms ease;
 }
 
 html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor:is(:active, [data-direct="1"]) {
@@ -1758,6 +1750,8 @@ html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-canvas {
   display: block;
   image-rendering: pixelated;
   pointer-events: none;
+  transform-origin: 50% 93%;
+  scale: var(--orca-mascot-scale, 1);
 }
 
 html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mini-pile {
@@ -1817,10 +1811,28 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-a
   -webkit-user-select: none;
   -webkit-user-drag: none;
   touch-action: none;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms ease;
   outline: 0;
   overflow: visible;
   z-index: 24;
+}
+
+/* Smart Per-Actor Mascot Auto-Yield: smoothly ghost and pass through pointer events
+ * whenever scrolled chat content or an open Orca task/status bar passes behind a mascot.
+ * Never yields an actively dragged actor and never resets canvas clocks. */
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor[data-orca-mascot-yield="1"]:not([data-dragging="1"]),
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor[data-orca-mascot-yield="1"]:not([data-dragging="1"]) {
+  opacity: 0.14 !important;
+  pointer-events: none !important;
+  filter: saturate(0.55) !important;
+}
+
+html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor[data-orca-mascot-yield="1"]:not([data-dragging="1"])::after,
+html[data-orca-prism="on"] .ag-cs-dual-stage .ag-v2-mascot-actor[data-orca-mascot-yield="1"]:not([data-dragging="1"])::after {
+  opacity: 0 !important;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is(:focus, :focus-visible) {
@@ -1845,12 +1857,12 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-a
   bottom: 5px;
   width: 44px;
   height: 8px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--orca-mascot-scale, 1));
   border-radius: 999px;
   background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.48), rgba(0, 0, 0, 0.18) 58%, transparent);
   pointer-events: none;
   z-index: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 160ms ease;
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-actor:is([data-dragging="1"], [data-stacked="1"], [data-direct="1"])::after {
@@ -1868,6 +1880,8 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-c
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
+  transform-origin: 50% 93%;
+  scale: var(--orca-mascot-scale, 1);
 }
 
 html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-sprite,
@@ -1881,6 +1895,8 @@ html[data-orca-prism="on"] .orca-prism-custom-mascot-stage .orca-custom-mascot-s
   -webkit-user-select: none;
   -webkit-user-drag: none;
   background-repeat: no-repeat;
+  transform-origin: 50% 100%;
+  scale: var(--orca-mascot-scale, 1);
   transition: filter 180ms ease;
 }
 

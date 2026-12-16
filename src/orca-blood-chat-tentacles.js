@@ -183,7 +183,7 @@
       }
     }
 
-    // Never float over the composer dock, composer card, altar crest, mascots, floating pills, or bottom status bar
+    // Never float over the composer dock, composer top bezel, awake mascots, task bars, floating pills, or bottom status bar
     var dockEl = doc.querySelector?.('[data-native-chat-dock]');
     if (dockEl && isElementVisible(dockEl)) {
       var dr = normalizeRect(dockEl.getBoundingClientRect?.());
@@ -192,14 +192,14 @@
       }
     }
 
-    var overhangPx = 32;
-    var rawOverhangVar = safe(function () {
-      return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-safe-top-overhang');
+    var frameOverhangPx = 18;
+    var rawFrameOverhangVar = safe(function () {
+      return doc.documentElement?.style?.getPropertyValue?.('--orca-composer-frame-top-overhang');
     });
-    if (rawOverhangVar) {
-      var parsedOverhang = parseFloat(rawOverhangVar);
-      if (Number.isFinite(parsedOverhang) && parsedOverhang >= 0) {
-        overhangPx = Math.max(overhangPx, parsedOverhang);
+    if (rawFrameOverhangVar) {
+      var parsedFrameOverhang = parseFloat(rawFrameOverhangVar);
+      if (Number.isFinite(parsedFrameOverhang) && parsedFrameOverhang >= 0) {
+        frameOverhangPx = Math.max(10, parsedFrameOverhang);
       }
     }
 
@@ -209,7 +209,7 @@
       var cr = normalizeRect(composer.getBoundingClientRect?.());
       if (cr && cr.top > top + 40) {
         composerTopRef = cr.top;
-        bottom = Math.min(bottom, cr.top - Math.max(10, overhangPx + 2));
+        bottom = Math.min(bottom, cr.top - Math.max(10, frameOverhangPx + 2));
       }
     }
 
@@ -219,6 +219,8 @@
     for (var mi = 0; mi < mascotNodes.length; mi += 1) {
       var mEl = mascotNodes[mi];
       if (!mEl || mEl.getAttribute?.('data-dragging') === '1') continue;
+      // Do not prematurely clip chat cards at yielded (auto-ghosted) mascots
+      if (mEl.getAttribute?.('data-orca-mascot-yield') === '1') continue;
       var spriteChild = mEl.querySelector?.('.orca-custom-mascot-sprite, .orca-custom-mascot-sheet');
       var mRectEl = (spriteChild && isOverlayAnchorVisible(spriteChild, 8, 8, true)) ? spriteChild : mEl;
       if (!isOverlayAnchorVisible(mRectEl, 8, 8, true)) continue;
@@ -230,7 +232,7 @@
     }
 
     var pillNodes = safe(function () {
-      return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"]');
+      return doc.querySelectorAll?.('[data-worker-dock-chip], [data-native-chat-background-tasks] [role="status"], [data-native-chat-jump-latest][data-shown="true"], [data-composer-tray-row], [data-native-chat-composer-tray-stack]');
     }) || [];
     for (var pi = 0; pi < pillNodes.length; pi += 1) {
       var pEl = pillNodes[pi];
