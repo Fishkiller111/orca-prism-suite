@@ -441,7 +441,7 @@
         );
         if (siblingLabel && EFFORT_WORD_RE.test((siblingLabel.textContent || '').trim())) {
           valueText = siblingLabel.textContent.trim();
-        } else {
+        } else if (stopCount === 4) {
           var fallbackLabels = ['Low', 'Medium', 'High', 'XHigh'];
           valueText = fallbackLabels[Math.min(fallbackLabels.length - 1, Math.round(val - min))] || String(val);
         }
@@ -705,6 +705,7 @@
         });
         activePopoverEl = null;
       }
+      activeSliderEl?.removeAttribute('data-orca-prism-effort-slider');
       activeSliderEl = null;
       valueEl = null;
       claudeCanvasEl = null;
@@ -728,6 +729,7 @@
         activePopoverEl = popoverEl;
         activeEffortRowEl = effortRowEl;
         activeSliderEl = sliderEl;
+        sliderEl.setAttribute('data-orca-prism-effort-slider', '1');
 
         popoverEl.setAttribute('data-orca-prism-model-popover', '1');
         effortRowEl.setAttribute('data-orca-prism-effort-enhanced', '1');
@@ -958,12 +960,14 @@
       if (cand.getAttribute('aria-disabled') === 'true' || cand.hasAttribute('disabled')) return false;
       var min = Number(cand.getAttribute('aria-valuemin'));
       var max = Number(cand.getAttribute('aria-valuemax'));
-      if (Number.isFinite(min) && Number.isFinite(max) && max <= min) return false;
-      if (cand.closest('[data-option-id="effort"], [data-option-id]')) return true;
+      if (!cand.hasAttribute('aria-valuemin') || !cand.hasAttribute('aria-valuemax') ||
+          !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return false;
+      var stops = cand.querySelectorAll('[data-effort-stop]').length;
+      var count = stops >= 2 ? stops : max - min + 1;
+      if (count !== 4 && !(cand.getAttribute('aria-valuetext') || '').trim()) return false;
+      if (cand.closest('[data-option-id="effort"]')) return true;
       if (cand.querySelector('[data-effort-thumb], [data-effort-stop]')) return true;
       if (requireMarker) return false;
-      var vt = (cand.getAttribute('aria-valuetext') || '').trim();
-      if (vt && EFFORT_WORD_RE.test(vt)) return true;
       var al = (cand.getAttribute('aria-label') || '').trim();
       if (al && /effort|thinking|reasoning|推理/i.test(al)) return true;
       var pe = cand.parentElement;
@@ -973,7 +977,7 @@
           var sp = spans[i];
           if (cand.contains(sp)) continue;
           var st = (sp.textContent || '').trim();
-          if (st && (EFFORT_WORD_RE.test(st) || /effort|thinking|reasoning|推理/i.test(st))) return true;
+          if (st && /effort|thinking|reasoning|推理/i.test(st)) return true;
         }
       }
       return false;
@@ -1059,6 +1063,7 @@
 
         var effortRow = resolveEffortRow(p, slider);
         if (!effortRow || !p.contains(effortRow)) continue;
+        if (effortRow.querySelectorAll('[role="slider"]').length !== 1) continue;
 
         return { popover: p, effortRow: effortRow, slider: slider };
       }

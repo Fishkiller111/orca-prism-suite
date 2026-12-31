@@ -85,6 +85,7 @@
         tokDialogLabel: 'Token 生成速率',
         tokTitle: '生成速率',
         tokStreaming: '生成中',
+        tokWaiting: '等待首个样本',
         tokRecent: '最近一轮',
         tokIdle: '待机',
         tokExact: '精确',
@@ -150,6 +151,7 @@
       tokDialogLabel: 'Token Generation Speed',
       tokTitle: 'Generation Speed',
       tokStreaming: 'Streaming',
+      tokWaiting: 'Waiting for sample',
       tokRecent: 'Last Turn',
       tokIdle: 'Idle',
       tokExact: 'Exact',
@@ -852,6 +854,14 @@
       });
     }
 
+    function setText(node, text) {
+      if (node.textContent !== text) node.textContent = text;
+    }
+
+    function setAttr(node, name, value) {
+      if (node.getAttribute(name) !== String(value)) node.setAttribute(name, value);
+    }
+
     function renderFooter() {
       if (destroyed || !pulseBarEl || !pulseBarEl.isConnected) return;
       var zh = isZhLocale(doc, win);
@@ -884,8 +894,8 @@
       var primaryType = hasFive ? '5h' : hasWeekly ? 'weekly' : hasMonthly ? 'monthly' : hasDaily ? 'daily' : '';
 
       if (visibleGroups.length === 0 || (isActiveModelHidden && !selectedQuotaGroupId)) {
-        pulseQuotaEl.hidden = true;
-        pulseSep1El.hidden = true;
+        if (pulseQuotaEl.hidden !== true) pulseQuotaEl.hidden = true;
+        if (pulseSep1El.hidden !== true) pulseSep1El.hidden = true;
         pulseQuotaEl.removeAttribute('data-unavailable');
         pulseQuotaEl.removeAttribute('data-provider');
         pulseQuotaEl.removeAttribute('data-qgroup');
@@ -899,23 +909,22 @@
       } else if (primaryWin && activeGroup) {
         var qPct = Math.round(clamp(primaryWin.remaining * 100, 0, 100));
         var qWarn = qPct <= 15 ? '2' : qPct <= 35 ? '1' : '0';
-        pulseQuotaEl.hidden = false;
-        pulseSep1El.hidden = false;
+        if (pulseQuotaEl.hidden !== false) pulseQuotaEl.hidden = false;
+        if (pulseSep1El.hidden !== false) pulseSep1El.hidden = false;
         pulseQuotaEl.removeAttribute('data-unavailable');
-        pulseQuotaEl.setAttribute('data-provider', activeGroup.sourceProvider || activeGroup.key || '');
-        pulseQuotaEl.setAttribute('data-qgroup', activeGroup.id);
-        pulseQuotaLblEl.textContent =
-          primaryType === '5h'
+        setAttr(pulseQuotaEl, 'data-provider', activeGroup.sourceProvider || activeGroup.key || '');
+        setAttr(pulseQuotaEl, 'data-qgroup', activeGroup.id);
+        setText(pulseQuotaLblEl, primaryType === '5h'
             ? str.fiveShort
             : primaryType === 'weekly'
               ? str.weekShort
               : primaryType === 'monthly'
                 ? str.monthShort
-                : str.dayShort;
+                : str.dayShort);
         pulseQuotaFillEl.style.width = qPct + '%';
-        pulseQuotaPctEl.textContent = qPct + '%';
-        pulseQuotaEl.setAttribute('data-window', primaryType);
-        pulseQuotaEl.setAttribute('data-warn', qWarn);
+        setText(pulseQuotaPctEl, qPct + '%');
+        setAttr(pulseQuotaEl, 'data-window', primaryType);
+        setAttr(pulseQuotaEl, 'data-warn', qWarn);
 
         var tipParts = [];
         if (activeGroup.label) tipParts.push(activeGroup.label);
@@ -941,26 +950,26 @@
         }
         var tipStr = tipParts.join(' · ');
         pulseQuotaEl.title = tipStr;
-        pulseQuotaEl.setAttribute('aria-label', tipStr);
+        setAttr(pulseQuotaEl, 'aria-label', tipStr);
       } else if (visibleGroups.length > 0 && state.provider) {
         // Honest unconfigured/unavailable state for the active model's provider — never fall back to another provider's quota
         var provLabel = state.providerLabel || (state.provider !== 'unknown' ? state.provider : str.quotaShort);
         var unavailStr = provLabel + ' · ' + str.quotaUnavailable;
-        pulseQuotaEl.hidden = false;
-        pulseSep1El.hidden = false;
-        pulseQuotaEl.setAttribute('data-unavailable', '1');
-        pulseQuotaEl.setAttribute('data-provider', state.provider);
+        if (pulseQuotaEl.hidden !== false) pulseQuotaEl.hidden = false;
+        if (pulseSep1El.hidden !== false) pulseSep1El.hidden = false;
+        setAttr(pulseQuotaEl, 'data-unavailable', '1');
+        setAttr(pulseQuotaEl, 'data-provider', state.provider);
         pulseQuotaEl.removeAttribute('data-qgroup');
         pulseQuotaEl.removeAttribute('data-window');
-        pulseQuotaEl.setAttribute('data-warn', '0');
-        pulseQuotaLblEl.textContent = provLabel;
+        setAttr(pulseQuotaEl, 'data-warn', '0');
+        setText(pulseQuotaLblEl, provLabel);
         pulseQuotaFillEl.style.width = '0%';
-        pulseQuotaPctEl.textContent = '--';
+        setText(pulseQuotaPctEl, '--');
         pulseQuotaEl.title = unavailStr;
-        pulseQuotaEl.setAttribute('aria-label', unavailStr);
+        setAttr(pulseQuotaEl, 'aria-label', unavailStr);
       } else {
-        pulseQuotaEl.hidden = true;
-        pulseSep1El.hidden = true;
+        if (pulseQuotaEl.hidden !== true) pulseQuotaEl.hidden = true;
+        if (pulseSep1El.hidden !== true) pulseSep1El.hidden = true;
         pulseQuotaEl.removeAttribute('data-unavailable');
         pulseQuotaEl.removeAttribute('data-provider');
         pulseQuotaEl.removeAttribute('data-qgroup');
@@ -971,15 +980,15 @@
       }
 
       // 2. Live / latest tok/s readout (zero fabrication)
-      var rateVal = state.streaming && state.tps !== null ? state.tps : state.latestTps;
+      var rateVal = state.streaming ? state.tps : state.latestTps;
       if (typeof rateVal === 'number' && Number.isFinite(rateVal) && rateVal > 0) {
-        pulseTpsNumEl.textContent = rateVal.toFixed(1);
-        pulseTpsEl.setAttribute('data-live', state.streaming ? '1' : '0');
-        pulseTpsEl.setAttribute('data-has-rate', '1');
+        setText(pulseTpsNumEl, rateVal.toFixed(1));
+        setAttr(pulseTpsEl, 'data-live', state.streaming ? '1' : '0');
+        setAttr(pulseTpsEl, 'data-has-rate', '1');
       } else {
-        pulseTpsNumEl.textContent = telemetryApi.EM_DASH;
-        pulseTpsEl.setAttribute('data-live', state.streaming ? '1' : '0');
-        pulseTpsEl.setAttribute('data-has-rate', '0');
+        setText(pulseTpsNumEl, telemetryApi.EM_DASH);
+        setAttr(pulseTpsEl, 'data-live', '0');
+        setAttr(pulseTpsEl, 'data-has-rate', '0');
       }
 
       // 3. Context ring + percentage: style native Orca button directly when visible to avoid duplicate rings
@@ -997,29 +1006,29 @@
         styledNativeCtxBtn = nativeCtxBtn;
         var hasEmptyText = (nativeCtxBtn.textContent || '').trim() === '';
         runGuardedMut(function () {
-          nativeCtxBtn.setAttribute('data-orca-prism-ctx-styled', '1');
-          nativeCtxBtn.setAttribute('data-orca-ctx-warn', warnLevel);
-          if (hasEmptyText) nativeCtxBtn.setAttribute('data-orca-ctx-empty', '1');
+          setAttr(nativeCtxBtn, 'data-orca-prism-ctx-styled', '1');
+          setAttr(nativeCtxBtn, 'data-orca-ctx-warn', warnLevel);
+          if (hasEmptyText) setAttr(nativeCtxBtn, 'data-orca-ctx-empty', '1');
           else nativeCtxBtn.removeAttribute('data-orca-ctx-empty');
         });
-        pulseCtxBtnEl.hidden = true;
-        if (pulseSep2El) pulseSep2El.hidden = true;
+        if (pulseCtxBtnEl.hidden !== true) pulseCtxBtnEl.hidden = true;
+        if (pulseSep2El && !pulseSep2El.hidden) pulseSep2El.hidden = true;
       } else {
         clearStyledNativeCtxBtn();
-        pulseCtxBtnEl.hidden = false;
-        if (pulseSep2El) pulseSep2El.hidden = false;
+        if (pulseCtxBtnEl.hidden !== false) pulseCtxBtnEl.hidden = false;
+        if (pulseSep2El && pulseSep2El.hidden) pulseSep2El.hidden = false;
         var thRing = readActiveTheme()?.colors?.tok0 || '#5cc6fc';
         if (roundedPct !== null) {
           var ringColor = warnLevel === '2' ? '#f87171' : warnLevel === '1' ? '#f59e0b' : thRing;
-          pulsePctEl.textContent = roundedPct + '%';
+          setText(pulsePctEl, roundedPct + '%');
           pulseRingEl.style.setProperty('--orca-ring-deg', (roundedPct * 3.6).toFixed(1) + 'deg');
           pulseRingEl.style.setProperty('--orca-ring-color', ringColor);
-          pulseCtxBtnEl.setAttribute('data-warn', warnLevel);
+          setAttr(pulseCtxBtnEl, 'data-warn', warnLevel);
         } else {
-          pulsePctEl.textContent = telemetryApi.EM_DASH;
+          setText(pulsePctEl, telemetryApi.EM_DASH);
           pulseRingEl.style.setProperty('--orca-ring-deg', '0deg');
           pulseRingEl.style.setProperty('--orca-ring-color', thRing);
-          pulseCtxBtnEl.setAttribute('data-warn', '0');
+          setAttr(pulseCtxBtnEl, 'data-warn', '0');
         }
       }
     }
@@ -1121,39 +1130,72 @@
       wakeVial(true);
     }
 
-    function insertCompactCommand() {
+    function findEmptyPrompt() {
+      var cards = Array.from(doc.querySelectorAll('.native-chat-composer-card')).filter(isElementVisible);
+      var expanded = cards.filter(function (card) {
+        return findContextButton(card)?.getAttribute('aria-expanded') === 'true';
+      });
+      var card = expanded.length === 1 ? expanded[0] : cards.length === 1 ? cards[0] : null;
+      if (!card || card.closest?.('[hidden], [aria-hidden="true"], [inert]')) return null;
+      var editors = Array.from(card.querySelectorAll(
+        '[data-native-chat-prompt-editor="true"], [contenteditable="true"], textarea'
+      )).filter(function (editor) {
+        return isElementVisible(editor) && !editor.disabled && !editor.readOnly &&
+          !editor.closest?.('[hidden], [aria-hidden="true"], [inert]') &&
+          win.getComputedStyle?.(editor)?.visibility !== 'hidden';
+      });
+      if (editors.length !== 1) return null;
+      var editor = editors[0];
+      if ((editor.value ?? editor.textContent) || editor.querySelector?.('img, [contenteditable="false"]')) return null;
+      return editor;
+    }
+
+    async function insertCompactCommand() {
+      var btn = ui.compactBtn;
+      if (!btn || btn.disabled) return;
       var zh = isZhLocale(doc, win);
       var str = getStrings(zh);
-      var editor =
-        doc.querySelector('[data-native-chat-prompt-editor="true"]') ||
-        doc.querySelector('.native-chat-composer-card [contenteditable="true"]') ||
-        doc.querySelector('textarea');
-      var inserted = false;
-      if (editor) {
-        safe(function () {
-          editor.focus?.();
-          if (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT') {
-            editor.value = '/compact';
-            editor.dispatchEvent(new Event('input', { bubbles: true }));
-            inserted = true;
-          } else if (doc.execCommand && doc.execCommand('insertText', false, '/compact')) {
-            inserted = true;
-          } else {
-            editor.textContent = '/compact';
-            editor.dispatchEvent(new InputEvent('input', { bubbles: true, data: '/compact' }));
-            inserted = true;
-          }
-        });
+      if (compactResetTimer) clearTimeout(compactResetTimer);
+      if (btn.getAttribute('data-copy') === '1') {
+        btn.disabled = true;
+        try {
+          await win.navigator.clipboard.writeText('/compact');
+          btn.textContent = str.copied;
+        } catch {
+          btn.textContent = zh ? '复制失败' : 'Copy failed';
+        } finally {
+          btn.disabled = false;
+          btn.removeAttribute('data-copy');
+        }
+      } else {
+        var editor = findEmptyPrompt();
+        var inserted = false;
+        if (editor) {
+          safe(function () {
+            editor.focus();
+            if (doc.activeElement !== editor || findEmptyPrompt() !== editor) return;
+            if (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT') {
+              editor.value = '/compact';
+              editor.dispatchEvent(new Event('input', { bubbles: true }));
+              inserted = true;
+            } else if (editor.isContentEditable) {
+              inserted = Boolean(doc.execCommand?.('insertText', false, '/compact'));
+            }
+          });
+        }
+        if (!inserted) {
+          btn.setAttribute('data-copy', '1');
+          btn.textContent = zh ? '复制 /compact' : 'Copy /compact';
+          btn.title = btn.textContent;
+          return;
+        }
+        btn.textContent = str.inserted;
       }
-      safe(function () { win.navigator?.clipboard?.writeText?.('/compact'); });
-      if (ui.compactBtn) {
-        if (compactResetTimer) clearTimeout(compactResetTimer);
-        ui.compactBtn.textContent = inserted ? str.inserted : str.copied;
-        compactResetTimer = setTimeout(function () {
-          compactResetTimer = 0;
-          if (ui.compactBtn && !destroyed) ui.compactBtn.textContent = '/compact';
-        }, 1400);
-      }
+      if (destroyed || ui.compactBtn !== btn) return;
+      compactResetTimer = setTimeout(function () {
+        compactResetTimer = 0;
+        if (ui.compactBtn === btn && !destroyed) btn.textContent = '/compact';
+      }, 1400);
     }
 
     function setMode(nextMode) {
@@ -1440,32 +1482,27 @@
         var slicePct = (r * 100).toFixed(1) + '%';
         var tokPart = maxTok ? '~' + telemetryApi.formatTokensCompact(Math.round(r * maxTok)) + ' ' : '';
         var estTag = !state.ratiosFromRows || state.estimated ? ' · ' + str.estimated : '';
-        ui.teleLeft.textContent = str.slices[hoveredSlice] + ' · ' + tokPart + '(' + slicePct + ')' + estTag;
+        setText(ui.teleLeft, str.slices[hoveredSlice] + ' · ' + tokPart + '(' + slicePct + ')' + estTag);
       } else {
-        var rate = state.streaming && state.tps !== null ? state.tps : state.latestTps;
-        ui.teleLeft.textContent =
-          'TTFT ' + telemetryApi.formatTtft(state.ttftSeconds) + ' · TPS ' + telemetryApi.formatTps(rate);
+        var rate = state.streaming ? state.tps : state.latestTps;
+        setText(ui.teleLeft, 'TTFT ' + telemetryApi.formatTtft(state.ttftSeconds) + ' · TPS ' + telemetryApi.formatTps(rate));
       }
 
       if (state.usedTokens !== null && state.windowTokens !== null) {
-        ui.teleRight.textContent =
-          telemetryApi.formatTokensCompact(state.usedTokens) + ' / ' + telemetryApi.formatTokensCompact(state.windowTokens);
+        setText(ui.teleRight, telemetryApi.formatTokensCompact(state.usedTokens) + ' / ' + telemetryApi.formatTokensCompact(state.windowTokens));
       } else if (state.percentage !== null) {
-        ui.teleRight.textContent = Math.round(state.percentage) + '%';
+        setText(ui.teleRight, Math.round(state.percentage) + '%');
       } else {
-        ui.teleRight.textContent = telemetryApi.EM_DASH;
+        setText(ui.teleRight, telemetryApi.EM_DASH);
       }
     }
 
     function renderMetricsList(str) {
       if (!ui.metricsList) return;
-      ui.metricsList.textContent = '';
+      var rows = [];
 
       function addRow(label, value, muted) {
-        var row = el('div', 'orca-pv-mrow' + (muted ? ' is-deferred' : ''));
-        row.appendChild(el('span', 'orca-pv-mlbl', label));
-        row.appendChild(el('strong', 'orca-pv-mval', value));
-        ui.metricsList.appendChild(row);
+        rows.push({ label: label, value: value, muted: muted });
       }
 
       if (state.modelDisplay) {
@@ -1485,7 +1522,7 @@
         addRow(str.contextLimit, telemetryApi.formatTokensCompact(state.windowTokens).toUpperCase() + ' tok', false);
       }
 
-      var rate = state.streaming && state.tps !== null ? state.tps : state.latestTps;
+      var rate = state.streaming ? state.tps : state.latestTps;
       var rateDisplay =
         telemetryApi.formatTps(rate) +
         (state.ttftSeconds !== null ? ' · TTFT ' + telemetryApi.formatTtft(state.ttftSeconds) : '');
@@ -1506,6 +1543,16 @@
           );
         }
       }
+      var signature = JSON.stringify(rows);
+      if (ui.metricsSignature === signature) return;
+      ui.metricsSignature = signature;
+      ui.metricsList.textContent = '';
+      rows.forEach(function (item) {
+        var row = el('div', 'orca-pv-mrow' + (item.muted ? ' is-deferred' : ''));
+        row.appendChild(el('span', 'orca-pv-mlbl', item.label));
+        row.appendChild(el('strong', 'orca-pv-mval', item.value));
+        ui.metricsList.appendChild(row);
+      });
     }
 
     function renderPopoverContent() {
@@ -1513,44 +1560,43 @@
       var zh = isZhLocale(doc, win);
       var str = getStrings(zh);
 
-      activePopoverEl.setAttribute('data-pv-mode', mode);
-      activePopoverEl.setAttribute('data-pv-critical', state.critical ? '1' : '0');
-      popoverShellEl.setAttribute('data-pv-mode', mode);
+      setAttr(activePopoverEl, 'data-pv-mode', mode);
+      setAttr(activePopoverEl, 'data-pv-critical', state.critical ? '1' : '0');
+      setAttr(popoverShellEl, 'data-pv-mode', mode);
 
       ui.rail.hidden = mode !== 'vial';
-      ui.titleEl.textContent = str.title;
-      ui.toggleLbl.textContent = mode === 'vial' ? str.vial : str.bar;
-      ui.toggleBtn.setAttribute('aria-pressed', String(mode === 'vial'));
-      ui.toggleBtn.setAttribute('data-mode', mode);
+      setText(ui.titleEl, str.title);
+      setText(ui.toggleLbl, mode === 'vial' ? str.vial : str.bar);
+      setAttr(ui.toggleBtn, 'aria-pressed', String(mode === 'vial'));
+      setAttr(ui.toggleBtn, 'data-mode', mode);
 
       var pct = state.percentage !== null ? Math.round(clamp(state.percentage, 0, 100)) : null;
       var remPct = pct !== null ? Math.max(0, 100 - pct) : null;
       var warn = state.critical ? '1' : '0';
 
-      ui.wellPct.textContent = pct !== null ? pct + '%' : telemetryApi.EM_DASH;
-      ui.wellPct.setAttribute('data-warn', warn);
+      setText(ui.wellPct, pct !== null ? pct + '%' : telemetryApi.EM_DASH);
+      setAttr(ui.wellPct, 'data-warn', warn);
 
-      var rate = state.streaming && state.tps !== null ? state.tps : state.latestTps;
-      ui.wellRate.textContent = rate !== null ? telemetryApi.formatTps(rate) : str.idle;
+      var rate = state.streaming ? state.tps : state.latestTps;
+      setText(ui.wellRate, rate !== null ? telemetryApi.formatTps(rate) : str.idle);
 
       ui.compactBtn.hidden = state.usedFraction < 0.8;
-      ui.compactBtn.title = str.compactTitle;
+      if (ui.compactBtn.getAttribute('data-copy') !== '1') ui.compactBtn.title = str.compactTitle;
 
       if (pct !== null) {
-        ui.heroMain.textContent = pct + '% ' + str.used + ' · ' + remPct + '% ' + str.left;
+        setText(ui.heroMain, pct + '% ' + str.used + ' · ' + remPct + '% ' + str.left);
       } else {
-        ui.heroMain.textContent = telemetryApi.EM_DASH;
+        setText(ui.heroMain, telemetryApi.EM_DASH);
       }
 
       if (state.usedTokens !== null && state.windowTokens !== null) {
-        ui.heroSub.textContent =
-          telemetryApi.formatTokensCompact(state.usedTokens).toUpperCase() +
+        setText(ui.heroSub, telemetryApi.formatTokensCompact(state.usedTokens).toUpperCase() +
           ' / ' +
           telemetryApi.formatTokensCompact(state.windowTokens).toUpperCase() +
           ' tok' +
-          (state.estimated ? ' · ' + str.estimated : '');
+          (state.estimated ? ' · ' + str.estimated : ''));
       } else {
-        ui.heroSub.textContent = state.estimated ? str.estimated : telemetryApi.EM_DASH;
+        setText(ui.heroSub, state.estimated ? str.estimated : telemetryApi.EM_DASH);
       }
 
       // Segment bar colors & widths
@@ -1565,8 +1611,8 @@
         var seg = ui.segs[i];
         seg.style.width = (frac * 100).toFixed(2) + '%';
         seg.style.setProperty('--sc', colors[i]);
-        seg.setAttribute('data-active', frac > 0.002 ? '1' : '0');
-        seg.setAttribute('data-hover', hoveredSlice === i ? '1' : '0');
+        setAttr(seg, 'data-active', frac > 0.002 ? '1' : '0');
+        setAttr(seg, 'data-hover', hoveredSlice === i ? '1' : '0');
       }
 
       updateTelemetryRow();
@@ -2557,10 +2603,10 @@
       tokPopoverEl.setAttribute('aria-label', str.tokDialogLabel);
       tokUi.titleEl.textContent = str.tokTitle;
 
-      var rateVal = tele.streaming && typeof tele.tps === 'number' ? tele.tps : tele.latestTps;
+      var rateVal = tele.streaming ? tele.tps : tele.latestTps;
       var hasRate = typeof rateVal === 'number' && Number.isFinite(rateVal) && rateVal > 0;
       var statusKey = tele.streaming ? 'streaming' : hasRate ? 'recent' : 'idle';
-      var statusTxt = statusKey === 'streaming' ? str.tokStreaming : statusKey === 'recent' ? str.tokRecent : str.tokIdle;
+      var statusTxt = statusKey === 'streaming' ? (hasRate ? str.tokStreaming : str.tokWaiting) : statusKey === 'recent' ? str.tokRecent : str.tokIdle;
 
       tokPopoverEl.setAttribute('data-tok-state', statusKey);
       tokUi.statusEl.setAttribute('data-state', statusKey);

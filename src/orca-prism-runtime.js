@@ -428,7 +428,7 @@
     let iconSyncState = normalizeIconSyncState(themePayload?.iconState);
     let destroyed = false;
     let guardedDepth = 0;
-    let windowBlurred = false;
+    let windowBlurred = typeof document.hasFocus === 'function' && !document.hasFocus();
 
     const cleanups = [];
     const taggedPrismBoxes = new Set();
@@ -1005,6 +1005,10 @@
 
       function wake(immediate = false) {
         if (destroyed) return;
+        if (sleepTimer) {
+          clearTimeout(sleepTimer);
+          sleepTimer = 0;
+        }
         if (isPaused()) {
           if (!drawnOnce) drawFrame(nowMs());
           enterSleep();
@@ -1164,7 +1168,7 @@
           // Gentle low-frequency ambient nebula breath (approx 16fps) while focused
           sleepTimer = setTimeout(() => {
             sleepTimer = 0;
-            if (!destroyed && !isPaused() && !isMotionReduced()) {
+            if (!destroyed && !rafId && !isPaused() && !isMotionReduced()) {
               rafId = requestAnimationFrame(drawFrame);
             }
           }, 64);
@@ -3480,6 +3484,9 @@
       if (destroyed || guardedDepth > 0) return;
       let needsSync = false;
       for (const m of records) {
+        // Host removal of a whole plugin node still targets its unowned parent.
+        const owner = m.target?.nodeType === 3 ? m.target.parentElement : m.target;
+        if (owner?.closest?.('[data-orca-prism-owned="1"]')) continue;
         if (m.type === 'characterData' && m.target?.nodeType === 3) {
           const prevLen = textLenMap.get(m.target) || 0;
           const nextLen = m.target.data?.length || 0;

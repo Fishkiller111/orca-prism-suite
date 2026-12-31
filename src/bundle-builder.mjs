@@ -118,6 +118,16 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
     .digest('hex')
     .slice(0, 16);
 
+  // These options are consumed at mount time, outside the live theme/state patches.
+  const mountKeys = [
+    'motionLevel', 'performanceMode', 'ambientIntensity', 'homeRipple', 'prismRim', 'convAura',
+    'smoothCaret', 'streamFade', 'glassmorphism', 'hideVideoWallpaper', 'contextVial',
+    'effortSlider', 'streamTelemetry', 'clickRipple', 'usageComponent',
+  ];
+  const mountHash = crypto.createHash('sha256')
+    .update(JSON.stringify(mountKeys.map((key) => config[key])))
+    .digest('hex').slice(0, 16);
+
   const themeConfigSlice = {
     theme: config.theme,
     themeSubthemes: config.themeSubthemes,
@@ -232,6 +242,7 @@ export function buildInjectBundle(userConfig = {}, opts = {}) {
 
   return {
     hash,
+    mountHash,
     codeHash,
     themeHash,
     appVersion,

@@ -320,17 +320,20 @@ export function mergeConfig(userConfig = {}) {
   return merged;
 }
 
-export function loadConfig(configPath = getConfigPath()) {
+function readConfigFile(configPath) {
   try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
-    }
-    const raw = fs.readFileSync(configPath, 'utf8');
-    const parsed = JSON.parse(raw);
-    return mergeConfig(parsed);
-  } catch {
-    return { ...DEFAULT_CONFIG };
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a JSON object');
+    return parsed;
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw new Error(`Cannot read Orca Prism configuration at ${configPath}. Repair the file before saving.`, { cause: err });
   }
+}
+
+export function loadConfig(configPath = getConfigPath()) {
+  const parsed = readConfigFile(configPath);
+  return parsed ? mergeConfig(parsed) : { ...DEFAULT_CONFIG };
 }
 
 export function ensureDefaultConfigFile(configPath = getConfigPath()) {
@@ -345,17 +348,7 @@ export function ensureDefaultConfigFile(configPath = getConfigPath()) {
 export function saveConfigPatch(patch = {}, configPath = getConfigPath(), opts = {}) {
   const dir = path.dirname(configPath);
   fs.mkdirSync(dir, { recursive: true });
-  let existing = {};
-  try {
-    if (fs.existsSync(configPath)) {
-      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        existing = parsed;
-      }
-    }
-  } catch {
-    existing = {};
-  }
+  const existing = readConfigFile(configPath) || {};
   const safePatch = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
   const nextRaw = { ...existing, ...safePatch };
   if (Object.prototype.hasOwnProperty.call(safePatch, 'themeSubthemes')) {

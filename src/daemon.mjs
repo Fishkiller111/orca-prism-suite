@@ -123,7 +123,7 @@ export function createLogger(logPath = getLogPath(), { silent = false } = {}) {
 }
 
 export function resolveCdpPort({ port, portFile } = {}) {
-  if (port && Number.isInteger(Number(port)) && Number(port) > 0) {
+  if (port && Number.isInteger(Number(port)) && Number(port) > 0 && Number(port) <= 65535) {
     return { port: Number(port), source: 'cli-flag' };
   }
   const info = readDevToolsActivePort(portFile || getOrcaDevToolsPortPath());
@@ -296,6 +296,32 @@ export async function runStatusOnce(opts = {}) {
   };
 }
 
+export function createTickScheduler(run, isStopped) {
+  let active = null;
+  let poll = false;
+  let force = false;
+  return function tick(refresh = false) {
+    if (isStopped()) return Promise.resolve();
+    poll ||= !refresh;
+    force ||= refresh;
+    if (!active) {
+      active = Promise.resolve().then(async () => {
+        try {
+          while ((poll || force) && !isStopped()) {
+            const refreshNow = force;
+            const pollNow = poll;
+            poll = force = false;
+            await run(refreshNow, pollNow);
+          }
+        } finally {
+          active = null;
+        }
+      });
+    }
+    return active;
+  };
+}
+
 export async function startWatchDaemon(opts = {}) {
   const appDir = opts.appSupportDir
     ? path.resolve(opts.appSupportDir)
@@ -307,6 +333,19 @@ export async function startWatchDaemon(opts = {}) {
   const themesDir = opts.themesDir !== undefined ? opts.themesDir : getThemesDir();
   const iconsDir = opts.iconsDir !== undefined ? opts.iconsDir : getIconsDir();
   ensureDefaultConfigFile(configPath);
+
+  let validConfig = loadConfig(configPath);
+  let configWarning = false;
+  function readCurrentConfig() {
+    try {
+      validConfig = loadConfig(configPath);
+      configWarning = false;
+    } catch (err) {
+      if (!configWarning) logger.warn(`${err.message} Keeping last valid settings.`);
+      configWarning = true;
+    }
+    return validConfig;
+  }
 
   const releaseLock = acquireDaemonLock(opts.lockPath || getLockPath());
   const logger = createLogger(opts.logPath || getLogPath(), { silent: opts.silent === true });
@@ -320,7 +359,7 @@ export async function startWatchDaemon(opts = {}) {
   const appVersion = getInstalledAppVersion(appDir);
   let currentUpdateState = readUpdateState(appDir, {
     currentVersion: appVersion,
-    autoCheckUpdates: loadConfig(configPath).autoCheckUpdates,
+    autoCheckUpdates: readCurrentConfig().autoCheckUpdates,
   });
   let justFinishedRestart = false;
   if (currentUpdateState.status === 'restarting') {
@@ -347,7 +386,7 @@ export async function startWatchDaemon(opts = {}) {
   let lastIconAppliedAt = null;
   let currentIconState = {
     activeIconThemeId: null,
-    autoSyncOrcaIcon: loadConfig(configPath).autoSyncOrcaIcon !== false,
+    autoSyncOrcaIcon: readCurrentConfig().autoSyncOrcaIcon !== false,
     customIconExists: false,
     lastAppliedAt: null,
     busy: false,
@@ -355,7 +394,7 @@ export async function startWatchDaemon(opts = {}) {
   };
 
   function refreshCurrentIconState(bundle = currentBundle, extra = {}) {
-    const cfgNow = loadConfig(configPath);
+    const cfgNow = readCurrentConfig();
     const diskState = getOrcaCustomIconState({
       iconsDir,
       catalogEntries: bundle?.catalogEntries || [],
@@ -374,7 +413,7 @@ export async function startWatchDaemon(opts = {}) {
   }
 
   const buildCurrentBundle = () => {
-    const cfgNow = loadConfig(configPath);
+    const cfgNow = readCurrentConfig();
     const bundle = buildInjectBundle(cfgNow, {
       rootDir: opts.rootDir,
       themesDir,
@@ -390,7 +429,7 @@ export async function startWatchDaemon(opts = {}) {
   refreshCurrentIconState(currentBundle);
   currentBundle = buildCurrentBundle();
   let lastPort = null;
-  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, themeHash: string, needsVerify: boolean, reloadEpoch: number, verifyPromise: Promise<void> | null, cleanupListeners: () => void }>
+  // Map<targetId, { session: CdpSession, scriptId: string | null, buildHash: string, codeHash: string, mountHash: string, themeHash: string, needsVerify: boolean, reloadEpoch: number, verifyPromise: Promise<void> | null, cleanupListeners: () => void }>
   const attached = new Map();
 
   let lastIconSyncKey = '';
@@ -448,7 +487,7 @@ export async function startWatchDaemon(opts = {}) {
       logger.warn(`Theme icon export warning: ${err?.message || err}`);
     }
 
-    const cfgNow = loadConfig(configPath);
+    const cfgNow = readCurrentConfig();
     if (cfgNow.autoSyncOrcaIcon !== false) {
       enqueuePlatformWrapperIconSync(activeThemeId, activeIconPath, activeIcoPath);
     }
@@ -594,6 +633,7 @@ export async function startWatchDaemon(opts = {}) {
           configPath,
           appSupportDir: appDir,
           appBundlePaths: opts.appBundlePaths,
+          shortcutPaths: opts.shortcutPaths,
           currentVersion: appVersion,
           fetchImpl: opts.fetchImpl,
           noRestart: opts.noRestart === true,
@@ -605,7 +645,7 @@ export async function startWatchDaemon(opts = {}) {
             if (typeof opts.restartDaemon === 'function') {
               await opts.restartDaemon();
             } else {
-              triggerDetachedDaemonRestart();
+              triggerDetachedDaemonRestart({ appSupportDir: appDir, configPath });
             }
           },
         });
@@ -617,7 +657,7 @@ export async function startWatchDaemon(opts = {}) {
       } catch (err) {
         const latestErrState = readUpdateState(appDir, {
           currentVersion: appVersion,
-          autoCheckUpdates: loadConfig(configPath).autoCheckUpdates,
+          autoCheckUpdates: readCurrentConfig().autoCheckUpdates,
         });
         await pushUpdateStateToAttached(latestErrState);
         logger.error(`Auto-update install failed: ${err?.message || err}`);
@@ -634,6 +674,10 @@ export async function startWatchDaemon(opts = {}) {
     for (const [targetId, entry] of [...attached.entries()]) {
       if (stopped || !entry || entry.session.closed) continue;
       if (entry.buildHash === bundle.hash) continue;
+      if (entry.mountHash !== bundle.mountHash) {
+        await verifyAndReinjectIfNeeded(targetId, entry, bundle);
+        continue;
+      }
       if (entry.codeHash === bundle.codeHash && entry.themeHash === bundle.themeHash) {
         try {
           if (entry.scriptId) {
@@ -746,7 +790,7 @@ export async function startWatchDaemon(opts = {}) {
           logger.error(`Failed to persist set-theme (${themeId}): ${err?.message || err}`);
         }
       } else if (msg.type === 'set-theme-subtheme') {
-        const cfgNow = loadConfig(configPath);
+        const cfgNow = readCurrentConfig();
         const themeId =
           typeof msg.themeId === 'string' && msg.themeId.trim() ? msg.themeId.trim() : cfgNow.theme || 'obsidian';
         const subthemeId =
@@ -1012,8 +1056,12 @@ export async function startWatchDaemon(opts = {}) {
         }
         const evalRes = await entry.session.evaluate(bundle.script, { timeoutMs: 6000 });
         if (stopped || entry.session.closed || attached.get(pageId) !== entry) return;
+        if (entry.mountHash !== bundle.mountHash && !['injected', 'already-active'].includes(evalRes?.status)) {
+          throw new Error('Mount changes have not been applied');
+        }
         entry.buildHash = bundle.hash;
         entry.codeHash = bundle.codeHash;
+        entry.mountHash = bundle.mountHash;
         entry.themeHash = bundle.themeHash;
         if (entry.reloadEpoch === startEpoch) {
           entry.needsVerify = false;
@@ -1041,6 +1089,11 @@ export async function startWatchDaemon(opts = {}) {
       if (existing.needsVerify) {
         await verifyAndReinjectIfNeeded(page.id, existing, bundle);
       }
+      return;
+    }
+
+    if (existing && !existing.session.closed && existing.mountHash !== bundle.mountHash) {
+      await verifyAndReinjectIfNeeded(page.id, existing, bundle);
       return;
     }
 
@@ -1110,7 +1163,9 @@ export async function startWatchDaemon(opts = {}) {
       detachTarget(page.id);
     }
 
-    const session = await CdpSession.connect(page.webSocketDebuggerUrl, 3000);
+    if (stopped) return;
+    const session = await CdpSession.connect(page.webSocketDebuggerUrl, 3000, lastPort);
+    if (stopped || session.closed) return session.close();
     session.onClose = () => {
       if (attached.get(page.id)?.session === session) {
         attached.delete(page.id);
@@ -1121,6 +1176,7 @@ export async function startWatchDaemon(opts = {}) {
       await session.send('Page.enable', {}, 3000);
       await session.send('Runtime.enable', {}, 3000);
       await session.send('Runtime.addBinding', { name: '__orcaPrismBridge' }, 3000).catch(() => {});
+      if (stopped || session.closed) return session.close();
       const cleanupBridge = bindRuntimeBridge(page.id, session);
       const onLoadEventFired = () => {
         if (stopped || session.closed) return;
@@ -1150,12 +1206,21 @@ export async function startWatchDaemon(opts = {}) {
         5000
       );
       const scriptId = added?.identifier || null;
-      const evalRes = await session.evaluate(bundle.script, { timeoutMs: 6000 });
+      const evalRes = stopped ? null : await session.evaluate(bundle.script, { timeoutMs: 6000 });
+      if (stopped || session.closed) {
+        cleanupListeners();
+        if (scriptId && !session.closed) {
+          await session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: scriptId }, 2000).catch(() => {});
+        }
+        session.close();
+        return;
+      }
       attached.set(page.id, {
         session,
         scriptId,
         buildHash: bundle.hash,
         codeHash: bundle.codeHash,
+        mountHash: bundle.mountHash,
         themeHash: bundle.themeHash,
         needsVerify: false,
         reloadEpoch: 0,
@@ -1247,9 +1312,7 @@ export async function startWatchDaemon(opts = {}) {
     watchDebounce = setTimeout(async () => {
       watchDebounce = null;
       if (stopped) return;
-      if (maybeReloadConfig(true)) {
-        await tick();
-      }
+      await tick(true);
     }, 120);
     watchDebounce.unref?.();
   };
@@ -1264,10 +1327,11 @@ export async function startWatchDaemon(opts = {}) {
     } catch {}
   }
 
-  async function tick() {
+  const tick = createTickScheduler(runTick, () => stopped);
+  async function runTick(force, poll) {
     if (stopped) return;
-    maybeReloadConfig();
-    const cfgNow = loadConfig(configPath);
+    if (!maybeReloadConfig(force) && !poll) return;
+    const cfgNow = readCurrentConfig();
     const isUpdating =
       Boolean(activeUpdateOp) ||
       ['downloading', 'verifying', 'installing', 'restarting'].includes(currentUpdateState?.status);
@@ -1297,6 +1361,7 @@ export async function startWatchDaemon(opts = {}) {
     try {
       pages = await listEligibleOrcaPages(portInfo.port, opts);
     } catch {
+      if (stopped) return;
       if (attached.size > 0) {
         logger.warn(`Lost connection to Orca CDP on port ${portInfo.port}; will reconnect`);
         detachAll();
@@ -1310,6 +1375,7 @@ export async function startWatchDaemon(opts = {}) {
       return;
     }
 
+    if (stopped) return;
     const liveIds = new Set(pages.map((p) => p.id));
     for (const id of [...attached.keys()]) {
       if (!liveIds.has(id)) detachTarget(id);
@@ -1324,6 +1390,7 @@ export async function startWatchDaemon(opts = {}) {
       }
     }
 
+    if (stopped) return;
     if (attached.size > 0) {
       coldLaunchGuard.noteBridgedSuccess();
     } else {
@@ -1346,13 +1413,13 @@ export async function startWatchDaemon(opts = {}) {
       periodicUpdateTimer = null;
     }
     if (stopped || opts.disableAutoUpdateCheck === true) return;
-    const cfgNow = loadConfig(configPath);
+    const cfgNow = readCurrentConfig();
     if (cfgNow.autoCheckUpdates === false) return;
     const intervalMs = Math.max(1, Number(cfgNow.updateCheckIntervalHours) || 6) * 3600 * 1000;
     periodicUpdateTimer = setTimeout(async () => {
       periodicUpdateTimer = null;
       if (stopped) return;
-      const latestCfg = loadConfig(configPath);
+      const latestCfg = readCurrentConfig();
       if (latestCfg.autoCheckUpdates !== false) {
         await performUpdateCheck({ trigger: 'periodic' });
       }
@@ -1361,14 +1428,14 @@ export async function startWatchDaemon(opts = {}) {
     periodicUpdateTimer.unref?.();
   };
 
-  if (opts.disableAutoUpdateCheck !== true && !justFinishedRestart && loadConfig(configPath).autoCheckUpdates !== false) {
+  if (opts.disableAutoUpdateCheck !== true && !justFinishedRestart && readCurrentConfig().autoCheckUpdates !== false) {
     const initialDelayMs = Number.isFinite(Number(opts.initialUpdateCheckDelayMs))
       ? Math.max(0, Number(opts.initialUpdateCheckDelayMs))
       : 8000;
     initialUpdateTimer = setTimeout(() => {
       initialUpdateTimer = null;
       if (stopped) return;
-      if (loadConfig(configPath).autoCheckUpdates !== false) {
+      if (readCurrentConfig().autoCheckUpdates !== false) {
         performUpdateCheck({ trigger: 'startup' }).catch(() => {});
       }
     }, initialDelayMs);

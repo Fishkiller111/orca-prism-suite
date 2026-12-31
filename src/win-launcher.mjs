@@ -438,11 +438,15 @@ export function buildWindowsAutostartCommand({ appDir = null, appSupportDir, run
 }
 
 export function registerWindowsAutostart({
+  appDir = null,
   commandValue,
   env = process.env,
   platform = process.platform,
   execFileSyncImpl = execFileSync,
 } = {}) {
+  if (appDir && ['.prism-installed', 'unins000.dat'].some((name) => fs.existsSync(path.join(appDir, name)))) {
+    return { ok: true, skipped: true, reason: 'installer-managed' };
+  }
   if (env?.ORCA_PRISM_NO_AUTOSTART === '1') {
     return { ok: true, skipped: true, reason: 'disabled-by-env' };
   }
@@ -619,6 +623,7 @@ export async function runWindowsLaunch(opts = {}) {
     usingElectronFallback: runtime.usingElectronFallback,
   });
   registerWindowsAutostart({
+    appDir,
     commandValue: autostartCmd,
     env,
     platform: opts.platform || process.platform,

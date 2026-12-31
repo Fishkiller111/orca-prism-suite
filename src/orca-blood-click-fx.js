@@ -1049,7 +1049,7 @@
     function tick(rafTimestamp) {
       rafPending = false;
       rafId = 0;
-      if (disposed || isDestroyed() || !canvas || !canvas.isConnected) {
+      if (disposed || isDestroyed() || !ctx || !canvas || !canvas.isConnected) {
         bursts = [];
         if (ctx) ctx.clearRect(0, 0, viewportW, viewportH);
         return;
@@ -1067,7 +1067,7 @@
     }
 
     function spawnAt(x, y) {
-      if (disposed || isDestroyed() || !canvas || !canvas.isConnected) return false;
+      if (disposed || isDestroyed() || !ctx || !canvas || !canvas.isConnected) return false;
       if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
 
       var now = nowMs();
