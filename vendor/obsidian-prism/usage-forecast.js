@@ -159,33 +159,32 @@
     return PROVIDER_NAMES[k] || String(providerKey || 'Quota');
   }
 
+  function quotaNumber(value) {
+    if (value == null || (typeof value === 'string' && !value.trim())) return NaN;
+    return Number(value);
+  }
+
+  function resetTimestamp(bucket) {
+    return [bucket.resetsAt, bucket.resetAt, bucket.resetTime, bucket.resets_at].find(function (value) {
+      return value != null && String(value).trim() !== '';
+    }) ?? null;
+  }
+
   function quotaRemaining(bucket) {
     if (!isObj(bucket) || bucket.available === false || bucket.disabled === true) return null;
     if (bucket.expired === true) return 1;
 
-    var rawRem = bucket.remaining !== undefined ? bucket.remaining : bucket.remainingFraction;
-    if (rawRem !== undefined && rawRem !== null && rawRem !== '') {
-      var r = numOr(rawRem);
-      var rn = typeof r === 'number' ? r : typeof r === 'string' && r.trim() ? Number(r) : NaN;
-      if (fin(rn)) {
-        return mx(0, mn(1, rn > 1 ? rn / 100 : rn));
-      }
-    }
+    var remaining = quotaNumber(bucket.remainingFraction);
+    if (!fin(remaining)) remaining = quotaNumber(bucket.remaining);
+    if (fin(remaining)) return mx(0, mn(1, remaining > 1 ? remaining / 100 : remaining));
 
-    if (bucket.remainingPercent !== undefined && bucket.remainingPercent !== null && bucket.remainingPercent !== '') {
-      var rp = Number(numOr(bucket.remainingPercent));
-      if (fin(rp)) return mx(0, mn(1, rp / 100));
-    }
+    var percent = quotaNumber(bucket.remainingPercent);
+    if (fin(percent)) return mx(0, mn(1, percent / 100));
 
-    var rawUsed = bucket.usedPercent !== undefined ? bucket.usedPercent : bucket.utilization;
-    if (rawUsed !== undefined && rawUsed !== null && rawUsed !== '') {
-      var u = Number(numOr(rawUsed));
-      if (fin(u)) {
-        var frac = bucket.usedPercent !== undefined || u > 1 ? u / 100 : u;
-        return mx(0, mn(1, 1 - frac));
-      }
-    }
-
+    var used = quotaNumber(bucket.usedPercent);
+    if (fin(used)) return mx(0, mn(1, 1 - used / 100));
+    var utilization = quotaNumber(bucket.utilization);
+    if (fin(utilization)) return mx(0, mn(1, 1 - (utilization > 1 ? utilization / 100 : utilization)));
     return null;
   }
 
@@ -281,21 +280,9 @@
     var wk = inferWindowKey(bucket, windowKey);
     var spanMs = resolveWindowSpanMs(bucket, wk);
 
-    var rawReset = bucket.resetsAt !== undefined
-      ? bucket.resetsAt
-      : bucket.resetAt !== undefined
-        ? bucket.resetAt
-        : bucket.resetTime !== undefined
-          ? bucket.resetTime
-          : bucket.resets_at;
-
-    var resetMs = NaN;
-    if (rawReset !== undefined && rawReset !== null && rawReset !== '') {
-      var parsed = tsToMs(rawReset);
-      if (parsed > 0) resetMs = parsed;
-    } else if (fin(Number(numOr(bucket.resetInMs))) && Number(numOr(bucket.resetInMs)) > 0) {
-      resetMs = now + Number(numOr(bucket.resetInMs));
-    }
+    var resetMs = tsToMs(resetTimestamp(bucket)) || NaN;
+    var duration = quotaNumber(bucket.resetInMs);
+    if (!fin(resetMs) && fin(duration) && duration > 0) resetMs = now + duration;
 
     var used = mx(0, 1 - rem);
     var usedPercent = rd(used * 100);
@@ -387,7 +374,7 @@
         remaining: forecast.remaining,
         usedPercent: forecast.usedPercent,
         windowMinutes: winMins,
-        resetsAt: bucket.resetsAt || bucket.resetAt || bucket.resetTime || null,
+        resetsAt: resetTimestamp(bucket),
         resetInMs: forecast.resetInMs,
         forecast: forecast,
       });

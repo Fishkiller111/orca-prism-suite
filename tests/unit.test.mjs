@@ -20,6 +20,7 @@ function loadUmdModule(relPath) {
     module: mod,
     exports: mod.exports,
     console,
+    Event,
     Date,
     Math,
     Number,
@@ -81,6 +82,7 @@ import {
   findDefaultPortFile,
   getDefaultOrcaPortFile,
   isEligibleOrcaTarget,
+  listAllTargets,
   readDevToolsActivePort,
 } from '../src/cdp-client.mjs';
 import {
@@ -135,11 +137,12 @@ import {
   syncWrapperAppIcon,
   writeOrcaCustomIcon,
 } from '../src/app-icon-sync.mjs';
-import { acquireDaemonLock, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
+import { acquireDaemonLock, createTickScheduler, runStatusOnce, startWatchDaemon } from '../src/daemon.mjs';
 import {
   buildWindowsAutostartCommand,
   discoverOrcaExe,
   parseUninstallRegistryForOrca,
+  registerWindowsAutostart,
   resolveWindowsNodeRuntime,
   syncEmbeddedRuntimeWin,
 } from '../src/win-launcher.mjs';
@@ -563,7 +566,7 @@ test('parseRateLimitsPayload normalizes real Antigravity, Claude, and Codex payl
   assert.equal(streamTelemetry.formatDurationCompact(gemini.windows.weekly.resetInMs), '4d6h');
 
   const pickedClaude = streamTelemetry.chooseQuotaGroup(groups, 'Claude Opus 5.5');
-  assert.equal(pickedClaude.key, 'claude');
+  assert.equal(pickedClaude, null, 'an unavailable native Claude pool must not use Claude/GPT');
 
   const emptyGroups = streamTelemetry.parseRateLimitsPayload({ antigravity: { status: 'error' } }, now);
   assert.equal(emptyGroups.length, 0);
@@ -1212,6 +1215,12 @@ test('orca-context-vial footer prefers 5h quota with progress bar and falls back
   assert.equal(pct.textContent, '81%');
   assert.ok(quotaBtn.title.includes('81%') && quotaBtn.title.includes('63%'), `tooltip should include both 5h and weekly: ${quotaBtn.title}`);
 
+  let rewrites = 0;
+  const writeAttr = quotaBtn.setAttribute.bind(quotaBtn);
+  quotaBtn.setAttribute = (...args) => { rewrites++; writeAttr(...args); };
+  ctl.sync();
+  assert.equal(rewrites, 0);
+
   // Switch active model to Codex (weekly-only provider) -> must fall back to weekly
   modelName.textContent = 'GPT-5.3 Codex';
   ctl.sync();
@@ -1225,6 +1234,9 @@ test('orca-context-vial footer prefers 5h quota with progress bar and falls back
   // Empty/error payload -> must hide without fabricating percentages
   updateCb({ antigravity: { status: 'error' } });
   assert.equal(quotaBtn.hidden, true);
+  doc.querySelector('#orca-prism-pulse-bar').remove();
+  ctl.sync();
+  assert.ok(doc.querySelector('#orca-prism-pulse-bar')?.isConnected);
 
   ctl.dispose();
   assert.equal(doc.querySelector('#orca-prism-pulse-bar'), null);
@@ -3551,6 +3563,8 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
 
   try {
     daemon = await startWatchDaemon({
+      shortcutPaths: [],
+      appBundlePath: path.join(path.dirname(cfgPath), 'Orca Prism.app'),
       configPath: cfgPath,
       lockPath,
       logPath,
@@ -3558,6 +3572,7 @@ test('daemon.mjs re-injects on Page.loadEventFired in-place reload, retries defe
       portFile,
       pollIntervalMs: 500,
       silent: true,
+      disableAutoUpdateCheck: true,
     });
 
     assert.equal(injectCount, 1, 'initial attach must inject once');
@@ -4523,6 +4538,7 @@ test('updater semver comparison, URL validation, proxy parsing, and manifest/Git
             assets: [
               {
                 name: 'Orca-Prism-macOS-app.zip',
+                url: 'https://api.github.com/repos/Fishkiller111/orca-prism-suite/releases/assets/123',
                 browser_download_url: 'https://github.com/Fishkiller111/orca-prism-suite/releases/download/v2.3.4/Orca-Prism-macOS-app.zip',
                 size: 12345,
               },
@@ -4550,6 +4566,7 @@ test('updater semver comparison, URL validation, proxy parsing, and manifest/Git
   assert.equal(feedKind, 'github-api');
   assert.equal(manifest.version, '2.3.4');
   assert.equal(manifest.assets.macosAppZip.sha256, fakeSha);
+  assert.ok(manifest.assets.macosAppZip.url.endsWith('/Orca-Prism-macOS-app.zip'));
   assert.equal(fetchedUrls.length, 3);
 
   assert.throws(() => parseManifestPayload({ version: 'bad' }));
@@ -4667,6 +4684,7 @@ test('updater rejects SHA-256 mismatch and path-traversal archive without modify
     await assert.rejects(
       () =>
         applyUpdate({
+          shortcutPaths: [],
           config: { updateFeedUrl: feedUrl },
           appSupportDir,
           appBundlePaths: [],
@@ -4681,6 +4699,7 @@ test('updater rejects SHA-256 mismatch and path-traversal archive without modify
     await assert.rejects(
       () =>
         applyUpdate({
+          shortcutPaths: [],
           config: { updateFeedUrl: feedUrl },
           appSupportDir,
           appBundlePaths: [],
@@ -4829,6 +4848,7 @@ test('release.sh --build-only, end-to-end HTTP update, user-data preservation, a
     await assert.rejects(
       () =>
         applyUpdate({
+          shortcutPaths: [],
           configPath: userConfigPath,
           config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
           appSupportDir,
@@ -4849,6 +4869,7 @@ test('release.sh --build-only, end-to-end HTTP update, user-data preservation, a
     // 2. Perform full E2E update 1.1.0 -> 9.9.9
     const seenStatuses = [];
     const applyRes = await applyUpdate({
+      shortcutPaths: [],
       configPath: userConfigPath,
       config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
       appSupportDir,
@@ -5182,6 +5203,15 @@ test('syncWindowsShortcutIcons is idempotent via .wrapper-icon-state.json and ne
       psCalls += 1;
       return { stdout: `${lnkPath}\n`, stderr: '' };
     };
+
+    const isolated = await syncWindowsShortcutIcons({
+      iconPngPath: pngPath,
+      shortcutPaths: [],
+      appSupportDir: tmpDir,
+      execFileImpl: mockExec,
+    });
+    assert.equal(isolated.reason, 'no-shortcuts-found');
+    assert.equal(psCalls, 0);
 
     const res1 = await syncWindowsShortcutIcons({
       iconPngPath: pngPath,
@@ -5538,6 +5568,7 @@ try {
     await assert.rejects(
       () =>
         applyUpdate({
+          shortcutPaths: [],
           configPath: userConfigPath,
           config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
           appSupportDir,
@@ -5554,8 +5585,34 @@ try {
     assert.equal(getInstalledAppVersion(appSupportDir), repoVer);
     assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), `v${repoVer}-exe`);
 
+    // A failed swap must withdraw only new managed items and leave unrelated writes alone.
+    const sentinel = path.join(winInstallDir, 'personal.txt');
+    fs.writeFileSync(sentinel, 'before');
+    await assert.rejects(
+      applyUpdate({
+        shortcutPaths: [],
+        configPath: userConfigPath,
+        config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
+        appSupportDir,
+        winAppDirs: [winInstallDir],
+        noRestart: true,
+        failHookForTest(phase) {
+          if (phase === 'after-app-swap') {
+            assert.ok(fs.existsSync(path.join(winInstallDir, 'runtime')));
+            fs.writeFileSync(sentinel, 'during');
+            throw new Error('simulated post-swap failure');
+          }
+        },
+      }),
+      /simulated post-swap failure.*rolled back/i
+    );
+    assert.deepEqual(fs.readdirSync(winInstallDir).sort(), ['OrcaPrism.exe', 'personal.txt']);
+    assert.equal(fs.readFileSync(sentinel, 'utf8'), 'during');
+    assert.equal(fs.readFileSync(path.join(winInstallDir, 'OrcaPrism.exe'), 'utf8'), 'v' + repoVer + '-exe');
+
     // 2. Full E2E Windows HTTP upgrade repoVer -> 9.9.9
     const applyRes = await applyUpdate({
+      shortcutPaths: [],
       configPath: userConfigPath,
       config: { ...loadConfig(userConfigPath), updateFeedUrl: feedUrl },
       appSupportDir,
@@ -6552,6 +6609,8 @@ test('daemon.mjs handles __orcaPrismBridge apply-orca-icon, set-auto-sync-orca-i
   let daemon = null;
   try {
     daemon = await startWatchDaemon({
+      shortcutPaths: [],
+      appBundlePath: path.join(path.dirname(cfgPath), 'Orca Prism.app'),
       configPath: cfgPath,
       lockPath,
       logPath,
@@ -7146,6 +7205,21 @@ test('orca-composer-altar.js animates tentacles, creeping oxblood rivulets, drip
     assert.equal(ctl.getState().pointerActive, true);
     const l1After = ctl.getState().motionSnapshot.tips[0];
     assert.ok(Math.hypot(l1After.x - l1Before.x, l1After.y - l1Before.y) > 0.05, 'pointer proximity must nudge nearby tentacle');
+
+    // S17: a 144 Hz display must not drive a 60 fps simulation at native refresh.
+    const frameStart = ctl.getState().frameCount;
+    for (let i = 0; i < 144; i++) {
+      fakeNow += 1000 / 144;
+      const batch = [...rafQueue.values()];
+      rafQueue.clear();
+      for (const fn of batch) fn(fakeNow);
+    }
+    const painted = ctl.getState().frameCount - frameStart;
+    assert.ok(painted >= 45 && painted <= 60, 'unexpected frame count: ' + painted);
+    win.dispatchEvent({ type: 'blur' });
+    assert.equal(ctl.getState().animating, false);
+    win.dispatchEvent({ type: 'focus' });
+    assert.equal(ctl.getState().animating, true);
 
     // Eco performanceMode switches targetFps to 30
     ctl.sync({ performanceMode: 'eco' });
@@ -9431,6 +9505,8 @@ test('Settings Quota Providers toggles preserve button identity, update hiddenQu
   let daemon = null;
   try {
     daemon = await startWatchDaemon({
+      shortcutPaths: [],
+      appBundlePath: path.join(path.dirname(cfgPath), 'Orca Prism.app'),
       configPath: cfgPath,
       lockPath,
       logPath,
@@ -10520,6 +10596,8 @@ test('Settings sub-theme strip, daemon set-theme-subtheme IPC, and CLI sub-theme
   let daemon = null;
   try {
     daemon = await startWatchDaemon({
+      shortcutPaths: [],
+      appBundlePath: path.join(path.dirname(cfgPath), 'Orca Prism.app'),
       configPath: cfgPath,
       themesDir,
       lockPath,
@@ -12435,4 +12513,367 @@ test('cyberpunk-2077 4 flagship sub-themes (night-city default, edgerunners-1, e
     for (const id of trackedIntervals) globalThis.clearInterval(id);
     for (const id of trackedTimers) globalThis.clearTimeout(id);
   }
+});
+
+test('S3 installed launches honor sign-in decisions and portable launches honor the opt-out', () => {
+  const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-launch-'));
+  try {
+    let calls = 0;
+    const opts = { appDir, platform: 'win32', env: {}, execFileSyncImpl: () => { calls++; } };
+    registerWindowsAutostart({ ...opts, env: { ORCA_PRISM_NO_AUTOSTART: '1' } });
+    assert.equal(calls, 0);
+    registerWindowsAutostart(opts);
+    assert.equal(calls, 1);
+    for (const marker of ['unins000.dat', '.prism-installed']) {
+      fs.writeFileSync(path.join(appDir, marker), '');
+      for (let i = 0; i < 2; i++) assert.equal(registerWindowsAutostart(opts).reason, 'installer-managed');
+      fs.unlinkSync(path.join(appDir, marker));
+    }
+    assert.equal(calls, 1);
+  } finally {
+    fs.rmSync(appDir, { recursive: true, force: true });
+  }
+});
+
+test('S4 compact uses only the open composer and waits for an explicit clipboard request', async () => {
+  const doc = createFakeDom();
+  const makeComposer = (expanded) => {
+    const card = doc.createElement('div');
+    card.className = 'native-chat-composer-card';
+    const button = doc.createElement('button');
+    button.setAttribute('data-native-chat-context-usage', '91');
+    button.setAttribute('aria-expanded', String(expanded));
+    card.appendChild(button);
+    const prompt = doc.createElement('textarea');
+    prompt.value = '';
+    prompt.focus = () => { doc.activeElement = prompt; };
+    card.appendChild(prompt);
+    doc.body.appendChild(card);
+    return prompt;
+  };
+  const other = makeComposer(false);
+  const active = makeComposer(true);
+  const popover = doc.createElement('div');
+  popover.setAttribute('data-slot', 'popover-content');
+  popover.setAttribute('data-state', 'open');
+  popover.setAttribute('data-native-chat-context-popover', '1');
+  doc.body.appendChild(popover);
+  let writes = 0;
+  const clipboard = { writeText: async () => { writes++; throw new Error('denied'); } };
+  const ctl = contextVial.createContextVialController({
+    doc, win: { navigator: { language: 'zh-CN', clipboard } }, telemetryApi: streamTelemetry, vialCore: {},
+  });
+  try {
+    ctl.sync();
+    const btn = doc.querySelector('.orca-pv-compact');
+    btn.click();
+    assert.equal(active.value, '/compact');
+    assert.equal(other.value, '');
+    active.value = 'unsent';
+    btn.click();
+    assert.equal(active.value, 'unsent');
+    assert.equal(writes, 0);
+    assert.match(btn.textContent, /复制|Copy/);
+    btn.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(writes, 1);
+    assert.match(btn.textContent, /失败|failed/);
+    active.value = '';
+    active.hidden = true;
+    btn.click();
+    assert.equal(active.value, '');
+    assert.equal(other.value, '');
+    assert.equal(writes, 1);
+  } finally {
+    ctl.dispose();
+  }
+});
+
+test('S5 both quota parsers preserve zero, skip blanks and normalize reset times', () => {
+  const now = 1700000000000;
+  for (const resetTime of [1700003600, '1700003600', 1700003600000, new Date(now + 3600000).toISOString()]) {
+    for (const usedPercent of [0, 25, 100]) {
+      const bucket = { remaining: null, remainingFraction: ' ', remainingPercent: '', usedPercent,
+        windowMinutes: 300, resetsAt: null, resetTime };
+      const [group] = streamTelemetry.parseRateLimitsPayload({ codex: { buckets: [bucket] } }, now);
+      const forecast = usageForecast.quotaForecast(bucket, '5h', now);
+      for (const result of [group.windows['5h'], forecast]) {
+        assert.equal(result.remaining, 1 - usedPercent / 100);
+        assert.equal(result.resetInMs, 3600000);
+      }
+    }
+  }
+});
+
+test('S6 exact quota ids win and missing or ambiguous pools are unknown', () => {
+  const native = { id: 'claude', key: 'claude', sourceProvider: 'claude' };
+  const shared = { id: 'claude-gpt', key: 'claude', sourceProvider: 'antigravity' };
+  for (const groups of [[shared, native], [native, shared]]) {
+    assert.equal(streamTelemetry.chooseQuotaGroup(groups, '', 'claude'), native);
+    assert.equal(streamTelemetry.chooseQuotaGroup(groups, { provider: 'antigravity', pool: 'gemini' }), null);
+  }
+  assert.equal(streamTelemetry.chooseQuotaGroup([shared], 'Claude'), null);
+  assert.equal(streamTelemetry.chooseQuotaGroup([{ key: 'a' }, { key: 'a' }], '', 'a'), null);
+});
+
+test('S7 running chat root replacements reset the baseline and empty roots stop sampling', () => {
+  const doc = createFakeDom();
+  let now = 200;
+  const addRoot = (text) => {
+    const root = doc.createElement('div');
+    root.setAttribute('data-native-chat-root', '1');
+    root.setAttribute('data-native-chat-working', 'true');
+    const reply = doc.createElement('div');
+    reply.className = 'assistant-reply';
+    reply.textContent = text;
+    root.appendChild(reply);
+    doc.body.appendChild(root);
+    return root;
+  };
+  const first = addRoot('a');
+  const tracker = streamTelemetry.createStreamTelemetryTracker({ doc, win: {}, nowFn: () => now });
+  try {
+    now += 300;
+    first.firstChild.textContent = 'a'.repeat(300);
+    assert.ok(tracker.sync().measuredTokens > 0);
+    first.remove();
+    const second = addRoot('z'.repeat(10000));
+    now += 250;
+    const next = tracker.sync();
+    assert.equal(next.streaming, true);
+    assert.equal(next.measuredTokens, 0);
+    assert.equal(next.tps, null);
+    assert.equal(next.latestTps, null);
+    second.remove();
+    assert.equal(tracker.sync().streaming, false);
+  } finally {
+    tracker.dispose();
+  }
+});
+
+test('S8 S18 GitHub binary URL and stable release policy apply across manifest formats', () => {
+  const url = 'https://api.github.com/repos/example/app/releases/assets/1';
+  const browser = 'https://github.com/example/app/releases/download/v1.0.0/Windows.zip';
+  const asset = { name: 'Windows.zip', url, browser_download_url: browser };
+  const api = { tag_name: 'v2.0.0-rc.1', assets: [asset] };
+  const latest = { version: '2.0.0-rc.1', assets: { windowsZip: asset } };
+  for (const payload of [api, [api], latest]) {
+    assert.throws(() => parseManifestPayload(payload), /No matching/);
+    const result = parseManifestPayload(payload, { includePrereleases: true });
+    assert.equal(result.assets.windowsZip.url, payload === latest ? url : browser);
+  }
+  const stable = { ...api, tag_name: 'v1.0.0' };
+  assert.equal(parseManifestPayload([api, stable]).version, '1.0.0');
+  assert.throws(() => parseManifestPayload({ ...stable, prerelease: true }), /No matching/);
+});
+
+test('S9 mount hashes distinguish page options from live bridge changes', () => {
+  const opts = { themesDir: null, iconsDir: null };
+  const base = buildInjectBundle({}, opts);
+  for (const patch of [{ homeRipple: false }, { convAura: false }, { performanceMode: 'performance' }]) {
+    const next = buildInjectBundle(patch, opts);
+    assert.notEqual(next.mountHash, base.mountHash);
+    assert.equal(next.codeHash, base.codeHash);
+    assert.equal(next.themeHash, base.themeHash);
+  }
+  assert.equal(buildInjectBundle({ autoBridgeColdLaunch: false }, opts).mountHash, base.mountHash);
+});
+
+test('S12 missing 2D context leaves no particles or scheduled frames', () => {
+  for (const name of ['Blood', 'Chaos', 'Cyberpunk']) {
+    const mod = loadUmdModule('src/orca-' + name.toLowerCase() + '-click-fx.js');
+    const doc = createFakeDom();
+    const create = doc.createElement;
+    doc.createElement = (tag) => Object.assign(create(tag), { getContext: () => null });
+    let frames = 0;
+    const win = { requestAnimationFrame: () => ++frames };
+    const ctl = mod['create' + name + 'ClickFxController']({ doc, win });
+    assert.equal(ctl.trigger(100, 100), false);
+    assert.equal(ctl.getState().activeBurstCount, 0);
+    assert.equal(frames, 0);
+    ctl.dispose();
+  }
+});
+
+test('S13 generic controls and unknown unlabeled effort ranges remain native', () => {
+  for (const [id, max, label, expected] of [
+    ['volume', 3, 'High', false], ['effort', 2, '', false], ['effort', 4, '', false],
+    ['effort', 3, '', true], ['effort', 4, 'High', true],
+  ]) {
+    const doc = createFakeDom();
+    const pop = doc.createElement('div');
+    pop.setAttribute('data-slot', 'popover-content');
+    pop.setAttribute('data-state', 'open');
+    const row = doc.createElement('div');
+    row.setAttribute('data-option-id', id);
+    const slider = doc.createElement('div');
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-valuemin', '0');
+    slider.setAttribute('aria-valuemax', String(max));
+    slider.setAttribute('aria-valuenow', '1');
+    slider.setAttribute('aria-valuetext', label);
+    row.appendChild(slider);
+    pop.appendChild(row);
+    doc.body.appendChild(pop);
+    const ctl = effortSlider.createEffortSliderController({ doc, win: {}, effortVisuals, isMotionReduced: () => true });
+    assert.equal(slider.hasAttribute('data-orca-prism-effort-slider'), expected);
+    ctl.dispose();
+    assert.equal(slider.hasAttribute('data-orca-prism-effort-slider'), false);
+  }
+});
+
+test('S16 missing configuration is initializable and corrupt configuration is preserved', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-config-'));
+  try {
+    const file = path.join(dir, 'config.json');
+    assert.equal(loadConfig(file).theme, DEFAULT_CONFIG.theme);
+    saveConfigPatch({ homeRipple: false }, file);
+    assert.equal(loadConfig(file).homeRipple, false);
+    for (const damaged of ['{"homeRipple":', 'null', '[]', '']) {
+      fs.writeFileSync(file, damaged);
+      assert.throws(() => loadConfig(file), /Repair the file/);
+      assert.throws(() => saveConfigPatch({ theme: 'vampire' }, file), /Repair the file/);
+      assert.equal(fs.readFileSync(file, 'utf8'), damaged);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('S19 CDP list rejects redirects and nonlocal or mismatched sockets', async (t) => {
+  const urls = ['ws://127.0.0.1:9222/a', 'wss://127.0.0.1:9222/b', 'ws://127.0.0.1:9223/a',
+    'ws://outside.example:9222/a', 'http://127.0.0.1:9222/a', 'ws://x@127.0.0.1:9222/a'];
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(opts.redirect, 'error');
+    return { ok: true, json: async () => urls.map((webSocketDebuggerUrl) => ({ webSocketDebuggerUrl })) };
+  });
+  assert.deepEqual((await listAllTargets(9222)).map((x) => x.webSocketDebuggerUrl), urls.slice(0, 2));
+  await assert.rejects(listAllTargets(65536), /Invalid CDP port/);
+  const socket = t.mock.method(globalThis, 'WebSocket', () => { throw new Error('unexpected socket'); });
+  for (const url of urls.slice(2)) await assert.rejects(CdpSession.connect(url, 100, 9222), /Rejected CDP/);
+  assert.equal(socket.mock.callCount(), 0);
+});
+
+test('S21 polling and watcher requests share one run and coalesce pending work', async () => {
+  let stopped = false;
+  const flags = [];
+  let resume;
+  const tick = createTickScheduler(async (force) => {
+    flags.push(force);
+    if (flags.length === 1) await new Promise((resolve) => { resume = resolve; });
+  }, () => stopped);
+  const first = tick();
+  await Promise.resolve();
+  assert.equal(tick(true), first);
+  assert.equal(tick(true), first);
+  assert.equal(tick(), first);
+  resume();
+  await first;
+  assert.deepEqual(flags, [false, true]);
+  stopped = true;
+  await tick(true);
+  assert.equal(flags.length, 2);
+});
+
+test('S9 S21 delayed fake sessions reapply mount changes, retry failure and close after stop', async () => {
+  // Exercise the nested target handlers without starting a watcher or opening sockets.
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'src/daemon.mjs'), 'utf8');
+  const handlers = source.slice(source.indexOf('  async function verifyAndReinjectIfNeeded'),
+    source.indexOf('  let configMtimeMs'));
+  const attached = new Map();
+  const context = {
+    attached, stopped: false, lastPort: 9222, logger: { info() {}, warn() {} },
+    CdpSession: {}, redactText: String, coldLaunchGuard: { noteBridgedSuccess() {} },
+  };
+  vm.runInNewContext(handlers, context);
+  const next = { hash: 'new', mountHash: 'options', codeHash: 'code', themeHash: 'theme', script: 'new bundle' };
+  for (const id of ['first', 'second']) {
+    const registered = [];
+    let reject = true;
+    const session = {
+      send: async (method, args) => {
+        if (method.startsWith('Page.add')) registered.push(args.source);
+        return { identifier: 'script' };
+      },
+      evaluate: async (script) => {
+        if (script !== next.script) return true;
+        return { status: reject ? 'deferred' : 'injected' };
+      },
+    };
+    const entry = { session, buildHash: 'old', mountHash: 'old', themeHash: 'theme', codeHash: 'code', reloadEpoch: 0 };
+    attached.set(id, entry);
+    await context.ensureTargetInjected({ id }, next);
+    assert.equal(entry.buildHash, 'old');
+    reject = false;
+    await context.ensureTargetInjected({ id }, next);
+    assert.equal(entry.buildHash, next.hash);
+    assert.equal(entry.mountHash, next.mountHash);
+    assert.deepEqual(registered, [next.script, next.script]);
+  }
+  let closed = false;
+  let resume;
+  context.CdpSession.connect = () => new Promise((resolve) => { resume = resolve; });
+  const late = context.ensureTargetInjected({ id: 'late' }, next);
+  context.stopped = true;
+  resume({ close() { closed = true; } });
+  await late;
+  assert.equal(closed, true);
+  assert.equal(attached.has('late'), false);
+});
+
+test('S10 S11 owned mutations settle and waking retires the idle timer before scheduling a frame', () => {
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'src/orca-prism-runtime.js'), 'utf8');
+  const doc = createFakeDom();
+  const bar = doc.createElement('div');
+  bar.setAttribute('data-orca-prism-owned', '1');
+  doc.body.appendChild(bar);
+  let scheduled = 0;
+  let observer;
+  const context = {
+    destroyed: false, guardedDepth: 0, html: doc.documentElement,
+    MutationObserver: class { constructor(callback) { observer = callback; } },
+    scheduleDomSync: () => { scheduled++; },
+  };
+  const start = source.indexOf('const domObserver = new MutationObserver');
+  vm.runInNewContext(source.slice(start, source.indexOf('if (doc.body)', start)), context);
+  observer([{ type: 'childList', target: bar, addedNodes: [], removedNodes: [{}] }]);
+  observer([{ type: 'attributes', target: bar }]);
+  assert.equal(scheduled, 0);
+  observer([{ type: 'childList', target: doc.body, addedNodes: [], removedNodes: [bar] }]);
+  assert.equal(scheduled, 1);
+
+  const wake = source.indexOf('function wake(immediate = false)');
+  const idle = source.indexOf('sleepTimer = setTimeout(', wake);
+  let pending = 0;
+  let timeout;
+  Object.assign(context, {
+    rafId: 0, sleepTimer: 0, sleeping: false, isPaused: () => false, isMotionReduced: () => false,
+    drawFrame() {}, requestAnimationFrame: () => ++pending, clearTimeout: (id) => assert.equal(id, 7),
+    setTimeout: (fn) => { timeout = fn; return 7; },
+  });
+  vm.runInNewContext(source.slice(wake, source.indexOf('function drawFrame(now)', wake)), context);
+  vm.runInNewContext(source.slice(idle, source.indexOf('}, 64);', idle) + 7), context);
+  context.wake();
+  assert.equal(context.sleepTimer, 0);
+  timeout();
+  context.wake();
+  assert.equal(pending, 1);
+});
+
+test('S16 watcher uses the last valid configuration until a partial JSON file is repaired', () => {
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'src/daemon.mjs'), 'utf8');
+  const block = source.slice(source.indexOf('  let validConfig ='), source.indexOf('  const releaseLock = acquireDaemonLock'));
+  const warnings = [];
+  let settings = { homeRipple: false };
+  const ctx = { configPath: 'fixture', logger: { warn: (msg) => warnings.push(msg) }, loadConfig: () => {
+    if (!settings) throw new Error('invalid configuration');
+    return settings;
+  } };
+  vm.runInNewContext(block, ctx);
+  settings = null;
+  assert.equal(ctx.readCurrentConfig().homeRipple, false);
+  assert.equal(ctx.readCurrentConfig().homeRipple, false);
+  assert.equal(warnings.length, 1);
+  settings = { homeRipple: true };
+  assert.equal(ctx.readCurrentConfig().homeRipple, true);
 });

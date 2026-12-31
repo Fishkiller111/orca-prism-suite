@@ -5473,7 +5473,7 @@ html[data-orca-prism="on"] .ces-ag-effort-value.ces-text-rise {
 }
 
 /* Native role="slider" container upgraded to 30px interactive capsule while preserving React events */
-html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"] {
+html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"][data-orca-prism-effort-slider="1"] {
   position: relative !important;
   width: 100% !important;
   flex: 1 1 100% !important;
@@ -5487,11 +5487,11 @@ html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"]
   user-select: none !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] > [role="slider"] {
+html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] > [role="slider"][data-orca-prism-effort-slider="1"] {
   flex: 0 0 30px !important;
 }
 
-html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"] > :not(.orca-ces-overlay) {
+html[data-orca-prism="on"] [data-orca-prism-effort-enhanced="1"] [role="slider"][data-orca-prism-effort-slider="1"] > :not(.orca-ces-overlay) {
   opacity: 0 !important;
   pointer-events: none !important;
 }

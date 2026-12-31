@@ -741,9 +741,11 @@ export function parseSha256SumsText(text) {
   return map;
 }
 
-function normalizeAssetEntry(raw, kind) {
+function normalizeAssetEntry(raw, kind, github = false) {
   if (!raw || typeof raw !== 'object') return null;
-  const rawUrl = typeof raw.url === 'string' ? raw.url.trim() : typeof raw.browser_download_url === 'string' ? raw.browser_download_url.trim() : '';
+  const browserUrl = typeof raw.browser_download_url === 'string' ? raw.browser_download_url.trim() : '';
+  const urlField = typeof raw.url === 'string' ? raw.url.trim() : '';
+  const rawUrl = github ? browserUrl || urlField : urlField || browserUrl;
   if (!rawUrl) return null;
   const url = validateFeedUrl(rawUrl);
   const shaRaw = typeof raw.sha256 === 'string' ? raw.sha256.trim() : '';
@@ -762,6 +764,12 @@ function normalizeAssetEntry(raw, kind) {
   };
 }
 
+function matchesRelease(release, includePrereleases) {
+  if (!release || release.draft || typeof release.tag_name !== 'string') return false;
+  const version = parseSemver(release.tag_name.trim().replace(/^v/i, ''));
+  return Boolean(version && (includePrereleases || (!release.prerelease && !version.prerelease.length)));
+}
+
 export function parseManifestPayload(payload, { includePrereleases = false, shaMap = null } = {}) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Empty or invalid update manifest payload');
@@ -772,6 +780,9 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
     const ver = payload.version.trim().replace(/^v/i, '');
     if (!parseSemver(ver)) {
       throw new Error(`Invalid manifest version: "${payload.version}"`);
+    }
+    if (!includePrereleases && (payload.prerelease || parseSemver(ver).prerelease.length)) {
+      throw new Error('No matching stable release found');
     }
     const assetsObj = payload.assets || {};
     const macosAppZip = normalizeAssetEntry(assetsObj.macosAppZip, 'macosAppZip');
@@ -807,9 +818,7 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
   // Case 2: GitHub Releases API (single release or array of releases)
   let release = payload;
   if (Array.isArray(payload)) {
-    release = payload.find(
-      (r) => r && !r.draft && (includePrereleases || !r.prerelease) && typeof r.tag_name === 'string'
-    );
+    release = payload.find((r) => matchesRelease(r, includePrereleases));
     if (!release) {
       throw new Error('No matching GitHub release found');
     }
@@ -822,6 +831,7 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
     throw new Error(`Invalid release tag version: "${release.tag_name}"`);
   }
 
+  if (!matchesRelease(release, includePrereleases)) throw new Error('No matching GitHub release found');
   const assetsList = Array.isArray(release.assets) ? release.assets : [];
   const lookupSha = (assetName, entry) => {
     if (entry?.sha256) return entry.sha256;
@@ -839,19 +849,19 @@ export function parseManifestPayload(payload, { includePrereleases = false, shaM
     const name = String(rawAsset.name || '');
     const lower = name.toLowerCase();
     if (!windowsInstaller && lower.endsWith('.exe') && (lower.includes('win') || lower.includes('setup') || lower.includes('orca-prism'))) {
-      windowsInstaller = normalizeAssetEntry(rawAsset, 'windowsInstaller');
+      windowsInstaller = normalizeAssetEntry(rawAsset, 'windowsInstaller', true);
       if (windowsInstaller) windowsInstaller.sha256 = lookupSha(windowsInstaller.name, windowsInstaller);
     } else if (!windowsZip && lower.endsWith('.zip') && (lower.includes('win') || lower.includes('windows'))) {
-      windowsZip = normalizeAssetEntry(rawAsset, 'windowsZip');
+      windowsZip = normalizeAssetEntry(rawAsset, 'windowsZip', true);
       if (windowsZip) windowsZip.sha256 = lookupSha(windowsZip.name, windowsZip);
     } else if (!macosAppZip && lower.endsWith('.zip') && !lower.includes('win') && (lower.includes('macos') || lower.includes('darwin') || lower.includes('app') || lower.includes('orca-prism'))) {
-      macosAppZip = normalizeAssetEntry(rawAsset, 'macosAppZip');
+      macosAppZip = normalizeAssetEntry(rawAsset, 'macosAppZip', true);
       if (macosAppZip) macosAppZip.sha256 = lookupSha(macosAppZip.name, macosAppZip);
     } else if (!runtimeTarball && (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) && lower.includes('runtime')) {
-      runtimeTarball = normalizeAssetEntry(rawAsset, 'runtimeTarball');
+      runtimeTarball = normalizeAssetEntry(rawAsset, 'runtimeTarball', true);
       if (runtimeTarball) runtimeTarball.sha256 = lookupSha(runtimeTarball.name, runtimeTarball);
     } else if (!macosDmg && lower.endsWith('.dmg')) {
-      macosDmg = normalizeAssetEntry(rawAsset, 'macosDmg');
+      macosDmg = normalizeAssetEntry(rawAsset, 'macosDmg', true);
       if (macosDmg) macosDmg.sha256 = lookupSha(macosDmg.name, macosDmg);
     }
   }
@@ -908,9 +918,9 @@ export async function fetchManifest(config = {}, options = {}) {
       // If GitHub API release has SHA256SUMS.txt asset and assets lack inline sha256, fetch SHA256SUMS.txt
       let shaMap = null;
       const candidateRelease = Array.isArray(parsedJson)
-        ? parsedJson.find((r) => r && !r.draft && (cfg.includePrereleases || !r.prerelease))
+        ? parsedJson.find((r) => matchesRelease(r, cfg.includePrereleases))
         : parsedJson;
-      if (candidateRelease && Array.isArray(candidateRelease.assets)) {
+      if (matchesRelease(candidateRelease, cfg.includePrereleases) && Array.isArray(candidateRelease.assets)) {
         const sumsAsset = candidateRelease.assets.find(
           (a) => a && typeof a.name === 'string' && a.name.toLowerCase() === 'sha256sums.txt'
         );
@@ -1462,9 +1472,36 @@ export function triggerDetachedDaemonRestart(opts = {}) {
     } catch {}
     if (!runtime) return false;
 
+    const stopWatch = String.raw`
+$ErrorActionPreference = "Stop"
+$LockFile = $env:PRISM_LOCK_FILE
+$CliEntry = $env:PRISM_CLI_ENTRY
+function Test-PrismWatch($ProcessInfo, [string]$CliEntry) {
+  if ($ProcessInfo.Name -notin @("node.exe", "Orca.exe")) { return $false }
+  $cli = [regex]::Escape([IO.Path]::GetFullPath($CliEntry))
+  $arg = if ($CliEntry -match '\s') { '"' + $cli + '"' } else { '(?:"' + $cli + '"|' + $cli + ')' }
+  $pattern = '^\s*(?:"[^"]+"|[^"\s]+)\s+' + $arg + '\s+(?:"watch"|watch)(?:\s|$)'
+  return ([string]$ProcessInfo.CommandLine -match $pattern)
+}
+$LockData = Get-Content -Raw -LiteralPath $LockFile | ConvertFrom-Json
+$DaemonPid = [int]$LockData.pid
+if ($DaemonPid -le 0 -or $DaemonPid -eq $PID) { throw "Invalid Orca Prism daemon PID" }
+$target = Get-Process -Id $DaemonPid -ErrorAction SilentlyContinue
+if ($target) {
+  # Pin the process handle before checking its command line to avoid PID reuse.
+  $null = $target.Handle
+  $info = Get-CimInstance Win32_Process -Filter "ProcessId=$DaemonPid" -ErrorAction Stop
+  if (-not (Test-PrismWatch $info $CliEntry) -or $target.HasExited -or
+      $target.StartTime.ToUniversalTime() -gt ([DateTimeOffset]::Parse($LockData.startedAt)).UtcDateTime) {
+    throw "Cannot verify Orca Prism watch process $DaemonPid"
+  }
+  $target.Kill()
+  if (-not $target.WaitForExit(2500)) { throw "Orca Prism watch did not exit" }
+}
+`;
     const helperCode = `
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const lockPath = process.argv[1];
 const rtBin = process.argv[2];
 const cliEntry = process.argv[3];
@@ -1472,24 +1509,19 @@ const cfgPath = process.argv[4];
 const appSupportDir = process.argv[5];
 const useElectron = process.argv[6] === '1';
 
-function isAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; }
-}
-
 setTimeout(() => {
   try {
-    if (fs.existsSync(lockPath)) {
-      const data = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-      const pid = Number(data && data.pid);
-      if (Number.isInteger(pid) && pid > 0 && isAlive(pid)) {
-        try { process.kill(pid, 'SIGTERM'); } catch {}
-        const deadline = Date.now() + 2500;
-        while (Date.now() < deadline && isAlive(pid)) {
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-        }
-      }
-    }
-  } catch {}
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ${JSON.stringify(stopWatch)}], {
+      env: { ...process.env, PRISM_LOCK_FILE: lockPath, PRISM_CLI_ENTRY: cliEntry },
+      windowsHide: true,
+      timeout: 10000,
+      stdio: 'pipe',
+    });
+  } catch {
+    fs.appendFileSync(require('path').join(appSupportDir, 'daemon.log'),
+      'Restart aborted: cannot verify or stop the locked Orca Prism watch process.\\n');
+    return;
+  }
   const childEnv = { ...process.env, ORCA_PRISM_APP_SUPPORT: appSupportDir, ORCA_PRISM_HOME: appSupportDir };
   if (useElectron) childEnv.ELECTRON_RUN_AS_NODE = '1';
   else delete childEnv.ELECTRON_RUN_AS_NODE;
@@ -1548,6 +1580,7 @@ export async function applyUpdate({
   onProgress = null,
   fetchImpl = null,
   timeoutMs = 120000,
+  shortcutPaths = undefined,
   failHookForTest = null,
 } = {}) {
   const effectiveSupportDir = path.resolve(appSupportDir || getAppSupportDir());
@@ -1692,6 +1725,7 @@ export async function applyUpdate({
     const targetBundles = extracted.extractedApp ? resolveTargetAppBundles(appBundlePaths) : [];
     const targetWinDirs = extracted.extractedWinAppDir ? resolveTargetWindowsAppDirs(winAppDirs) : [];
     const backedUpWinDirs = [];
+    const swappedWinItems = [];
 
     emitState({
       status: 'installing',
@@ -1825,7 +1859,10 @@ export async function applyUpdate({
           for (const item of winAppItems) {
             const srcItem = path.join(extracted.extractedWinAppDir, item);
             if (fs.existsSync(srcItem)) {
-              swapItemAtomic(srcItem, path.join(winDir, item));
+              const dest = path.join(winDir, item);
+              const existed = fs.existsSync(dest);
+              swapItemAtomic(srcItem, dest);
+              swappedWinItems.push({ winDir, item, dest, existed });
             }
           }
         }
@@ -1870,15 +1907,17 @@ export async function applyUpdate({
           rollbackErrors.push(`${path.basename(b.targetPath)}: ${rbErr?.message || rbErr}`);
         }
       }
-      for (const w of backedUpWinDirs) {
+      for (const { winDir, item, dest, existed } of swappedWinItems.reverse()) {
         try {
-          if (fs.existsSync(w.snapPath)) {
-            for (const ent of fs.readdirSync(w.snapPath)) {
-              swapItemAtomic(path.join(w.snapPath, ent), path.join(w.targetPath, ent));
-            }
+          if (!existed) {
+            fs.rmSync(dest, { recursive: true, force: true });
+          } else {
+            const backup = backedUpWinDirs.find((w) => w.targetPath === winDir);
+            if (!backup) throw new Error('Missing Windows backup');
+            swapItemAtomic(path.join(backup.snapPath, item), dest);
           }
         } catch (rbErr) {
-          rollbackErrors.push(`${path.basename(w.targetPath)}: ${rbErr?.message || rbErr}`);
+          rollbackErrors.push(`${item}: ${rbErr?.message || rbErr}`);
         }
       }
 
@@ -1914,6 +1953,7 @@ export async function applyUpdate({
       });
       if (process.platform === 'win32' && (iconSync.activeIcoPath || iconSync.activeIconPath)) {
         await syncWindowsShortcutIcons({
+          shortcutPaths,
           iconIcoPath: iconSync.activeIcoPath,
           iconPngPath: iconSync.activeIconPath,
           appSupportDir: effectiveSupportDir,

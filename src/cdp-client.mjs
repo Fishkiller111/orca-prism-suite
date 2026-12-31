@@ -104,13 +104,29 @@ export function readDevToolsActivePort(portFilePath = findDefaultPortFile()) {
   }
 }
 
+export function isLocalDebuggerUrl(value, port) {
+  try {
+    if (typeof value !== 'string') return false;
+    const url = new URL(value);
+    const effectivePort = Number(url.port || (url.protocol === 'wss:' ? 443 : 80));
+    return ['ws:', 'wss:'].includes(url.protocol) && !url.username && !url.password && !url.hash &&
+      url.hostname === '127.0.0.1' && effectivePort === Number(port);
+  } catch {
+    return false;
+  }
+}
+
 export async function listAllTargets(port, timeoutMs = 2000) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid CDP port');
   const res = await fetch(`http://127.0.0.1:${port}/json/list`, {
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`CDP /json/list HTTP ${res.status}`);
   const targets = await res.json();
-  return Array.isArray(targets) ? targets : [];
+  return Array.isArray(targets)
+    ? targets.filter((target) => target && (!target.webSocketDebuggerUrl || isLocalDebuggerUrl(target.webSocketDebuggerUrl, port)))
+    : [];
 }
 
 export async function listEligibleOrcaPages(port, opts = {}) {
@@ -181,8 +197,11 @@ export class CdpSession {
     ws.addEventListener('error', () => markClosed('CDP socket error'));
   }
 
-  static connect(wsUrl, timeoutMs = 3000) {
+  static connect(wsUrl, timeoutMs = 3000, expectedPort = null) {
     return new Promise((resolve, reject) => {
+      const url = new URL(wsUrl);
+      const port = expectedPort ?? (url.port || (url.protocol === 'wss:' ? 443 : 80));
+      if (!isLocalDebuggerUrl(wsUrl, port)) throw new Error('Rejected CDP WebSocket endpoint');
       const ws = new WebSocket(wsUrl);
       const timer = setTimeout(() => {
         try {

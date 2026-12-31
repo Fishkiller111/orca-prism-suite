@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (Test-Path (Join-Path $ScriptDir "OrcaPrism.exe") -and (Test-Path (Join-Path $ScriptDir "runtime\bin\orca-prism.mjs"))) {
+if ((Test-Path (Join-Path $ScriptDir "OrcaPrism.exe")) -and (Test-Path (Join-Path $ScriptDir "runtime\bin\orca-prism.mjs"))) {
   $SourceAppDir = $ScriptDir
   $SourceRuntimeDir = Join-Path $ScriptDir "runtime"
 } else {
@@ -109,6 +109,9 @@ if ($SourceAppDir) {
   }
   Copy-Item -LiteralPath (Join-Path $ScriptDir "uninstall-win.ps1") -Destination (Join-Path $InstallDir "uninstall-win.ps1") -Force
 }
+
+# Installed launches must respect the sign-in option selected here.
+[System.IO.File]::WriteAllText((Join-Path $InstallDir ".prism-installed"), "Orca Prism")
 
 $ConfigPath = Join-Path $AppSupportDir "config.json"
 if (-not (Test-Path $ConfigPath)) {

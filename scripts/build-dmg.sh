@@ -130,6 +130,21 @@ if [ "$AUTO_YES" -eq 0 ]; then
   esac
 fi
 
+UNINSTALL_EOF
+sed -n '/^# Begin shared uninstall checks$/,/^# End shared uninstall checks$/p' "$SCRIPT_DIR/uninstall.sh" >>"$STAGING_DIR/卸载 Orca Prism.command"
+cat >>"$STAGING_DIR/卸载 Orca Prism.command" <<'UNINSTALL_EOF'
+
+check_uninstall_dirs() {
+  require_prism_dir "$APP_SUPPORT_DIR" support
+  if [ -n "${ORCA_PRISM_APP_DIR:-}" ]; then
+    require_prism_dir "$ORCA_PRISM_APP_DIR/Orca Prism.app" app
+  else
+    require_prism_dir "/Applications/Orca Prism.app" app
+    require_prism_dir "$HOME/Applications/Orca Prism.app" app
+  fi
+}
+check_uninstall_dirs
+
 # 1. Attempt clean CDP effect removal if Orca is currently running with CDP
 if [ -f "$APP_SUPPORT_DIR/bin/orca-prism.mjs" ]; then
   NODE_BIN="${ORCA_PRISM_NODE_BIN:-$(command -v node || true)}"
@@ -155,15 +170,16 @@ if [ "${ORCA_PRISM_NO_LAUNCHCTL:-0}" != "1" ] && command -v launchctl >/dev/null
 fi
 
 # 3. Remove plist, support dir, and app bundles
+check_uninstall_dirs
 rm -f "$PLIST_DEST"
-rm -rf "$APP_SUPPORT_DIR"
+rm -rf -- "$APP_SUPPORT_DIR"
 
 if [ -n "${ORCA_PRISM_APP_DIR:-}" ]; then
-  rm -rf "$ORCA_PRISM_APP_DIR/Orca Prism.app"
+  rm -rf -- "$ORCA_PRISM_APP_DIR/Orca Prism.app"
 else
   for bundle in "/Applications/Orca Prism.app" "$HOME/Applications/Orca Prism.app"; do
     if [ -e "$bundle" ]; then
-      rm -rf "$bundle" 2>/dev/null || echo "Warning: Could not remove $bundle (permission denied; delete manually from Finder)." >&2
+      rm -rf -- "$bundle" 2>/dev/null || echo "Warning: Could not remove $bundle (permission denied; delete manually from Finder)." >&2
     fi
   done
 fi

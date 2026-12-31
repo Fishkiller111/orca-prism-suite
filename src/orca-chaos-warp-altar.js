@@ -5224,15 +5224,17 @@
       animRaf = 0;
     }
 
+    var windowBlurred = typeof doc.hasFocus === 'function' && !doc.hasFocus();
+
     function isAnimActive() {
       var rm = reducedMotion || isMotionReduced();
       var fps = resolveTargetFps(performanceMode, motionLevel);
-      return Boolean(!disposed && !isDestroyed() && !doc.hidden && !rm && fps > 0 && !isOccluded(doc));
+      return Boolean(!disposed && !isDestroyed() && !doc.hidden && !windowBlurred && !rm && fps > 0 && !isOccluded(doc));
     }
 
     function stepAnim(ts) {
       animRaf = 0;
-      if (disposed || isDestroyed() || doc.hidden) return;
+      if (disposed || isDestroyed() || doc.hidden || windowBlurred) return;
       var rm = reducedMotion || isMotionReduced();
       var fps = resolveTargetFps(performanceMode, motionLevel);
       if (rm || fps <= 0) {
@@ -5240,7 +5242,7 @@
         return;
       }
       var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
-      var minGap = fps <= 30 ? 31 : 0;
+      var minGap = 1000 / fps - 0.5;
       if (lastFrameAt && minGap > 0 && now - lastFrameAt < minGap) {
         if (rAF) animRaf = rAF(stepAnim);
         return;
@@ -5256,7 +5258,7 @@
 
     function ensureAnimRunning() {
       if (sharedSim) return;
-      if (disposed || isDestroyed() || doc.hidden) {
+      if (disposed || isDestroyed() || doc.hidden || windowBlurred) {
         stopAnimLoop();
         return;
       }
@@ -5306,8 +5308,10 @@
     var onScroll = function () {
       if (!isAnimActive()) drawFrame();
     };
-    var onVis = function () {
-      if (doc.hidden) stopAnimLoop();
+    var onVis = function (ev) {
+      if (ev?.type === 'blur') windowBlurred = true;
+      if (ev?.type === 'focus') windowBlurred = false;
+      if (doc.hidden || windowBlurred) stopAnimLoop();
       else scheduleLayout();
     };
 
@@ -5318,6 +5322,8 @@
       }
       if (doc && isFn(doc.addEventListener)) {
         doc.addEventListener('visibilitychange', onVis, { passive: true });
+        win?.addEventListener?.('blur', onVis);
+        win?.addEventListener?.('focus', onVis);
       }
       applyLayout();
     }
@@ -5403,6 +5409,8 @@
         }
         if (doc && isFn(doc.removeEventListener)) {
           doc.removeEventListener('visibilitychange', onVis);
+          win?.removeEventListener?.('blur', onVis);
+          win?.removeEventListener?.('focus', onVis);
         }
       }
       runGuardedMut(function () {
@@ -5800,14 +5808,16 @@
       animRaf = 0;
     }
 
+    var windowBlurred = typeof doc.hasFocus === 'function' && !doc.hasFocus();
+
     function isAnimActive() {
       var rm = reducedMotion || isMotionReduced();
-      return Boolean(!disposed && !isDestroyed() && curVisible && !doc.hidden && !rm && resolveTargetFps(performanceMode, motionLevel) > 0);
+      return Boolean(!disposed && !isDestroyed() && curVisible && !doc.hidden && !windowBlurred && !rm && resolveTargetFps(performanceMode, motionLevel) > 0);
     }
 
     function stepAnim(ts) {
       animRaf = 0;
-      if (disposed || isDestroyed() || !curVisible || doc.hidden) return;
+      if (disposed || isDestroyed() || !curVisible || doc.hidden || windowBlurred) return;
       var rm = reducedMotion || isMotionReduced();
       var fps = resolveTargetFps(performanceMode, motionLevel);
       if (rm || fps <= 0) {
@@ -5816,7 +5826,7 @@
         return;
       }
       var now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
-      var minGap = fps <= 30 ? 31 : 0;
+      var minGap = 1000 / fps - 0.5;
       if (lastFrameAt && minGap > 0 && now - lastFrameAt < minGap) {
         if (rAF) animRaf = rAF(stepAnim);
         return;
@@ -5830,7 +5840,7 @@
     }
 
     function ensureAnimRunning() {
-      if (disposed || isDestroyed() || !curVisible || doc.hidden) {
+      if (disposed || isDestroyed() || !curVisible || doc.hidden || windowBlurred) {
         stopAnimLoop();
         return;
       }
@@ -5967,8 +5977,10 @@
       updateStateAttr();
       ensureAnimRunning();
     };
-    var onVis = function () {
-      if (doc.hidden) stopAnimLoop();
+    var onVis = function (ev) {
+      if (ev?.type === 'blur') windowBlurred = true;
+      if (ev?.type === 'focus') windowBlurred = false;
+      if (doc.hidden || windowBlurred) stopAnimLoop();
       else scheduleLayout();
     };
     var onPointerMove = function (ev) {
@@ -5995,6 +6007,8 @@
       doc.addEventListener('focusin', onFocus, { passive: true, capture: true });
       doc.addEventListener('focusout', onFocus, { passive: true, capture: true });
       doc.addEventListener('visibilitychange', onVis, { passive: true });
+      win?.addEventListener?.('blur', onVis);
+      win?.addEventListener?.('focus', onVis);
       doc.addEventListener('pointerleave', onPointerLeave, { passive: true });
     }
 
@@ -6121,6 +6135,8 @@
         doc.removeEventListener('focusin', onFocus, { capture: true });
         doc.removeEventListener('focusout', onFocus, { capture: true });
         doc.removeEventListener('visibilitychange', onVis);
+        win?.removeEventListener?.('blur', onVis);
+        win?.removeEventListener?.('focus', onVis);
         doc.removeEventListener('pointerleave', onPointerLeave);
       }
       if (chatWarpCtl) {

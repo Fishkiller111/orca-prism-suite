@@ -301,38 +301,45 @@
     return Math.max(1, mins) + 'm';
   }
 
+  function quotaNumber(value) {
+    if (value == null || (typeof value === 'string' && !value.trim())) return NaN;
+    return Number(value);
+  }
+
+  function resetTimestamp(bucket) {
+    return [bucket.resetsAt, bucket.resetAt, bucket.resetTime, bucket.resets_at].find(function (value) {
+      return value != null && String(value).trim() !== '';
+    }) ?? null;
+  }
+
   function normalizeRemainingFraction(bucket) {
     if (!bucket || typeof bucket !== 'object') return null;
     if (bucket.available === false || bucket.disabled === true) return null;
     if (bucket.expired === true) return 1;
 
-    var remFrac = bucket.remainingFraction !== undefined ? Number(bucket.remainingFraction) : Number(bucket.remaining);
-    if (Number.isFinite(remFrac)) {
-      return clamp(remFrac > 1 ? remFrac / 100 : remFrac, 0, 1);
-    }
+    var remaining = quotaNumber(bucket.remainingFraction);
+    if (!Number.isFinite(remaining)) remaining = quotaNumber(bucket.remaining);
+    if (Number.isFinite(remaining)) return clamp(remaining > 1 ? remaining / 100 : remaining, 0, 1);
 
-    var remPct = Number(bucket.remainingPercent);
-    if (Number.isFinite(remPct)) {
-      return clamp(remPct / 100, 0, 1);
-    }
+    var percent = quotaNumber(bucket.remainingPercent);
+    if (Number.isFinite(percent)) return clamp(percent / 100, 0, 1);
 
-    var usedPct = bucket.usedPercent !== undefined ? Number(bucket.usedPercent) : Number(bucket.utilization);
-    if (Number.isFinite(usedPct)) {
-      var frac = usedPct > 1 || bucket.usedPercent !== undefined ? usedPct / 100 : usedPct;
-      return clamp(1 - frac, 0, 1);
-    }
-
+    var used = quotaNumber(bucket.usedPercent);
+    if (Number.isFinite(used)) return clamp(1 - used / 100, 0, 1);
+    var utilization = quotaNumber(bucket.utilization);
+    if (Number.isFinite(utilization)) return clamp(1 - (utilization > 1 ? utilization / 100 : utilization), 0, 1);
     return null;
   }
 
   function resolveResetMs(bucket, nowTs) {
     if (!bucket || typeof bucket !== 'object') return 0;
-    if (isFiniteNum(bucket.resetInMs) && bucket.resetInMs >= 0) return bucket.resetInMs;
-    var rawAt = bucket.resetsAt || bucket.resetAt || bucket.resets_at;
-    if (!rawAt) return 0;
-    var ts = typeof rawAt === 'number' ? rawAt : Date.parse(String(rawAt));
-    if (!Number.isFinite(ts)) return 0;
-    return Math.max(0, ts - nowTs);
+    var rawAt = resetTimestamp(bucket);
+    var ts = quotaNumber(rawAt);
+    if (Number.isFinite(ts)) ts = ts > 1e11 ? ts : ts * 1000;
+    else if (typeof rawAt === 'string') ts = Date.parse(rawAt);
+    if (Number.isFinite(ts) && ts > 0) return Math.max(0, ts - nowTs);
+    var duration = quotaNumber(bucket.resetInMs);
+    return Number.isFinite(duration) && duration > 0 ? duration : 0;
   }
 
   var PROVIDER_DISPLAY_META = Object.freeze({
@@ -758,7 +765,7 @@
         usedPercent: Math.round((1 - remaining) * 100),
         windowMinutes: isFiniteNum(winMinsRaw) && winMinsRaw > 0 ? winMinsRaw : null,
         resetInMs: resolveResetMs(bucket, now),
-        resetsAt: bucket.resetsAt || bucket.resetAt || bucket.resetTime || bucket.resets_at || null,
+        resetsAt: resetTimestamp(bucket),
       };
     }
 
@@ -870,12 +877,18 @@
    */
   function chooseQuotaGroup(groups, modelOrInfo, selectedId) {
     if (!Array.isArray(groups) || groups.length === 0) return null;
-    if (selectedId) {
-      var bySel = groups.find(function (g) {
-        return g.id === selectedId || g.key === selectedId || g.sourceProvider === selectedId;
+    function matchGroup(id, provider) {
+      var exact = groups.find(function (g) { return g.id === id; });
+      if (exact) return exact;
+      var aliases = groups.filter(function (g) {
+        if (provider && g.sourceProvider && g.sourceProvider !== provider) return false;
+        if (id === 'claude' && g.id === 'claude-gpt') return false;
+        if (id === 'gemini' && g.id === 'gemini-cli') return false;
+        return g.key === id || g.sourceProvider === id;
       });
-      if (bySel) return bySel;
+      return aliases.length === 1 ? aliases[0] : null;
     }
+    if (selectedId) return matchGroup(selectedId);
 
     var info =
       typeof modelOrInfo === 'object' && modelOrInfo !== null && typeof modelOrInfo.provider === 'string'
@@ -894,79 +907,9 @@
       return null;
     }
 
-    if (info.provider === 'antigravity') {
-      if (info.pool === 'claude-gpt') {
-        return (
-          groups.find(function (g) {
-            return g.id === 'claude-gpt' || (g.sourceProvider === 'antigravity' && g.key === 'claude');
-          }) || null
-        );
-      }
-      if (info.pool === 'argon') {
-        return (
-          groups.find(function (g) {
-            return g.id === 'argon';
-          }) ||
-          groups.find(function (g) {
-            return g.sourceProvider === 'antigravity' && g.key === 'gemini';
-          }) ||
-          null
-        );
-      }
-      return (
-        groups.find(function (g) {
-          return g.sourceProvider === 'antigravity' && g.key === 'gemini';
-        }) ||
-        groups.find(function (g) {
-          return g.id === 'gemini' || g.sourceProvider === 'antigravity';
-        }) ||
-        null
-      );
-    }
-
-    if (info.provider === 'gemini') {
-      if (info.explicitAgent === 'gemini') {
-        return (
-          groups.find(function (g) {
-            return g.sourceProvider === 'gemini' || g.id === 'gemini-cli';
-          }) || null
-        );
-      }
-      return (
-        groups.find(function (g) {
-          return g.sourceProvider === 'gemini' || g.id === 'gemini-cli';
-        }) ||
-        groups.find(function (g) {
-          return g.key === 'gemini';
-        }) ||
-        null
-      );
-    }
-
-    if (info.provider === 'claude') {
-      if (info.explicitAgent === 'claude') {
-        return (
-          groups.find(function (g) {
-            return g.id === 'claude' || g.sourceProvider === 'claude';
-          }) || null
-        );
-      }
-      return (
-        groups.find(function (g) {
-          return g.id === 'claude' || g.sourceProvider === 'claude';
-        }) ||
-        groups.find(function (g) {
-          return g.key === 'claude';
-        }) ||
-        null
-      );
-    }
-
-    return (
-      groups.find(function (g) {
-        return g.key === info.provider || g.id === info.provider || g.sourceProvider === info.provider;
-      }) || null
-    );
+    var pool = info.provider === 'antigravity' ? info.pool || 'gemini'
+      : info.provider === 'gemini' ? 'gemini-cli' : info.provider;
+    return matchGroup(pool, info.provider);
   }
 
   function readTranscriptText(chatRoot) {
@@ -1276,12 +1219,13 @@
       if (!doc) return null;
       var roots = Array.from(doc.querySelectorAll('[data-native-chat-root]'));
       if (roots.length === 0) return null;
-      var visible = roots.filter(isRootVisible);
-      var pool = visible.length > 0 ? visible : roots;
+      var pool = roots.filter(isRootVisible);
+      var focused = doc.activeElement?.closest?.('[data-native-chat-root]');
+      if (focused && pool.includes(focused)) return focused;
       for (var i = 0; i < pool.length; i += 1) {
         if (pool[i].getAttribute('data-native-chat-working') === 'true') return pool[i];
       }
-      return pool[0];
+      return pool[0] || null;
     }
 
     function isRootWorking(chatRoot) {
@@ -1340,6 +1284,7 @@
       baselineTokens = estimateTextTokens(readTranscriptText(rootEl));
       state.streaming = true;
       state.tps = null;
+      state.latestTps = null;
       state.peakTps = null;
       state.ttftSeconds = null;
       state.durationSeconds = null;
@@ -1353,7 +1298,9 @@
             stopTimers();
             return;
           }
-          sampleProgress(observedRoot);
+          var activeRoot = findActiveChatRoot();
+          if (activeRoot !== observedRoot) bindChatRoot(activeRoot);
+          else sampleProgress(observedRoot);
         }, 200);
       }
       emit();
@@ -1362,7 +1309,7 @@
     function sampleProgress(chatRoot) {
       if (destroyed || !turnActive) return;
       var rootEl = chatRoot || observedRoot || findActiveChatRoot();
-      if (!rootEl) return;
+      if (!rootEl || rootEl !== observedRoot) return;
       var now = nowMs();
       var detectedModel = readActiveModelLabel(doc);
       if (detectedModel) state.activeModel = detectedModel;
@@ -1519,15 +1466,22 @@
         safe(function () { rootObserver.disconnect(); });
         rootObserver = null;
       }
+      stopTimers();
+      turnActive = false;
+      prevCompleted = null;
+      windowSamples = [];
+      curveSamples = [];
+      Object.assign(state, {
+        streaming: false, tps: null, latestTps: null, peakTps: null,
+        ttftSeconds: null, durationSeconds: null, measuredTokens: 0, exactTokens: false,
+      });
       observedRoot = chatRoot || null;
-      if (!observedRoot || typeof MutationObserver !== 'function') return;
+      if (!observedRoot) return emit();
 
       var workingNow = isRootWorking(observedRoot);
-      if (workingNow && !turnActive) {
-        beginTurn(observedRoot);
-      } else if (!workingNow && turnActive) {
-        finishTurn(observedRoot);
-      }
+      if (workingNow) beginTurn(observedRoot);
+      else emit();
+      if (typeof MutationObserver !== 'function') return;
 
       rootObserver = new MutationObserver(function (records) {
         if (destroyed) return;
@@ -1578,9 +1532,9 @@
       if (!target || !target.closest) return;
       if (target.closest('[data-native-chat-prompt-editor="true"], .native-chat-composer-card [contenteditable="true"]')) {
         var rootEl = target.closest('[data-native-chat-root]') || findActiveChatRoot();
-        if (rootEl && !turnActive) {
+        if (rootEl) {
           bindChatRoot(rootEl);
-          beginTurn(rootEl);
+          if (!turnActive) beginTurn(rootEl);
         }
       }
     }
@@ -1590,9 +1544,9 @@
       var sendBtn = ev.target.closest('button[aria-label="发送"], button[aria-label*="Send"], button[data-native-chat-send]');
       if (sendBtn && sendBtn.closest('.native-chat-composer-card')) {
         var rootEl = sendBtn.closest('[data-native-chat-root]') || findActiveChatRoot();
-        if (rootEl && !turnActive) {
+        if (rootEl) {
           bindChatRoot(rootEl);
-          beginTurn(rootEl);
+          if (!turnActive) beginTurn(rootEl);
         }
       }
     }
@@ -1619,7 +1573,7 @@
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['data-native-chat-working', 'data-native-chat-critical-action', 'data-native-chat-turn-activity'],
+          attributeFilter: ['data-native-chat-working', 'data-native-chat-critical-action', 'data-native-chat-turn-activity', 'hidden', 'aria-hidden'],
         });
       }
     }
